@@ -1,0 +1,47 @@
+<resources>
+    <string name="app_name">Car Launcher</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_media">Media</string>
+    <string name="nav_radio">Radio</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_rpm">RPM ×1000</string>
+    <string name="tile_coolant">Coolant</string>
+    <string name="tile_fuel">Fuel</string>
+    <string name="tile_battery">Battery</string>
+    <string name="tile_load">Engine load</string>
+    <string name="tile_intake">Intake air</string>
+    <string name="tile_throttle">Throttle</string>
+    <string name="tile_oil">Oil temp</string>
+
+    <string name="obd_connected">OBD connected</string>
+    <string name="obd_connecting">OBD connecting…</string>
+    <string name="obd_disconnected">OBD off</string>
+    <string name="obd_error">OBD error</string>
+
+    <string name="media_no_session">Nothing is playing</string>
+    <string name="media_grant_access">Allow notification access so the launcher can control any media player</string>
+    <string name="media_unknown_title">Unknown track</string>
+
+    <string name="radio_fm">FM</string>
+    <string name="radio_am">AM</string>
+    <string name="radio_presets">Presets (long-press to save)</string>
+    <string name="radio_standalone_hint">Radio is not linked to the head-unit hardware yet. See README → Radio.</string>
+
+    <string name="settings_obd">OBD-II adapter (Konnwei / ELM327)</string>
+    <string name="settings_mode_bt">Bluetooth</string>
+    <string name="settings_mode_wifi">Wi-Fi</string>
+    <string name="settings_device">Paired device</string>
+    <string name="settings_no_device">No paired devices — pair the adapter in system Bluetooth settings first</string>
+    <string name="settings_host">Host</string>
+    <string name="settings_port">Port</string>
+    <string name="settings_auto_connect">Connect automatically on start</string>
+    <string name="settings_connect">Connect</string>
+    <string name="settings_disconnect">Disconnect</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_notification_access">Open notification access settings</string>
+    <string name="settings_media">Media control</string>
+    <string name="settings_appearance">Appearance</string>
+</resources>

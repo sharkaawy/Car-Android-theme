@@ -1,0 +1,47 @@
+<resources>
+    <string name="app_name">لانشر السيارة</string>
+    <string name="nav_dashboard">لوحة القيادة</string>
+    <string name="nav_media">الصوت</string>
+    <string name="nav_radio">الراديو</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="unit_kmh">كم/س</string>
+    <string name="unit_rpm">لفة/د ×1000</string>
+    <string name="tile_coolant">حرارة المحرك</string>
+    <string name="tile_fuel">البنزين</string>
+    <string name="tile_battery">البطارية</string>
+    <string name="tile_load">حمل المحرك</string>
+    <string name="tile_intake">حرارة الهواء</string>
+    <string name="tile_throttle">الدواسة</string>
+    <string name="tile_oil">حرارة الزيت</string>
+
+    <string name="obd_connected">OBD متصل</string>
+    <string name="obd_connecting">جاري اتصال OBD…</string>
+    <string name="obd_disconnected">OBD غير متصل</string>
+    <string name="obd_error">خطأ في OBD</string>
+
+    <string name="media_no_session">لا يوجد تشغيل حالياً</string>
+    <string name="media_grant_access">اسمح بالوصول للإشعارات ليتمكن اللانشر من التحكم في أي مشغل صوت</string>
+    <string name="media_unknown_title">مقطع غير معروف</string>
+
+    <string name="radio_fm">FM</string>
+    <string name="radio_am">AM</string>
+    <string name="radio_presets">المحطات المحفوظة (اضغط مطولاً للحفظ)</string>
+    <string name="radio_standalone_hint">الراديو غير مربوط بهاردوير الشاشة بعد. راجع README ← الراديو.</string>
+
+    <string name="settings_obd">قطعة OBD-II (Konnwei / ELM327)</string>
+    <string name="settings_mode_bt">بلوتوث</string>
+    <string name="settings_mode_wifi">واي فاي</string>
+    <string name="settings_device">الجهاز المقترن</string>
+    <string name="settings_no_device">لا توجد أجهزة مقترنة — اقرن القطعة من إعدادات البلوتوث أولاً</string>
+    <string name="settings_host">العنوان</string>
+    <string name="settings_port">المنفذ</string>
+    <string name="settings_auto_connect">اتصال تلقائي عند التشغيل</string>
+    <string name="settings_connect">اتصال</string>
+    <string name="settings_disconnect">قطع الاتصال</string>
+    <string name="settings_accent">لون التمييز</string>
+    <string name="settings_notification_access">فتح إعدادات الوصول للإشعارات</string>
+    <string name="settings_media">التحكم في الصوت</string>
+    <string name="settings_appearance">المظهر</string>
+</resources>

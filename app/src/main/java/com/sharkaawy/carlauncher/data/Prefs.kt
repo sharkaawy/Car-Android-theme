@@ -1,0 +1,59 @@
+package com.sharkaawy.carlauncher.data
+
+import android.content.Context
+
+enum class ObdMode { BLUETOOTH, WIFI }
+
+data class ObdConfig(
+    val mode: ObdMode,
+    val btAddress: String?,
+    val host: String,
+    val port: Int,
+)
+
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("car_launcher", Context.MODE_PRIVATE)
+
+    var obdMode: ObdMode
+        get() = runCatching { ObdMode.valueOf(sp.getString("obd_mode", "")!!) }.getOrDefault(ObdMode.BLUETOOTH)
+        set(v) = sp.edit().putString("obd_mode", v.name).apply()
+
+    var btAddress: String?
+        get() = sp.getString("bt_address", null)
+        set(v) = sp.edit().putString("bt_address", v).apply()
+
+    // Default address/port used by most Wi-Fi ELM327 adapters.
+    var wifiHost: String
+        get() = sp.getString("wifi_host", "192.168.0.10")!!
+        set(v) = sp.edit().putString("wifi_host", v).apply()
+
+    var wifiPort: Int
+        get() = sp.getInt("wifi_port", 35000)
+        set(v) = sp.edit().putInt("wifi_port", v).apply()
+
+    var autoConnect: Boolean
+        get() = sp.getBoolean("auto_connect", true)
+        set(v) = sp.edit().putBoolean("auto_connect", v).apply()
+
+    var accentIndex: Int
+        get() = sp.getInt("accent", 0)
+        set(v) = sp.edit().putInt("accent", v).apply()
+
+    fun obdConfig() = ObdConfig(obdMode, btAddress, wifiHost, wifiPort)
+
+    fun presets(key: String, size: Int): List<Float> {
+        val saved = sp.getString(key, null)?.split(",")?.mapNotNull { it.toFloatOrNull() } ?: emptyList()
+        return List(size) { saved.getOrElse(it) { 0f } }
+    }
+
+    fun savePresets(key: String, values: List<Float>) =
+        sp.edit().putString(key, values.joinToString(",")).apply()
+
+    var lastFmFrequency: Float
+        get() = sp.getFloat("fm_freq", 98.0f)
+        set(v) = sp.edit().putFloat("fm_freq", v).apply()
+
+    var lastAmFrequency: Float
+        get() = sp.getFloat("am_freq", 900f)
+        set(v) = sp.edit().putFloat("am_freq", v).apply()
+}

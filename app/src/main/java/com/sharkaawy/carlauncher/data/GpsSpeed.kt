@@ -1,0 +1,47 @@
+package com.sharkaawy.carlauncher.data
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** GPS speed in km/h, used when no OBD adapter is connected. */
+class GpsSpeed(private val context: Context) {
+    private val _speed = MutableStateFlow<Float?>(null)
+    val speedKmh: StateFlow<Float?> = _speed.asStateFlow()
+    private var started = false
+
+    private val listener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            _speed.value = if (location.hasSpeed()) location.speed * 3.6f else null
+        }
+        @Deprecated("Required on API < 29")
+        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) { _speed.value = null }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun start() {
+        if (started) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) return
+        val lm = context.getSystemService(LocationManager::class.java)
+        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) return
+        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
+        started = true
+    }
+
+    fun stop() {
+        context.getSystemService(LocationManager::class.java).removeUpdates(listener)
+        started = false
+    }
+}

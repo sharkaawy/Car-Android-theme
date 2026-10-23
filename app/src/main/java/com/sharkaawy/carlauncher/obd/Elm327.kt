@@ -1,0 +1,105 @@
+package com.sharkaawy.carlauncher.obd
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothSocket
+import android.os.SystemClock
+import java.io.Closeable
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.UUID
+
+interface ObdTransport : Closeable {
+    val input: InputStream
+    val output: OutputStream
+    fun connect()
+}
+
+class BluetoothTransport(private val device: BluetoothDevice) : ObdTransport {
+    private var socket: BluetoothSocket? = null
+    override val input get() = socket!!.inputStream
+    override val output get() = socket!!.outputStream
+
+    @SuppressLint("MissingPermission")
+    override fun connect() {
+        BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
+        val spp = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        try {
+            socket = device.createRfcommSocketToServiceRecord(spp).also { it.connect() }
+        } catch (e: IOException) {
+            // Some cheap clones only accept the hidden RFCOMM channel-1 socket.
+            runCatching { socket?.close() }
+            val fallback = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+                .invoke(device, 1) as BluetoothSocket
+            fallback.connect()
+            socket = fallback
+        }
+    }
+
+    override fun close() { runCatching { socket?.close() } }
+}
+
+class WifiTransport(private val host: String, private val port: Int) : ObdTransport {
+    private var socket: Socket? = null
+    override val input get() = socket!!.getInputStream()
+    override val output get() = socket!!.getOutputStream()
+
+    override fun connect() {
+        socket = Socket().also { it.connect(InetSocketAddress(host, port), 5000) }
+    }
+
+    override fun close() { runCatching { socket?.close() } }
+}
+
+/** Minimal blocking ELM327 client. Call from a background dispatcher only. */
+class Elm327(private val transport: ObdTransport) : Closeable {
+
+    fun open() {
+        transport.connect()
+        send("ATZ", 3000)
+        send("ATE0")   // no echo
+        send("ATL0")   // no linefeeds
+        send("ATS0")   // no spaces
+        send("ATH0")   // no headers
+        send("ATSP0")  // auto protocol
+    }
+
+    /** Returns the decoded value, or null when the car doesn't answer this PID. */
+    fun read(pid: Pid): Float? {
+        val resp = send("01${pid.code}", 5000).replace("\\s".toRegex(), "").uppercase()
+        val marker = "41${pid.code}"
+        val idx = resp.indexOf(marker)
+        if (idx < 0) return null
+        val hex = resp.substring(idx + marker.length)
+        if (hex.length < pid.bytes * 2) return null
+        val data = IntArray(pid.bytes)
+        for (i in data.indices) data[i] = hex.substring(i * 2, i * 2 + 2).toIntOrNull(16) ?: return null
+        return pid.decode(data)
+    }
+
+    private fun send(cmd: String, timeoutMs: Long = 2000): String {
+        val input = transport.input
+        while (input.available() > 0) input.read() // drop stale bytes
+        transport.output.write("$cmd\r".toByteArray())
+        transport.output.flush()
+        val sb = StringBuilder()
+        val end = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < end) {
+            if (input.available() > 0) {
+                val c = input.read()
+                if (c < 0) throw IOException("Adapter closed the connection")
+                if (c.toChar() == '>') return sb.toString()
+                sb.append(c.toChar())
+            } else {
+                Thread.sleep(5)
+            }
+        }
+        throw IOException("Adapter timeout")
+    }
+
+    override fun close() = transport.close()
+}
