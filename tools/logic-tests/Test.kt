@@ -1,0 +1,411 @@
+import android.content.Context
+import com.sharkaawy.carlauncher.data.*
+import com.sharkaawy.carlauncher.obd.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import kotlin.math.abs
+
+var checks = 0
+var failures = 0
+
+fun check(name: String, cond: Boolean, detail: () -> String = { "" }) {
+    checks++
+    if (!cond) { failures++; println("FAIL: $name ${detail()}") }
+}
+fun <T> eq(name: String, actual: T, expected: T) = check(name, actual == expected) { "expected=$expected actual=$actual" }
+fun near(name: String, actual: Double, expected: Double, tol: Double = 1e-3) =
+    check(name, abs(actual - expected) <= tol) { "expected=$expected actual=$actual" }
+
+fun tmpDir(): File = File.createTempFile("cartest", "").apply { delete(); mkdirs() }
+
+// ------------------------------------------------------------------ alerts
+fun alertTests() {
+    val t = Thresholds()
+
+    // coolant: rising / falling with hysteresis
+    run {
+        val m = CarAlertMonitor()
+        fun lv(v: Float) = m.evaluate(ObdData(coolant = v), t).firstOrNull { it.source == AlertSource.COOLANT }?.level ?: AlertLevel.NORMAL
+        eq("coolant 90 normal", lv(90f), AlertLevel.NORMAL)
+        eq("coolant 97.9 normal", lv(97.9f), AlertLevel.NORMAL)
+        eq("coolant 98 warn", lv(98f), AlertLevel.WARN)
+        eq("coolant 104 warn", lv(104f), AlertLevel.WARN)
+        eq("coolant 105 danger", lv(105f), AlertLevel.DANGER)
+        eq("coolant 103 stays danger (hyst)", lv(103f), AlertLevel.DANGER)
+        eq("coolant 101 drops to warn", lv(101f), AlertLevel.WARN)
+        eq("coolant 96 stays warn (hyst)", lv(96f), AlertLevel.WARN)
+        eq("coolant 94 normal", lv(94f), AlertLevel.NORMAL)
+        eq("coolant null normal", m.evaluate(ObdData(), t).isEmpty(), true)
+    }
+    // falling must never escalate
+    run {
+        val m = CarAlertMonitor()
+        m.evaluate(ObdData(coolant = 100f), t) // WARN
+        val a = m.evaluate(ObdData(coolant = 103.9f), t).first()
+        eq("warn does not jump to danger below limit", a.level, AlertLevel.WARN)
+    }
+    // battery, engine off
+    run {
+        val m = CarAlertMonitor()
+        fun lv(v: Float, rpm: Float? = null) = m.evaluate(ObdData(voltage = v, rpm = rpm), t).firstOrNull { it.source == AlertSource.BATTERY }?.level ?: AlertLevel.NORMAL
+        eq("batt 12.4 ok", lv(12.4f), AlertLevel.NORMAL)
+        eq("batt 11.9 ok", lv(11.9f), AlertLevel.NORMAL)
+        eq("batt 11.8 warn", lv(11.8f), AlertLevel.WARN)
+        eq("batt 11.0 danger", lv(11.0f), AlertLevel.DANGER)
+        eq("batt 11.15 stays danger", lv(11.15f), AlertLevel.DANGER)
+        eq("batt 11.3 warn", lv(11.3f), AlertLevel.WARN)
+        eq("batt 12.1 normal", lv(12.1f), AlertLevel.NORMAL)
+    }
+    // battery, engine running => +0.8 V
+    run {
+        fun lv(v: Float) = CarAlertMonitor().evaluate(ObdData(voltage = v, rpm = 800f), t).firstOrNull { it.source == AlertSource.BATTERY }?.level ?: AlertLevel.NORMAL
+        eq("running 13.8 ok", lv(13.8f), AlertLevel.NORMAL)
+        eq("running 12.7 ok", lv(12.7f), AlertLevel.NORMAL)
+        eq("running 12.5 warn", lv(12.5f), AlertLevel.WARN)
+        eq("running 11.7 danger", lv(11.7f), AlertLevel.DANGER)
+        eq("same 12.5 engine-off is fine", CarAlertMonitor().evaluate(ObdData(voltage = 12.5f, rpm = 0f), t).isEmpty(), true)
+    }
+    // fuel
+    run {
+        val m = CarAlertMonitor()
+        fun lv(v: Float) = m.evaluate(ObdData(fuel = v), t).firstOrNull { it.source == AlertSource.FUEL }?.level ?: AlertLevel.NORMAL
+        eq("fuel 40 ok", lv(40f), AlertLevel.NORMAL)
+        eq("fuel 15 warn", lv(15f), AlertLevel.WARN)
+        eq("fuel 8 danger", lv(8f), AlertLevel.DANGER)
+        eq("fuel 9.5 stays danger", lv(9.5f), AlertLevel.DANGER)
+        eq("fuel 16 stays warn", lv(16f), AlertLevel.WARN)
+        eq("fuel 18 normal", lv(18f), AlertLevel.NORMAL)
+    }
+    // priority: higher level first, then source order
+    run {
+        val list = CarAlertMonitor().evaluate(ObdData(coolant = 110f, fuel = 14f, oil = 135f), t)
+        eq("priority order", list.map { it.source }, listOf(AlertSource.COOLANT, AlertSource.OIL, AlertSource.FUEL))
+        eq("danger first", list.first().level, AlertLevel.DANGER)
+    }
+    // custom thresholds are respected
+    run {
+        val custom = t.copy(coolantWarn = 90, coolantDanger = 95)
+        eq("custom coolant 92 warn", CarAlertMonitor().evaluate(ObdData(coolant = 92f), custom).first().level, AlertLevel.WARN)
+    }
+    // smoothing converges even when the raw value stops changing
+    run {
+        var s: Float? = null
+        s = smooth(s, 20f, 0.25f)
+        eq("ema first sample", s, 20f)
+        s = smooth(s, 14f, 0.25f)
+        near("ema one step", s!!.toDouble(), 18.5)
+        repeat(20) { s = smooth(s, 14f, 0.25f) }
+        check("ema converges to steady value", abs(s!! - 14f) < 0.1f) { "s=$s" }
+    }
+}
+
+// ------------------------------------------------------------------ maintenance
+fun maintenanceTests() {
+    val t0 = 1_700_000_000_000L
+    val day = Maintenance.DAY_MS
+    val oil = MaintenanceItem("oil", 10_000, 6)
+
+    eq("unknown", Maintenance.status(oil, 84_000.0, t0).state, DueState.UNKNOWN)
+
+    val done = oil.copy(lastKm = 80_000.0, lastMs = t0)
+    Maintenance.status(done, 84_000.0, t0).let {
+        eq("ok state", it.state, DueState.OK)
+        eq("km left", it.kmLeft, 6_000)
+        eq("days left (6 mo)", it.daysLeft, 183)
+        near("used fraction", it.usedFraction.toDouble(), 0.4)
+    }
+    eq("soon at 300 km left", Maintenance.status(done, 89_700.0, t0).state, DueState.SOON)
+    eq("soon at exactly 500", Maintenance.status(done, 89_500.0, t0).state, DueState.SOON)
+    eq("ok at 501 left", Maintenance.status(done, 89_499.0, t0).state, DueState.OK)
+    eq("overdue at 0 left", Maintenance.status(done, 90_000.0, t0).state, DueState.OVERDUE)
+    Maintenance.status(done, 90_380.0, t0).let {
+        eq("overdue by 380", it.kmLeft, -380)
+        eq("overdue state", it.state, DueState.OVERDUE)
+        near("used fraction clamped", it.usedFraction.toDouble(), 1.0)
+    }
+    // time part decides when it comes first
+    eq("soon by time (13 days)", Maintenance.status(done, 80_100.0, t0 + 170 * day).state, DueState.SOON)
+    eq("ok by time (20 days)", Maintenance.status(done, 80_100.0, t0 + 162 * day).state, DueState.OK)
+    eq("overdue by time", Maintenance.status(done, 80_100.0, t0 + 190 * day).state, DueState.OVERDUE)
+    eq("overdue exactly at expiry", Maintenance.status(done, 80_100.0, t0 + (6 * Maintenance.DAYS_PER_MONTH * day).toLong()).state, DueState.OVERDUE)
+    // time-only / km-only items
+    val fluid = MaintenanceItem("brake_fluid", null, 24, lastMs = t0)
+    Maintenance.status(fluid, 1.0, t0 + 100 * day).let {
+        eq("time-only ok", it.state, DueState.OK)
+        eq("time-only has no km", it.kmLeft, null)
+    }
+    val tires = MaintenanceItem("tires", 10_000, null, lastKm = 50_000.0)
+    Maintenance.status(tires, 59_700.0, t0).let {
+        eq("km-only soon", it.state, DueState.SOON)
+        eq("km-only has no days", it.daysLeft, null)
+    }
+    // user corrects the odometer below the last-service reading: never negative progress, never crash
+    Maintenance.status(done, 70_000.0, t0).let {
+        eq("odo below last service ok", it.state, DueState.OK)
+        near("fraction not negative", it.usedFraction.toDouble(), 0.0)
+    }
+    // only one of the two "last done" values known
+    eq("only lastKm known still works", Maintenance.status(oil.copy(lastKm = 80_000.0), 89_800.0, t0).state, DueState.SOON)
+    eq("only lastMs known still works", Maintenance.status(oil.copy(lastMs = t0), 0.0, t0 + 200 * day).state, DueState.OVERDUE)
+}
+
+fun maintenanceRepoTests() {
+    val dir = tmpDir()
+    val ctx = Context(dir)
+    val t0 = 1_700_000_000_000L
+
+    var repo = MaintenanceRepository(ctx)
+    eq("defaults count", repo.items.value.size, Maintenance.defaults.size)
+    check("all unknown at first", repo.items.value.all { it.lastKm == null && it.lastMs == null })
+
+    repo.markDone("oil", 84_620.0, t0)
+    repo.update("tires") { it.copy(intervalKm = 12_000) }
+    repo.snooze("coolant", t0 + 5)
+
+    repo = MaintenanceRepository(ctx)
+    repo.items.value.first { it.id == "oil" }.let {
+        near("persisted lastKm", it.lastKm!!, 84_620.0)
+        eq("persisted lastMs", it.lastMs, t0)
+    }
+    eq("persisted interval edit", repo.items.value.first { it.id == "tires" }.intervalKm, 12_000)
+    eq("persisted snooze", repo.items.value.first { it.id == "coolant" }.snoozedUntilMs, t0 + 5)
+    eq("null interval stays null", repo.items.value.first { it.id == "brake_fluid" }.intervalKm, null)
+
+    // a saved file that only knows some items: the rest come from defaults
+    File(dir, "maintenance.json").writeText("""[{"id":"oil","km":9000,"months":5}]""")
+    repo = MaintenanceRepository(ctx)
+    eq("merge keeps all defaults", repo.items.value.size, Maintenance.defaults.size)
+    eq("merge keeps saved value", repo.items.value.first { it.id == "oil" }.intervalKm, 9_000)
+
+    // a corrupt file must not crash or lose the defaults
+    File(dir, "maintenance.json").writeText("not json {{{")
+    repo = MaintenanceRepository(ctx)
+    eq("corrupt file falls back to defaults", repo.items.value, Maintenance.defaults)
+
+    // marking done clears a snooze
+    repo.snooze("oil", t0 + 1000)
+    repo.markDone("oil", 1.0, t0)
+    eq("done clears snooze", repo.items.value.first { it.id == "oil" }.snoozedUntilMs, 0L)
+}
+
+fun odometerTests() {
+    val ctx = Context(tmpDir())
+    val prefs = Prefs(ctx)
+    val speed = MutableStateFlow<Float?>(36f)
+
+    prefs.odometerKm = 100_000.0
+    val odo = Odometer(prefs, speed)
+    check("odometer reads saved value", odo.km.value == 100_000.0)
+    repeat(100) { odo.tick() }
+    near("100 s at 36 km/h = 1 km", odo.km.value - 100_000.0, 1.0, 1e-6)
+
+    // the reason it is a Double: 10 km/h for an hour at 100,000 km
+    odo.set(100_000.0)
+    speed.value = 10f
+    repeat(3600) { odo.tick() }
+    near("10 km/h for 1 h = 10 km (no float drop-out)", odo.km.value - 100_000.0, 10.0, 1e-6)
+
+    speed.value = 2f
+    val before = odo.km.value
+    repeat(100) { odo.tick() }
+    check("below 3 km/h not counted", odo.km.value == before)
+    speed.value = null
+    repeat(10) { odo.tick() }
+    check("null speed not counted", odo.km.value == before)
+
+    odo.flush()
+    near("persisted", Prefs(ctx).odometerKm, before, 1e-9)
+}
+
+// ------------------------------------------------------------------ trips
+fun tripTests() {
+    val dir = tmpDir()
+    val ctx = Context(dir)
+    val speed = MutableStateFlow<Float?>(null)
+    val obd = MutableStateFlow(ObdData(coolant = 85f, rpm = 2000f, fuel = 50f))
+    val rec = TripRecorder(TripStore(ctx), speed, obd)
+
+    repeat(5) { rec.tick() }
+    check("no trip while stopped", rec.live.value == null)
+
+    speed.value = 36f
+    repeat(100) { i ->
+        if (i == 50) obd.value = obd.value.copy(coolant = 92f)
+        if (i == 99) obd.value = obd.value.copy(fuel = 49f)
+        rec.tick()
+    }
+    rec.live.value!!.let {
+        near("live distance 1 km", it.distanceKm.toDouble(), 1.0, 1e-3)
+        near("avg speed", it.avgSpeed.toDouble(), 36.0, 0.01)
+        near("max speed", it.maxSpeed.toDouble(), 36.0)
+        near("max coolant", it.maxCoolant!!.toDouble(), 92.0)
+        near("max rpm", it.maxRpm!!.toDouble(), 2000.0)
+        eq("fuel start", it.fuelStart, 50f)
+        eq("fuel end", it.fuelEnd, 49f)
+        near("fuel used %", it.fuelUsedPct!!.toDouble(), 1.0)
+    }
+    check("in-progress trip was auto-saved", rec.trips.value.isNotEmpty())
+
+    // a short red light does not end the trip
+    speed.value = 0f
+    repeat(100) { rec.tick() }
+    check("trip survives a stop", rec.live.value != null)
+    speed.value = 36f
+    repeat(10) { rec.tick() }
+    check("same trip continues", rec.live.value!!.distanceKm > 1.0f)
+
+    // standing for 3 minutes ends it
+    speed.value = 0f
+    repeat(179) { rec.tick() }
+    check("not yet ended at 179 s", rec.live.value != null)
+    rec.tick()
+    check("ended at 180 s", rec.live.value == null)
+    eq("one trip saved", rec.trips.value.size, 1)
+    near("saved distance ~1.1 km", rec.trips.value[0].distanceKm.toDouble(), 1.1, 0.01)
+
+    // a tiny move is discarded (and its auto-save removed)
+    speed.value = 36f
+    repeat(20) { rec.tick() }
+    speed.value = 0f
+    repeat(180) { rec.tick() }
+    eq("short trip discarded", rec.trips.value.size, 1)
+
+    // survives restart
+    eq("reload from disk", TripRecorder(TripStore(ctx), speed, obd).trips.value.size, 1)
+    TripStore(ctx).load()[0].let {
+        near("json distance", it.distanceKm.toDouble(), rec.trips.value[0].distanceKm.toDouble(), 1e-6)
+        eq("json coolant", it.maxCoolant, 92f)
+    }
+
+    // flush saves a long-enough live trip, ignores a short one
+    speed.value = 60f
+    repeat(60) { rec.tick() } // 1 km
+    rec.flush()
+    eq("flush saved live trip", rec.trips.value.size, 2)
+
+    rec.clear()
+    eq("cleared", rec.trips.value.size, 0)
+    eq("cleared on disk", TripStore(ctx).load().size, 0)
+
+    // consumption estimate
+    val trip = Trip(1, 0, 3_600_000, distanceKm = 10f, fuelStart = 60f, fuelEnd = 58f)
+    near("L/100km", trip.consumptionL100(64)!!.toDouble(), 12.8, 1e-3)
+    eq("too short", trip.copy(distanceKm = 2f).consumptionL100(64), null)
+    eq("too little fuel", trip.copy(fuelEnd = 59f).consumptionL100(64), null)
+    eq("no fuel data", trip.copy(fuelStart = null).consumptionL100(64), null)
+    eq("refuel mid trip", trip.copy(fuelEnd = 80f).fuelUsedPct, null)
+    // JSON with all-null optionals
+    val store = TripStore(Context(tmpDir()))
+    store.save(listOf(Trip(7, 1, 2, 3f, 4f, 5)))
+    store.load()[0].let { eq("json nulls", it.maxCoolant, null); eq("json id", it.id, 7L) }
+}
+
+// ------------------------------------------------------------------ ELM327
+class ScriptedTransport(private val responses: Map<String, String>, private val silent: Boolean = false) : ObdTransport {
+    private val buf = ArrayDeque<Int>()
+    val sent = mutableListOf<String>()
+    override val input = object : InputStream() {
+        override fun read() = if (buf.isEmpty()) -1 else buf.removeFirst()
+        override fun available() = buf.size
+    }
+    override val output = object : OutputStream() {
+        private val cur = StringBuilder()
+        override fun write(b: Int) {
+            if (b.toChar() == '\r') {
+                val cmd = cur.toString(); cur.clear(); sent += cmd
+                if (!silent) ("${responses[cmd] ?: "NO DATA"}\r\r>").forEach { buf.add(it.code) }
+            } else cur.append(b.toChar())
+        }
+    }
+    override fun connect() {}
+    override fun close() {}
+}
+
+fun elmTests() {
+    val base = mapOf("ATZ" to "ELM327 v1.5", "ATE0" to "OK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK")
+    fun client(extra: Map<String, String>) = Elm327(ScriptedTransport(base + extra)).also { it.open() }
+
+    val c = client(mapOf(
+        "010C" to "41 0C 1A F8", "010D" to "410D3C", "0105" to "41057B", "012F" to "412F80",
+        "0142" to "41423528", "015C" to "415C82",
+    ))
+    near("rpm", c.read(Pid.RPM)!!.toDouble(), 1726.0)
+    near("speed", c.read(Pid.SPEED)!!.toDouble(), 60.0)
+    near("coolant", c.read(Pid.COOLANT)!!.toDouble(), 83.0)
+    near("fuel", c.read(Pid.FUEL)!!.toDouble(), 50.196, 1e-2)
+    near("voltage", c.read(Pid.VOLTAGE)!!.toDouble(), 13.608, 1e-3)
+    near("oil", c.read(Pid.OIL)!!.toDouble(), 90.0)
+    eq("unsupported pid -> null", c.read(Pid.LOAD), null)
+
+    val odd = client(mapOf(
+        "010D" to "SEARCHING...\r410D3C", "010C" to "010C\r410C0BB8", "0105" to "7F0112",
+        "012F" to "412F", "0142" to "4142ZZZZ", "0104" to "410D3C",
+        "010F" to "410F3C\r410F50", "015C" to "UNABLE TO CONNECT",
+    ))
+    near("searching prefix", odd.read(Pid.SPEED)!!.toDouble(), 60.0)
+    near("echo on", odd.read(Pid.RPM)!!.toDouble(), 750.0)
+    eq("negative response", odd.read(Pid.COOLANT), null)
+    eq("truncated", odd.read(Pid.FUEL), null)
+    eq("garbage hex", odd.read(Pid.VOLTAGE), null)
+    eq("answer for a different pid", odd.read(Pid.LOAD), null)
+    eq("unable to connect", odd.read(Pid.OIL), null)
+    near("two ECUs: first wins", odd.read(Pid.INTAKE)!!.toDouble(), 20.0)
+
+    val tr = ScriptedTransport(base + mapOf("010D" to "410D00"))
+    Elm327(tr).also { it.open() }.read(Pid.SPEED)
+    check("init commands sent in order", tr.sent.take(6) == listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) { "${tr.sent}" }
+
+    // dead adapter: IOException, not a hang
+    val t0 = System.nanoTime()
+    val silent = Elm327(ScriptedTransport(emptyMap(), silent = true))
+    var threw = false
+    try { silent.read(Pid.SPEED) } catch (e: IOException) { threw = true }
+    check("silent adapter times out with IOException", threw)
+    val secs = (System.nanoTime() - t0) / 1e9
+    check("timeout is bounded (~5 s)", secs in 4.5..6.5) { "took $secs s" }
+}
+
+fun pidTests() {
+    near("rpm decode", Pid.RPM.decode(intArrayOf(0x1A, 0xF8)).toDouble(), 1726.0)
+    near("temp decode", Pid.COOLANT.decode(intArrayOf(0)).toDouble(), -40.0)
+    near("fuel 100%", Pid.FUEL.decode(intArrayOf(255)).toDouble(), 100.0, 1e-3)
+    var d = ObdData()
+    for (p in Pid.entries) d = d.with(p, 1f)
+    check("ObdData.with covers every PID", d.speed == 1f && d.rpm == 1f && d.load == 1f &&
+        d.coolant == 1f && d.intake == 1f && d.fuel == 1f && d.voltage == 1f && d.oil == 1f)
+    check("all PID codes unique", Pid.entries.map { it.code }.toSet().size == Pid.entries.size)
+}
+
+fun prefsTests() {
+    val ctx = Context(tmpDir())
+    val p = Prefs(ctx)
+    eq("default obd mode", p.obdMode, ObdMode.BLUETOOTH)
+    p.obdMode = ObdMode.WIFI
+    eq("obd mode saved", Prefs(ctx).obdMode, ObdMode.WIFI)
+    eq("default thresholds", p.thresholds(), Thresholds())
+    p.coolantWarn = 92; p.fuelDanger = 6
+    eq("thresholds saved", Prefs(ctx).thresholds().let { it.coolantWarn to it.fuelDanger }, 92 to 6)
+    eq("default wifi", p.wifiHost to p.wifiPort, "192.168.0.10" to 35000)
+    eq("presets padded", p.presets("x", 6), List(6) { 0f })
+    p.savePresets("x", listOf(91.5f, 0f, 100.6f, 0f, 0f, 0f))
+    eq("presets roundtrip", p.presets("x", 6)[2], 100.6f)
+    p.odometerKm = 123456.789
+    near("odometer double roundtrip", Prefs(ctx).odometerKm, 123456.789, 1e-9)
+    eq("odometer default", Prefs(Context(tmpDir())).odometerKm, 0.0)
+}
+
+fun main() {
+    alertTests()
+    maintenanceTests()
+    maintenanceRepoTests()
+    odometerTests()
+    tripTests()
+    pidTests()
+    prefsTests()
+    elmTests()
+    println("checks=$checks failures=$failures")
+    if (failures > 0) kotlin.system.exitProcess(1)
+}

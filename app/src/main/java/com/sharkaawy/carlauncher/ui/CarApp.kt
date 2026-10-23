@@ -54,6 +54,7 @@ import com.sharkaawy.carlauncher.ui.pages.maintenanceName
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import com.sharkaawy.carlauncher.obd.ObdStatus
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -102,6 +103,8 @@ fun CarApp(vm: CarViewModel) {
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
         var page by rememberSaveable { mutableIntStateOf(0) }
+        // This is the launcher: Back goes to the dashboard and never closes the app.
+        BackHandler { page = Page.Dashboard.ordinal }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
         CompositionLocalProvider(LocalBackdropSize provides backdrop) {
         Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
@@ -149,7 +152,7 @@ fun CarApp(vm: CarViewModel) {
             }
 
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(vm)
+                TopBar(vm, onOpenSettings = { page = Page.Settings.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
                         Page.Dashboard -> DashboardPage(vm)
@@ -157,7 +160,7 @@ fun CarApp(vm: CarViewModel) {
                         Page.Radio -> RadioPage(vm)
                         Page.Trips -> TripsPage(vm)
                         Page.Maintenance -> MaintenancePage(vm)
-                        Page.Apps -> AppsPage()
+                        Page.Apps -> AppsPage(vm)
                         Page.Settings -> SettingsPage(vm)
                     }
                 }
@@ -227,11 +230,13 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun TopBar(vm: CarViewModel) {
+private fun TopBar(vm: CarViewModel, onOpenSettings: () -> Unit) {
     val status by vm.obdStatus.collectAsStateWithLifecycle()
-    val time by produceState(System.currentTimeMillis()) {
+    // Formatted here so the bar only recomposes when the displayed minute actually changes.
+    val clock by produceState("") {
+        val format = DateFormat.getTimeInstance(DateFormat.SHORT)
         while (true) {
-            value = System.currentTimeMillis()
+            value = format.format(Date())
             delay(1000)
         }
     }
@@ -240,17 +245,19 @@ private fun TopBar(vm: CarViewModel) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(time)),
-            fontSize = 30.sp, fontWeight = FontWeight.Bold,
-        )
+        Text(clock, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         val (text, color) = when (status) {
             ObdStatus.Connected -> stringResource(R.string.obd_connected) to MaterialTheme.colorScheme.primary
             ObdStatus.Connecting -> stringResource(R.string.obd_connecting) to Warn
             ObdStatus.Disconnected -> stringResource(R.string.obd_disconnected) to MaterialTheme.colorScheme.onSurfaceVariant
             is ObdStatus.Error -> stringResource(R.string.obd_error) to Danger
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Tapping the status goes straight to the OBD settings — the first thing a new user needs.
+        Row(
+            Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpenSettings).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(color))
             Text(text, fontSize = 16.sp, color = color)
         }

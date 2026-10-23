@@ -141,23 +141,26 @@ class MaintenanceRepository(context: Context) {
  */
 class Odometer(
     private val prefs: Prefs,
-    scope: CoroutineScope,
     private val speed: StateFlow<Float?>,
 ) {
     private val _km = MutableStateFlow(prefs.odometerKm)
     val km: StateFlow<Double> = _km.asStateFlow()
     private var sinceSave = 0
 
-    init {
+    fun start(scope: CoroutineScope) {
         scope.launch(Dispatchers.Default) {
             while (isActive) {
-                val v = speed.value ?: 0f
-                if (v >= 3f) {
-                    _km.value += v / 3600.0
-                    if (++sinceSave >= 15) flush()
-                }
+                tick()
                 delay(1000)
             }
+        }
+    }
+
+    internal fun tick() {
+        val v = speed.value ?: 0f
+        if (v >= 3f) {
+            _km.value += v / 3600.0
+            if (++sinceSave >= 15) flush()
         }
     }
 

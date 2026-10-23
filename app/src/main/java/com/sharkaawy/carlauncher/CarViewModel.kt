@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sharkaawy.carlauncher.data.AlertLevel
+import com.sharkaawy.carlauncher.data.AppsRepository
 import com.sharkaawy.carlauncher.data.AlertSound
 import com.sharkaawy.carlauncher.data.AlertSource
 import com.sharkaawy.carlauncher.data.DueState
@@ -52,15 +53,21 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     val speedKmh: StateFlow<Float?> = combine(obd, gps.speedKmh) { o, g -> o.speed ?: g }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    // ---- Apps ----
+    private val appsRepo = AppsRepository(app)
+    val apps = appsRepo.apps
+    fun refreshApps() { viewModelScope.launch { appsRepo.refresh() } }
+    fun launchApp(packageName: String) = appsRepo.launch(packageName)
+
     // ---- Trips ----
-    private val recorder = TripRecorder(TripStore(app), viewModelScope, speedKmh, obd)
+    private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(viewModelScope) }
     val trips = recorder.trips
     val liveTrip = recorder.live
     fun clearTrips() = recorder.clear()
     fun flushTrip() { recorder.flush(); odometer.flush() }
 
     // ---- Odometer & maintenance ----
-    private val odometer = Odometer(prefs, viewModelScope, speedKmh)
+    private val odometer = Odometer(prefs, speedKmh).also { it.start(viewModelScope) }
     val odometerKm: StateFlow<Double> = odometer.km
     fun setOdometer(km: Double) = odometer.set(km)
 
@@ -128,7 +135,10 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     private val testAlert = MutableStateFlow<CarAlert?>(null)
     private var previewIndex = 0
 
-    private val rawAlerts = combine(obd, _thresholds) { d, t -> monitor.evaluate(d, t) }
+    /** Evaluated once and shared: the monitor is stateful (hysteresis), so it must not run per collector. */
+    private val rawAlerts: StateFlow<List<CarAlert>> =
+        combine(obd, _thresholds) { d, t -> monitor.evaluate(d, t) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The single most severe alert that hasn't been snoozed, or null. */
     val alert: StateFlow<CarAlert?> = combine(rawAlerts, snooze, testAlert) { list, snoozed, test ->
@@ -220,7 +230,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun onPermissionsReady() {
         gps.start()
         MediaHub.start(getApplication())
-        if (prefs.autoConnect && obdStatus.value is ObdStatus.Disconnected && canConnect()) {
+        if (prefs.autoConnect && !disconnectedByUser && obdStatus.value is ObdStatus.Disconnected && canConnect()) {
             connectObd()
         }
     }
@@ -230,8 +240,11 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         ObdMode.WIFI -> true
     }
 
-    fun connectObd() = obdRepo.connect(prefs.obdConfig())
-    fun disconnectObd() = obdRepo.disconnect()
+    /** If the user pressed Disconnect, don't silently reconnect the next time the app resumes. */
+    private var disconnectedByUser = false
+
+    fun connectObd() { disconnectedByUser = false; obdRepo.connect(prefs.obdConfig()) }
+    fun disconnectObd() { disconnectedByUser = true; obdRepo.disconnect() }
 
     fun setObdMode(m: ObdMode) { prefs.obdMode = m; _obdMode.value = m }
     fun setBtAddress(a: String) { prefs.btAddress = a; _btAddress.value = a }

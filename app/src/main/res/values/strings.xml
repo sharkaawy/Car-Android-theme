@@ -13,7 +13,6 @@
     <string name="tile_battery">Battery</string>
     <string name="tile_load">Engine load</string>
     <string name="tile_intake">Intake air</string>
-    <string name="tile_throttle">Throttle</string>
     <string name="tile_oil">Oil temp</string>
 
     <string name="obd_connected">OBD connected</string>
@@ -114,4 +113,7 @@
     <string name="maint_brake_fluid">Brake fluid</string>
     <string name="maint_coolant">Coolant</string>
     <string name="maint_inspection">Annual inspection</string>
+
+    <string name="alert_limits_show">Adjust limits</string>
+    <string name="alert_limits_hide">Hide limits</string>
 </resources>

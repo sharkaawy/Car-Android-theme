@@ -147,6 +147,22 @@ fun SettingsPage(vm: CarViewModel) {
         Section(stringResource(R.string.settings_alerts)) {
             val th by vm.thresholds.collectAsStateWithLifecycle()
             val soundOn by vm.alertSound.collectAsStateWithLifecycle()
+            var showLimits by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(soundOn, { vm.setAlertSound(it) })
+                Text(stringResource(R.string.alert_sound))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button({ vm.previewAlert() }) { Text(stringResource(R.string.alert_test), fontSize = 18.sp) }
+                GlassChip(showLimits, { showLimits = !showLimits }) {
+                    Text(
+                        stringResource(if (showLimits) R.string.alert_limits_hide else R.string.alert_limits_show),
+                        fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        color = if (showLimits) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            if (showLimits) {
             Stepper(stringResource(R.string.alert_coolant_warn_at), th.coolantWarn, "°C") {
                 vm.setThresholds(th.copy(coolantWarn = it.coerceIn(80, th.coolantDanger - 1)))
             }
@@ -171,11 +187,7 @@ fun SettingsPage(vm: CarViewModel) {
             Stepper(stringResource(R.string.alert_fuel_danger_at), th.fuelDanger, "%") {
                 vm.setThresholds(th.copy(fuelDanger = it.coerceIn(2, th.fuelWarn - 1)))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Switch(soundOn, { vm.setAlertSound(it) })
-                Text(stringResource(R.string.alert_sound))
             }
-            Button({ vm.previewAlert() }) { Text(stringResource(R.string.alert_test), fontSize = 18.sp) }
         }
 
         Section(stringResource(R.string.settings_trips)) {

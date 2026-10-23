@@ -94,7 +94,8 @@ fun RadioPage(vm: CarViewModel) {
 
         Slider(
             value = state.frequency,
-            onValueChange = { radio.setFrequency(it) },
+            onValueChange = { radio.setFrequency(it, save = false) },
+            onValueChangeFinished = { radio.persist() },
             valueRange = state.band.min..state.band.max,
             modifier = Modifier.fillMaxWidth(),
         )

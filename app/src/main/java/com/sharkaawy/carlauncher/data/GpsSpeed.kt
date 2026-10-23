@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,14 +20,20 @@ class GpsSpeed(private val context: Context) {
     val speedKmh: StateFlow<Float?> = _speed.asStateFlow()
     private var started = false
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val clearStale = Runnable { _speed.value = null }
+
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             _speed.value = if (location.hasSpeed()) location.speed * 3.6f else null
+            // No fix for a few seconds (tunnel, parking garage) means "unknown", not "still doing 60".
+            handler.removeCallbacks(clearStale)
+            handler.postDelayed(clearStale, STALE_MS)
         }
         @Deprecated("Required on API < 29")
         override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
         override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) { _speed.value = null }
+        override fun onProviderDisabled(provider: String) { handler.removeCallbacks(clearStale); _speed.value = null }
     }
 
     @SuppressLint("MissingPermission")
@@ -41,7 +49,10 @@ class GpsSpeed(private val context: Context) {
     }
 
     fun stop() {
+        handler.removeCallbacks(clearStale)
         context.getSystemService(LocationManager::class.java).removeUpdates(listener)
         started = false
     }
+
+    private companion object { const val STALE_MS = 4_000L }
 }

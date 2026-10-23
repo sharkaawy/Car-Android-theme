@@ -1,10 +1,9 @@
 package com.sharkaawy.carlauncher.obd
 
-/** Standard OBD-II mode 01 PIDs we read. [slow] PIDs are polled less often. */
+/** Standard OBD-II mode 01 PIDs we read — only ones the UI shows. [slow] PIDs are polled less often. */
 enum class Pid(val code: String, val bytes: Int, val slow: Boolean, val decode: (IntArray) -> Float) {
     SPEED("0D", 1, false, { it[0].toFloat() }),
     RPM("0C", 2, false, { (it[0] * 256 + it[1]) / 4f }),
-    THROTTLE("11", 1, false, { it[0] * 100f / 255f }),
     LOAD("04", 1, true, { it[0] * 100f / 255f }),
     COOLANT("05", 1, true, { it[0] - 40f }),
     INTAKE("0F", 1, true, { it[0] - 40f }),
@@ -16,7 +15,6 @@ enum class Pid(val code: String, val bytes: Int, val slow: Boolean, val decode: 
 data class ObdData(
     val speed: Float? = null,
     val rpm: Float? = null,
-    val throttle: Float? = null,
     val load: Float? = null,
     val coolant: Float? = null,
     val intake: Float? = null,
@@ -27,7 +25,6 @@ data class ObdData(
     fun with(pid: Pid, v: Float?) = when (pid) {
         Pid.SPEED -> copy(speed = v)
         Pid.RPM -> copy(rpm = v)
-        Pid.THROTTLE -> copy(throttle = v)
         Pid.LOAD -> copy(load = v)
         Pid.COOLANT -> copy(coolant = v)
         Pid.INTAKE -> copy(intake = v)
@@ -43,3 +40,7 @@ sealed interface ObdStatus {
     data object Connected : ObdStatus
     data class Error(val message: String) : ObdStatus
 }
+
+/** Exponential moving average step: the first sample is taken as-is. */
+fun smooth(previous: Float?, sample: Float, alpha: Float): Float =
+    if (previous == null) sample else previous + alpha * (sample - previous)

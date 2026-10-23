@@ -14,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -35,16 +34,23 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
     fun connect(config: ObdConfig) {
         disconnect()
         job = scope.launch(Dispatchers.IO) {
+            var wait = RETRY_MIN_MS
             while (isActive) {
                 _status.value = ObdStatus.Connecting
                 try {
-                    runSession(config)
+                    runSession(config) { wait = RETRY_MIN_MS }
+                } catch (e: ConfigException) {
+                    // Nothing to retry: the user has to pick a device first.
+                    _status.value = ObdStatus.Error(e.message ?: "Not configured")
+                    return@launch
                 } catch (e: Exception) {
                     if (!isActive) break
                     _status.value = ObdStatus.Error(e.message ?: e.javaClass.simpleName)
                 }
                 _data.value = ObdData()
-                delay(3000) // retry
+                // Back off while the adapter is out of range, so we don't hammer Bluetooth every 3 s.
+                delay(wait)
+                wait = minOf(wait * 2, RETRY_MAX_MS)
             }
         }
     }
@@ -56,12 +62,12 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         _data.value = ObdData()
     }
 
-    private suspend fun runSession(config: ObdConfig) {
+    private suspend fun runSession(config: ObdConfig, onConnected: () -> Unit) {
         val transport = when (config.mode) {
             ObdMode.BLUETOOTH -> {
-                val address = config.btAddress ?: throw IllegalStateException("No Bluetooth device selected")
+                val address = config.btAddress ?: throw ConfigException("No Bluetooth device selected")
                 val device = pairedDevices().firstOrNull { it.address == address }
-                    ?: throw IllegalStateException("Device not paired")
+                    ?: throw ConfigException("Device not paired")
                 BluetoothTransport(device)
             }
             ObdMode.WIFI -> WifiTransport(config.host, config.port)
@@ -69,6 +75,8 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         Elm327(transport).use { client ->
             client.open()
             _status.value = ObdStatus.Connected
+            onConnected()
+            var snapshot = ObdData()
             val misses = mutableMapOf<Pid, Int>()
             val unsupported = mutableSetOf<Pid>()
             var tick = 0
@@ -91,12 +99,25 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                         ecuAnswered = true
                         cycleOk = true
                         misses[pid] = 0
-                        _data.update { it.with(pid, v) }
+                        // The tank sensor sloshes in corners, so fuel gets an EMA; everything else is raw.
+                        val value = if (pid == Pid.FUEL) smooth(snapshot.fuel, v, FUEL_ALPHA) else v
+                        snapshot = snapshot.with(pid, value)
                     }
                 }
+                // One publish per pass over the PIDs (~5 Hz) instead of one per PID: far fewer recompositions.
+                currentCoroutineContext().ensureActive() // a late result must not overwrite the reset after disconnect()
+                if (cycleOk) _data.value = snapshot
                 tick++
                 if (!cycleOk) delay(1000)
             }
         }
+    }
+
+    private class ConfigException(message: String) : Exception(message)
+
+    private companion object {
+        const val RETRY_MIN_MS = 3_000L
+        const val RETRY_MAX_MS = 15_000L
+        const val FUEL_ALPHA = 0.25f
     }
 }

@@ -23,7 +23,6 @@ private fun Float?.maxWith(other: Float?): Float? = when {
  */
 class TripRecorder(
     private val store: TripStore,
-    scope: CoroutineScope,
     private val speed: StateFlow<Float?>,
     private val obd: StateFlow<ObdData>,
 ) {
@@ -36,7 +35,7 @@ class TripRecorder(
     private var idleSeconds = 0
     private var sinceSave = 0
 
-    init {
+    fun start(scope: CoroutineScope) {
         scope.launch(Dispatchers.Default) {
             while (isActive) {
                 tick()
@@ -45,7 +44,8 @@ class TripRecorder(
         }
     }
 
-    private fun tick() {
+    /** One second of driving. Separate from [start] so the logic can be tested without waiting. */
+    internal fun tick() {
         val v = speed.value ?: 0f
         val o = obd.value
         val moving = v >= MOVING_KMH

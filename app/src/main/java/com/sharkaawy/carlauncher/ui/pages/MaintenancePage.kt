@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,6 +79,13 @@ fun MaintenancePage(vm: CarViewModel) {
     val odo by vm.odometerKm.collectAsStateWithLifecycle()
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
     var odoText by remember { mutableStateOf(odo.roundToInt().toString()) }
+    val focus = LocalFocusManager.current
+    // Applied on Done / when the field loses focus. Applying every keystroke would briefly set the
+    // odometer to "8", "84", … and could flash wrong service reminders.
+    fun commitOdometer() {
+        val km = odoText.toIntOrNull()
+        if (km != null) vm.setOdometer(km.toDouble()) else odoText = odo.roundToInt().toString()
+    }
     var expandedId by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -93,15 +104,12 @@ fun MaintenancePage(vm: CarViewModel) {
                 }
                 OutlinedTextField(
                     value = odoText,
-                    onValueChange = { t ->
-                        val digits = t.filter(Char::isDigit).take(7)
-                        odoText = digits
-                        digits.toIntOrNull()?.let { vm.setOdometer(it.toDouble()) }
-                    },
+                    onValueChange = { t -> odoText = t.filter(Char::isDigit).take(7) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { commitOdometer(); focus.clearFocus() }),
                     suffix = { Text(stringResource(R.string.unit_km)) },
-                    modifier = Modifier.width(220.dp),
+                    modifier = Modifier.width(220.dp).onFocusChanged { if (!it.isFocused) commitOdometer() },
                 )
             }
         }

@@ -58,14 +58,20 @@ class RadioController(
         push()
     }
 
-    fun setFrequency(f: Float) {
+    /** [save] is false while dragging the slider; call [persist] when the finger lifts. */
+    fun setFrequency(f: Float, save: Boolean = true) {
         val s = _state.value
         val snapped = (f / s.band.step).roundToInt() * s.band.step
         val clamped = snapped.coerceIn(s.band.min, s.band.max)
         _state.value = s.copy(frequency = (clamped * 10).roundToInt() / 10f)
-        if (s.band == Band.FM) prefs.lastFmFrequency = _state.value.frequency
-        else prefs.lastAmFrequency = _state.value.frequency
+        if (save) persist()
         push()
+    }
+
+    /** Remember the current station for next start. */
+    fun persist() {
+        val s = _state.value
+        if (s.band == Band.FM) prefs.lastFmFrequency = s.frequency else prefs.lastAmFrequency = s.frequency
     }
 
     fun tuneBy(steps: Int) = setFrequency(_state.value.frequency + steps * _state.value.band.step)

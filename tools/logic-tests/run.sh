@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Runs the pure-logic tests (alerts, maintenance, trips, odometer, ELM327 parsing, prefs) on a plain JVM.
+# The real source files are compiled together with tiny Android stubs, so no emulator/SDK is needed.
+# Requires: java 17+, maven (only to download the Kotlin compiler the first time).
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+src="$here/../../app/src/main/java/com/sharkaawy/carlauncher"
+lib="$here/build/lib"
+out="$here/build/out"
+
+if [ ! -d "$lib" ]; then
+  mvn -q -B -f "$here/pom.xml" dependency:copy-dependencies -DoutputDirectory="$lib"
+fi
+
+cp_run="$lib/kotlin-stdlib-2.0.20.jar:$lib/kotlinx-coroutines-core-jvm-1.8.1.jar:$lib/json-20240303.jar"
+cp_compiler="$(ls "$lib"/kotlin-compiler-embeddable-*.jar "$lib"/kotlin-stdlib-2.0.20.jar "$lib"/kotlin-script-runtime-*.jar \
+  "$lib"/kotlin-reflect-*.jar "$lib"/kotlin-daemon-embeddable-*.jar "$lib"/trove4j-*.jar "$lib"/annotations-*.jar \
+  "$lib"/kotlinx-coroutines-core-jvm-*.jar | tr '\n' ':')"
+
+rm -rf "$out" && mkdir -p "$out"
+java -cp "$cp_compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$cp_run" -d "$out" \
+  "$here"/stubs/*.kt \
+  "$src/data/CarAlerts.kt" "$src/data/Maintenance.kt" "$src/data/Prefs.kt" "$src/data/Trip.kt" "$src/data/TripRecorder.kt" \
+  "$src/obd/ObdModels.kt" "$src/obd/Elm327.kt" "$here/Test.kt"
+java -cp "$out:$cp_run" TestKt

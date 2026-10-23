@@ -13,7 +13,6 @@
     <string name="tile_battery">البطارية</string>
     <string name="tile_load">حمل المحرك</string>
     <string name="tile_intake">حرارة الهواء</string>
-    <string name="tile_throttle">الدواسة</string>
     <string name="tile_oil">حرارة الزيت</string>
 
     <string name="obd_connected">OBD متصل</string>
@@ -114,4 +113,7 @@
     <string name="maint_brake_fluid">زيت الفرامل</string>
     <string name="maint_coolant">مياه التبريد</string>
     <string name="maint_inspection">الفحص السنوي</string>
+
+    <string name="alert_limits_show">تعديل الحدود</string>
+    <string name="alert_limits_hide">إخفاء الحدود</string>
 </resources>

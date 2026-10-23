@@ -37,13 +37,11 @@ data class Thresholds(
 
 /**
  * Turns OBD readings into alerts. Levels have hysteresis on the way back down so a reading hovering
- * around a limit doesn't make the banner and the beeps flap on and off. Fuel is also smoothed,
- * because the tank sensor sloshes in corners and under braking.
+ * around a limit doesn't make the banner and the beeps flap on and off. (The fuel reading itself is
+ * smoothed where it is sampled, see [smooth], because the tank sensor sloshes in corners.)
  */
 class CarAlertMonitor {
     private val levels = mutableMapOf<AlertSource, AlertLevel>()
-    private var fuelRaw: Float? = null
-    private var fuelSmoothed: Float? = null
 
     /** Active alerts, most severe first. */
     fun evaluate(d: ObdData, t: Thresholds): List<CarAlert> {
@@ -52,17 +50,8 @@ class CarAlertMonitor {
             check(AlertSource.COOLANT, d.coolant, t.coolantWarn.toFloat(), t.coolantDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.OIL, d.oil, t.oilWarn.toFloat(), t.oilDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.BATTERY, d.voltage, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
-            check(AlertSource.FUEL, smoothFuel(d.fuel), t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
+            check(AlertSource.FUEL, d.fuel, t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
         ).sortedWith(compareByDescending<CarAlert> { it.level }.thenBy { it.source })
-    }
-
-    private fun smoothFuel(raw: Float?): Float? {
-        if (raw == null) { fuelRaw = null; fuelSmoothed = null; return null }
-        if (raw != fuelRaw) {
-            fuelRaw = raw
-            fuelSmoothed = fuelSmoothed?.let { it * 0.7f + raw * 0.3f } ?: raw
-        }
-        return fuelSmoothed
     }
 
     private fun check(
