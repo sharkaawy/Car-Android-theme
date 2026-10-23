@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AppsRepository
+import com.sharkaawy.carlauncher.data.collectDeviceInfo
+import com.sharkaawy.carlauncher.data.radioApps
 import com.sharkaawy.carlauncher.data.AlertSound
 import com.sharkaawy.carlauncher.data.AlertSource
 import com.sharkaawy.carlauncher.data.DueState
@@ -225,6 +227,8 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     val btAddress: StateFlow<String?> = _btAddress.asStateFlow()
 
     fun pairedDevices() = obdRepo.pairedDevices()
+    fun bluetoothAvailable() = obdRepo.bluetoothAvailable()
+    fun deviceInfo() = collectDeviceInfo(getApplication(), apps.value.radioApps())
 
     /** Called once runtime permissions have been answered (and whenever the app resumes). */
     fun onPermissionsReady() {

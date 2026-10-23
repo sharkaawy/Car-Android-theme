@@ -31,6 +31,10 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         context.getSystemService(BluetoothManager::class.java).adapter?.bondedDevices?.toList()
     }.getOrNull().orEmpty()
 
+    /** False on head units that keep Bluetooth inside the car's MCU instead of exposing it to Android. */
+    fun bluetoothAvailable(): Boolean =
+        runCatching { context.getSystemService(BluetoothManager::class.java).adapter != null }.getOrDefault(false)
+
     fun connect(config: ObdConfig) {
         disconnect()
         job = scope.launch(Dispatchers.IO) {

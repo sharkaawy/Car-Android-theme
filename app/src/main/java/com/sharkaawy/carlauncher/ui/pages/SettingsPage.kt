@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.ui.Accents
+import com.sharkaawy.carlauncher.ui.Warn
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.ui.components.Stepper
@@ -82,6 +84,7 @@ fun SettingsPage(vm: CarViewModel) {
     var port by remember { mutableStateOf(vm.prefs.wifiPort.toString()) }
     var auto by remember { mutableStateOf(vm.prefs.autoConnect) }
     val devices = remember { vm.pairedDevices() }
+    val apps by vm.apps.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -95,7 +98,9 @@ fun SettingsPage(vm: CarViewModel) {
 
             if (mode == ObdMode.BLUETOOTH) {
                 Text(stringResource(R.string.settings_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (devices.isEmpty()) {
+                if (!vm.bluetoothAvailable()) {
+                    Text(stringResource(R.string.settings_bt_unavailable), color = Warn)
+                } else if (devices.isEmpty()) {
                     Text(stringResource(R.string.settings_no_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -199,6 +204,18 @@ fun SettingsPage(vm: CarViewModel) {
             Button({
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
+        }
+
+        Section(stringResource(R.string.settings_device_info)) {
+            LaunchedEffect(Unit) { vm.refreshApps() }
+            val info = remember(apps) { vm.deviceInfo() }
+            info.forEach { (k, v) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(k, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, modifier = Modifier.width(170.dp))
+                    Text(v, fontSize = 15.sp)
+                }
+            }
+            Text(stringResource(R.string.settings_device_info_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
 
         Section(stringResource(R.string.settings_appearance)) {

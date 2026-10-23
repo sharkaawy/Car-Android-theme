@@ -116,4 +116,9 @@
 
     <string name="alert_limits_show">Adjust limits</string>
     <string name="alert_limits_hide">Hide limits</string>
+
+    <string name="radio_open_vendor">Open the car\'s radio app</string>
+    <string name="settings_bt_unavailable">Bluetooth is not available to apps on this device (some head units keep it inside the car\'s MCU). Use a Wi-Fi OBD adapter instead.</string>
+    <string name="settings_device_info">About this device</string>
+    <string name="settings_device_info_hint">Send a screenshot of this section if something does not work — it tells us exactly what your head unit supports.</string>
 </resources>

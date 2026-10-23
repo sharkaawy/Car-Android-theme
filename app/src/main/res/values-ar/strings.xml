@@ -116,4 +116,9 @@
 
     <string name="alert_limits_show">تعديل الحدود</string>
     <string name="alert_limits_hide">إخفاء الحدود</string>
+
+    <string name="radio_open_vendor">افتح تطبيق الراديو الأصلي</string>
+    <string name="settings_bt_unavailable">البلوتوث غير متاح للتطبيقات على هذه الشاشة (بعض الشاشات تحتفظ به داخل وحدة التحكم MCU). استخدم قطعة OBD واي فاي بدلاً منه.</string>
+    <string name="settings_device_info">عن الجهاز</string>
+    <string name="settings_device_info_hint">لو في حاجة مش شغالة ابعت صورة للقسم ده — بيوضّح بالظبط إيه اللي شاشتك بتدعمه.</string>
 </resources>

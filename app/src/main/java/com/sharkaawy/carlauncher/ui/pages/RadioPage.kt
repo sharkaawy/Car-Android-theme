@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarViewModel
 import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.data.radioApps
 import com.sharkaawy.carlauncher.radio.Band
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
@@ -52,6 +54,8 @@ private fun RoundButton(icon: ImageVector, onClick: () -> Unit) {
 @Composable
 fun RadioPage(vm: CarViewModel) {
     val state by vm.radio.state.collectAsStateWithLifecycle()
+    val apps by vm.apps.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshApps() }
     val radio = vm.radio
     val primary = MaterialTheme.colorScheme.primary
 
@@ -122,6 +126,16 @@ fun RadioPage(vm: CarViewModel) {
 
         if (!radio.profile.isLinked) {
             Text(stringResource(R.string.radio_standalone_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            val vendorRadio = apps.radioApps().firstOrNull()
+            if (vendorRadio != null) {
+                GlassChip(true, { vm.launchApp(vendorRadio.packageName) }) {
+                    Text(
+                        stringResource(R.string.radio_open_vendor),
+                        fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+                    )
+                }
+            }
         }
     }
 }
