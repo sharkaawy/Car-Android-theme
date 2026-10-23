@@ -44,33 +44,25 @@ import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.ui.Accents
+import com.sharkaawy.carlauncher.ui.components.Glass
+import com.sharkaawy.carlauncher.ui.components.GlassChip
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        content()
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            content()
+        }
     }
 }
 
 @Composable
 private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
-    ) {
+    GlassChip(selected, onClick, shape = RoundedCornerShape(14.dp)) {
         Text(
             text, fontSize = 18.sp,
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )
     }

@@ -36,15 +36,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarViewModel
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.radio.Band
+import com.sharkaawy.carlauncher.ui.components.Glass
+import com.sharkaawy.carlauncher.ui.components.GlassChip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 private fun RoundButton(icon: ImageVector, onClick: () -> Unit) {
-    Box(
-        Modifier.size(84.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, Modifier.size(44.dp)) }
+    Glass(Modifier.size(84.dp), CircleShape, onClick = onClick, contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(44.dp))
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -61,14 +62,10 @@ fun RadioPage(vm: CarViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Band.entries.forEach { band ->
                 val selected = band == state.band
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) primary else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { radio.setBand(band) }
-                        .padding(horizontal = 28.dp, vertical = 14.dp),
-                ) {
+                GlassChip(selected, { radio.setBand(band) }) {
                     Text(
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
+                        text = 
                         stringResource(if (band == Band.FM) R.string.radio_fm else R.string.radio_am),
                         fontSize = 22.sp, fontWeight = FontWeight.Bold,
                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -106,15 +103,14 @@ fun RadioPage(vm: CarViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             state.presets.forEachIndexed { i, f ->
                 val isCurrent = f > 0f && f == state.frequency
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(84.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (isCurrent) primary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface)
-                        .combinedClickable(onClick = { radio.selectPreset(i) }, onLongClick = { radio.savePreset(i) }),
+                Glass(
+                    Modifier.weight(1f).height(84.dp),
+                    RoundedCornerShape(20.dp),
+                    onClick = { radio.selectPreset(i) },
+                    onLongClick = { radio.savePreset(i) },
                     contentAlignment = Alignment.Center,
                 ) {
+                    if (isCurrent) Box(Modifier.fillMaxSize().background(primary.copy(alpha = 0.35f)))
                     Text(
                         if (f <= 0f) "—" else if (state.band == Band.FM) "%.1f".format(f) else f.toInt().toString(),
                         fontSize = 24.sp, fontWeight = FontWeight.SemiBold,

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,9 +40,10 @@ fun ArcGauge(
     unit: String,
     color: Color,
     modifier: Modifier = Modifier,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val fraction by animateFloatAsState(((value ?: 0f) / max).coerceIn(0f, 1f), tween(350), label = "gauge")
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    val track = Color.White.copy(alpha = 0.16f)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
         Canvas(Modifier.fillMaxSize()) {
@@ -54,7 +57,11 @@ fun ArcGauge(
             drawArc(track, 135f, 270f, false, topLeft, Size(d, d), style = style)
             if (fraction > 0f) drawArc(color, 135f, 270f * fraction, false, topLeft, Size(d, d), style = style)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            // Lift the number a bit when a car image occupies the gap at the bottom of the arc.
+            modifier = if (overlay != null) Modifier.offset(y = -(side * 0.10f)) else Modifier,
+        ) {
             Text(
                 valueText,
                 fontSize = (side.value * 0.28f).sp,
@@ -67,6 +74,7 @@ fun ArcGauge(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        overlay?.invoke(this)
     }
 }
 
@@ -83,16 +91,16 @@ fun StatTile(
         Level.Warn -> Warn
         Level.Danger -> Danger
     }
-    Column(
-        modifier
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(value, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = tint)
-            Text(unit, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
+    Glass(modifier, RoundedCornerShape(20.dp)) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(value, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                Text(unit, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
+            }
         }
     }
 }

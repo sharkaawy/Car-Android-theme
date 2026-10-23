@@ -44,6 +44,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarViewModel
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.obd.ObdStatus
+import com.sharkaawy.carlauncher.ui.components.Glass
+import com.sharkaawy.carlauncher.ui.components.LocalBackdropSize
+import com.sharkaawy.carlauncher.ui.components.StepBackground
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import com.sharkaawy.carlauncher.ui.pages.AppsPage
 import com.sharkaawy.carlauncher.ui.pages.DashboardPage
 import com.sharkaawy.carlauncher.ui.pages.MediaPage
@@ -66,15 +73,19 @@ fun CarApp(vm: CarViewModel) {
     val accentIndex by vm.accentIndex.collectAsStateWithLifecycle()
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
         var page by rememberSaveable { mutableIntStateOf(0) }
+        var backdrop by remember { mutableStateOf(IntSize.Zero) }
+        CompositionLocalProvider(LocalBackdropSize provides backdrop) {
+        Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
+        StepBackground()
         Row(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
+            Glass(Modifier.width(104.dp).fillMaxHeight().padding(12.dp), RoundedCornerShape(28.dp)) {
             Column(
-                Modifier.width(104.dp).fillMaxHeight().padding(vertical = 12.dp, horizontal = 8.dp),
+                Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -101,6 +112,7 @@ fun CarApp(vm: CarViewModel) {
                     }
                 }
             }
+            }
 
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(vm)
@@ -114,6 +126,8 @@ fun CarApp(vm: CarViewModel) {
                     }
                 }
             }
+        }
+        }
         }
     }
 }

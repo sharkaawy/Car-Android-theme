@@ -50,6 +50,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarViewModel
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.media.MediaHub
+import com.sharkaawy.carlauncher.ui.components.Glass
+import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.media.MediaState
 import kotlinx.coroutines.delay
 
@@ -75,13 +77,11 @@ private fun Long.clock(): String {
 
 @Composable
 private fun CircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, size: Int, filled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(size.dp)
-            .clip(CircleShape)
-            .background(if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    GlassChip(
+        selected = filled,
+        onClick = onClick,
+        modifier = Modifier.size(size.dp),
+        shape = CircleShape,
     ) {
         Icon(
             icon, null,
@@ -102,12 +102,9 @@ fun MediaPage(vm: CarViewModel) {
         horizontalArrangement = Arrangement.spacedBy(32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surface),
+        Glass(
+            Modifier.fillMaxHeight().aspectRatio(1f),
+            RoundedCornerShape(28.dp),
             contentAlignment = Alignment.Center,
         ) {
             val art = media.art
@@ -181,11 +178,9 @@ fun MiniMedia(
     onPrev: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Glass(modifier, RoundedCornerShape(24.dp)) {
     Column(
-        modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(20.dp),
+        Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -203,4 +198,5 @@ fun MiniMedia(
             CircleButton(Icons.Rounded.SkipNext, 56, false, onNext)
         }
     }
+}
 }

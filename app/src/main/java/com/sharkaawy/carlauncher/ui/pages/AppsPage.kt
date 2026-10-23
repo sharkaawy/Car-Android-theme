@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.sharkaawy.carlauncher.ui.components.Glass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,13 +56,13 @@ fun AppsPage() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(apps, key = { it.packageName }) { app ->
+            Glass(
+                Modifier.fillMaxWidth(),
+                RoundedCornerShape(24.dp),
+                onClick = { context.packageManager.getLaunchIntentForPackage(app.packageName)?.let(context::startActivity) },
+            ) {
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        context.packageManager.getLaunchIntentForPackage(app.packageName)?.let(context::startActivity)
-                    }
-                    .padding(12.dp),
+                Modifier.fillMaxWidth().padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -70,6 +71,7 @@ fun AppsPage() {
                     app.label, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface,
                 )
+            }
             }
         }
     }
