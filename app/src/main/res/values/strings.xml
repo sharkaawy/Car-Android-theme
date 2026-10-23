@@ -44,4 +44,36 @@
     <string name="settings_notification_access">Open notification access settings</string>
     <string name="settings_media">Media control</string>
     <string name="settings_appearance">Appearance</string>
+
+    <string name="nav_trips">Trips</string>
+    <string name="unit_km">km</string>
+    <string name="unit_h">h</string>
+    <string name="trips_count">Trips</string>
+    <string name="trips_total_distance">Total distance</string>
+    <string name="trips_total_time">Total driving</string>
+    <string name="trips_empty">No trips yet. Trips are recorded automatically while you drive.</string>
+    <string name="trips_clear">Clear history</string>
+    <string name="trips_clear_confirm">Tap again to delete all trips</string>
+    <string name="trip_live">In progress</string>
+    <string name="trip_distance">Distance</string>
+    <string name="trip_avg">Avg speed</string>
+    <string name="trip_max">Max speed</string>
+    <string name="trip_max_coolant">Max coolant</string>
+    <string name="trip_consumption">L/100km (est.)</string>
+    <string name="trip_duration_fmt">%1$dh %2$02dm</string>
+    <string name="settings_trips">Trips</string>
+    <string name="settings_tank">Fuel tank size</string>
+
+    <string name="settings_alerts">Temperature alerts</string>
+    <string name="alert_sound">Alert sound</string>
+    <string name="alert_test">Test alert</string>
+    <string name="alert_coolant_warn_at">Coolant warning at</string>
+    <string name="alert_coolant_danger_at">Coolant danger at</string>
+    <string name="alert_oil_warn_at">Oil warning at</string>
+    <string name="alert_oil_danger_at">Oil danger at</string>
+    <string name="alert_dismiss">OK</string>
+    <string name="alert_coolant_warn">Engine temperature high: %1$d°C</string>
+    <string name="alert_coolant_danger">Engine overheating! %1$d°C — pull over safely and stop the engine</string>
+    <string name="alert_oil_warn">Oil temperature high: %1$d°C</string>
+    <string name="alert_oil_danger">Oil overheating! %1$d°C — reduce load or stop</string>
 </resources>

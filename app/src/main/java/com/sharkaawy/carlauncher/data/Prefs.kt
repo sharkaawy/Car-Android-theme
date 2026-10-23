@@ -56,4 +56,31 @@ class Prefs(context: Context) {
     var lastAmFrequency: Float
         get() = sp.getFloat("am_freq", 900f)
         set(v) = sp.edit().putFloat("am_freq", v).apply()
+
+    var coolantWarn: Int
+        get() = sp.getInt("coolant_warn", 98)
+        set(v) = sp.edit().putInt("coolant_warn", v).apply()
+
+    var coolantDanger: Int
+        get() = sp.getInt("coolant_danger", 105)
+        set(v) = sp.edit().putInt("coolant_danger", v).apply()
+
+    var oilWarn: Int
+        get() = sp.getInt("oil_warn", 130)
+        set(v) = sp.edit().putInt("oil_warn", v).apply()
+
+    var oilDanger: Int
+        get() = sp.getInt("oil_danger", 145)
+        set(v) = sp.edit().putInt("oil_danger", v).apply()
+
+    var alertSound: Boolean
+        get() = sp.getBoolean("alert_sound", true)
+        set(v) = sp.edit().putBoolean("alert_sound", v).apply()
+
+    /** Fuel tank size, used to turn fuel-level drops into an estimated L/100km. */
+    var tankLiters: Int
+        get() = sp.getInt("tank_liters", 64)
+        set(v) = sp.edit().putInt("tank_liters", v).apply()
+
+    fun thresholds() = Thresholds(coolantWarn, coolantDanger, oilWarn, oilDanger)
 }

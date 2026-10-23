@@ -1,0 +1,117 @@
+package com.sharkaawy.carlauncher.ui.pages
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.data.Trip
+import com.sharkaawy.carlauncher.ui.Danger
+import com.sharkaawy.carlauncher.ui.components.Glass
+import com.sharkaawy.carlauncher.ui.components.GlassChip
+import com.sharkaawy.carlauncher.ui.components.StatTile
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun TripsPage(vm: CarViewModel) {
+    val saved by vm.trips.collectAsStateWithLifecycle()
+    val live by vm.liveTrip.collectAsStateWithLifecycle()
+    val tank by vm.tankLiters.collectAsStateWithLifecycle()
+    var confirmClear by remember { mutableStateOf(false) }
+
+    val all = listOfNotNull(live) + saved.filter { it.id != live?.id }
+    val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat()
+    val totalSeconds = all.sumOf { it.movingSeconds }
+
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val tile = Modifier.weight(1f).fillMaxHeight()
+            StatTile(stringResource(R.string.trips_count), all.size.toString(), "", tile)
+            StatTile(stringResource(R.string.trips_total_distance), "%.0f".format(totalKm), stringResource(R.string.unit_km), tile)
+            StatTile(stringResource(R.string.trips_total_time), "%.1f".format(totalSeconds / 3600f), stringResource(R.string.unit_h), tile)
+        }
+
+        if (all.isEmpty()) {
+            Text(
+                stringResource(R.string.trips_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) }
+            }
+            GlassChip(false, {
+                if (confirmClear) { vm.clearTrips(); confirmClear = false } else confirmClear = true
+            }) {
+                Text(
+                    stringResource(if (confirmClear) R.string.trips_clear_confirm else R.string.trips_clear),
+                    fontSize = 18.sp,
+                    color = if (confirmClear) Danger else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripCard(t: Trip, isLive: Boolean, tank: Int) {
+    val minutes = (t.durationMs / 60_000).toInt()
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1.8f)) {
+                Text(
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.startMs)),
+                    fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.trip_duration_fmt, minutes / 60, minutes % 60) +
+                        if (isLive) "  •  " + stringResource(R.string.trip_live) else "",
+                    fontSize = 15.sp,
+                    color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Metric(R.string.trip_distance, "%.1f".format(t.distanceKm) + " " + stringResource(R.string.unit_km), Modifier.weight(1f))
+            Metric(R.string.trip_avg, "%.0f".format(t.avgSpeed), Modifier.weight(1f))
+            Metric(R.string.trip_max, "%.0f".format(t.maxSpeed), Modifier.weight(1f))
+            Metric(R.string.trip_max_coolant, t.maxCoolant?.let { "%.0f°".format(it) } ?: "--", Modifier.weight(1f))
+            Metric(R.string.trip_consumption, t.consumptionL100(tank)?.let { "≈%.1f".format(it) } ?: "--", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Metric(label: Int, value: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(stringResource(label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    }
+}

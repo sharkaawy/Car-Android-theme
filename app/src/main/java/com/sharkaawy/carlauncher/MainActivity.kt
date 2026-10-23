@@ -37,6 +37,11 @@ class MainActivity : ComponentActivity() {
         vm.onPermissionsReady() // picks up notification access granted from system settings
     }
 
+    override fun onStop() {
+        super.onStop()
+        vm.flushTrip()
+    }
+
     /** Immersive mode: the launcher owns the whole screen. */
     private fun hideSystemBars() {
         WindowInsetsControllerCompat(window, window.decorView).apply {

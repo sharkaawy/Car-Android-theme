@@ -1,0 +1,121 @@
+package com.sharkaawy.carlauncher.data
+
+import com.sharkaawy.carlauncher.obd.ObdData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.max
+
+private fun Float?.maxWith(other: Float?): Float? = when {
+    this == null -> other
+    other == null -> this
+    else -> max(this, other)
+}
+
+/**
+ * Records trips automatically: a trip starts when the car moves and ends after
+ * [END_IDLE_SECONDS] of standing still. Distance is integrated from speed once a second.
+ */
+class TripRecorder(
+    private val store: TripStore,
+    scope: CoroutineScope,
+    private val speed: StateFlow<Float?>,
+    private val obd: StateFlow<ObdData>,
+) {
+    private val _trips = MutableStateFlow(store.load())
+    val trips: StateFlow<List<Trip>> = _trips.asStateFlow()
+
+    private val _live = MutableStateFlow<Trip?>(null)
+    val live: StateFlow<Trip?> = _live.asStateFlow()
+
+    private var idleSeconds = 0
+    private var sinceSave = 0
+
+    init {
+        scope.launch(Dispatchers.Default) {
+            while (isActive) {
+                tick()
+                delay(1000)
+            }
+        }
+    }
+
+    private fun tick() {
+        val v = speed.value ?: 0f
+        val o = obd.value
+        val moving = v >= MOVING_KMH
+        val now = System.currentTimeMillis()
+
+        var t = _live.value
+        if (t == null) {
+            if (!moving) return
+            t = Trip(id = now, startMs = now, endMs = now, fuelStart = o.fuel, fuelEnd = o.fuel)
+        }
+
+        if (moving) {
+            idleSeconds = 0
+            t = t.copy(
+                endMs = now,
+                distanceKm = t.distanceKm + v / 3600f,
+                movingSeconds = t.movingSeconds + 1,
+                maxSpeed = max(t.maxSpeed, v),
+            )
+        } else {
+            idleSeconds++
+        }
+        t = t.copy(
+            maxCoolant = t.maxCoolant.maxWith(o.coolant),
+            maxRpm = t.maxRpm.maxWith(o.rpm),
+            fuelEnd = o.fuel ?: t.fuelEnd,
+        )
+        _live.value = t
+
+        when {
+            idleSeconds >= END_IDLE_SECONDS -> finish(t)
+            ++sinceSave >= SAVE_EVERY_SECONDS -> { sinceSave = 0; persist(t) }
+        }
+    }
+
+    private fun finish(t: Trip) {
+        _live.value = null
+        idleSeconds = 0
+        sinceSave = 0
+        if (t.distanceKm >= MIN_TRIP_KM) persist(t) else remove(t.id)
+    }
+
+    /** Save the trip in progress (called when the app goes to the background / is destroyed). */
+    fun flush() {
+        _live.value?.takeIf { it.distanceKm >= MIN_TRIP_KM }?.let(::persist)
+    }
+
+    fun clear() {
+        _trips.value = emptyList()
+        store.save(emptyList())
+    }
+
+    private fun persist(t: Trip) {
+        val list = (_trips.value.filter { it.id != t.id } + t).sortedByDescending { it.startMs }.take(MAX_TRIPS)
+        _trips.value = list
+        store.save(list)
+    }
+
+    private fun remove(id: Long) {
+        if (_trips.value.none { it.id == id }) return
+        val list = _trips.value.filter { it.id != id }
+        _trips.value = list
+        store.save(list)
+    }
+
+    private companion object {
+        const val MOVING_KMH = 3f
+        const val END_IDLE_SECONDS = 180
+        const val SAVE_EVERY_SECONDS = 15
+        const val MIN_TRIP_KM = 0.3f
+        const val MAX_TRIPS = 200
+    }
+}

@@ -44,4 +44,36 @@
     <string name="settings_notification_access">فتح إعدادات الوصول للإشعارات</string>
     <string name="settings_media">التحكم في الصوت</string>
     <string name="settings_appearance">المظهر</string>
+
+    <string name="nav_trips">الرحلات</string>
+    <string name="unit_km">كم</string>
+    <string name="unit_h">س</string>
+    <string name="trips_count">عدد الرحلات</string>
+    <string name="trips_total_distance">إجمالي المسافة</string>
+    <string name="trips_total_time">إجمالي وقت القيادة</string>
+    <string name="trips_empty">لا توجد رحلات بعد. تُسجَّل الرحلات تلقائياً أثناء القيادة.</string>
+    <string name="trips_clear">مسح السجل</string>
+    <string name="trips_clear_confirm">اضغط مرة أخرى لحذف كل الرحلات</string>
+    <string name="trip_live">جارية الآن</string>
+    <string name="trip_distance">المسافة</string>
+    <string name="trip_avg">متوسط السرعة</string>
+    <string name="trip_max">أقصى سرعة</string>
+    <string name="trip_max_coolant">أعلى حرارة محرك</string>
+    <string name="trip_consumption">لتر/100كم (تقريبي)</string>
+    <string name="trip_duration_fmt">%1$d س %2$02d د</string>
+    <string name="settings_trips">الرحلات</string>
+    <string name="settings_tank">سعة خزان البنزين</string>
+
+    <string name="settings_alerts">تنبيهات الحرارة</string>
+    <string name="alert_sound">صوت التنبيه</string>
+    <string name="alert_test">تجربة التنبيه</string>
+    <string name="alert_coolant_warn_at">تحذير حرارة المحرك عند</string>
+    <string name="alert_coolant_danger_at">خطر حرارة المحرك عند</string>
+    <string name="alert_oil_warn_at">تحذير حرارة الزيت عند</string>
+    <string name="alert_oil_danger_at">خطر حرارة الزيت عند</string>
+    <string name="alert_dismiss">حسناً</string>
+    <string name="alert_coolant_warn">حرارة المحرك مرتفعة: %1$d°م</string>
+    <string name="alert_coolant_danger">المحرك يسخن بشدة! %1$d°م — أوقف السيارة بأمان وأطفئ المحرك</string>
+    <string name="alert_oil_warn">حرارة الزيت مرتفعة: %1$d°م</string>
+    <string name="alert_oil_danger">الزيت يسخن بشدة! %1$d°م — خفّف الحمل أو أوقف السيارة</string>
 </resources>

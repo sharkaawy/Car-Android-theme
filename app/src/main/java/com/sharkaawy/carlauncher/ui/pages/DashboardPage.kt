@@ -38,6 +38,7 @@ fun DashboardPage(vm: CarViewModel) {
     val obd by vm.obd.collectAsStateWithLifecycle()
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
+    val th by vm.thresholds.collectAsStateWithLifecycle()
     val primary = MaterialTheme.colorScheme.primary
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -89,8 +90,8 @@ fun DashboardPage(vm: CarViewModel) {
             StatTile(
                 stringResource(R.string.tile_coolant), obd.coolant.fmt(), "°C", tile,
                 level = when {
-                    (obd.coolant ?: 0f) >= 105f -> Level.Danger
-                    (obd.coolant ?: 0f) >= 98f -> Level.Warn
+                    (obd.coolant ?: 0f) >= th.coolantDanger -> Level.Danger
+                    (obd.coolant ?: 0f) >= th.coolantWarn -> Level.Warn
                     else -> Level.Normal
                 },
             )
@@ -104,7 +105,14 @@ fun DashboardPage(vm: CarViewModel) {
             )
             StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile)
             StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile)
-            StatTile(stringResource(R.string.tile_oil), obd.oil.fmt(), "°C", tile)
+            StatTile(
+                stringResource(R.string.tile_oil), obd.oil.fmt(), "°C", tile,
+                level = when {
+                    (obd.oil ?: 0f) >= th.oilDanger -> Level.Danger
+                    (obd.oil ?: 0f) >= th.oilWarn -> Level.Warn
+                    else -> Level.Normal
+                },
+            )
         }
     }
 }

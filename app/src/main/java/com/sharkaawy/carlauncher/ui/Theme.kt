@@ -1,8 +1,10 @@
 package com.sharkaawy.carlauncher.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
@@ -39,6 +41,8 @@ fun CarTheme(accent: Color, content: @Composable () -> Unit) {
             surfaceVariant = Color(0x33FFFFFF),
             onSurfaceVariant = Color(0xFFD3D9EE),
         ),
-        content = content,
-    )
+    ) {
+        // There is no Surface at the root, so without this every un-coloured Text would be black.
+        CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
+    }
 }

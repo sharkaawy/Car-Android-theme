@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,6 +143,33 @@ fun SettingsPage(vm: CarViewModel) {
             }
         }
 
+        Section(stringResource(R.string.settings_alerts)) {
+            val th by vm.thresholds.collectAsStateWithLifecycle()
+            val soundOn by vm.alertSound.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.alert_coolant_warn_at), th.coolantWarn, "°C") {
+                vm.setThresholds(th.copy(coolantWarn = it.coerceIn(80, th.coolantDanger - 1)))
+            }
+            Stepper(stringResource(R.string.alert_coolant_danger_at), th.coolantDanger, "°C") {
+                vm.setThresholds(th.copy(coolantDanger = it.coerceIn(th.coolantWarn + 1, 130)))
+            }
+            Stepper(stringResource(R.string.alert_oil_warn_at), th.oilWarn, "°C") {
+                vm.setThresholds(th.copy(oilWarn = it.coerceIn(100, th.oilDanger - 1)))
+            }
+            Stepper(stringResource(R.string.alert_oil_danger_at), th.oilDanger, "°C") {
+                vm.setThresholds(th.copy(oilDanger = it.coerceIn(th.oilWarn + 1, 170)))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(soundOn, { vm.setAlertSound(it) })
+                Text(stringResource(R.string.alert_sound))
+            }
+            Button({ vm.previewAlert() }) { Text(stringResource(R.string.alert_test), fontSize = 18.sp) }
+        }
+
+        Section(stringResource(R.string.settings_trips)) {
+            val tank by vm.tankLiters.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+        }
+
         Section(stringResource(R.string.settings_media)) {
             Button({
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -163,6 +192,21 @@ fun SettingsPage(vm: CarViewModel) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, unit: String, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 18.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassChip(false, { onChange(value - 1) }, Modifier.size(52.dp), CircleShape) { Text("−", fontSize = 26.sp) }
+            Text(
+                "$value$unit", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(90.dp), textAlign = TextAlign.Center,
+            )
+            GlassChip(false, { onChange(value + 1) }, Modifier.size(52.dp), CircleShape) { Text("+", fontSize = 26.sp) }
         }
     }
 }

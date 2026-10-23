@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
@@ -43,7 +44,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarViewModel
 import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.data.AlertLevel
+import com.sharkaawy.carlauncher.data.AlertSource
+import com.sharkaawy.carlauncher.data.TempAlert
 import com.sharkaawy.carlauncher.obd.ObdStatus
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.LocalBackdropSize
 import com.sharkaawy.carlauncher.ui.components.StepBackground
@@ -56,6 +69,7 @@ import com.sharkaawy.carlauncher.ui.pages.DashboardPage
 import com.sharkaawy.carlauncher.ui.pages.MediaPage
 import com.sharkaawy.carlauncher.ui.pages.RadioPage
 import com.sharkaawy.carlauncher.ui.pages.SettingsPage
+import com.sharkaawy.carlauncher.ui.pages.TripsPage
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -64,6 +78,7 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
     Dashboard(R.string.nav_dashboard, Icons.Rounded.Speed),
     Media(R.string.nav_media, Icons.Rounded.MusicNote),
     Radio(R.string.nav_radio, Icons.Rounded.Radio),
+    Trips(R.string.nav_trips, Icons.Rounded.History),
     Apps(R.string.nav_apps, Icons.Rounded.Apps),
     Settings(R.string.nav_settings, Icons.Rounded.Settings),
 }
@@ -71,6 +86,7 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
 @Composable
 fun CarApp(vm: CarViewModel) {
     val accentIndex by vm.accentIndex.collectAsStateWithLifecycle()
+    val alert by vm.alert.collectAsStateWithLifecycle()
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
@@ -121,14 +137,57 @@ fun CarApp(vm: CarViewModel) {
                         Page.Dashboard -> DashboardPage(vm)
                         Page.Media -> MediaPage(vm)
                         Page.Radio -> RadioPage(vm)
+                        Page.Trips -> TripsPage(vm)
                         Page.Apps -> AppsPage()
                         Page.Settings -> SettingsPage(vm)
                     }
                 }
             }
         }
+        AlertBanner(alert, vm::dismissAlert, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
         }
         }
+    }
+}
+
+@Composable
+private fun AlertBanner(alert: TempAlert?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    if (alert == null) return
+    val danger = alert.level == AlertLevel.DANGER
+    val blink by rememberInfiniteTransition(label = "blink").animateFloat(
+        initialValue = 1f,
+        targetValue = if (danger) 0.6f else 1f,
+        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+        label = "blinkAlpha",
+    )
+    val v = alert.value.roundToInt()
+    val message = stringResource(
+        when (alert.source) {
+            AlertSource.COOLANT -> if (danger) R.string.alert_coolant_danger else R.string.alert_coolant_warn
+            AlertSource.OIL -> if (danger) R.string.alert_oil_danger else R.string.alert_oil_warn
+        },
+        v,
+    )
+    val fg = if (danger) Color.White else Color(0xFF1A1200)
+    Row(
+        modifier
+            .fillMaxWidth(0.72f)
+            .alpha(blink)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (danger) Danger else Warn)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Icons.Rounded.Warning, null, Modifier.size(40.dp), tint = fg)
+        Text(message, Modifier.weight(1f), color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(fg.copy(alpha = 0.18f))
+                .clickable(onClick = onDismiss)
+                .padding(horizontal = 22.dp, vertical = 12.dp),
+        ) { Text(stringResource(R.string.alert_dismiss), color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
