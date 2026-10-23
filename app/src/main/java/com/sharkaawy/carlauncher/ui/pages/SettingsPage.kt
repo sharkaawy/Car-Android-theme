@@ -48,6 +48,7 @@ import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.ui.Accents
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
+import com.sharkaawy.carlauncher.ui.components.Stepper
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
@@ -204,27 +205,6 @@ fun SettingsPage(vm: CarViewModel) {
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Stepper(
-    label: String,
-    value: Int,
-    unit: String,
-    format: (Int) -> String = { "$it$unit" },
-    onChange: (Int) -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 18.sp)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassChip(false, { onChange(value - 1) }, Modifier.size(52.dp), CircleShape) { Text("−", fontSize = 26.sp) }
-            Text(
-                format(value), fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(90.dp), textAlign = TextAlign.Center,
-            )
-            GlassChip(false, { onChange(value + 1) }, Modifier.size(52.dp), CircleShape) { Text("+", fontSize = 26.sp) }
         }
     }
 }

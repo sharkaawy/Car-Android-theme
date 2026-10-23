@@ -85,4 +85,33 @@
     <string name="alert_battery_danger">البطارية منخفضة جداً! %1$.1f فولت — قد يكون نظام الشحن معطلاً</string>
     <string name="alert_fuel_warn">البنزين منخفض: متبقي %1$d%%</string>
     <string name="alert_fuel_danger">البنزين على وشك النفاد! %1$d%% — تزوّد بالوقود الآن</string>
+
+    <string name="nav_maintenance">الصيانة</string>
+    <string name="maint_odometer">عدّاد الكيلومترات</string>
+    <string name="maint_odometer_hint">أدخل قراءة عدّاد السيارة مرة واحدة — والتطبيق يكمل العدّ أثناء القيادة.</string>
+    <string name="maint_defaults_hint">الفترات قيم عامة. راجع كتيّب السيارة وعدّلها من زر تعديل.</string>
+    <string name="maint_done_now">تم الآن</string>
+    <string name="maint_edit">تعديل</string>
+    <string name="maint_close">إغلاق</string>
+    <string name="maint_unknown">غير محدد — اضغط «تم الآن» بعد صيانتك القادمة، أو افتح تعديل وأدخل متى تمت آخر مرة</string>
+    <string name="maint_left">متبقي %1$s</string>
+    <string name="maint_overdue">متأخرة بـ %1$s</string>
+    <string name="maint_km_fmt">%1$,d كم</string>
+    <string name="maint_days_fmt">%1$d يوم</string>
+    <string name="maint_every_km">كل</string>
+    <string name="maint_every_months">كل (شهور)</string>
+    <string name="maint_last_km_ago">آخر مرة (قبل كم)</string>
+    <string name="maint_last_months_ago">آخر مرة (قبل كم شهر)</string>
+    <string name="maint_banner_due">موعد الصيانة قريب: %1$s</string>
+    <string name="maint_banner_overdue">الصيانة متأخرة: %1$s</string>
+    <string name="maint_open">فتح</string>
+    <string name="maint_later">لاحقاً</string>
+    <string name="maint_oil">زيت المحرك والفلتر</string>
+    <string name="maint_tires">تبديل أماكن الإطارات</string>
+    <string name="maint_air_filter">فلتر الهواء</string>
+    <string name="maint_cabin_filter">فلتر المكيف</string>
+    <string name="maint_brakes">فحص تيل الفرامل</string>
+    <string name="maint_brake_fluid">زيت الفرامل</string>
+    <string name="maint_coolant">مياه التبريد</string>
+    <string name="maint_inspection">الفحص السنوي</string>
 </resources>

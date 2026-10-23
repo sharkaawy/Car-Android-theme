@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radio
@@ -47,6 +48,11 @@ import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AlertSource
 import com.sharkaawy.carlauncher.data.CarAlert
+import com.sharkaawy.carlauncher.data.DueState
+import com.sharkaawy.carlauncher.data.MaintenanceStatus
+import com.sharkaawy.carlauncher.ui.pages.maintenanceName
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -70,6 +76,7 @@ import com.sharkaawy.carlauncher.ui.pages.AppsPage
 import com.sharkaawy.carlauncher.ui.pages.DashboardPage
 import com.sharkaawy.carlauncher.ui.pages.MediaPage
 import com.sharkaawy.carlauncher.ui.pages.RadioPage
+import com.sharkaawy.carlauncher.ui.pages.MaintenancePage
 import com.sharkaawy.carlauncher.ui.pages.SettingsPage
 import com.sharkaawy.carlauncher.ui.pages.TripsPage
 import kotlinx.coroutines.delay
@@ -81,6 +88,7 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
     Media(R.string.nav_media, Icons.Rounded.MusicNote),
     Radio(R.string.nav_radio, Icons.Rounded.Radio),
     Trips(R.string.nav_trips, Icons.Rounded.History),
+    Maintenance(R.string.nav_maintenance, Icons.Rounded.Build),
     Apps(R.string.nav_apps, Icons.Rounded.Apps),
     Settings(R.string.nav_settings, Icons.Rounded.Settings),
 }
@@ -89,6 +97,9 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
 fun CarApp(vm: CarViewModel) {
     val accentIndex by vm.accentIndex.collectAsStateWithLifecycle()
     val alert by vm.alert.collectAsStateWithLifecycle()
+    val serviceBanner by vm.maintenanceBanner.collectAsStateWithLifecycle()
+    val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
+    val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
@@ -115,14 +126,19 @@ fun CarApp(vm: CarViewModel) {
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { page = i }
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(
-                            p.icon, null, Modifier.size(36.dp),
-                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Box {
+                            Icon(
+                                p.icon, null, Modifier.size(36.dp),
+                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (p == Page.Maintenance && serviceDue > 0) {
+                                Box(Modifier.align(Alignment.TopEnd).size(13.dp).clip(CircleShape).background(Danger))
+                            }
+                        }
                         Text(
                             stringResource(p.labelRes), fontSize = 13.sp,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -140,6 +156,7 @@ fun CarApp(vm: CarViewModel) {
                         Page.Media -> MediaPage(vm)
                         Page.Radio -> RadioPage(vm)
                         Page.Trips -> TripsPage(vm)
+                        Page.Maintenance -> MaintenancePage(vm)
                         Page.Apps -> AppsPage()
                         Page.Settings -> SettingsPage(vm)
                     }
@@ -147,6 +164,14 @@ fun CarApp(vm: CarViewModel) {
             }
         }
         AlertBanner(alert, vm::dismissAlert, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+        if (alert == null) {
+            ServiceBanner(
+                serviceBanner,
+                onOpen = { page = Page.Maintenance.ordinal; serviceBanner?.let { vm.dismissMaintenanceBanner(it.item.id, snoozeDay = false) } },
+                onLater = { serviceBanner?.let { vm.dismissMaintenanceBanner(it.item.id, snoozeDay = true) } },
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+            )
+        }
         }
         }
     }
@@ -229,5 +254,42 @@ private fun TopBar(vm: CarViewModel) {
             Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(color))
             Text(text, fontSize = 16.sp, color = color)
         }
+    }
+}
+
+/** Calm reminder (not an alarm): shown only while stopped, once per session per item. */
+@Composable
+private fun ServiceBanner(
+    status: MaintenanceStatus?,
+    onOpen: () -> Unit,
+    onLater: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (status == null) return
+    val name = stringResource(maintenanceName(status.item.id))
+    val message = stringResource(
+        if (status.state == DueState.OVERDUE) R.string.maint_banner_overdue else R.string.maint_banner_due,
+        name,
+    )
+    Row(
+        modifier
+            .fillMaxWidth(0.72f)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xF21B2440))
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(22.dp))
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Icons.Rounded.Build, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(message, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f))
+                .clickable(onClick = onLater).padding(horizontal = 20.dp, vertical = 12.dp),
+        ) { Text(stringResource(R.string.maint_later), fontSize = 18.sp) }
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary)
+                .clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 12.dp),
+        ) { Text(stringResource(R.string.maint_open), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
     }
 }

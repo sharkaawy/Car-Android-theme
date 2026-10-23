@@ -6,7 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AlertSound
 import com.sharkaawy.carlauncher.data.AlertSource
+import com.sharkaawy.carlauncher.data.DueState
 import com.sharkaawy.carlauncher.data.GpsSpeed
+import com.sharkaawy.carlauncher.data.Maintenance
+import com.sharkaawy.carlauncher.data.MaintenanceItem
+import com.sharkaawy.carlauncher.data.MaintenanceRepository
+import com.sharkaawy.carlauncher.data.MaintenanceStatus
+import com.sharkaawy.carlauncher.data.Odometer
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.data.Prefs
 import com.sharkaawy.carlauncher.data.CarAlert
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -50,7 +57,57 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     val trips = recorder.trips
     val liveTrip = recorder.live
     fun clearTrips() = recorder.clear()
-    fun flushTrip() = recorder.flush()
+    fun flushTrip() { recorder.flush(); odometer.flush() }
+
+    // ---- Odometer & maintenance ----
+    private val odometer = Odometer(prefs, viewModelScope, speedKmh)
+    val odometerKm: StateFlow<Double> = odometer.km
+    fun setOdometer(km: Double) = odometer.set(km)
+
+    private val maintenance = MaintenanceRepository(app)
+    private val minuteClock = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }
+
+    val maintenanceStatuses: StateFlow<List<MaintenanceStatus>> =
+        combine(maintenance.items, odometer.km, minuteClock) { items, odo, now ->
+            items.map { Maintenance.status(it, odo, now) }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun markMaintenanceDone(id: String) =
+        maintenance.markDone(id, odometer.km.value, System.currentTimeMillis())
+    fun updateMaintenance(id: String, change: (MaintenanceItem) -> MaintenanceItem) = maintenance.update(id, change)
+
+    /**
+     * Banner for the most urgent due item. It only appears while the car is stopped (never distracts
+     * while driving), and each (item, state) is shown at most once per app session.
+     */
+    private val shownBanners = mutableSetOf<Pair<String, DueState>>()
+    private var currentBanner: Pair<String, DueState>? = null
+    private val bannerTick = MutableStateFlow(0)
+
+    val maintenanceBanner: StateFlow<MaintenanceStatus?> =
+        combine(maintenanceStatuses, speedKmh, bannerTick) { list, v, _ ->
+            if ((v ?: 0f) >= 3f) {
+                currentBanner?.let(shownBanners::add)
+                currentBanner = null
+                null
+            } else {
+                val now = System.currentTimeMillis()
+                val next = list
+                    .filter { (it.state == DueState.SOON || it.state == DueState.OVERDUE) && it.item.snoozedUntilMs <= now }
+                    .filter { (it.item.id to it.state) !in shownBanners }
+                    .maxByOrNull { it.state }
+                currentBanner = next?.let { it.item.id to it.state }
+                next
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Hide the banner for good this session; [snoozeDay] also keeps it quiet for 24 h. */
+    fun dismissMaintenanceBanner(id: String, snoozeDay: Boolean) {
+        currentBanner?.let(shownBanners::add)
+        currentBanner = null
+        if (snoozeDay) maintenance.snooze(id, System.currentTimeMillis() + Maintenance.DAY_MS)
+        bannerTick.update { it + 1 }
+    }
 
     private val _tankLiters = MutableStateFlow(prefs.tankLiters)
     val tankLiters: StateFlow<Int> = _tankLiters.asStateFlow()
@@ -102,6 +159,15 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     else -> Unit
                 }
+            }
+        }
+    }
+
+    init {
+        // A soft single beep when a service reminder shows up.
+        viewModelScope.launch {
+            maintenanceBanner.map { b -> b?.let { it.item.id to it.state } }.distinctUntilChanged().collect { key ->
+                if (key != null && _alertSound.value) sound.beep(urgent = false)
             }
         }
     }
@@ -173,6 +239,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         recorder.flush()
+        odometer.flush()
         sound.release()
         gps.stop()
     }

@@ -85,4 +85,33 @@
     <string name="alert_battery_danger">Battery critically low! %1$.1f V — the charging system may have failed</string>
     <string name="alert_fuel_warn">Low fuel: %1$d%% left</string>
     <string name="alert_fuel_danger">Fuel almost empty! %1$d%% — refuel now</string>
+
+    <string name="nav_maintenance">Service</string>
+    <string name="maint_odometer">Odometer</string>
+    <string name="maint_odometer_hint">Enter the reading from your dashboard once — the app keeps counting while you drive.</string>
+    <string name="maint_defaults_hint">Intervals are generic defaults. Check your owner\'s manual and adjust them with Edit.</string>
+    <string name="maint_done_now">Done now</string>
+    <string name="maint_edit">Edit</string>
+    <string name="maint_close">Close</string>
+    <string name="maint_unknown">Not set — tap “Done now” after your next service, or open Edit to enter when it was last done</string>
+    <string name="maint_left">Due in %1$s</string>
+    <string name="maint_overdue">Overdue by %1$s</string>
+    <string name="maint_km_fmt">%1$,d km</string>
+    <string name="maint_days_fmt">%1$d days</string>
+    <string name="maint_every_km">Every</string>
+    <string name="maint_every_months">Every (months)</string>
+    <string name="maint_last_km_ago">Last done (km ago)</string>
+    <string name="maint_last_months_ago">Last done (months ago)</string>
+    <string name="maint_banner_due">Service due soon: %1$s</string>
+    <string name="maint_banner_overdue">Service overdue: %1$s</string>
+    <string name="maint_open">Open</string>
+    <string name="maint_later">Later</string>
+    <string name="maint_oil">Engine oil &amp; filter</string>
+    <string name="maint_tires">Tire rotation</string>
+    <string name="maint_air_filter">Air filter</string>
+    <string name="maint_cabin_filter">Cabin filter</string>
+    <string name="maint_brakes">Brake pads check</string>
+    <string name="maint_brake_fluid">Brake fluid</string>
+    <string name="maint_coolant">Coolant</string>
+    <string name="maint_inspection">Annual inspection</string>
 </resources>

@@ -98,6 +98,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("fuel_danger", 8)
         set(v) = sp.edit().putInt("fuel_danger", v).apply()
 
+    /** Stored as a string: SharedPreferences has no Double and Float loses precision past ~100,000 km. */
+    var odometerKm: Double
+        get() = sp.getString("odometer_km", null)?.toDoubleOrNull() ?: 0.0
+        set(v) = sp.edit().putString("odometer_km", v.toString()).apply()
+
     fun thresholds() = Thresholds(
         coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger,
     )
