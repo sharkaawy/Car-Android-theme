@@ -64,7 +64,7 @@
     <string name="settings_trips">Trips</string>
     <string name="settings_tank">Fuel tank size</string>
 
-    <string name="settings_alerts">Temperature alerts</string>
+    <string name="settings_alerts">Alerts</string>
     <string name="alert_sound">Alert sound</string>
     <string name="alert_test">Test alert</string>
     <string name="alert_coolant_warn_at">Coolant warning at</string>
@@ -76,4 +76,13 @@
     <string name="alert_coolant_danger">Engine overheating! %1$d°C — pull over safely and stop the engine</string>
     <string name="alert_oil_warn">Oil temperature high: %1$d°C</string>
     <string name="alert_oil_danger">Oil overheating! %1$d°C — reduce load or stop</string>
+
+    <string name="alert_battery_warn_at">Battery warning below</string>
+    <string name="alert_battery_danger_at">Battery danger below</string>
+    <string name="alert_fuel_warn_at">Low fuel warning at</string>
+    <string name="alert_fuel_danger_at">Fuel almost empty at</string>
+    <string name="alert_battery_warn">Low battery voltage: %1$.1f V</string>
+    <string name="alert_battery_danger">Battery critically low! %1$.1f V — the charging system may have failed</string>
+    <string name="alert_fuel_warn">Low fuel: %1$d%% left</string>
+    <string name="alert_fuel_danger">Fuel almost empty! %1$d%% — refuel now</string>
 </resources>

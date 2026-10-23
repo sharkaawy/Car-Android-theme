@@ -46,13 +46,15 @@ import com.sharkaawy.carlauncher.CarViewModel
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AlertSource
-import com.sharkaawy.carlauncher.data.TempAlert
+import com.sharkaawy.carlauncher.data.CarAlert
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -151,7 +153,7 @@ fun CarApp(vm: CarViewModel) {
 }
 
 @Composable
-private fun AlertBanner(alert: TempAlert?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     if (alert == null) return
     val danger = alert.level == AlertLevel.DANGER
     val blink by rememberInfiniteTransition(label = "blink").animateFloat(
@@ -160,14 +162,22 @@ private fun AlertBanner(alert: TempAlert?, onDismiss: () -> Unit, modifier: Modi
         animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
         label = "blinkAlpha",
     )
-    val v = alert.value.roundToInt()
+    // Battery is shown with one decimal (12.4 V); everything else as a whole number.
+    val shown: Any = if (alert.source == AlertSource.BATTERY) alert.value else alert.value.roundToInt()
     val message = stringResource(
         when (alert.source) {
             AlertSource.COOLANT -> if (danger) R.string.alert_coolant_danger else R.string.alert_coolant_warn
             AlertSource.OIL -> if (danger) R.string.alert_oil_danger else R.string.alert_oil_warn
+            AlertSource.BATTERY -> if (danger) R.string.alert_battery_danger else R.string.alert_battery_warn
+            AlertSource.FUEL -> if (danger) R.string.alert_fuel_danger else R.string.alert_fuel_warn
         },
-        v,
+        shown,
     )
+    val icon = when (alert.source) {
+        AlertSource.BATTERY -> Icons.Rounded.BatteryAlert
+        AlertSource.FUEL -> Icons.Rounded.LocalGasStation
+        else -> Icons.Rounded.Warning
+    }
     val fg = if (danger) Color.White else Color(0xFF1A1200)
     Row(
         modifier
@@ -179,7 +189,7 @@ private fun AlertBanner(alert: TempAlert?, onDismiss: () -> Unit, modifier: Modi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(Icons.Rounded.Warning, null, Modifier.size(40.dp), tint = fg)
+        Icon(icon, null, Modifier.size(40.dp), tint = fg)
         Text(message, Modifier.weight(1f), color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier

@@ -158,6 +158,18 @@ fun SettingsPage(vm: CarViewModel) {
             Stepper(stringResource(R.string.alert_oil_danger_at), th.oilDanger, "°C") {
                 vm.setThresholds(th.copy(oilDanger = it.coerceIn(th.oilWarn + 1, 170)))
             }
+            Stepper(stringResource(R.string.alert_battery_warn_at), th.batteryWarn, "", { "%.1f V".format(it / 10f) }) {
+                vm.setThresholds(th.copy(batteryWarn = it.coerceIn(th.batteryDanger + 1, 130)))
+            }
+            Stepper(stringResource(R.string.alert_battery_danger_at), th.batteryDanger, "", { "%.1f V".format(it / 10f) }) {
+                vm.setThresholds(th.copy(batteryDanger = it.coerceIn(100, th.batteryWarn - 1)))
+            }
+            Stepper(stringResource(R.string.alert_fuel_warn_at), th.fuelWarn, "%") {
+                vm.setThresholds(th.copy(fuelWarn = it.coerceIn(th.fuelDanger + 1, 50)))
+            }
+            Stepper(stringResource(R.string.alert_fuel_danger_at), th.fuelDanger, "%") {
+                vm.setThresholds(th.copy(fuelDanger = it.coerceIn(2, th.fuelWarn - 1)))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(soundOn, { vm.setAlertSound(it) })
                 Text(stringResource(R.string.alert_sound))
@@ -197,13 +209,19 @@ fun SettingsPage(vm: CarViewModel) {
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, unit: String, onChange: (Int) -> Unit) {
+private fun Stepper(
+    label: String,
+    value: Int,
+    unit: String,
+    format: (Int) -> String = { "$it$unit" },
+    onChange: (Int) -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 18.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassChip(false, { onChange(value - 1) }, Modifier.size(52.dp), CircleShape) { Text("−", fontSize = 26.sp) }
             Text(
-                "$value$unit", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                format(value), fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.width(90.dp), textAlign = TextAlign.Center,
             )
             GlassChip(false, { onChange(value + 1) }, Modifier.size(52.dp), CircleShape) { Text("+", fontSize = 26.sp) }

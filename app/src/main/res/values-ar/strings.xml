@@ -64,7 +64,7 @@
     <string name="settings_trips">الرحلات</string>
     <string name="settings_tank">سعة خزان البنزين</string>
 
-    <string name="settings_alerts">تنبيهات الحرارة</string>
+    <string name="settings_alerts">التنبيهات</string>
     <string name="alert_sound">صوت التنبيه</string>
     <string name="alert_test">تجربة التنبيه</string>
     <string name="alert_coolant_warn_at">تحذير حرارة المحرك عند</string>
@@ -76,4 +76,13 @@
     <string name="alert_coolant_danger">المحرك يسخن بشدة! %1$d°م — أوقف السيارة بأمان وأطفئ المحرك</string>
     <string name="alert_oil_warn">حرارة الزيت مرتفعة: %1$d°م</string>
     <string name="alert_oil_danger">الزيت يسخن بشدة! %1$d°م — خفّف الحمل أو أوقف السيارة</string>
+
+    <string name="alert_battery_warn_at">تحذير البطارية أقل من</string>
+    <string name="alert_battery_danger_at">خطر البطارية أقل من</string>
+    <string name="alert_fuel_warn_at">تحذير البنزين المنخفض عند</string>
+    <string name="alert_fuel_danger_at">البنزين على وشك النفاد عند</string>
+    <string name="alert_battery_warn">جهد البطارية منخفض: %1$.1f فولت</string>
+    <string name="alert_battery_danger">البطارية منخفضة جداً! %1$.1f فولت — قد يكون نظام الشحن معطلاً</string>
+    <string name="alert_fuel_warn">البنزين منخفض: متبقي %1$d%%</string>
+    <string name="alert_fuel_danger">البنزين على وشك النفاد! %1$d%% — تزوّد بالوقود الآن</string>
 </resources>

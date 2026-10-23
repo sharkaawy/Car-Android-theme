@@ -1,0 +1,116 @@
+package com.sharkaawy.carlauncher.data
+
+import android.media.AudioManager
+import android.media.ToneGenerator
+import com.sharkaawy.carlauncher.obd.ObdData
+
+enum class AlertLevel { NORMAL, WARN, DANGER }
+
+/** Declaration order is also the priority when several alerts are active at once. */
+enum class AlertSource { COOLANT, OIL, BATTERY, FUEL }
+
+data class CarAlert(val source: AlertSource, val level: AlertLevel, val value: Float)
+
+/**
+ * User-adjustable limits. Temperatures are °C, fuel is %, battery is in tenths of a volt
+ * (118 = 11.8 V) so every setting can be a plain Int stepper.
+ */
+data class Thresholds(
+    val coolantWarn: Int = 98,
+    val coolantDanger: Int = 105,
+    val oilWarn: Int = 130,
+    val oilDanger: Int = 145,
+    val batteryWarn: Int = 118,
+    val batteryDanger: Int = 110,
+    val fuelWarn: Int = 15,
+    val fuelDanger: Int = 8,
+) {
+    /** With the engine running the alternator should be charging, so a healthy car reads ~0.8 V higher. */
+    fun batteryWarnV(running: Boolean) = batteryWarn / 10f + if (running) RUNNING_OFFSET_V else 0f
+    fun batteryDangerV(running: Boolean) = batteryDanger / 10f + if (running) RUNNING_OFFSET_V else 0f
+
+    companion object {
+        const val RUNNING_OFFSET_V = 0.8f
+        const val RUNNING_RPM = 600f
+    }
+}
+
+/**
+ * Turns OBD readings into alerts. Levels have hysteresis on the way back down so a reading hovering
+ * around a limit doesn't make the banner and the beeps flap on and off. Fuel is also smoothed,
+ * because the tank sensor sloshes in corners and under braking.
+ */
+class CarAlertMonitor {
+    private val levels = mutableMapOf<AlertSource, AlertLevel>()
+    private var fuelRaw: Float? = null
+    private var fuelSmoothed: Float? = null
+
+    /** Active alerts, most severe first. */
+    fun evaluate(d: ObdData, t: Thresholds): List<CarAlert> {
+        val running = (d.rpm ?: 0f) >= Thresholds.RUNNING_RPM
+        return listOfNotNull(
+            check(AlertSource.COOLANT, d.coolant, t.coolantWarn.toFloat(), t.coolantDanger.toFloat(), 3f, lowIsBad = false),
+            check(AlertSource.OIL, d.oil, t.oilWarn.toFloat(), t.oilDanger.toFloat(), 3f, lowIsBad = false),
+            check(AlertSource.BATTERY, d.voltage, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
+            check(AlertSource.FUEL, smoothFuel(d.fuel), t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
+        ).sortedWith(compareByDescending<CarAlert> { it.level }.thenBy { it.source })
+    }
+
+    private fun smoothFuel(raw: Float?): Float? {
+        if (raw == null) { fuelRaw = null; fuelSmoothed = null; return null }
+        if (raw != fuelRaw) {
+            fuelRaw = raw
+            fuelSmoothed = fuelSmoothed?.let { it * 0.7f + raw * 0.3f } ?: raw
+        }
+        return fuelSmoothed
+    }
+
+    private fun check(
+        source: AlertSource, v: Float?, warn: Float, danger: Float, hysteresis: Float, lowIsBad: Boolean,
+    ): CarAlert? {
+        val prev = levels[source] ?: AlertLevel.NORMAL
+        val level = if (v == null) AlertLevel.NORMAL else levelFor(v, prev, warn, danger, hysteresis, lowIsBad)
+        levels[source] = level
+        return if (v == null || level == AlertLevel.NORMAL) null else CarAlert(source, level, v)
+    }
+
+    private fun levelFor(
+        v: Float, prev: AlertLevel, warn: Float, danger: Float, hysteresis: Float, lowIsBad: Boolean,
+    ): AlertLevel {
+        // Mirror "low is bad" signals so the same "higher = worse" logic covers both directions.
+        val sign = if (lowIsBad) -1f else 1f
+        val x = v * sign
+        val w = warn * sign
+        val d = danger * sign
+        val rising = when {
+            x >= d -> AlertLevel.DANGER
+            x >= w -> AlertLevel.WARN
+            else -> AlertLevel.NORMAL
+        }
+        if (rising >= prev) return rising
+        val falling = when {
+            x >= d - hysteresis -> AlertLevel.DANGER
+            x >= w - hysteresis -> AlertLevel.WARN
+            else -> AlertLevel.NORMAL
+        }
+        return minOf(falling, prev)
+    }
+}
+
+/** Beeps on the alarm stream so it is audible even when the media volume is low. */
+class AlertSound {
+    private var tone: ToneGenerator? = null
+
+    fun beep(urgent: Boolean) {
+        runCatching {
+            val g = tone ?: ToneGenerator(AudioManager.STREAM_ALARM, 100).also { tone = it }
+            if (urgent) g.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
+            else g.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
+        }
+    }
+
+    fun release() {
+        runCatching { tone?.release() }
+        tone = null
+    }
+}

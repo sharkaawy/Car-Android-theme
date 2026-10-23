@@ -97,11 +97,24 @@ fun DashboardPage(vm: CarViewModel) {
             )
             StatTile(
                 stringResource(R.string.tile_fuel), obd.fuel.fmt(), "%", tile,
-                level = if ((obd.fuel ?: 100f) < 12f) Level.Danger else if ((obd.fuel ?: 100f) < 25f) Level.Warn else Level.Normal,
+                level = when {
+                    (obd.fuel ?: 100f) <= th.fuelDanger -> Level.Danger
+                    (obd.fuel ?: 100f) <= th.fuelWarn -> Level.Warn
+                    else -> Level.Normal
+                },
             )
             StatTile(
                 stringResource(R.string.tile_battery), obd.voltage.fmt(1), "V", tile,
-                level = if (obd.voltage != null && obd.voltage!! < 11.8f) Level.Warn else Level.Normal,
+                level = run {
+                    val v = obd.voltage
+                    val running = (obd.rpm ?: 0f) >= com.sharkaawy.carlauncher.data.Thresholds.RUNNING_RPM
+                    when {
+                        v == null -> Level.Normal
+                        v <= th.batteryDangerV(running) -> Level.Danger
+                        v <= th.batteryWarnV(running) -> Level.Warn
+                        else -> Level.Normal
+                    }
+                },
             )
             StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile)
             StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile)

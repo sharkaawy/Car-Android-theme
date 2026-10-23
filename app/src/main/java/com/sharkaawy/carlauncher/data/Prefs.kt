@@ -82,5 +82,23 @@ class Prefs(context: Context) {
         get() = sp.getInt("tank_liters", 64)
         set(v) = sp.edit().putInt("tank_liters", v).apply()
 
-    fun thresholds() = Thresholds(coolantWarn, coolantDanger, oilWarn, oilDanger)
+    var batteryWarn: Int
+        get() = sp.getInt("battery_warn", 118)
+        set(v) = sp.edit().putInt("battery_warn", v).apply()
+
+    var batteryDanger: Int
+        get() = sp.getInt("battery_danger", 110)
+        set(v) = sp.edit().putInt("battery_danger", v).apply()
+
+    var fuelWarn: Int
+        get() = sp.getInt("fuel_warn", 15)
+        set(v) = sp.edit().putInt("fuel_warn", v).apply()
+
+    var fuelDanger: Int
+        get() = sp.getInt("fuel_danger", 8)
+        set(v) = sp.edit().putInt("fuel_danger", v).apply()
+
+    fun thresholds() = Thresholds(
+        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger,
+    )
 }

@@ -9,8 +9,8 @@ import com.sharkaawy.carlauncher.data.AlertSource
 import com.sharkaawy.carlauncher.data.GpsSpeed
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.data.Prefs
-import com.sharkaawy.carlauncher.data.TempAlert
-import com.sharkaawy.carlauncher.data.TempAlertMonitor
+import com.sharkaawy.carlauncher.data.CarAlert
+import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
 import com.sharkaawy.carlauncher.data.TripRecorder
 import com.sharkaawy.carlauncher.data.TripStore
@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class CarViewModel(app: Application) : AndroidViewModel(app) {
@@ -55,8 +56,8 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     val tankLiters: StateFlow<Int> = _tankLiters.asStateFlow()
     fun setTankLiters(v: Int) { val c = v.coerceIn(20, 120); prefs.tankLiters = c; _tankLiters.value = c }
 
-    // ---- Temperature alerts ----
-    private val monitor = TempAlertMonitor()
+    // ---- Alerts (temperature, battery, fuel) ----
+    private val monitor = CarAlertMonitor()
     private val sound = AlertSound()
 
     private val _thresholds = MutableStateFlow(prefs.thresholds())
@@ -65,30 +66,40 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     private val _alertSound = MutableStateFlow(prefs.alertSound)
     val alertSound: StateFlow<Boolean> = _alertSound.asStateFlow()
 
-    /** (level that was dismissed, until-when). Dismissing hides the banner for 2 min unless it gets worse. */
-    private val snooze = MutableStateFlow<Pair<AlertLevel, Long>?>(null)
-    private val testAlert = MutableStateFlow<TempAlert?>(null)
+    /** Per source: (level that was dismissed, until-when). A worse level breaks through the snooze. */
+    private val snooze = MutableStateFlow<Map<AlertSource, Pair<AlertLevel, Long>>>(emptyMap())
+    private val testAlert = MutableStateFlow<CarAlert?>(null)
+    private var previewIndex = 0
 
-    private val rawAlert = combine(obd, _thresholds) { d, t -> monitor.evaluate(d, t) }
+    private val rawAlerts = combine(obd, _thresholds) { d, t -> monitor.evaluate(d, t) }
 
-    val alert: StateFlow<TempAlert?> = combine(rawAlert, snooze, testAlert) { a, s, test ->
-        when {
-            test != null -> test
-            a == null -> null
-            s != null && a.level <= s.first && System.currentTimeMillis() < s.second -> null
-            else -> a
+    /** The single most severe alert that hasn't been snoozed, or null. */
+    val alert: StateFlow<CarAlert?> = combine(rawAlerts, snooze, testAlert) { list, snoozed, test ->
+        test ?: list.firstOrNull { a ->
+            val z = snoozed[a.source]
+            z == null || a.level > z.first || System.currentTimeMillis() >= z.second
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
-        viewModelScope.launch { rawAlert.collect { if (it == null) snooze.value = null } }
+        // Once a problem is gone, forget its snooze so it alerts again if it comes back.
         viewModelScope.launch {
-            // Warn: one beep. Danger: repeat every 4s until it cools down or is dismissed.
-            alert.map { it?.level }.distinctUntilChanged().collectLatest { level ->
-                if (!_alertSound.value) return@collectLatest
+            rawAlerts.collect { list ->
+                snooze.update { m -> m.filterKeys { k -> list.any { it.source == k } } }
+            }
+        }
+        viewModelScope.launch {
+            // Warn: one beep. Danger: repeat until it clears or is dismissed — every 4s for
+            // engine/battery, only every 30s for low fuel (it's a nag, not an emergency).
+            alert.map { a -> a?.let { it.source to it.level } }.distinctUntilChanged().collectLatest { key ->
+                if (key == null || !_alertSound.value) return@collectLatest
+                val (source, level) = key
                 when (level) {
                     AlertLevel.WARN -> sound.beep(urgent = false)
-                    AlertLevel.DANGER -> while (true) { sound.beep(urgent = true); delay(4000) }
+                    AlertLevel.DANGER -> {
+                        val every = if (source == AlertSource.FUEL) 30_000L else 4_000L
+                        while (true) { sound.beep(urgent = true); delay(every) }
+                    }
                     else -> Unit
                 }
             }
@@ -98,13 +109,20 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissAlert() {
         val a = alert.value ?: return
         if (testAlert.value != null) { testAlert.value = null; return }
-        snooze.value = a.level to System.currentTimeMillis() + SNOOZE_MS
-        viewModelScope.launch { delay(SNOOZE_MS); snooze.value = null }
+        val ms = if (a.source == AlertSource.FUEL) FUEL_SNOOZE_MS else SNOOZE_MS
+        snooze.update { it + (a.source to (a.level to System.currentTimeMillis() + ms)) }
     }
 
+    /** Each press previews the next alert type: coolant → battery → fuel. */
     fun previewAlert() {
+        val t = _thresholds.value
+        val a = when (previewIndex++ % 3) {
+            0 -> CarAlert(AlertSource.COOLANT, AlertLevel.DANGER, t.coolantDanger + 3f)
+            1 -> CarAlert(AlertSource.BATTERY, AlertLevel.DANGER, t.batteryDanger / 10f - 0.3f)
+            else -> CarAlert(AlertSource.FUEL, AlertLevel.WARN, t.fuelWarn - 2f)
+        }
         viewModelScope.launch {
-            testAlert.value = TempAlert(AlertSource.COOLANT, AlertLevel.DANGER, _thresholds.value.coolantDanger + 3f)
+            testAlert.value = a
             delay(6000)
             testAlert.value = null
         }
@@ -113,6 +131,8 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun setThresholds(t: Thresholds) {
         prefs.coolantWarn = t.coolantWarn; prefs.coolantDanger = t.coolantDanger
         prefs.oilWarn = t.oilWarn; prefs.oilDanger = t.oilDanger
+        prefs.batteryWarn = t.batteryWarn; prefs.batteryDanger = t.batteryDanger
+        prefs.fuelWarn = t.fuelWarn; prefs.fuelDanger = t.fuelDanger
         _thresholds.value = t
     }
 
@@ -157,5 +177,8 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         gps.stop()
     }
 
-    private companion object { const val SNOOZE_MS = 120_000L }
+    private companion object {
+        const val SNOOZE_MS = 120_000L
+        const val FUEL_SNOOZE_MS = 15 * 60_000L
+    }
 }
