@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
@@ -81,6 +82,7 @@ import com.sharkaawy.carlauncher.ui.pages.AppsPage
 import com.sharkaawy.carlauncher.ui.pages.DashboardPage
 import com.sharkaawy.carlauncher.ui.pages.MediaPage
 import com.sharkaawy.carlauncher.ui.pages.RadioPage
+import com.sharkaawy.carlauncher.ui.pages.FaultsPage
 import com.sharkaawy.carlauncher.ui.pages.MaintenancePage
 import com.sharkaawy.carlauncher.ui.pages.MapsPage
 import com.sharkaawy.carlauncher.ui.pages.SettingsPage
@@ -95,6 +97,7 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
     Media(R.string.nav_media, Icons.Rounded.MusicNote),
     Radio(R.string.nav_radio, Icons.Rounded.Radio),
     Trips(R.string.nav_trips, Icons.Rounded.History),
+    Faults(R.string.nav_faults, Icons.Rounded.ReportProblem),
     Maintenance(R.string.nav_maintenance, Icons.Rounded.Build),
     Apps(R.string.nav_apps, Icons.Rounded.Apps),
     Settings(R.string.nav_settings, Icons.Rounded.Settings),
@@ -121,15 +124,15 @@ fun CarApp(vm: CarCore) {
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
-            // Short screens (600 dp tall or less, common on cheap head units): icons only, and the rail scrolls.
+            // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.
             BoxWithConstraints(Modifier.width(104.dp).fillMaxHeight()) {
-            val compact = maxHeight < 620.dp
+            val compact = maxHeight < 700.dp
             Glass(Modifier.fillMaxSize().padding(12.dp), RoundedCornerShape(28.dp)) {
             Column(
                 Modifier.fillMaxSize()
                     .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(vertical = 8.dp, horizontal = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Page.entries.forEachIndexed { i, p ->
@@ -140,13 +143,13 @@ fun CarApp(vm: CarCore) {
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { page = i }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Box {
                             Icon(
-                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) 32.dp else 36.dp),
+                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) 32.dp else 34.dp),
                                 tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (p == Page.Maintenance && serviceDue > 0) {
@@ -154,7 +157,7 @@ fun CarApp(vm: CarCore) {
                             }
                         }
                         if (!compact) Text(
-                            stringResource(p.labelRes), fontSize = 13.sp,
+                            stringResource(p.labelRes), fontSize = 12.sp,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -172,6 +175,7 @@ fun CarApp(vm: CarCore) {
                         Page.Media -> MediaPage(vm)
                         Page.Radio -> RadioPage(vm)
                         Page.Trips -> TripsPage(vm)
+                        Page.Faults -> FaultsPage(vm)
                         Page.Maintenance -> MaintenancePage(vm)
                         Page.Apps -> AppsPage(vm)
                         Page.Settings -> SettingsPage(vm)

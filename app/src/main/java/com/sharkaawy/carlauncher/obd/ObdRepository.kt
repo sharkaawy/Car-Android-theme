@@ -6,7 +6,10 @@ import android.content.Context
 import com.sharkaawy.carlauncher.data.ObdConfig
 import com.sharkaawy.carlauncher.data.ObdMode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,6 +28,21 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
     val status: StateFlow<ObdStatus> = _status.asStateFlow()
 
     private var job: Job? = null
+
+    private class Request(val block: (Elm327) -> Any?, val result: CompletableDeferred<Any?>)
+    private val requests = Channel<Request>(Channel.UNLIMITED)
+
+    /**
+     * Runs [block] on the live adapter connection (between two polling passes, so it never interleaves with
+     * the dashboard's own requests). Throws if the adapter is not connected or drops while waiting.
+     */
+    suspend fun <T> withClient(block: (Elm327) -> T): T {
+        if (_status.value != ObdStatus.Connected) throw IOException("OBD adapter is not connected")
+        val result = CompletableDeferred<Any?>()
+        requests.send(Request(block, result))
+        @Suppress("UNCHECKED_CAST")
+        return result.await() as T
+    }
 
     @SuppressLint("MissingPermission")
     fun pairedDevices() = runCatching {
@@ -85,7 +103,9 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
             val unsupported = mutableSetOf<Pid>()
             var tick = 0
             var ecuAnswered = false
+            try {
             while (currentCoroutineContext().isActive) {
+                runPendingRequests(client)
                 var cycleOk = false
                 for (pid in Pid.entries) {
                     currentCoroutineContext().ensureActive()
@@ -113,6 +133,24 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                 if (cycleOk) _data.value = snapshot
                 tick++
                 if (!cycleOk) delay(1000)
+            }
+            } finally {
+                // Anyone still waiting for the adapter must not wait forever.
+                while (true) {
+                    val r = requests.tryReceive().getOrNull() ?: break
+                    r.result.completeExceptionally(IOException("OBD adapter disconnected"))
+                }
+            }
+        }
+    }
+
+    private fun runPendingRequests(client: Elm327) {
+        while (true) {
+            val r = requests.tryReceive().getOrNull() ?: return
+            try {
+                r.result.complete(r.block(client))
+            } catch (e: Exception) {
+                r.result.completeExceptionally(e)
             }
         }
     }

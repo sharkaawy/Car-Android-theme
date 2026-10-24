@@ -147,4 +147,20 @@
     <string name="settings_overlay_grant">سماح</string>
     <string name="service_channel">المراقبة في الخلفية</string>
     <string name="service_running">بيراقب السيارة في الخلفية</string>
+
+    <string name="nav_faults">الأعطال</string>
+    <string name="faults_read">اقرأ أكواد الأعطال</string>
+    <string name="faults_clear">امسح الأكواد</string>
+    <string name="faults_clear_confirm">اضغط مرة أخرى للمسح</string>
+    <string name="faults_hint">شغّل الكونتاكت ثم اضغط «اقرأ أكواد الأعطال». تشتغل والمحرك شغّال أو واقف.</string>
+    <string name="faults_not_connected">وصّل قطعة OBD أولاً (اضغط على حالة OBD فوق).</string>
+    <string name="faults_reading">بقرأ من السيارة…</string>
+    <string name="faults_none">لا توجد أكواد أعطال مخزّنة.</string>
+    <string name="faults_mil_on">لمبة الفحص: مضيئة</string>
+    <string name="faults_mil_off">لمبة الفحص: مطفية</string>
+    <string name="faults_count">%1$d كود</string>
+    <string name="faults_cleared">تم مسح الأكواد. اللمبة هتفضل مطفية إلا لو العطل لسه موجود.</string>
+    <string name="faults_maker_code">كود خاص بالشركة المصنّعة — ابحث عنه برقمه لموديل سيارتك.</string>
+    <string name="faults_unknown_code">مش في القائمة المدمجة — ابحث عنه برقمه.</string>
+    <string name="faults_disclaimer">مسح الأكواد بيصفّر كمان جاهزية فحوصات العادم في السيارة، واللمبة بترجع لو المشكلة موجودة. الكود بيدل على دائرة أو عَرَض، مش دايماً على قطعة بايظة.</string>
 </resources>

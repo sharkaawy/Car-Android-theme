@@ -147,4 +147,20 @@
     <string name="settings_overlay_grant">Allow</string>
     <string name="service_channel">Background monitoring</string>
     <string name="service_running">Watching the car in the background</string>
+
+    <string name="nav_faults">Faults</string>
+    <string name="faults_read">Read fault codes</string>
+    <string name="faults_clear">Clear codes</string>
+    <string name="faults_clear_confirm">Tap again to clear</string>
+    <string name="faults_hint">Turn the ignition on, then tap “Read fault codes”. Works with the engine running or stopped.</string>
+    <string name="faults_not_connected">Connect the OBD adapter first (tap the OBD status at the top).</string>
+    <string name="faults_reading">Reading the car…</string>
+    <string name="faults_none">No stored fault codes.</string>
+    <string name="faults_mil_on">Check-engine light: ON</string>
+    <string name="faults_mil_off">Check-engine light: off</string>
+    <string name="faults_count">%1$d code(s)</string>
+    <string name="faults_cleared">Codes cleared. The light stays off unless the fault is still there.</string>
+    <string name="faults_maker_code">Carmaker-specific code — look it up by number for your model.</string>
+    <string name="faults_unknown_code">Not in the built-in list — look it up by number.</string>
+    <string name="faults_disclaimer">Clearing codes also resets the car\'s emissions readiness monitors, and the light returns if the problem persists. A code points to a circuit or a symptom, not always to a faulty part.</string>
 </resources>

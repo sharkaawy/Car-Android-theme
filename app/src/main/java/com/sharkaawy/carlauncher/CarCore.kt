@@ -26,7 +26,11 @@ import com.sharkaawy.carlauncher.data.TripRecorder
 import com.sharkaawy.carlauncher.data.TripStore
 import com.sharkaawy.carlauncher.media.MediaHub
 import com.sharkaawy.carlauncher.obd.looksLikeObdAdapter
+import com.sharkaawy.carlauncher.obd.Elm327
+import com.sharkaawy.carlauncher.obd.FaultReport
+import com.sharkaawy.carlauncher.obd.FaultsState
 import com.sharkaawy.carlauncher.obd.ObdRepository
+import com.sharkaawy.carlauncher.obd.readReport
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.radio.RadioController
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +49,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 
@@ -90,6 +96,31 @@ class CarCore(private val app: Application) {
         }
         placesRepo.add(label, formatCoordinates(fix.first, fix.second))
         return true
+    }
+
+    // ---- Fault codes (DTC) ----
+    private val _faults = MutableStateFlow<FaultsState>(FaultsState.Idle)
+    val faults: StateFlow<FaultsState> = _faults.asStateFlow()
+
+    /** Reads stored codes and the check-engine lamp over the live OBD connection. */
+    fun readFaults() = runFaultJob(justCleared = false) { it.readReport() }
+
+    /** Clears the codes (and turns the lamp off), then reads again so the screen shows what the car says now. */
+    fun clearFaults() = runFaultJob(justCleared = true) { client ->
+        if (!client.clearDtcs()) throw IOException("The car did not confirm clearing the codes")
+        client.readReport()
+    }
+
+    private fun runFaultJob(justCleared: Boolean, work: (Elm327) -> FaultReport) {
+        if (_faults.value == FaultsState.Busy) return
+        _faults.value = FaultsState.Busy
+        scope.launch {
+            _faults.value = try {
+                FaultsState.Report(withTimeout(30_000) { obdRepo.withClient(work) }, justCleared)
+            } catch (e: Exception) {
+                FaultsState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
     }
 
     // ---- Apps ----

@@ -81,6 +81,33 @@ class Elm327(private val transport: ObdTransport) : Closeable {
         return pid.decode(data)
     }
 
+    /** True when the car talks CAN (protocols 6–9): the stored-code reply then starts with a count byte. */
+    fun isCan(): Boolean {
+        val reply = send("ATDPN").filter { !it.isWhitespace() }.uppercase().removePrefix("A")
+        return reply.firstOrNull()?.let { it in '6'..'9' } == true
+    }
+
+    fun readMil(): MilStatus? = Dtc.parseMil(send("0101", 5000))
+
+    /** Stored (confirmed) trouble codes. "NO DATA" means the car has none. */
+    fun readStoredDtcs(): List<String> {
+        val raw = send("03", 10_000)
+        failIfCarSilent(raw)
+        return Dtc.parseStored(raw, isCan())
+    }
+
+    /** Clears stored codes and turns the check-engine lamp off. True if the car confirmed (reply 44). */
+    fun clearDtcs(): Boolean {
+        val raw = send("04", 10_000)
+        failIfCarSilent(raw)
+        return raw.filter { !it.isWhitespace() }.uppercase().contains("44")
+    }
+
+    private fun failIfCarSilent(raw: String) {
+        val up = raw.uppercase().filter { !it.isWhitespace() }
+        if ("UNABLE" in up || "ERROR" in up || "BUSBUSY" in up) throw IOException("The car did not answer (${raw.trim().replace('\r', ' ')})")
+    }
+
     private fun send(cmd: String, timeoutMs: Long = 2000): String {
         val input = transport.input
         while (input.available() > 0) input.read() // drop stale bytes

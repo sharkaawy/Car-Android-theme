@@ -368,6 +368,83 @@ fun elmTests() {
     check("timeout is bounded (~5 s)", secs in 4.5..6.5) { "took $secs s" }
 }
 
+fun dtcTests() {
+    eq("decode P0133", Dtc.decode(0x01, 0x33), "P0133")
+    eq("decode P0300", Dtc.decode(0x03, 0x00), "P0300")
+    eq("decode C0123", Dtc.decode(0x41, 0x23), "C0123")
+    eq("decode B1123", Dtc.decode(0x91, 0x23), "B1123")
+    eq("decode U0100", Dtc.decode(0xC1, 0x00), "U0100")
+    eq("decode P2345", Dtc.decode(0x23, 0x45), "P2345")
+    eq("decode P0AF1 hex digits", Dtc.decode(0x0A, 0xF1), "P0AF1")
+
+    // CAN, single frame, with and without padding
+    eq("can two codes", Dtc.parseStored("43 02 01 33 03 00", true), listOf("P0133", "P0300"))
+    eq("can padded", Dtc.parseStored("43 02 01 33 03 00 00 00", true), listOf("P0133", "P0300"))
+    eq("can no codes", Dtc.parseStored("43 00", true), emptyList<String>())
+    eq("can no codes padded", Dtc.parseStored("43 00 00 00 00 00 00 00", true), emptyList<String>())
+    eq("can count limits padding garbage", Dtc.parseStored("43 01 01 33 03 00 00 00", true), listOf("P0133"))
+    // CAN, multi frame (header + indexed lines)
+    eq("can multi-frame", Dtc.parseStored("008\r0: 43 03 01 33 03 00\r1: 01 71", true), listOf("P0133", "P0300", "P0171"))
+    // older protocols: three code slots per frame, padded with 0000, no count byte
+    eq("legacy", Dtc.parseStored("43 01 33 03 00 00 00 00", false), listOf("P0133", "P0300"))
+    eq("legacy none", Dtc.parseStored("43 00 00 00 00 00 00", false), emptyList<String>())
+    eq("legacy two frames", Dtc.parseStored("43 01 33 03 00 00 00 00\r43 01 71 00 00 00 00", false), listOf("P0133", "P0300", "P0171"))
+    // noise and several ECUs
+    eq("searching prefix", Dtc.parseStored("SEARCHING...\r43 01 01 33", true), listOf("P0133"))
+    eq("echo", Dtc.parseStored("03\r43 01 01 33", true), listOf("P0133"))
+    eq("no data", Dtc.parseStored("NO DATA", true), emptyList<String>())
+    eq("two ECUs, dedupe", Dtc.parseStored("43 01 01 33\r43 02 01 33 03 00", true), listOf("P0133", "P0300"))
+    eq("empty", Dtc.parseStored("", true), emptyList<String>())
+    eq("garbage hex does not crash", Dtc.parseStored("43 0Z", false), emptyList<String>())
+
+    Dtc.parseMil("41 01 83 07 65 00")!!.let { eq("mil on", it.on, true); eq("mil count", it.count, 3) }
+    Dtc.parseMil("4101 00 07 E5 00")!!.let { eq("mil off", it.on, false); eq("mil off count", it.count, 0) }
+    eq("mil junk", Dtc.parseMil("NO DATA"), null)
+    eq("mil truncated", Dtc.parseMil("4101"), null)
+
+    // descriptions
+    eq("known code ar", DtcInfo.describe("P0301", true), "احتراق خاطئ (تفويت اشتعال) في الأسطوانة 1")
+    eq("known code en", DtcInfo.describe("p0171", false), "System too lean (bank 1)")
+    eq("misfire cyl 8", DtcInfo.describe("P0308", false), "Cylinder 8 misfire")
+    eq("unknown code", DtcInfo.describe("P1234", false), null)
+    check("maker code P1234", DtcInfo.isManufacturerSpecific("P1234"))
+    check("maker code P3000", DtcInfo.isManufacturerSpecific("P3000"))
+    check("maker code C1234", DtcInfo.isManufacturerSpecific("C1234"))
+    check("generic P0420 is not maker", !DtcInfo.isManufacturerSpecific("P0420"))
+    check("generic P2096 is not maker", !DtcInfo.isManufacturerSpecific("P2096"))
+    check("generic P3400 is not maker", !DtcInfo.isManufacturerSpecific("P3400"))
+    check("generic U0100 is not maker", !DtcInfo.isManufacturerSpecific("U0100"))
+
+    // over the wire, with the scripted adapter
+    val base = mapOf("ATZ" to "ELM327 v1.5", "ATE0" to "OK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK")
+    fun client(extra: Map<String, String>) = Elm327(ScriptedTransport(base + extra)).also { it.open() }
+
+    val can = client(mapOf("ATDPN" to "A6", "03" to "43 02 01 33 03 00", "0101" to "41 01 82 07 65 00", "04" to "44"))
+    eq("isCan A6", can.isCan(), true)
+    val report = can.readReport()
+    eq("report codes", report.codes, listOf("P0133", "P0300"))
+    eq("report mil", report.mil, MilStatus(true, 2))
+    eq("clear confirmed", can.clearDtcs(), true)
+
+    val old = client(mapOf("ATDPN" to "A3", "03" to "43 01 33 00 00 00 00", "0101" to "41 01 81 07 65 00"))
+    eq("isCan A3 (ISO 9141) is false", old.isCan(), false)
+    eq("legacy over the wire", old.readStoredDtcs(), listOf("P0133"))
+    eq("isCan manual protocol 6", client(mapOf("ATDPN" to "6")).isCan(), true)
+    eq("isCan junk", client(mapOf("ATDPN" to "?")).isCan(), false)
+
+    eq("no codes via NO DATA", client(mapOf("ATDPN" to "A6", "03" to "NO DATA")).readStoredDtcs(), emptyList<String>())
+    var threw = false
+    try { client(mapOf("03" to "UNABLE TO CONNECT")).readStoredDtcs() } catch (e: IOException) { threw = true }
+    check("unable to connect throws", threw)
+    threw = false
+    try { client(mapOf("03" to "CAN ERROR")).readStoredDtcs() } catch (e: IOException) { threw = true }
+    check("can error throws", threw)
+    eq("clear not confirmed", client(mapOf("04" to "NO DATA")).clearDtcs(), false)
+    threw = false
+    try { client(mapOf("04" to "BUS INIT: ERROR")).clearDtcs() } catch (e: IOException) { threw = true }
+    check("clear on a dead bus throws", threw)
+}
+
 fun adapterNameTests() {
     for (n in listOf("OBDII", "KONNWEI", "Konnwei KW902", "OBD2", "ELM327", "ELM 327", "V-LINK", "obdlink", "Veepeak OBDCheck"))
         check("adapter name '$n'", looksLikeObdAdapter(n))
@@ -455,6 +532,7 @@ fun main() {
     tripTests()
     pidTests()
     adapterNameTests()
+    dtcTests()
     prefsTests()
     placesTests()
     elmTests()
