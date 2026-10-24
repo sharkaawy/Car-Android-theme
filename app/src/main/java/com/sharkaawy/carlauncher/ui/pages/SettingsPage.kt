@@ -83,7 +83,10 @@ fun SettingsPage(vm: CarViewModel) {
     var host by remember { mutableStateOf(vm.prefs.wifiHost) }
     var port by remember { mutableStateOf(vm.prefs.wifiPort.toString()) }
     var auto by remember { mutableStateOf(vm.prefs.autoConnect) }
-    val devices = remember { vm.pairedDevices() }
+    val resumes by vm.resumes.collectAsStateWithLifecycle()
+    // Re-read the paired list whenever the app comes back to the front (e.g. after pairing in system settings).
+    val devices = remember(resumes) { vm.pairedDevices() }
+    var btSettingsFailed by remember { mutableStateOf(false) }
     val apps by vm.apps.collectAsStateWithLifecycle()
 
     Column(
@@ -100,6 +103,19 @@ fun SettingsPage(vm: CarViewModel) {
                 Text(stringResource(R.string.settings_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!vm.bluetoothAvailable()) {
                     Text(stringResource(R.string.settings_bt_unavailable), color = Warn)
+                } else {
+                    Text(stringResource(R.string.settings_bt_pair_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                    GlassChip(false, {
+                        btSettingsFailed = !runCatching {
+                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.isSuccess
+                    }) {
+                        Text(stringResource(R.string.settings_open_bt), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                    }
+                    if (btSettingsFailed) Text(stringResource(R.string.settings_bt_settings_missing), color = Warn, fontSize = 14.sp)
+                }
+                if (!vm.bluetoothAvailable()) {
+                    // nothing to list
                 } else if (devices.isEmpty()) {
                     Text(stringResource(R.string.settings_no_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {

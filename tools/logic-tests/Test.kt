@@ -368,6 +368,13 @@ fun elmTests() {
     check("timeout is bounded (~5 s)", secs in 4.5..6.5) { "took $secs s" }
 }
 
+fun adapterNameTests() {
+    for (n in listOf("OBDII", "KONNWEI", "Konnwei KW902", "OBD2", "ELM327", "ELM 327", "V-LINK", "obdlink", "Veepeak OBDCheck"))
+        check("adapter name '$n'", looksLikeObdAdapter(n))
+    for (n in listOf("JBL Flip 5", "Galaxy S23", "Car Audio", "My Phone", "", null))
+        check("not an adapter: '$n'", !looksLikeObdAdapter(n))
+}
+
 fun pidTests() {
     near("rpm decode", Pid.RPM.decode(intArrayOf(0x1A, 0xF8)).toDouble(), 1726.0)
     near("temp decode", Pid.COOLANT.decode(intArrayOf(0)).toDouble(), -40.0)
@@ -447,6 +454,7 @@ fun main() {
     odometerTests()
     tripTests()
     pidTests()
+    adapterNameTests()
     prefsTests()
     placesTests()
     elmTests()

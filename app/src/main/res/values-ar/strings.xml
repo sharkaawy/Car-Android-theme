@@ -136,4 +136,8 @@
     <string name="maps_no_places">لا توجد أماكن محفوظة. اكتب عنواناً واضغط احفظ المكان، أو احفظ موقعك الحالي.</string>
     <string name="maps_here_default">موقع محفوظ</string>
     <string name="maps_delete">حذف</string>
+
+    <string name="settings_open_bt">افتح إعدادات البلوتوث</string>
+    <string name="settings_bt_pair_hint">اقرن القطعة الأول (الرقم السري غالباً 1234 أو 0000) وارجع هنا — بيتم اختيارها تلقائياً.</string>
+    <string name="settings_bt_settings_missing">الشاشة دي مفيهاش صفحة إعدادات بلوتوث متاحة للتطبيقات. اقرن القطعة من إعدادات الشاشة نفسها.</string>
 </resources>

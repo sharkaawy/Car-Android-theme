@@ -44,3 +44,8 @@ sealed interface ObdStatus {
 /** Exponential moving average step: the first sample is taken as-is. */
 fun smooth(previous: Float?, sample: Float, alpha: Float): Float =
     if (previous == null) sample else previous + alpha * (sample - previous)
+
+private val OBD_NAME = Regex("obd|konnwei|elm\\s*327|elm-?327|kw90|vlink|v-link|vgate|veepeak", RegexOption.IGNORE_CASE)
+
+/** True if a paired Bluetooth device's name looks like an OBD-II adapter. */
+fun looksLikeObdAdapter(name: String?): Boolean = name != null && OBD_NAME.containsMatchIn(name)

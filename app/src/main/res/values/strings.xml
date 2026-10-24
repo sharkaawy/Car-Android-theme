@@ -136,4 +136,8 @@
     <string name="maps_no_places">No saved places yet. Type an address and tap Save place, or save your current location.</string>
     <string name="maps_here_default">Saved location</string>
     <string name="maps_delete">Delete</string>
+
+    <string name="settings_open_bt">Open Bluetooth settings</string>
+    <string name="settings_bt_pair_hint">Pair the adapter first (PIN is usually 1234 or 0000), then come back — it is picked automatically.</string>
+    <string name="settings_bt_settings_missing">This unit has no Bluetooth settings page for apps. Pair the adapter from the unit\'s own settings.</string>
 </resources>

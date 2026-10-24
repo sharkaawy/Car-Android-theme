@@ -27,6 +27,7 @@ import com.sharkaawy.carlauncher.data.Thresholds
 import com.sharkaawy.carlauncher.data.TripRecorder
 import com.sharkaawy.carlauncher.data.TripStore
 import com.sharkaawy.carlauncher.media.MediaHub
+import com.sharkaawy.carlauncher.obd.looksLikeObdAdapter
 import com.sharkaawy.carlauncher.obd.ObdRepository
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.radio.RadioController
@@ -258,11 +259,24 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called once runtime permissions have been answered (and whenever the app resumes). */
     fun onPermissionsReady() {
+        _resumes.update { it + 1 }
         gps.start()
         MediaHub.start(getApplication())
+        autoPickObdAdapter()
         if (prefs.autoConnect && !disconnectedByUser && obdStatus.value is ObdStatus.Disconnected && canConnect()) {
             connectObd()
         }
+    }
+
+    /** Bumped on every resume, so screens can refresh things that change outside the app (e.g. pairing). */
+    private val _resumes = MutableStateFlow(0)
+    val resumes: StateFlow<Int> = _resumes.asStateFlow()
+
+    /** Nothing chosen yet and exactly one paired device looks like an OBD adapter: just use it. */
+    private fun autoPickObdAdapter() {
+        if (prefs.btAddress != null) return
+        val candidates = obdRepo.pairedDevices().filter { looksLikeObdAdapter(runCatching { it.name }.getOrNull()) }
+        candidates.singleOrNull()?.let { setBtAddress(it.address) }
     }
 
     private fun canConnect() = when (prefs.obdMode) {
