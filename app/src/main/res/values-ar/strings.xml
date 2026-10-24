@@ -121,4 +121,19 @@
     <string name="settings_bt_unavailable">البلوتوث غير متاح للتطبيقات على هذه الشاشة (بعض الشاشات تحتفظ به داخل وحدة التحكم MCU). استخدم قطعة OBD واي فاي بدلاً منه.</string>
     <string name="settings_device_info">عن الجهاز</string>
     <string name="settings_device_info_hint">لو في حاجة مش شغالة ابعت صورة للقسم ده — بيوضّح بالظبط إيه اللي شاشتك بتدعمه.</string>
+
+    <string name="nav_maps">الخرائط</string>
+    <string name="maps_open">افتح خرائط جوجل</string>
+    <string name="maps_offline_hint">الملاحة بدون إنترنت بتشتغل جوه المناطق اللي نزّلتها في خرائط جوجل (للسيارات فقط).</string>
+    <string name="maps_not_found">خرائط جوجل مش موجودة على الشاشة دي.</string>
+    <string name="maps_no_fix">لسه مفيش موقع GPS.</string>
+    <string name="maps_destination">العنوان أو المكان</string>
+    <string name="maps_name">الاسم (اختياري)</string>
+    <string name="maps_navigate">ابدأ الملاحة</string>
+    <string name="maps_save_place">احفظ المكان</string>
+    <string name="maps_save_here">احفظ موقعي الحالي</string>
+    <string name="maps_saved_places">الأماكن المحفوظة</string>
+    <string name="maps_no_places">لا توجد أماكن محفوظة. اكتب عنواناً واضغط احفظ المكان، أو احفظ موقعك الحالي.</string>
+    <string name="maps_here_default">موقع محفوظ</string>
+    <string name="maps_delete">حذف</string>
 </resources>

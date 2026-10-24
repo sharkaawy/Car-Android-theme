@@ -5,6 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AppsRepository
+import com.sharkaawy.carlauncher.data.Navigation
+import com.sharkaawy.carlauncher.data.PlacesRepository
+import com.sharkaawy.carlauncher.data.formatCoordinates
 import com.sharkaawy.carlauncher.data.collectDeviceInfo
 import com.sharkaawy.carlauncher.data.radioApps
 import com.sharkaawy.carlauncher.data.AlertSound
@@ -40,6 +43,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 class CarViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
@@ -54,6 +59,27 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     /** OBD speed when available, GPS speed otherwise. Eager so the trip recorder can read `.value`. */
     val speedKmh: StateFlow<Float?> = combine(obd, gps.speedKmh) { o, g -> o.speed ?: g }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // ---- Maps ----
+    private val placesRepo = PlacesRepository(app)
+    val places = placesRepo.places
+    val lastFix = gps.lastFix
+    fun mapsInstalled() = Navigation.isMapsInstalled(getApplication())
+    fun openMaps() = Navigation.openMaps(getApplication())
+    fun navigate(query: String) = Navigation.navigate(getApplication(), query)
+    fun savePlace(name: String, query: String) = placesRepo.add(name.ifBlank { query.take(40) }, query)
+    fun deletePlace(id: Long) = placesRepo.remove(id)
+
+    /** Saves the last GPS position as a place — handy for "where did I park". False if there is no fix yet. */
+    fun saveCurrentLocation(name: String): Boolean {
+        val fix = lastFix.value ?: return false
+        val label = name.ifBlank {
+            getApplication<Application>().getString(R.string.maps_here_default) + " " +
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date())
+        }
+        placesRepo.add(label, formatCoordinates(fix.first, fix.second))
+        return true
+    }
 
     // ---- Apps ----
     private val appsRepo = AppsRepository(app)

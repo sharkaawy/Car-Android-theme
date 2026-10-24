@@ -397,6 +397,49 @@ fun prefsTests() {
     eq("odometer default", Prefs(Context(tmpDir())).odometerKm, 0.0)
 }
 
+fun placesTests() {
+    eq("coords plain", isCoordinates("30.044420,31.235712"), true)
+    eq("coords with spaces", isCoordinates(" 30.04 , 31.23 "), true)
+    eq("coords negative", isCoordinates("-33.86,151.2"), true)
+    eq("coords integers", isCoordinates("30,31"), true)
+    eq("address is not coords", isCoordinates("Tahrir Square, Cairo"), false)
+    eq("arabic address is not coords", isCoordinates("ميدان التحرير"), false)
+    eq("phone-like is not coords", isCoordinates("0100 123 4567"), false)
+    eq("empty is not coords", isCoordinates(""), false)
+
+    val saved = java.util.Locale.getDefault()
+    try {
+        // Arabic locales may format digits as ٣٠ and use a decimal comma; Maps needs plain ASCII.
+        java.util.Locale.setDefault(java.util.Locale("ar", "EG"))
+        eq("coords format ignores locale", formatCoordinates(30.04442, 31.235712), "30.044420,31.235712")
+        eq("negative coords format", formatCoordinates(-33.8688, 151.2093), "-33.868800,151.209300")
+        eq("formatted coords are recognised", isCoordinates(formatCoordinates(30.04442, 31.235712)), true)
+    } finally { java.util.Locale.setDefault(saved) }
+
+    val ctx = Context(tmpDir())
+    var repo = PlacesRepository(ctx)
+    eq("starts empty", repo.places.value.size, 0)
+    repo.add("  Home ", " Tahrir Square, Cairo ")
+    repo.add("Parked", "30.044420,31.235712")
+    eq("two places", repo.places.value.size, 2)
+    eq("names trimmed", repo.places.value[0].name to repo.places.value[0].query, "Home" to "Tahrir Square, Cairo")
+    eq("ids unique", repo.places.value.map { it.id }.toSet().size, 2)
+
+    repo = PlacesRepository(ctx)
+    eq("persisted", repo.places.value.map { it.name }, listOf("Home", "Parked"))
+    val first = repo.places.value[0].id
+    repo.remove(first)
+    repo.add("Work", "Smart Village")
+    eq("ids stay unique after delete", repo.places.value.map { it.id }.toSet().size, 2)
+    eq("delete persisted", PlacesRepository(ctx).places.value.map { it.name }, listOf("Parked", "Work"))
+
+    repo.add("اسم عربي", "شارع التسعين")
+    eq("arabic text roundtrip", PlacesRepository(ctx).places.value.last().let { it.name to it.query }, "اسم عربي" to "شارع التسعين")
+
+    java.io.File(ctx.filesDir, "places.json").writeText("garbage [")
+    eq("corrupt file falls back to empty", PlacesRepository(ctx).places.value.size, 0)
+}
+
 fun main() {
     alertTests()
     maintenanceTests()
@@ -405,6 +448,7 @@ fun main() {
     tripTests()
     pidTests()
     prefsTests()
+    placesTests()
     elmTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)

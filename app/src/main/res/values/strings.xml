@@ -121,4 +121,19 @@
     <string name="settings_bt_unavailable">Bluetooth is not available to apps on this device (some head units keep it inside the car\'s MCU). Use a Wi-Fi OBD adapter instead.</string>
     <string name="settings_device_info">About this device</string>
     <string name="settings_device_info_hint">Send a screenshot of this section if something does not work — it tells us exactly what your head unit supports.</string>
+
+    <string name="nav_maps">Maps</string>
+    <string name="maps_open">Open Google Maps</string>
+    <string name="maps_offline_hint">Offline navigation works inside the areas you downloaded in Google Maps (driving only).</string>
+    <string name="maps_not_found">Google Maps was not found on this device.</string>
+    <string name="maps_no_fix">No GPS position yet.</string>
+    <string name="maps_destination">Address or place</string>
+    <string name="maps_name">Name (optional)</string>
+    <string name="maps_navigate">Navigate</string>
+    <string name="maps_save_place">Save place</string>
+    <string name="maps_save_here">Save my current location</string>
+    <string name="maps_saved_places">Saved places</string>
+    <string name="maps_no_places">No saved places yet. Type an address and tap Save place, or save your current location.</string>
+    <string name="maps_here_default">Saved location</string>
+    <string name="maps_delete">Delete</string>
 </resources>

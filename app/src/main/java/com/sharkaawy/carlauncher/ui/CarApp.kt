@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
@@ -78,6 +82,7 @@ import com.sharkaawy.carlauncher.ui.pages.DashboardPage
 import com.sharkaawy.carlauncher.ui.pages.MediaPage
 import com.sharkaawy.carlauncher.ui.pages.RadioPage
 import com.sharkaawy.carlauncher.ui.pages.MaintenancePage
+import com.sharkaawy.carlauncher.ui.pages.MapsPage
 import com.sharkaawy.carlauncher.ui.pages.SettingsPage
 import com.sharkaawy.carlauncher.ui.pages.TripsPage
 import kotlinx.coroutines.delay
@@ -86,6 +91,7 @@ import java.util.Date
 
 private enum class Page(val labelRes: Int, val icon: ImageVector) {
     Dashboard(R.string.nav_dashboard, Icons.Rounded.Speed),
+    Maps(R.string.nav_maps, Icons.Rounded.Map),
     Media(R.string.nav_media, Icons.Rounded.MusicNote),
     Radio(R.string.nav_radio, Icons.Rounded.Radio),
     Trips(R.string.nav_trips, Icons.Rounded.History),
@@ -115,9 +121,14 @@ fun CarApp(vm: CarViewModel) {
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
-            Glass(Modifier.width(104.dp).fillMaxHeight().padding(12.dp), RoundedCornerShape(28.dp)) {
+            // Short screens (600 dp tall or less, common on cheap head units): icons only, and the rail scrolls.
+            BoxWithConstraints(Modifier.width(104.dp).fillMaxHeight()) {
+            val compact = maxHeight < 620.dp
+            Glass(Modifier.fillMaxSize().padding(12.dp), RoundedCornerShape(28.dp)) {
             Column(
-                Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 6.dp),
+                Modifier.fillMaxSize()
+                    .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -135,19 +146,20 @@ fun CarApp(vm: CarViewModel) {
                     ) {
                         Box {
                             Icon(
-                                p.icon, null, Modifier.size(36.dp),
+                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) 32.dp else 36.dp),
                                 tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (p == Page.Maintenance && serviceDue > 0) {
                                 Box(Modifier.align(Alignment.TopEnd).size(13.dp).clip(CircleShape).background(Danger))
                             }
                         }
-                        Text(
+                        if (!compact) Text(
                             stringResource(p.labelRes), fontSize = 13.sp,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
+            }
             }
             }
 
@@ -156,6 +168,7 @@ fun CarApp(vm: CarViewModel) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
                         Page.Dashboard -> DashboardPage(vm)
+                        Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
                         Page.Radio -> RadioPage(vm)
                         Page.Trips -> TripsPage(vm)
