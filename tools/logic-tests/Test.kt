@@ -476,6 +476,80 @@ fun dtcTests() {
     check("clear on a dead bus throws", threw)
 }
 
+fun fuelTests() {
+    fun e(id: Long, odo: Double, liters: Float, price: Float?, full: Boolean) = FuelEntry(id, id * 1000, odo, liters, price, full)
+
+    // full-to-full: A(base) -> B 35 L / 500 km = 7.0 ; C part 10 L + D 30 L over 500 km = 8.0
+    val entries = listOf(
+        e(1, 1000.0, 40f, 1f, true), e(2, 1500.0, 35f, 1f, true),
+        e(3, 1800.0, 10f, 1f, false), e(4, 2000.0, 30f, 1f, true),
+    )
+    FuelStats.summarize(entries).let {
+        near("fuel B l/100", it.perEntryL100[2]!!.toDouble(), 7.0, 1e-3)
+        near("fuel D l/100 (part fill-up counted)", it.perEntryL100[4]!!.toDouble(), 8.0, 1e-3)
+        check("baseline has no figure", 1L !in it.perEntryL100 && 3L !in it.perEntryL100)
+        near("fuel average", it.averageL100!!.toDouble(), 7.5, 1e-3)
+        near("fuel last", it.lastL100!!.toDouble(), 8.0, 1e-3)
+        near("cost per km", it.costPerKm!!.toDouble(), 0.075, 1e-4)
+    }
+    eq("input order does not matter", FuelStats.summarize(entries.reversed()).averageL100, FuelStats.summarize(entries).averageL100)
+    FuelStats.summarize(listOf(e(1, 1000.0, 40f, null, true))).let { eq("one fill-up: nothing to measure", it.averageL100, null) }
+    FuelStats.summarize(emptyList()).let { eq("no entries", it.averageL100, null); eq("no entries cost", it.costPerKm, null) }
+    FuelStats.summarize(listOf(e(1, 1000.0, 10f, null, false), e(2, 1200.0, 30f, null, true), e(3, 1700.0, 35f, null, true))).let {
+        eq("part fill-up before the first full one is ignored", it.perEntryL100.keys.toList(), listOf(3L))
+        eq("no prices -> no cost", it.costPerKm, null)
+    }
+    FuelStats.summarize(listOf(e(1, 1000.0, 40f, 1f, true), e(2, 1000.0, 35f, 1f, true))).let { eq("same odometer is skipped", it.averageL100, null) }
+    FuelStats.summarize(listOf(e(1, 1000.0, 40f, 1f, true), e(2, 1500.0, 35f, null, true))).let {
+        near("missing price keeps consumption", it.averageL100!!.toDouble(), 7.0, 1e-3)
+        eq("missing price drops cost", it.costPerKm, null)
+    }
+
+    eq("decimal dot", parseDecimal("30.5"), 30.5f)
+    eq("decimal comma", parseDecimal("30,5"), 30.5f)
+    eq("arabic digits", parseDecimal("٣٠٫٥"), 30.5f)
+    eq("arabic comma", parseDecimal("٣٠،٥"), 30.5f)
+    eq("persian digits", parseDecimal("۴۵"), 45f)
+    eq("spaces trimmed", parseDecimal("  12 "), 12f)
+    eq("zero rejected", parseDecimal("0"), null)
+    eq("negative rejected", parseDecimal("-5"), null)
+    eq("text rejected", parseDecimal("abc"), null)
+    eq("empty rejected", parseDecimal(""), null)
+
+    val ctx = Context(tmpDir())
+    var repo = FuelRepository(ctx)
+    repo.add(1000.0, 40f, 1.5f, true, 1_000L)
+    repo.add(1500.0, 35f, null, false, 2_000L)
+    repo = FuelRepository(ctx)
+    eq("fuel persisted", repo.entries.value.size, 2)
+    eq("fuel price roundtrip", repo.entries.value.map { it.pricePerLiter }, listOf(1.5f, null))
+    eq("fuel full roundtrip", repo.entries.value.map { it.full }, listOf(true, false))
+    repo.remove(repo.entries.value[0].id)
+    eq("fuel delete", FuelRepository(ctx).entries.value.size, 1)
+    java.io.File(ctx.filesDir, "fuel.json").writeText("nope")
+    eq("corrupt fuel file", FuelRepository(ctx).entries.value.size, 0)
+
+    // CSV: ASCII digits and dots whatever the language
+    val saved = java.util.Locale.getDefault()
+    try {
+        java.util.Locale.setDefault(java.util.Locale("ar", "EG"))
+        val trip = Trip(1, 1_700_000_000_000, 1_700_000_000_000 + 45 * 60_000, 31.5f, 120f, 1800, 96f, 3100f, 60f, 56f)
+        val csv = tripsToCsv(listOf(trip), 64).trim().split("\n")
+        eq("csv header", csv[0], "start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km")
+        val cols = csv[1].split(",")
+        eq("csv column count", cols.size, 10)
+        eq("csv duration", cols[2], "45")
+        eq("csv distance", cols[3], "31.50")
+        eq("csv avg speed", cols[4], "63")
+        eq("csv coolant", cols[6], "96")
+        eq("csv fuel used", cols[8], "4.0")
+        eq("csv l/100", cols[9], "8.1")
+        check("csv date is ASCII", cols[0].all { it.code < 128 })
+        val bare = tripsToCsv(listOf(Trip(2, 0, 60_000)), 64).trim().split("\n")[1].split(",")
+        eq("csv empty optionals", bare.subList(6, 10), listOf("", "", "", ""))
+    } finally { java.util.Locale.setDefault(saved) }
+}
+
 fun adapterNameTests() {
     for (n in listOf("OBDII", "KONNWEI", "Konnwei KW902", "OBD2", "ELM327", "ELM 327", "V-LINK", "obdlink", "Veepeak OBDCheck"))
         check("adapter name '$n'", looksLikeObdAdapter(n))
@@ -574,6 +648,7 @@ fun main() {
     pidTests()
     adapterNameTests()
     dtcTests()
+    fuelTests()
     prefsTests()
     placesTests()
     elmTests()

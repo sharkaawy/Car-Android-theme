@@ -1,6 +1,11 @@
 package com.sharkaawy.carlauncher.ui.pages
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,15 +37,40 @@ import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.ui.components.StatTile
+import androidx.compose.ui.draw.clip
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 fun TripsPage(vm: CarCore) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(R.string.trips_tab_trips, R.string.trips_tab_fuel).forEachIndexed { i, label ->
+                GlassChip(tab == i, { tab = i }) {
+                    Text(
+                        stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = if (tab == i) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) { if (tab == 0) TripsTab(vm) else FuelTab(vm) }
+    }
+}
+
+@Composable
+private fun TripsTab(vm: CarCore) {
     val saved by vm.trips.collectAsStateWithLifecycle()
     val live by vm.liveTrip.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
+    var exportMessage by remember { mutableStateOf<Int?>(null) }
+    // Saves through the system file picker, so it works with a USB stick without any storage permission.
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) exportMessage = if (vm.exportTrips(uri)) R.string.trips_export_done else R.string.trips_export_failed
+    }
 
     val all = listOfNotNull(live) + saved.filter { it.id != live?.id }
     val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat()
@@ -64,15 +94,24 @@ fun TripsPage(vm: CarCore) {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) }
             }
-            GlassChip(false, {
-                if (confirmClear) { vm.clearTrips(); confirmClear = false } else confirmClear = true
-            }) {
-                Text(
-                    stringResource(if (confirmClear) R.string.trips_clear_confirm else R.string.trips_clear),
-                    fontSize = 18.sp,
-                    color = if (confirmClear) Danger else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassChip(false, {
+                    if (confirmClear) { vm.clearTrips(); confirmClear = false } else confirmClear = true
+                }) {
+                    Text(
+                        stringResource(if (confirmClear) R.string.trips_clear_confirm else R.string.trips_clear),
+                        fontSize = 18.sp,
+                        color = if (confirmClear) Danger else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+                GlassChip(false, { runCatching { exportLauncher.launch("trips.csv") }.onFailure { exportMessage = R.string.trips_export_failed } }) {
+                    Text(
+                        stringResource(R.string.trips_export), fontSize = 18.sp,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+                exportMessage?.let { Text(stringResource(it), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

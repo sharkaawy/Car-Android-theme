@@ -11,7 +11,11 @@ import com.sharkaawy.carlauncher.data.radioApps
 import com.sharkaawy.carlauncher.data.AlertSound
 import com.sharkaawy.carlauncher.data.AlertSource
 import com.sharkaawy.carlauncher.data.DueState
+import com.sharkaawy.carlauncher.data.FuelRepository
+import com.sharkaawy.carlauncher.data.FuelStats
+import com.sharkaawy.carlauncher.data.FuelSummary
 import com.sharkaawy.carlauncher.data.GpsSpeed
+import com.sharkaawy.carlauncher.data.tripsToCsv
 import com.sharkaawy.carlauncher.data.Maintenance
 import com.sharkaawy.carlauncher.data.MaintenanceItem
 import com.sharkaawy.carlauncher.data.MaintenanceRepository
@@ -149,6 +153,22 @@ class CarCore(private val app: Application) {
             }
         }
     }
+
+    // ---- Fuel log & export ----
+    private val fuelRepo = FuelRepository(app)
+    val fuelEntries = fuelRepo.entries
+    val fuelSummary: StateFlow<FuelSummary> = fuelRepo.entries.map { FuelStats.summarize(it) }
+        .stateIn(scope, SharingStarted.Eagerly, FuelStats.summarize(emptyList()))
+
+    fun addFuelEntry(liters: Float, pricePerLiter: Float?, odometerKm: Double, full: Boolean) =
+        fuelRepo.add(odometerKm, liters, pricePerLiter, full, System.currentTimeMillis())
+    fun deleteFuelEntry(id: Long) = fuelRepo.remove(id)
+
+    /** Writes every trip as CSV to the document the user picked (e.g. on a USB stick). */
+    fun exportTrips(uri: android.net.Uri): Boolean = runCatching {
+        val csv = tripsToCsv(trips.value, tankLiters.value)
+        app.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } != null
+    }.getOrDefault(false)
 
     // ---- Odometer & maintenance ----
     private val odometer = Odometer(prefs, speedKmh).also { it.start(scope) }

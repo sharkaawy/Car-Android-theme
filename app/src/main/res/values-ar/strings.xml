@@ -170,4 +170,23 @@
     <string name="maps_parked">مكان السيارة</string>
     <string name="settings_maps">الخرائط</string>
     <string name="settings_auto_parking">احفظ مكان ركنة السيارة تلقائياً</string>
+
+    <string name="trips_tab_trips">الرحلات</string>
+    <string name="trips_tab_fuel">البنزين</string>
+    <string name="trips_export">تصدير CSV</string>
+    <string name="trips_export_done">تم الحفظ.</string>
+    <string name="trips_export_failed">تعذّر حفظ الملف (هل الشاشة فيها متصفح ملفات؟).</string>
+    <string name="fuel_avg">المتوسط</string>
+    <string name="fuel_last">آخر تعبئة</string>
+    <string name="fuel_cost_km">التكلفة لكل كم</string>
+    <string name="fuel_empty">لا توجد تعبئات بعد. أضف واحدة من اليمين — املأ الخزان للآخر كل مرة عشان القراءة تطلع صح.</string>
+    <string name="fuel_form_title">إضافة تعبئة</string>
+    <string name="fuel_liters">اللترات</string>
+    <string name="fuel_price">سعر اللتر (اختياري)</string>
+    <string name="fuel_odometer">قراءة العدّاد (فاضي = الآن)</string>
+    <string name="fuel_full">ملأت الخزان للآخر</string>
+    <string name="fuel_add">أضف التعبئة</string>
+    <string name="fuel_invalid">راجع الأرقام من فضلك.</string>
+    <string name="fuel_full_badge">كامل</string>
+    <string name="fuel_hint">الاستهلاك بيتحسب من خزان كامل للخزان الكامل اللي بعده، فلو التعبئة جزئية ألغِ «ملأت الخزان».</string>
 </resources>
