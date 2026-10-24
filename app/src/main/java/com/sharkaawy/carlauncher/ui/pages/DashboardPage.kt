@@ -33,6 +33,8 @@ import kotlin.math.roundToInt
 private fun Float?.fmt(decimals: Int = 0) =
     if (this == null) "--" else if (decimals == 0) roundToInt().toString() else "%.${decimals}f".format(this)
 
+private const val COLD_ENGINE_C = 70f
+
 @Composable
 fun DashboardPage(vm: CarCore) {
     val obd by vm.obd.collectAsStateWithLifecycle()
@@ -92,6 +94,8 @@ fun DashboardPage(vm: CarCore) {
                 level = when {
                     (obd.coolant ?: 0f) >= th.coolantDanger -> Level.Danger
                     (obd.coolant ?: 0f) >= th.coolantWarn -> Level.Warn
+                    // Blue while the engine is still warming up: go easy on it.
+                    obd.coolant != null && obd.coolant!! < COLD_ENGINE_C -> Level.Cold
                     else -> Level.Normal
                 },
             )

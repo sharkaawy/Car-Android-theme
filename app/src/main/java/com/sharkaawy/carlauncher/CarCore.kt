@@ -132,9 +132,23 @@ class CarCore(private val app: Application) {
     // ---- Trips ----
     private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(scope) }
     val trips = recorder.trips
+
+    private val _autoParking = MutableStateFlow(prefs.autoParking)
+    val autoParking: StateFlow<Boolean> = _autoParking.asStateFlow()
+    fun setAutoParking(on: Boolean) { prefs.autoParking = on; _autoParking.value = on }
     val liveTrip = recorder.live
     fun clearTrips() = recorder.clear()
     fun flushTrip() { recorder.flush(); odometer.flush() }
+
+    init {
+        // A trip ends after minutes of standing still: that is where the car is parked.
+        recorder.onTripEnded = {
+            val fix = gps.lastFix.value
+            if (prefs.autoParking && fix != null) {
+                placesRepo.setParked(app.getString(R.string.maps_parked), formatCoordinates(fix.first, fix.second))
+            }
+        }
+    }
 
     // ---- Odometer & maintenance ----
     private val odometer = Odometer(prefs, speedKmh).also { it.start(scope) }
@@ -207,7 +221,7 @@ class CarCore(private val app: Application) {
 
     /** Evaluated once and shared: the monitor is stateful (hysteresis), so it must not run per collector. */
     private val rawAlerts: StateFlow<List<CarAlert>> =
-        combine(obd, _thresholds) { d, t -> monitor.evaluate(d, t) }
+        combine(obd, _thresholds, speedKmh) { d, t, v -> monitor.evaluate(d, t, v) }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The single most severe alert that hasn't been snoozed, or null. */
@@ -279,6 +293,7 @@ class CarCore(private val app: Application) {
         prefs.oilWarn = t.oilWarn; prefs.oilDanger = t.oilDanger
         prefs.batteryWarn = t.batteryWarn; prefs.batteryDanger = t.batteryDanger
         prefs.fuelWarn = t.fuelWarn; prefs.fuelDanger = t.fuelDanger
+        prefs.speedLimit = t.speedLimit
         _thresholds.value = t
     }
 

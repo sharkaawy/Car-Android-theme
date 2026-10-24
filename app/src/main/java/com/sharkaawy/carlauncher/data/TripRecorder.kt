@@ -32,6 +32,9 @@ class TripRecorder(
     private val _live = MutableStateFlow<Trip?>(null)
     val live: StateFlow<Trip?> = _live.asStateFlow()
 
+    /** Called when a trip ends (the car has stood still for a few minutes), i.e. most likely: parked. */
+    var onTripEnded: ((Trip) -> Unit)? = null
+
     private var idleSeconds = 0
     private var sinceSave = 0
 
@@ -85,7 +88,12 @@ class TripRecorder(
         _live.value = null
         idleSeconds = 0
         sinceSave = 0
-        if (t.distanceKm >= MIN_TRIP_KM) persist(t) else remove(t.id)
+        if (t.distanceKm >= MIN_TRIP_KM) {
+            persist(t)
+            onTripEnded?.invoke(t)
+        } else {
+            remove(t.id)
+        }
     }
 
     /** Save the trip in progress (called when the app goes to the background / is destroyed). */

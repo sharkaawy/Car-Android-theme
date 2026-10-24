@@ -163,4 +163,11 @@
     <string name="faults_maker_code">Carmaker-specific code — look it up by number for your model.</string>
     <string name="faults_unknown_code">Not in the built-in list — look it up by number.</string>
     <string name="faults_disclaimer">Clearing codes also resets the car\'s emissions readiness monitors, and the light returns if the problem persists. A code points to a circuit or a symptom, not always to a faulty part.</string>
+
+    <string name="alert_speed_at">Speed alert above</string>
+    <string name="alert_speed_warn">Speed limit exceeded: %1$d km/h</string>
+    <string name="alert_speed_danger">Slow down! %1$d km/h</string>
+    <string name="maps_parked">Parked car</string>
+    <string name="settings_maps">Maps</string>
+    <string name="settings_auto_parking">Remember where I parked automatically</string>
 </resources>

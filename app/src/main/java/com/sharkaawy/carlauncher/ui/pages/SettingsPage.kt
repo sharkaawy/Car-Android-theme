@@ -170,6 +170,18 @@ fun SettingsPage(vm: CarCore) {
             val th by vm.thresholds.collectAsStateWithLifecycle()
             val soundOn by vm.alertSound.collectAsStateWithLifecycle()
             var showLimits by remember { mutableStateOf(false) }
+            // 0 = off. Below 60 is not a useful limit, so the stepper jumps between "off" and 60.
+            Stepper(
+                stringResource(R.string.alert_speed_at), th.speedLimit, "",
+                { if (it == 0) "—" else "$it km/h" }, step = 10,
+            ) {
+                val next = when {
+                    it <= 0 -> 0
+                    it < 60 -> if (th.speedLimit == 0) 60 else 0
+                    else -> it.coerceAtMost(220)
+                }
+                vm.setThresholds(th.copy(speedLimit = next))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(soundOn, { vm.setAlertSound(it) })
                 Text(stringResource(R.string.alert_sound))
@@ -233,6 +245,14 @@ fun SettingsPage(vm: CarCore) {
         Section(stringResource(R.string.settings_trips)) {
             val tank by vm.tankLiters.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+        }
+
+        Section(stringResource(R.string.settings_maps)) {
+            val autoParking by vm.autoParking.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(autoParking, { vm.setAutoParking(it) })
+                Text(stringResource(R.string.settings_auto_parking))
+            }
         }
 
         Section(stringResource(R.string.settings_media)) {

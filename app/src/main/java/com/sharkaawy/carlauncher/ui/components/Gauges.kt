@@ -88,6 +88,7 @@ fun StatTile(
 ) {
     val tint = when (level) {
         Level.Normal -> MaterialTheme.colorScheme.onSurface
+        Level.Cold -> Color(0xFF64B5F6)
         Level.Warn -> Warn
         Level.Danger -> Danger
     }
@@ -105,4 +106,4 @@ fun StatTile(
     }
 }
 
-enum class Level { Normal, Warn, Danger }
+enum class Level { Normal, Cold, Warn, Danger }

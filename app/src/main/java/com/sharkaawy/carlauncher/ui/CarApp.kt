@@ -211,6 +211,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
     val icon = when (alert.source) {
         AlertSource.BATTERY -> Icons.Rounded.BatteryAlert
         AlertSource.FUEL -> Icons.Rounded.LocalGasStation
+        AlertSource.SPEED -> Icons.Rounded.Speed
         else -> Icons.Rounded.Warning
     }
     val fg = if (danger) Color.White else Color(0xFF1A1200)

@@ -7,7 +7,7 @@ import com.sharkaawy.carlauncher.obd.ObdData
 enum class AlertLevel { NORMAL, WARN, DANGER }
 
 /** Declaration order is also the priority when several alerts are active at once. */
-enum class AlertSource { COOLANT, OIL, BATTERY, FUEL }
+enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, SPEED }
 
 data class CarAlert(val source: AlertSource, val level: AlertLevel, val value: Float)
 
@@ -24,6 +24,8 @@ data class Thresholds(
     val batteryDanger: Int = 110,
     val fuelWarn: Int = 15,
     val fuelDanger: Int = 8,
+    /** km/h; 0 = off. */
+    val speedLimit: Int = 0,
 ) {
     /** With the engine running the alternator should be charging, so a healthy car reads ~0.8 V higher. */
     fun batteryWarnV(running: Boolean) = batteryWarn / 10f + if (running) RUNNING_OFFSET_V else 0f
@@ -44,13 +46,15 @@ class CarAlertMonitor {
     private val levels = mutableMapOf<AlertSource, AlertLevel>()
 
     /** Active alerts, most severe first. */
-    fun evaluate(d: ObdData, t: Thresholds): List<CarAlert> {
+    fun evaluate(d: ObdData, t: Thresholds, speed: Float? = null): List<CarAlert> {
         val running = (d.rpm ?: 0f) >= Thresholds.RUNNING_RPM
         return listOfNotNull(
             check(AlertSource.COOLANT, d.coolant, t.coolantWarn.toFloat(), t.coolantDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.OIL, d.oil, t.oilWarn.toFloat(), t.oilDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.BATTERY, d.voltage, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
             check(AlertSource.FUEL, d.fuel, t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
+            // 5 km/h of hysteresis so hovering around the limit does not make it beep on and off.
+            check(AlertSource.SPEED, speed.takeIf { t.speedLimit > 0 }, t.speedLimit.toFloat(), t.speedLimit + 40f, 5f, lowIsBad = false),
         ).sortedWith(compareByDescending<CarAlert> { it.level }.thenBy { it.source })
     }
 

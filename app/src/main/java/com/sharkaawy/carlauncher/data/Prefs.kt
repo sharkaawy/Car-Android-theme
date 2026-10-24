@@ -108,7 +108,15 @@ class Prefs(context: Context) {
         get() = sp.getString("odometer_km", null)?.toDoubleOrNull() ?: 0.0
         set(v) = sp.edit().putString("odometer_km", v.toString()).apply()
 
+    var speedLimit: Int
+        get() = sp.getInt("speed_limit", 0)
+        set(v) = sp.edit().putInt("speed_limit", v).apply()
+
+    var autoParking: Boolean
+        get() = sp.getBoolean("auto_parking", true)
+        set(v) = sp.edit().putBoolean("auto_parking", v).apply()
+
     fun thresholds() = Thresholds(
-        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger,
+        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit,
     )
 }

@@ -163,4 +163,11 @@
     <string name="faults_maker_code">كود خاص بالشركة المصنّعة — ابحث عنه برقمه لموديل سيارتك.</string>
     <string name="faults_unknown_code">مش في القائمة المدمجة — ابحث عنه برقمه.</string>
     <string name="faults_disclaimer">مسح الأكواد بيصفّر كمان جاهزية فحوصات العادم في السيارة، واللمبة بترجع لو المشكلة موجودة. الكود بيدل على دائرة أو عَرَض، مش دايماً على قطعة بايظة.</string>
+
+    <string name="alert_speed_at">تنبيه السرعة فوق</string>
+    <string name="alert_speed_warn">تجاوزت حد السرعة: %1$d كم/س</string>
+    <string name="alert_speed_danger">خفّف السرعة! %1$d كم/س</string>
+    <string name="maps_parked">مكان السيارة</string>
+    <string name="settings_maps">الخرائط</string>
+    <string name="settings_auto_parking">احفظ مكان ركنة السيارة تلقائياً</string>
 </resources>

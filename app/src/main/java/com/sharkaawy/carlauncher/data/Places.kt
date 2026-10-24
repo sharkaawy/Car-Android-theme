@@ -10,7 +10,13 @@ import java.io.File
 import java.util.Locale
 
 /** A destination: [query] is either an address / place name or "lat,lng". */
-data class SavedPlace(val id: Long, val name: String, val query: String)
+data class SavedPlace(
+    val id: Long,
+    val name: String,
+    val query: String,
+    /** The one automatically remembered "where I parked" spot; replaced each time, never edited by hand. */
+    val auto: Boolean = false,
+)
 
 private val COORDINATES = Regex("""^\s*-?\d{1,3}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*$""")
 
@@ -24,12 +30,21 @@ class PlacesRepository(context: Context) {
     private val _places = MutableStateFlow(load())
     val places: StateFlow<List<SavedPlace>> = _places.asStateFlow()
 
-    fun add(name: String, query: String) {
+    @Synchronized
+    fun add(name: String, query: String, auto: Boolean = false) {
         val id = (_places.value.maxOfOrNull { it.id } ?: 0L) + 1
-        _places.value = _places.value + SavedPlace(id, name.trim(), query.trim())
+        _places.value = _places.value + SavedPlace(id, name.trim(), query.trim(), auto)
         save()
     }
 
+    /** Replaces the previous automatic parking spot (manual places are untouched). */
+    @Synchronized
+    fun setParked(name: String, query: String) {
+        _places.value = _places.value.filterNot { it.auto }
+        add(name, query, auto = true)
+    }
+
+    @Synchronized
     fun remove(id: Long) {
         _places.value = _places.value.filter { it.id != id }
         save()
@@ -39,14 +54,14 @@ class PlacesRepository(context: Context) {
         val arr = JSONArray(file.readText())
         List(arr.length()) {
             val o = arr.getJSONObject(it)
-            SavedPlace(o.getLong("id"), o.getString("name"), o.getString("query"))
+            SavedPlace(o.getLong("id"), o.getString("name"), o.getString("query"), o.optBoolean("auto", false))
         }
     }.getOrDefault(emptyList())
 
     private fun save() {
         runCatching {
             file.writeText(
-                JSONArray(_places.value.map { JSONObject().put("id", it.id).put("name", it.name).put("query", it.query) }).toString()
+                JSONArray(_places.value.map { JSONObject().put("id", it.id).put("name", it.name).put("query", it.query).put("auto", it.auto) }).toString()
             )
         }
     }

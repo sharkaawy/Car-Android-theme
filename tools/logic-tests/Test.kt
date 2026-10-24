@@ -90,6 +90,20 @@ fun alertTests() {
         val custom = t.copy(coolantWarn = 90, coolantDanger = 95)
         eq("custom coolant 92 warn", CarAlertMonitor().evaluate(ObdData(coolant = 92f), custom).first().level, AlertLevel.WARN)
     }
+    // speed limit
+    run {
+        val m = CarAlertMonitor()
+        val limit = Thresholds(speedLimit = 120)
+        fun lv(v: Float?) = m.evaluate(ObdData(), limit, v).firstOrNull { it.source == AlertSource.SPEED }?.level ?: AlertLevel.NORMAL
+        eq("speed 119 ok", lv(119f), AlertLevel.NORMAL)
+        eq("speed 120 warn", lv(120f), AlertLevel.WARN)
+        eq("speed 150 warn", lv(150f), AlertLevel.WARN)
+        eq("speed 160 danger", lv(160f), AlertLevel.DANGER)
+        eq("speed 117 keeps warn after dropping from danger", lv(117f), AlertLevel.WARN)
+        eq("speed 114 clears", lv(114f), AlertLevel.NORMAL)
+        eq("unknown speed clears", lv(null), AlertLevel.NORMAL)
+        eq("limit off ignores speed", CarAlertMonitor().evaluate(ObdData(), Thresholds(), 220f).isEmpty(), true)
+    }
     // smoothing converges even when the raw value stops changing
     run {
         var s: Float? = null
@@ -265,6 +279,23 @@ fun tripTests() {
     check("ended at 180 s", rec.live.value == null)
     eq("one trip saved", rec.trips.value.size, 1)
     near("saved distance ~1.1 km", rec.trips.value[0].distanceKm.toDouble(), 1.1, 0.01)
+
+    // callback for "parked": fires for real trips only
+    val ended = mutableListOf<Trip>()
+    rec.onTripEnded = { ended += it }
+    speed.value = 36f
+    repeat(100) { rec.tick() }
+    speed.value = 0f
+    repeat(180) { rec.tick() }
+    eq("onTripEnded fired once", ended.size, 1)
+    check("onTripEnded got a real trip", ended[0].distanceKm > 0.9f)
+    rec.onTripEnded = null
+    rec.clear()
+    // re-create the state the following checks expect: one saved trip
+    speed.value = 36f
+    repeat(110) { rec.tick() }
+    speed.value = 0f
+    repeat(180) { rec.tick() }
 
     // a tiny move is discarded (and its auto-save removed)
     speed.value = 36f
@@ -519,6 +550,16 @@ fun placesTests() {
 
     repo.add("اسم عربي", "شارع التسعين")
     eq("arabic text roundtrip", PlacesRepository(ctx).places.value.last().let { it.name to it.query }, "اسم عربي" to "شارع التسعين")
+
+    // automatic parking spot: always exactly one, manual places untouched
+    repo.setParked("Parked car", "30.000000,31.000000")
+    repo.setParked("Parked car", "30.100000,31.100000")
+    eq("one auto place", repo.places.value.count { it.auto }, 1)
+    eq("auto place is the latest", repo.places.value.first { it.auto }.query, "30.100000,31.100000")
+    eq("manual places kept", repo.places.value.count { !it.auto }, 3)
+    eq("auto flag persisted", PlacesRepository(ctx).places.value.count { it.auto }, 1)
+    repo.remove(repo.places.value.first { it.auto }.id)
+    eq("auto place can be deleted", repo.places.value.count { it.auto }, 0)
 
     java.io.File(ctx.filesDir, "places.json").writeText("garbage [")
     eq("corrupt file falls back to empty", PlacesRepository(ctx).places.value.size, 0)
