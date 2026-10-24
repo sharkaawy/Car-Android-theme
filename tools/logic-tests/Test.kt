@@ -1,5 +1,6 @@
 import android.content.Context
 import com.sharkaawy.carlauncher.data.*
+import com.sharkaawy.carlauncher.media.*
 import com.sharkaawy.carlauncher.obd.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -590,6 +591,61 @@ fun connectTests() {
     eq("no attempts -> unreachable", runCatching { connectFirstWorking(emptyList<Pair<String, () -> FakeSocket>>(), 0) { } }.exceptionOrNull() is AdapterUnreachable, true)
 }
 
+fun playlistTests() {
+    for (n in listOf("a.mp3", "A.MP3", "x.m4a", "song.FLAC", "b.ogg", "c.wav", "d.aac", "e.opus", "my.song.mp3"))
+        check("audio: $n", Audio.isAudio(n))
+    for (n in listOf("a.txt", "a.jpg", "mp3", "a.mp3.part", "a.wma", "", "folder", "a."))
+        check("not audio: '$n'", !Audio.isAudio(n))
+
+    eq("title: underscores", Audio.titleOf("Habbeitak_Bisayf.mp3"), "Habbeitak Bisayf")
+    eq("title: track number dash", Audio.titleOf("03 - Habbeitak Bisayf.mp3"), "Habbeitak Bisayf")
+    eq("title: track number dot", Audio.titleOf("03. Habbeitak.mp3"), "Habbeitak")
+    eq("title: number only name is kept", Audio.titleOf("2024.mp3"), "2024")
+    eq("title: a number that is part of the name", Audio.titleOf("1999 Prince.mp3"), "1999 Prince")
+    eq("title: arabic", Audio.titleOf("حبيتك_بالصيف.mp3"), "حبيتك بالصيف")
+    eq("title: dots in name", Audio.titleOf("a.b.c.mp3"), "a.b.c")
+    eq("title: no extension", Audio.titleOf("track"), "track")
+
+    eq("natural: 2 before 10", naturalCompare("Track 2", "Track 10") < 0, true)
+    eq("natural: case ignored", naturalCompare("abc", "ABD") < 0, true)
+    eq("natural: equal", naturalCompare("Song 01", "song 1"), 0)
+    eq("natural: prefix first", naturalCompare("a", "ab") < 0, true)
+    eq("natural: leading zeros", naturalCompare("t007", "t8") < 0, true)
+    val names = listOf("10 z", "2 b", "1 a", "B", "a")
+    eq("natural sort", names.sortedWith { x, y -> naturalCompare(x, y) }, listOf("1 a", "2 b", "10 z", "a", "B"))
+
+    val q = PlayQueue(listOf("a", "b", "c"), 1)
+    eq("queue current", q.current, "b")
+    eq("queue next", q.next(), "c")
+    eq("queue next wraps", q.next(), "a")
+    eq("queue previous wraps", q.previous(), "c")
+    eq("queue previous", q.previous(), "b")
+    eq("queue start clamped high", PlayQueue(listOf("a", "b"), 9).current, "b")
+    eq("queue start clamped low", PlayQueue(listOf("a", "b"), -3).current, "a")
+    PlayQueue(emptyList()).let { eq("empty queue current", it.current, null); eq("empty next", it.next(), null); eq("empty previous", it.previous(), null) }
+
+    // real folders
+    val root = tmpDir()
+    val usb = File(root, "udisk").apply { mkdirs() }
+    File(usb, "Album 10").mkdirs(); File(usb, "Album 2").mkdirs(); File(usb, ".Trash").mkdirs()
+    File(usb, "b.mp3").writeText("x"); File(usb, "a.mp3").writeText("x"); File(usb, "cover.jpg").writeText("x"); File(usb, ".hidden.mp3").writeText("x")
+    val listing = Storage.list(usb)!!
+    eq("folders first, natural order, audio only", listing.map { it.name }, listOf("Album 2", "Album 10", "a.mp3", "b.mp3"))
+    eq("tracks are the files", Storage.tracks(listing).map { it.name }, listOf("a.mp3", "b.mp3"))
+    eq("unreadable folder is null", Storage.list(File(root, "nope")), null)
+    eq("empty folder is an empty list", Storage.list(File(usb, "Album 2")), emptyList<File>())
+
+    val storage = File(root, "storage").apply { mkdirs() }
+    File(storage, "emulated").mkdirs(); File(storage, "self").mkdirs()
+    File(storage, "udisk2").mkdirs(); File(storage, "udisk10").mkdirs(); File(storage, "usbotg").mkdirs(); File(storage, ".x").mkdirs(); File(storage, "file.txt").writeText("x")
+    val primary = File(root, "primary").apply { mkdirs() }
+    eq("roots: primary first, volumes in order, no emulated/self/files",
+        Storage.roots(storage, primary).map { it.name }, listOf("primary", "udisk2", "udisk10", "usbotg"))
+    eq("roots: primary may be one of the volumes", Storage.roots(storage, File(storage, "usbotg")).map { it.name }, listOf("usbotg", "udisk2", "udisk10"))
+    eq("roots: missing primary", Storage.roots(storage, null).map { it.name }, listOf("udisk2", "udisk10", "usbotg"))
+    eq("roots: unreadable storage dir", Storage.roots(File(root, "nowhere"), primary).map { it.name }, listOf("primary"))
+}
+
 fun adapterNameTests() {
     for (n in listOf("OBDII", "KONNWEI", "Konnwei KW902", "OBD2", "ELM327", "ELM 327", "V-LINK", "obdlink", "Veepeak OBDCheck"))
         check("adapter name '$n'", looksLikeObdAdapter(n))
@@ -687,6 +743,7 @@ fun main() {
     tripTests()
     pidTests()
     adapterNameTests()
+    playlistTests()
     connectTests()
     dtcTests()
     fuelTests()

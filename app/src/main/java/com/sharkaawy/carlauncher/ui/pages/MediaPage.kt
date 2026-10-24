@@ -4,6 +4,12 @@ import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,8 +97,33 @@ private fun CircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     }
 }
 
+/** Two views: what is playing, and a file browser to choose something from the unit or a USB stick. */
 @Composable
 fun MediaPage(vm: CarCore) {
+    val media by vm.media.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableIntStateOf(-1) } // -1 = not chosen yet
+    // Nothing playing? Then the first thing you want is the file list.
+    val shown = if (tab >= 0) tab else if (media.active) 0 else 1
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(R.string.media_tab_player, R.string.media_tab_files).forEachIndexed { i, label ->
+                GlassChip(shown == i, { tab = i }) {
+                    Text(
+                        stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = if (shown == i) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (shown == 0) PlayerView(vm) { tab = 1 } else FilesView(vm) { tab = 0 }
+        }
+    }
+}
+
+@Composable
+private fun PlayerView(vm: CarCore, onOpenFiles: () -> Unit) {
     val media by vm.media.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val position = rememberPosition(media)
@@ -118,6 +149,12 @@ fun MediaPage(vm: CarCore) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (!media.active) {
                 Text(stringResource(R.string.media_no_session), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                GlassChip(true, onOpenFiles) {
+                    Text(
+                        stringResource(R.string.media_browse_files), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
+                    )
+                }
                 if (!MediaHub.hasAccess(context)) {
                     Text(
                         stringResource(R.string.media_grant_access),
@@ -143,11 +180,22 @@ fun MediaPage(vm: CarCore) {
                 }
                 if (media.durationMs > 0) {
                     Column {
-                        LinearProgressIndicator(
-                            progress = { position.toFloat() / media.durationMs },
-                            modifier = Modifier.fillMaxWidth().height(8.dp),
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        )
+                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                        Box(
+                            Modifier.fillMaxWidth().height(32.dp).pointerInput(media.durationMs, rtl) {
+                                detectTapGestures { tap ->
+                                    val f = (tap.x / size.width).coerceIn(0f, 1f).let { if (rtl) 1f - it else it }
+                                    vm.mediaSeekTo((f * media.durationMs).toLong())
+                                }
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { position.toFloat() / media.durationMs },
+                                modifier = Modifier.fillMaxWidth().height(8.dp),
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            )
+                        }
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(position.clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(media.durationMs.clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -159,9 +207,9 @@ fun MediaPage(vm: CarCore) {
                     horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircleButton(Icons.Rounded.SkipPrevious, 84, false) { MediaHub.previous() }
-                    CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 108, true) { MediaHub.togglePlay() }
-                    CircleButton(Icons.Rounded.SkipNext, 84, false) { MediaHub.next() }
+                    CircleButton(Icons.Rounded.SkipPrevious, 84, false, vm::mediaPrevious)
+                    CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 108, true, vm::mediaToggle)
+                    CircleButton(Icons.Rounded.SkipNext, 84, false, vm::mediaNext)
                 }
             }
         }

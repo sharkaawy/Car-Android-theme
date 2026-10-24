@@ -74,6 +74,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("oil_danger", v).apply()
 
     /** Show alerts over other apps (still needs the "display over other apps" permission). */
+    var lastMusicFolder: String?
+        get() = sp.getString("music_folder", null)
+        set(v) = sp.edit().putString("music_folder", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

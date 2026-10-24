@@ -1,0 +1,277 @@
+package com.sharkaawy.carlauncher.media
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Plays audio files from the head unit's storage or a USB stick. Everything runs on the main thread (the
+ * scope is Main) except reading tags, and it lives in [com.sharkaawy.carlauncher.CarCore], so music keeps
+ * playing while Google Maps is in front.
+ *
+ * It publishes the same [MediaState] as [MediaHub], so the player screen and the dashboard card do not care
+ * whether the sound comes from here or from another app.
+ */
+class LocalPlayer(private val context: Context, private val scope: CoroutineScope) {
+    private class Tags(val title: String, val artist: String?, val art: Bitmap?, val durationMs: Long)
+
+    private val _state = MutableStateFlow(MediaState())
+    val state: StateFlow<MediaState> = _state.asStateFlow()
+
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private var player: MediaPlayer? = null
+    private var prepared = false
+    private var queue = PlayQueue(emptyList())
+    private var tags: Tags? = null
+    private var tagsJob: Job? = null
+    private var failures = 0
+    private var resumeAfterFocusLoss = false
+    private var focusRequest: AudioFocusRequest? = null
+
+    /** Starts playing [paths] from [startIndex]; next/previous move through the same list. */
+    fun play(paths: List<String>, startIndex: Int) {
+        if (paths.isEmpty()) return
+        queue = PlayQueue(paths, startIndex)
+        failures = 0
+        startCurrent()
+    }
+
+    fun toggle() {
+        val p = player ?: return
+        if (!prepared) return
+        if (isPlaying(p)) pause() else resume()
+    }
+
+    fun next() {
+        if (queue.size == 0) return
+        queue.next()
+        startCurrent()
+    }
+
+    /** Like a CD player: within the first seconds go to the previous track, later restart the current one. */
+    fun previous() {
+        if (queue.size == 0) return
+        val p = player
+        if (p != null && prepared && runCatching { p.currentPosition }.getOrDefault(0) > RESTART_AFTER_MS) {
+            p.seekTo(0)
+            publish()
+            return
+        }
+        queue.previous()
+        startCurrent()
+    }
+
+    fun seekTo(ms: Long) {
+        val p = player ?: return
+        if (!prepared) return
+        runCatching { p.seekTo(ms.toInt()) }
+        publish()
+    }
+
+    fun stop() {
+        tagsJob?.cancel()
+        release()
+        abandonFocus()
+        queue = PlayQueue(emptyList())
+        tags = null
+        _state.value = MediaState()
+    }
+
+    private fun startCurrent() {
+        val path = queue.current ?: return
+        tagsJob?.cancel()
+        release()
+        val file = File(path)
+        // Show something immediately; the real tags (and cover art) are read in the background.
+        tags = Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
+        requestFocus()
+
+        val mp = MediaPlayer()
+        player = mp
+        prepared = false
+        mp.setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+        )
+        mp.setOnPreparedListener {
+            if (player !== mp) return@setOnPreparedListener
+            prepared = true
+            failures = 0
+            mp.start()
+            publish()
+        }
+        mp.setOnCompletionListener { if (player === mp) next() }
+        mp.setOnErrorListener { _, _, _ ->
+            if (player === mp) onFailure()
+            true
+        }
+        try {
+            mp.setDataSource(path)
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            onFailure()
+            return
+        }
+        publish()
+
+        tagsJob = scope.launch {
+            val read = withContext(Dispatchers.IO) { readTags(file) }
+            if (player === mp) {
+                tags = read
+                publish()
+            }
+        }
+    }
+
+    /** A file that will not play (corrupt, unsupported): skip it, but give up if the whole list is bad. */
+    private fun onFailure() {
+        failures++
+        release()
+        if (failures > queue.size) {
+            stop()
+            return
+        }
+        scope.launch {
+            delay(400)
+            next()
+        }
+    }
+
+    private fun pause() {
+        val p = player ?: return
+        runCatching { p.pause() }
+        resumeAfterFocusLoss = false
+        publish()
+    }
+
+    private fun resume() {
+        val p = player ?: return
+        requestFocus()
+        runCatching { p.start() }
+        publish()
+    }
+
+    private fun release() {
+        player?.let { runCatching { it.setOnCompletionListener(null) }; runCatching { it.release() } }
+        player = null
+        prepared = false
+    }
+
+    private fun isPlaying(p: MediaPlayer) = runCatching { p.isPlaying }.getOrDefault(false)
+
+    private fun publish() {
+        val t = tags ?: return
+        val p = player
+        val ready = p != null && prepared
+        val position = if (ready) runCatching { p!!.currentPosition }.getOrDefault(0) else 0
+        val duration = if (ready) runCatching { p!!.duration }.getOrDefault(0) else 0
+        _state.value = MediaState(
+            active = true,
+            title = t.title,
+            artist = t.artist,
+            art = t.art,
+            playing = ready && isPlaying(p!!),
+            positionMs = position.toLong(),
+            durationMs = if (duration > 0) duration.toLong() else t.durationMs,
+            updatedAt = SystemClock.elapsedRealtime(),
+        )
+    }
+
+    // ---- audio focus: pause for a phone call, lower the volume while Maps speaks, then carry on ----
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        val p = player ?: return@OnAudioFocusChangeListener
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> pause()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (prepared && isPlaying(p)) {
+                resumeAfterFocusLoss = true
+                runCatching { p.pause() }
+                publish()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> runCatching { p.setVolume(DUCKED_VOLUME, DUCKED_VOLUME) }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                runCatching { p.setVolume(1f, 1f) }
+                if (resumeAfterFocusLoss) {
+                    resumeAfterFocusLoss = false
+                    runCatching { p.start() }
+                    publish()
+                }
+            }
+        }
+    }
+
+    private fun requestFocus() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val request = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                )
+                .setOnAudioFocusChangeListener(focusListener)
+                .build()
+                .also { focusRequest = it }
+            audio.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        }
+    }
+
+    private fun abandonFocus() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            focusRequest?.let { audio.abandonAudioFocusRequest(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            audio.abandonAudioFocus(focusListener)
+        }
+    }
+
+    // ---- tags ----
+
+    private fun readTags(file: File): Tags {
+        val fallback = Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+            val artist = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))?.takeIf { it.isNotBlank() }
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
+            Tags(title ?: fallback.title, artist ?: fallback.artist, retriever.embeddedPicture?.let(::decodeCover), duration)
+        } catch (e: Exception) {
+            fallback
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    /** Covers can be several megabytes; on a small head unit we only ever need ~512 px. */
+    private fun decodeCover(bytes: ByteArray): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > COVER_PX * 2 || bounds.outHeight / sample > COVER_PX * 2) sample *= 2
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
+
+    private companion object {
+        const val RESTART_AFTER_MS = 3_000
+        const val DUCKED_VOLUME = 0.25f
+        const val COVER_PX = 512
+    }
+}

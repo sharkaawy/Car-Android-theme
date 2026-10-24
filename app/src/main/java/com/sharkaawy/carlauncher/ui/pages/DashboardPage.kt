@@ -80,9 +80,9 @@ fun DashboardPage(vm: CarCore) {
             }
             MiniMedia(
                 media = media,
-                onToggle = { com.sharkaawy.carlauncher.media.MediaHub.togglePlay() },
-                onNext = { com.sharkaawy.carlauncher.media.MediaHub.next() },
-                onPrev = { com.sharkaawy.carlauncher.media.MediaHub.previous() },
+                onToggle = vm::mediaToggle,
+                onNext = vm::mediaNext,
+                onPrev = vm::mediaPrevious,
                 modifier = Modifier.weight(1.1f).fillMaxHeight(),
             )
         }

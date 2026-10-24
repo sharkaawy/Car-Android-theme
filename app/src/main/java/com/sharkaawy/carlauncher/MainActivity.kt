@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.sharkaawy.carlauncher.media.storagePermission
 import com.sharkaawy.carlauncher.service.CarService
 import com.sharkaawy.carlauncher.ui.CarApp
 
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
 
         val wanted = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(storagePermission())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_CONNECT)
         }
         permissions.launch(wanted.toTypedArray())

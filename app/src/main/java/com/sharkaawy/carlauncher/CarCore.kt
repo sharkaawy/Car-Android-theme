@@ -29,7 +29,9 @@ import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
 import com.sharkaawy.carlauncher.data.TripRecorder
 import com.sharkaawy.carlauncher.data.TripStore
+import com.sharkaawy.carlauncher.media.LocalPlayer
 import com.sharkaawy.carlauncher.media.MediaHub
+import com.sharkaawy.carlauncher.media.MediaState
 import com.sharkaawy.carlauncher.obd.looksLikeObdAdapter
 import com.sharkaawy.carlauncher.obd.Elm327
 import com.sharkaawy.carlauncher.obd.FaultReport
@@ -75,7 +77,27 @@ class CarCore(private val app: Application) {
 
     val obd = obdRepo.data
     val obdStatus = obdRepo.status
-    val media = MediaHub.state
+    private val localPlayer = LocalPlayer(app, scope)
+
+    /** The track being played by us (files), or else by another app. Local wins unless an app is playing and we are not. */
+    val media: StateFlow<MediaState> = combine(localPlayer.state, MediaHub.state) { local, other ->
+        if (local.active && (local.playing || !other.playing)) local else other
+    }.stateIn(scope, SharingStarted.Eagerly, MediaState())
+
+    private fun localIsCurrent() = localPlayer.state.value.let { it.active && (it.playing || !MediaHub.state.value.playing) }
+    fun mediaToggle() = if (localIsCurrent()) localPlayer.toggle() else MediaHub.togglePlay()
+    fun mediaNext() { if (localIsCurrent()) localPlayer.next() else MediaHub.next() }
+    fun mediaPrevious() { if (localIsCurrent()) localPlayer.previous() else MediaHub.previous() }
+    fun mediaSeekTo(ms: Long) { if (localIsCurrent()) localPlayer.seekTo(ms) else MediaHub.seekTo(ms) }
+
+    /** Plays the given files (a folder) starting at [startIndex]. */
+    fun playFiles(paths: List<String>, startIndex: Int) = localPlayer.play(paths, startIndex)
+    fun stopLocalPlayer() = localPlayer.stop()
+
+    /** Where the file browser was last, so it opens in the same folder next time. */
+    var lastMusicFolder: String?
+        get() = prefs.lastMusicFolder
+        set(v) { prefs.lastMusicFolder = v }
     val radio = RadioController(app, prefs)
 
     /** OBD speed when available, GPS speed otherwise. Eager so the trip recorder can read `.value`. */

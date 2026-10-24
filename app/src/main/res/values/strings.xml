@@ -192,4 +192,18 @@
 
     <string name="obd_unreachable">Cannot reach the OBD adapter. Check that it is plugged into the car\'s OBD port with the ignition on (its light should be on) and that no phone is connected to it.</string>
     <string name="alert_off">Off</string>
+
+    <string name="media_tab_player">Player</string>
+    <string name="media_tab_files">Files</string>
+    <string name="media_browse_files">Browse music files</string>
+    <string name="files_need_permission">Allow access to storage so the player can read the music on this unit and on USB sticks.</string>
+    <string name="files_allow">Allow</string>
+    <string name="files_up">Up</string>
+    <string name="files_play_all">Play folder</string>
+    <string name="files_no_storage">No storage found. Plug in a USB stick and come back.</string>
+    <string name="files_internal">This unit\'s storage</string>
+    <string name="files_usb_sd">USB / SD card</string>
+    <string name="files_loading">Reading…</string>
+    <string name="files_unreadable">Cannot read this folder.</string>
+    <string name="files_empty">No music or folders here (mp3, m4a, aac, flac, wav, ogg).</string>
 </resources>

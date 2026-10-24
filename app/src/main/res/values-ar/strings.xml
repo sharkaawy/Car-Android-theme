@@ -192,4 +192,18 @@
 
     <string name="obd_unreachable">مش قادر أوصل لقطعة OBD. اتأكد إنها متركّبة في فيشة OBD في السيارة والكونتاكت شغّال (لازم يكون فيها نور)، وإن مفيش موبايل متوصّل بيها.</string>
     <string name="alert_off">مقفول</string>
+
+    <string name="media_tab_player">المشغّل</string>
+    <string name="media_tab_files">الملفات</string>
+    <string name="media_browse_files">تصفّح ملفات الموسيقى</string>
+    <string name="files_need_permission">اسمح بالوصول للتخزين عشان المشغّل يقرا الموسيقى اللي على الشاشة وعلى الفلاشة.</string>
+    <string name="files_allow">سماح</string>
+    <string name="files_up">لفوق</string>
+    <string name="files_play_all">شغّل المجلد</string>
+    <string name="files_no_storage">مفيش تخزين ظاهر. وصّل فلاشة USB وارجع.</string>
+    <string name="files_internal">تخزين الشاشة</string>
+    <string name="files_usb_sd">فلاشة USB / كارت SD</string>
+    <string name="files_loading">بقرأ…</string>
+    <string name="files_unreadable">مش قادر أقرا المجلد ده.</string>
+    <string name="files_empty">مفيش موسيقى ولا مجلدات هنا (mp3, m4a, aac, flac, wav, ogg).</string>
 </resources>

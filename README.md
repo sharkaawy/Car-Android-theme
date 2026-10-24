@@ -65,7 +65,7 @@
 ```
 app/src/main/java/com/sharkaawy/carlauncher/
   obd/      Elm327.kt (بروتوكول)، ObdRepository.kt (قراءة دورية + إعادة اتصال)
-  media/    MediaHub.kt (MediaSession)
+  media/    MediaHub.kt (MediaSession), LocalPlayer.kt (built-in file player), Playlist.kt (queue + folder listing)
   radio/    RadioController.kt
   data/     Prefs.kt، GpsSpeed.kt
   ui/       Theme.kt، CarApp.kt، pages/، components/
