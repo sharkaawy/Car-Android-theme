@@ -356,6 +356,32 @@ class ScriptedTransport(private val responses: Map<String, String>, private val 
     override fun close() {}
 }
 
+fun bleTests() {
+    fun u(id: Int) = java.util.UUID.fromString(String.format("0000%04x-0000-1000-8000-00805f9b34fb", id))
+    fun ch(svc: Int, id: Int, n: Boolean, w: Boolean) = GattChannel(u(svc), u(id), n, w)
+    val vgate = listOf(ch(0x1800, 0x2A00, false, false), ch(0xFFF0, 0xFFF1, true, false), ch(0xFFF0, 0xFFF2, false, true))
+    val (n1, w1) = pickUartChannel(vgate)!!
+    eq("FFF0 notify", n1.uuid, u(0xFFF1)); eq("FFF0 write", w1.uuid, u(0xFFF2))
+    val ffe = listOf(ch(0xFFE0, 0xFFE1, true, true))
+    val (n2, w2) = pickUartChannel(ffe)!!
+    eq("FFE1 both", n2.uuid == w2.uuid && n2.uuid == u(0xFFE1), true)
+    val unknown = listOf(ch(0x1800, 0x2A00, true, true), ch(0xABCD, 0x0001, true, false), ch(0xABCD, 0x0002, false, true))
+    eq("unknown service used", pickUartChannel(unknown)?.first?.service, u(0xABCD))
+    eq("known beats unknown", pickUartChannel(unknown + vgate)?.first?.service, u(0xFFF0))
+    eq("nothing usable", pickUartChannel(listOf(ch(0x1800, 0x2A00, true, true), ch(0x180F, 0x2A19, true, false))), null)
+    eq("chunks", chunks(ByteArray(45) { it.toByte() }, 20).map { it.size }, listOf(20, 20, 5))
+    eq("chunks empty", chunks(ByteArray(0), 20).size, 0)
+    val q = ByteQueueInputStream()
+    q.push(byteArrayOf(0x41, 0xFF.toByte(), 0x3E))
+    eq("queue available", q.available(), 3)
+    eq("queue bytes", listOf(q.read(), q.read(), q.read()), listOf(0x41, 0xFF, 0x3E))
+    eq("empty reads -1", q.read(), -1)
+    eq("empty open stream has nothing", q.available(), 0)
+    q.close()
+    eq("closed stream wakes a poller", q.available(), 1)
+    eq("kinds", listOf(1, 2, 3, 0).map { btKind(it) }, listOf(BtKind.CLASSIC, BtKind.LE, BtKind.DUAL, BtKind.UNKNOWN))
+}
+
 fun promptTests() {
     fun stream(text: String, hangUp: Boolean = false) = object : InputStream() {
         private val buf = ArrayDeque(text.map { it.code })
@@ -762,6 +788,7 @@ fun main() {
     placesTests()
     elmTests()
     promptTests()
+    bleTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

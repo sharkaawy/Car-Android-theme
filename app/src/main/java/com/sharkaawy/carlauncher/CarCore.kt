@@ -23,6 +23,10 @@ import com.sharkaawy.carlauncher.data.MaintenanceRepository
 import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.data.Odometer
 import com.sharkaawy.carlauncher.data.ObdMode
+import com.sharkaawy.carlauncher.obd.BleScanner
+import com.sharkaawy.carlauncher.obd.BtKind
+import com.sharkaawy.carlauncher.obd.FoundDevice
+import com.sharkaawy.carlauncher.obd.btKind
 import com.sharkaawy.carlauncher.data.Prefs
 import com.sharkaawy.carlauncher.data.CarAlert
 import com.sharkaawy.carlauncher.data.CarAlertMonitor
@@ -357,6 +361,12 @@ class CarCore(private val app: Application) {
     val btAddress: StateFlow<String?> = _btAddress.asStateFlow()
 
     fun pairedDevices() = obdRepo.pairedDevices()
+
+    private val bleScanner = BleScanner(app, scope)
+    val bleFound: StateFlow<List<FoundDevice>> = bleScanner.found
+    val bleScanning: StateFlow<Boolean> = bleScanner.scanning
+    val bleScanFailed: StateFlow<Boolean> = bleScanner.failed
+    fun scanBle() = bleScanner.start()
     fun bluetoothAvailable() = obdRepo.bluetoothAvailable()
     fun deviceInfo() = collectDeviceInfo(app, apps.value.radioApps())
 
@@ -379,11 +389,15 @@ class CarCore(private val app: Application) {
     private fun autoPickObdAdapter() {
         if (prefs.btAddress != null) return
         val candidates = obdRepo.pairedDevices().filter { looksLikeObdAdapter(runCatching { it.name }.getOrNull()) }
-        candidates.singleOrNull()?.let { setBtAddress(it.address) }
+        candidates.singleOrNull()?.let {
+            setBtAddress(it.address)
+            // A BLE-only dongle cannot be reached with the classic serial profile.
+            if (btKind(it.type) == BtKind.LE) setObdMode(ObdMode.BLE)
+        }
     }
 
     private fun canConnect() = when (prefs.obdMode) {
-        ObdMode.BLUETOOTH -> prefs.btAddress != null
+        ObdMode.BLUETOOTH, ObdMode.BLE -> prefs.btAddress != null
         ObdMode.WIFI -> true
     }
 

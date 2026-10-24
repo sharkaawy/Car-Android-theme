@@ -30,7 +30,7 @@
     <string name="radio_standalone_hint">الراديو غير مربوط بهاردوير الشاشة بعد. راجع README ← الراديو.</string>
 
     <string name="settings_obd">قطعة OBD-II (Konnwei / ELM327)</string>
-    <string name="settings_mode_bt">بلوتوث</string>
+    <string name="settings_mode_bt">بلوتوث (عادي)</string>
     <string name="settings_mode_wifi">واي فاي</string>
     <string name="settings_device">الجهاز المقترن</string>
     <string name="settings_no_device">لا توجد أجهزة مقترنة — اقرن القطعة من إعدادات البلوتوث أولاً</string>
@@ -206,4 +206,16 @@
     <string name="files_loading">بقرأ…</string>
     <string name="files_unreadable">مش قادر أقرا المجلد ده.</string>
     <string name="files_empty">مفيش موسيقى ولا مجلدات هنا (mp3, m4a, aac, flac, wav, ogg).</string>
+    <string name="settings_mode_ble">بلوتوث LE</string>
+    <string name="settings_paired">الأجهزة المقترنة</string>
+    <string name="settings_ble_hint">قطع البلوتوث LE (مثل Vgate iCar ومعظم القطع \'المتوافقة مع الآيفون\') غالباً مش محتاجة اقتران. شغّل القطعة واضغط بحث واختارها من القائمة.</string>
+    <string name="settings_ble_scan">بحث</string>
+    <string name="settings_ble_scanning">جاري البحث…</string>
+    <string name="settings_ble_none">ما لقيتش حاجة. اتأكد إن القطعة شغالة وإن الموقع (Location) مفعّل في إعدادات الشاشة.</string>
+    <string name="settings_ble_failed">الشاشة دي مش بتدعم البحث عن أجهزة بلوتوث LE.</string>
+    <string name="bt_kind_classic">عادي</string>
+    <string name="bt_kind_le">BLE</string>
+    <string name="bt_kind_dual">عادي + BLE</string>
+    <string name="settings_kind_is_le">القطعة دي بلوتوث LE فقط — الوضع العادي مش هيوصلها.</string>
+    <string name="settings_kind_is_classic">القطعة دي بلوتوث عادي — وضع BLE مش هيوصلها.</string>
 </resources>

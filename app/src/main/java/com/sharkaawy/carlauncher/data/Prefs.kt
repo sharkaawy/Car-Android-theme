@@ -2,7 +2,8 @@ package com.sharkaawy.carlauncher.data
 
 import android.content.Context
 
-enum class ObdMode { BLUETOOTH, WIFI }
+/** BLUETOOTH is classic serial (SPP); BLE is Bluetooth Low Energy (GATT). */
+enum class ObdMode { BLUETOOTH, BLE, WIFI }
 
 data class ObdConfig(
     val mode: ObdMode,

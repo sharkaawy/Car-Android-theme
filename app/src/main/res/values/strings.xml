@@ -30,7 +30,7 @@
     <string name="radio_standalone_hint">Radio is not linked to the head-unit hardware yet. See README → Radio.</string>
 
     <string name="settings_obd">OBD-II adapter (Konnwei / ELM327)</string>
-    <string name="settings_mode_bt">Bluetooth</string>
+    <string name="settings_mode_bt">Bluetooth (classic)</string>
     <string name="settings_mode_wifi">Wi-Fi</string>
     <string name="settings_device">Paired device</string>
     <string name="settings_no_device">No paired devices — pair the adapter in system Bluetooth settings first</string>
@@ -206,4 +206,16 @@
     <string name="files_loading">Reading…</string>
     <string name="files_unreadable">Cannot read this folder.</string>
     <string name="files_empty">No music or folders here (mp3, m4a, aac, flac, wav, ogg).</string>
+    <string name="settings_mode_ble">Bluetooth LE</string>
+    <string name="settings_paired">Paired devices</string>
+    <string name="settings_ble_hint">Bluetooth LE adapters (Vgate iCar, most \'iPhone compatible\' dongles) usually need no pairing. Power the adapter, press Scan and pick it from the list.</string>
+    <string name="settings_ble_scan">Scan</string>
+    <string name="settings_ble_scanning">Scanning…</string>
+    <string name="settings_ble_none">Nothing found. Make sure the adapter is powered, and that Location is turned on in the unit\'s system settings.</string>
+    <string name="settings_ble_failed">This unit cannot scan for Bluetooth LE devices.</string>
+    <string name="bt_kind_classic">classic</string>
+    <string name="bt_kind_le">BLE</string>
+    <string name="bt_kind_dual">classic + BLE</string>
+    <string name="settings_kind_is_le">This adapter is Bluetooth LE only — classic mode cannot reach it.</string>
+    <string name="settings_kind_is_classic">This adapter is classic Bluetooth — BLE mode cannot reach it.</string>
 </resources>

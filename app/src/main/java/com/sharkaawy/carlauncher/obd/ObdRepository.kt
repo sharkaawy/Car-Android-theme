@@ -50,6 +50,11 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         context.getSystemService(BluetoothManager::class.java).adapter?.bondedDevices?.toList()
     }.getOrNull().orEmpty()
 
+    /** A paired device, or (BLE adapters are usually not paired) any device by its address. */
+    @SuppressLint("MissingPermission")
+    fun remoteDevice(address: String) = pairedDevices().firstOrNull { it.address == address }
+        ?: runCatching { context.getSystemService(BluetoothManager::class.java).adapter?.getRemoteDevice(address) }.getOrNull()
+
     /** False on head units that keep Bluetooth inside the car's MCU instead of exposing it to Android. */
     fun bluetoothAvailable(): Boolean =
         runCatching { context.getSystemService(BluetoothManager::class.java).adapter != null }.getOrDefault(false)
@@ -92,6 +97,10 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                 val device = pairedDevices().firstOrNull { it.address == address }
                     ?: throw ConfigException("Device not paired")
                 BluetoothTransport(device)
+            }
+            ObdMode.BLE -> {
+                val address = config.btAddress ?: throw ConfigException("No Bluetooth device selected")
+                BleTransport(context, remoteDevice(address) ?: throw ConfigException("Device not found"))
             }
             ObdMode.WIFI -> WifiTransport(config.host, config.port)
         }

@@ -46,7 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdMode
+import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.ObdStatus
+import com.sharkaawy.carlauncher.obd.btKind
 import com.sharkaawy.carlauncher.ui.Accents
 import com.sharkaawy.carlauncher.ui.Warn
 import com.sharkaawy.carlauncher.ui.components.Glass
@@ -61,6 +63,14 @@ private fun Section(title: String, content: @Composable () -> Unit) {
             content()
         }
     }
+}
+
+@Composable
+private fun kindLabel(kind: BtKind) = when (kind) {
+    BtKind.CLASSIC -> stringResource(R.string.bt_kind_classic)
+    BtKind.LE -> stringResource(R.string.bt_kind_le)
+    BtKind.DUAL -> stringResource(R.string.bt_kind_dual)
+    BtKind.UNKNOWN -> "?"
 }
 
 @Composable
@@ -88,6 +98,10 @@ fun SettingsPage(vm: CarCore) {
     // Re-read the paired list whenever the app comes back to the front (e.g. after pairing in system settings).
     val devices = remember(resumes) { vm.pairedDevices() }
     var btSettingsFailed by remember { mutableStateOf(false) }
+    val bleFound by vm.bleFound.collectAsStateWithLifecycle()
+    val scanning by vm.bleScanning.collectAsStateWithLifecycle()
+    val bleFailed by vm.bleScanFailed.collectAsStateWithLifecycle()
+    var scanned by remember { mutableStateOf(false) }
     val apps by vm.apps.collectAsStateWithLifecycle()
 
     Column(
@@ -97,33 +111,74 @@ fun SettingsPage(vm: CarCore) {
         Section(stringResource(R.string.settings_obd)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip(stringResource(R.string.settings_mode_bt), mode == ObdMode.BLUETOOTH) { vm.setObdMode(ObdMode.BLUETOOTH) }
+                Chip(stringResource(R.string.settings_mode_ble), mode == ObdMode.BLE) { vm.setObdMode(ObdMode.BLE) }
                 Chip(stringResource(R.string.settings_mode_wifi), mode == ObdMode.WIFI) { vm.setObdMode(ObdMode.WIFI) }
             }
 
-            if (mode == ObdMode.BLUETOOTH) {
+            if (mode != ObdMode.WIFI) {
+                val ble = mode == ObdMode.BLE
                 Text(stringResource(R.string.settings_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!vm.bluetoothAvailable()) {
                     Text(stringResource(R.string.settings_bt_unavailable), color = Warn)
                 } else {
-                    Text(stringResource(R.string.settings_bt_pair_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                    GlassChip(false, {
-                        btSettingsFailed = !runCatching {
-                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.isSuccess
-                    }) {
-                        Text(stringResource(R.string.settings_open_bt), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                    Text(
+                        stringResource(if (ble) R.string.settings_ble_hint else R.string.settings_bt_pair_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlassChip(false, {
+                            btSettingsFailed = !runCatching {
+                                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.isSuccess
+                        }) {
+                            Text(stringResource(R.string.settings_open_bt), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                        }
+                        if (ble) {
+                            GlassChip(scanning, { scanned = true; vm.scanBle() }) {
+                                Text(
+                                    stringResource(if (scanning) R.string.settings_ble_scanning else R.string.settings_ble_scan), fontSize = 18.sp,
+                                    color = if (scanning) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
                     }
                     if (btSettingsFailed) Text(stringResource(R.string.settings_bt_settings_missing), color = Warn, fontSize = 14.sp)
                 }
-                if (!vm.bluetoothAvailable()) {
-                    // nothing to list
-                } else if (devices.isEmpty()) {
-                    Text(stringResource(R.string.settings_no_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        devices.forEach { d ->
-                            Chip(runCatching { d.name }.getOrNull() ?: d.address, d.address == btAddress) { vm.setBtAddress(d.address) }
+                if (vm.bluetoothAvailable()) {
+                    if (devices.isNotEmpty()) {
+                        Text(stringResource(R.string.settings_paired), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            devices.forEach { d ->
+                                val name = runCatching { d.name }.getOrNull() ?: d.address
+                                val kind = runCatching { btKind(d.type) }.getOrDefault(BtKind.UNKNOWN)
+                                Chip("$name · ${kindLabel(kind)}", d.address == btAddress) { vm.setBtAddress(d.address) }
+                            }
                         }
+                    } else if (!ble) {
+                        Text(stringResource(R.string.settings_no_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (ble) {
+                        if (bleFound.isNotEmpty()) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                bleFound.forEach { d ->
+                                    Chip("${d.name ?: d.address} · ${d.rssi} dBm", d.address == btAddress) { vm.setBtAddress(d.address) }
+                                }
+                            }
+                        } else if (bleFailed) {
+                            Text(stringResource(R.string.settings_ble_failed), color = Warn, fontSize = 14.sp)
+                        } else if (scanned && !scanning) {
+                            Text(stringResource(R.string.settings_ble_none), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        }
+                    }
+                    // A BLE-only dongle cannot be opened as a serial port, and a classic one has no GATT service.
+                    val chosen = devices.firstOrNull { it.address == btAddress }?.let { runCatching { btKind(it.type) }.getOrNull() }
+                    if (mode == ObdMode.BLUETOOTH && chosen == BtKind.LE) {
+                        Text(stringResource(R.string.settings_kind_is_le), color = Warn, fontSize = 14.sp)
+                        Chip(stringResource(R.string.settings_mode_ble), false) { vm.setObdMode(ObdMode.BLE) }
+                    } else if (ble && chosen == BtKind.CLASSIC) {
+                        Text(stringResource(R.string.settings_kind_is_classic), color = Warn, fontSize = 14.sp)
+                        Chip(stringResource(R.string.settings_mode_bt), false) { vm.setObdMode(ObdMode.BLUETOOTH) }
                     }
                 }
             } else {
