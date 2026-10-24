@@ -13,7 +13,12 @@ class BluetoothSocket : java.io.Closeable {
     override fun close() {}
 }
 
+class ParcelUuid { val uuid: UUID = UUID.randomUUID() }
+
 class BluetoothDevice {
+    val type: Int = 0
+    val uuids: Array<ParcelUuid>? = null
+    companion object { const val DEVICE_TYPE_CLASSIC = 1; const val DEVICE_TYPE_LE = 2; const val DEVICE_TYPE_DUAL = 3 }
     fun createRfcommSocketToServiceRecord(uuid: UUID): BluetoothSocket = BluetoothSocket()
     fun createInsecureRfcommSocketToServiceRecord(uuid: UUID): BluetoothSocket = BluetoothSocket()
 }

@@ -43,6 +43,24 @@ fun <T : Closeable> connectFirstWorking(
     throw AdapterUnreachable(errors.joinToString("; "))
 }
 
+/**
+ * Waits for the ELM327 prompt ('>'). A socket can "connect" and still be dead (the adapter hangs up at once, or the
+ * head unit's Bluetooth stack opened a channel nobody serves), so a connection only counts once it answers.
+ */
+fun awaitPrompt(input: InputStream, timeoutMs: Long) {
+    val end = SystemClock.elapsedRealtime() + timeoutMs
+    while (SystemClock.elapsedRealtime() < end) {
+        if (input.available() > 0) {
+            val c = input.read()
+            if (c < 0) throw IOException("the adapter hung up")
+            if (c.toChar() == '>') return
+        } else {
+            Thread.sleep(20)
+        }
+    }
+    throw IOException("no answer from the adapter")
+}
+
 class BluetoothTransport(private val device: BluetoothDevice) : ObdTransport {
     private var socket: BluetoothSocket? = null
     override val input get() = socket!!.inputStream
@@ -52,33 +70,62 @@ class BluetoothTransport(private val device: BluetoothDevice) : ObdTransport {
     override fun connect() {
         BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
         Thread.sleep(300) // let a running discovery actually stop, it makes connecting fail otherwise
-        val spp = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        val spp = SPP
         // ELM327 clones are fussy: some only answer the insecure socket, some don't publish the SPP record at all
         // and only accept RFCOMM channel 1 directly (hidden API).
-        socket = connectFirstWorking(
-            listOf(
-                open("secure") { device.createRfcommSocketToServiceRecord(spp) },
-                open("insecure") { device.createInsecureRfcommSocketToServiceRecord(spp) },
-                open("channel 1") {
-                    device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(device, 1) as BluetoothSocket
-                },
-            ),
-            pauseMs = 700,
-        )
+        try {
+            socket = connectFirstWorking(
+                listOf(
+                    open("secure") { device.createRfcommSocketToServiceRecord(spp) },
+                    open("insecure") { device.createInsecureRfcommSocketToServiceRecord(spp) },
+                    open("channel 1") {
+                        device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(device, 1) as BluetoothSocket
+                    },
+                ),
+                pauseMs = 700,
+            )
+        } catch (e: AdapterUnreachable) {
+            throw AdapterUnreachable(e.message + " | " + describe())
+        }
     }
+
+    /** What the phone's Bluetooth stack knows about the adapter; tells a classic dongle from a BLE-only one. */
+    @SuppressLint("MissingPermission")
+    private fun describe(): String = runCatching {
+        val type = when (device.type) {
+            BluetoothDevice.DEVICE_TYPE_CLASSIC -> "classic"
+            BluetoothDevice.DEVICE_TYPE_LE -> "LE only"
+            BluetoothDevice.DEVICE_TYPE_DUAL -> "dual"
+            else -> "unknown"
+        }
+        val spp = device.uuids?.any { it.uuid == SPP } ?: false
+        "type=$type, SPP record=${if (spp) "yes" else "no"}"
+    }.getOrDefault("type=?")
 
     private fun open(name: String, create: () -> BluetoothSocket): Pair<String, () -> BluetoothSocket> = name to {
         val s = try { create() } catch (e: ReflectiveOperationException) { throw IOException("not supported (${e.javaClass.simpleName})") }
+        var stage = "connect"
         try {
             s.connect()
+            stage = "hello"
+            Thread.sleep(SETTLE_MS)
+            s.outputStream.write("ATZ\r".toByteArray())
+            s.outputStream.flush()
+            awaitPrompt(s.inputStream, HELLO_MS)
             s
         } catch (e: IOException) {
             runCatching { s.close() }
-            throw e
+            throw IOException("$stage: ${e.message}")
         }
     }
 
     override fun close() { runCatching { socket?.close() } }
+
+    private companion object {
+        val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        const val SETTLE_MS = 500L
+        const val HELLO_MS = 4_000L
+    }
 }
 
 class WifiTransport(private val host: String, private val port: Int) : ObdTransport {

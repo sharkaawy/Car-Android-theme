@@ -38,7 +38,9 @@ fun collectDeviceInfo(context: Context, radioApps: List<AppEntry>): List<Pair<St
         val paired = runCatching { adapter.bondedDevices.size.toString() }.getOrDefault("?")
         "${if (adapter.isEnabled) "on" else "off"}, $paired paired"
     }
+    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     return listOf(
+        "App" to "Car Launcher $version",
         "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
         "Device" to "${Build.MANUFACTURER} ${Build.MODEL}",
         "Hardware" to "${Build.HARDWARE} / ${Build.BOARD}",

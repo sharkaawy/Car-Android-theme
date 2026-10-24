@@ -356,6 +356,17 @@ class ScriptedTransport(private val responses: Map<String, String>, private val 
     override fun close() {}
 }
 
+fun promptTests() {
+    fun stream(text: String, hangUp: Boolean = false) = object : InputStream() {
+        private val buf = ArrayDeque(text.map { it.code })
+        override fun read() = if (buf.isEmpty()) -1 else buf.removeFirst()
+        override fun available() = if (buf.isEmpty() && hangUp) 1 else buf.size
+    }
+    eq("prompt after banner", runCatching { awaitPrompt(stream("ELM327 v1.5\r\r>"), 200) }.isSuccess, true)
+    eq("silent adapter times out", runCatching { awaitPrompt(stream(""), 60) }.exceptionOrNull()?.message, "no answer from the adapter")
+    eq("hang up is reported", runCatching { awaitPrompt(stream("", hangUp = true), 200) }.exceptionOrNull()?.message, "the adapter hung up")
+}
+
 fun elmTests() {
     val base = mapOf("ATZ" to "ELM327 v1.5", "ATE0" to "OK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK")
     fun client(extra: Map<String, String>) = Elm327(ScriptedTransport(base + extra)).also { it.open() }
@@ -750,6 +761,7 @@ fun main() {
     prefsTests()
     placesTests()
     elmTests()
+    promptTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }
