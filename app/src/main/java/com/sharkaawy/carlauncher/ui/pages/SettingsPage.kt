@@ -1,6 +1,7 @@
 package com.sharkaawy.carlauncher.ui.pages
 
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.obd.ObdStatus
@@ -74,7 +75,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun SettingsPage(vm: CarViewModel) {
+fun SettingsPage(vm: CarCore) {
     val context = LocalContext.current
     val mode by vm.obdMode.collectAsStateWithLifecycle()
     val status by vm.obdStatus.collectAsStateWithLifecycle()
@@ -174,7 +175,25 @@ fun SettingsPage(vm: CarViewModel) {
                 Text(stringResource(R.string.alert_sound))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button({ vm.previewAlert() }) { Text(stringResource(R.string.alert_test), fontSize = 18.sp) }
+                val overlayOn by vm.overlayEnabled.collectAsStateWithLifecycle()
+            val canOverlay = remember(resumes) { Settings.canDrawOverlays(context) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(overlayOn, { vm.setOverlayEnabled(it) })
+                Text(stringResource(R.string.settings_overlay))
+            }
+            Text(stringResource(R.string.settings_overlay_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            if (overlayOn && !canOverlay) {
+                Text(stringResource(R.string.settings_overlay_missing), color = Warn, fontSize = 14.sp)
+                Button({
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text(stringResource(R.string.settings_overlay_grant), fontSize = 18.sp) }
+            }
+            Button({ vm.previewAlert() }) { Text(stringResource(R.string.alert_test), fontSize = 18.sp) }
                 GlassChip(showLimits, { showLimits = !showLimits }) {
                     Text(
                         stringResource(if (showLimits) R.string.alert_limits_hide else R.string.alert_limits_show),

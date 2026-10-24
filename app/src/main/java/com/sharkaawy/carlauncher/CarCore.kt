@@ -1,8 +1,6 @@
 package com.sharkaawy.carlauncher
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AppsRepository
 import com.sharkaawy.carlauncher.data.Navigation
@@ -31,6 +29,9 @@ import com.sharkaawy.carlauncher.obd.looksLikeObdAdapter
 import com.sharkaawy.carlauncher.obd.ObdRepository
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.radio.RadioController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,9 +48,18 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-class CarViewModel(app: Application) : AndroidViewModel(app) {
+/**
+ * Everything the car side of the app does — OBD, alerts, trips, odometer, maintenance, radio, maps.
+ * It lives as long as the process (created by [CarApplication]), not as long as the screen: the foreground
+ * service keeps the process alive, so alerts and trip recording keep working while another app (e.g. Google
+ * Maps) is on screen, and the UI is just a window onto this state.
+ */
+class CarCore(private val app: Application) {
+    /** Main.immediate: same threading as the old scope, so none of the shared state needs locking. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     val prefs = Prefs(app)
-    private val obdRepo = ObdRepository(app, viewModelScope)
+    private val obdRepo = ObdRepository(app, scope)
     private val gps = GpsSpeed(app)
 
     val obd = obdRepo.data
@@ -59,15 +69,15 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** OBD speed when available, GPS speed otherwise. Eager so the trip recorder can read `.value`. */
     val speedKmh: StateFlow<Float?> = combine(obd, gps.speedKmh) { o, g -> o.speed ?: g }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     // ---- Maps ----
     private val placesRepo = PlacesRepository(app)
     val places = placesRepo.places
     val lastFix = gps.lastFix
-    fun mapsInstalled() = Navigation.isMapsInstalled(getApplication())
-    fun openMaps() = Navigation.openMaps(getApplication())
-    fun navigate(query: String) = Navigation.navigate(getApplication(), query)
+    fun mapsInstalled() = Navigation.isMapsInstalled(app)
+    fun openMaps() = Navigation.openMaps(app)
+    fun navigate(query: String) = Navigation.navigate(app, query)
     fun savePlace(name: String, query: String) = placesRepo.add(name.ifBlank { query.take(40) }, query)
     fun deletePlace(id: Long) = placesRepo.remove(id)
 
@@ -75,7 +85,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun saveCurrentLocation(name: String): Boolean {
         val fix = lastFix.value ?: return false
         val label = name.ifBlank {
-            getApplication<Application>().getString(R.string.maps_here_default) + " " +
+            app.getString(R.string.maps_here_default) + " " +
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date())
         }
         placesRepo.add(label, formatCoordinates(fix.first, fix.second))
@@ -85,18 +95,18 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Apps ----
     private val appsRepo = AppsRepository(app)
     val apps = appsRepo.apps
-    fun refreshApps() { viewModelScope.launch { appsRepo.refresh() } }
+    fun refreshApps() { scope.launch { appsRepo.refresh() } }
     fun launchApp(packageName: String) = appsRepo.launch(packageName)
 
     // ---- Trips ----
-    private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(viewModelScope) }
+    private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(scope) }
     val trips = recorder.trips
     val liveTrip = recorder.live
     fun clearTrips() = recorder.clear()
     fun flushTrip() { recorder.flush(); odometer.flush() }
 
     // ---- Odometer & maintenance ----
-    private val odometer = Odometer(prefs, speedKmh).also { it.start(viewModelScope) }
+    private val odometer = Odometer(prefs, speedKmh).also { it.start(scope) }
     val odometerKm: StateFlow<Double> = odometer.km
     fun setOdometer(km: Double) = odometer.set(km)
 
@@ -106,7 +116,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     val maintenanceStatuses: StateFlow<List<MaintenanceStatus>> =
         combine(maintenance.items, odometer.km, minuteClock) { items, odo, now ->
             items.map { Maintenance.status(it, odo, now) }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     fun markMaintenanceDone(id: String) =
         maintenance.markDone(id, odometer.km.value, System.currentTimeMillis())
@@ -135,7 +145,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
                 currentBanner = next?.let { it.item.id to it.state }
                 next
             }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Hide the banner for good this session; [snoozeDay] also keeps it quiet for 24 h. */
     fun dismissMaintenanceBanner(id: String, snoozeDay: Boolean) {
@@ -167,7 +177,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     /** Evaluated once and shared: the monitor is stateful (hysteresis), so it must not run per collector. */
     private val rawAlerts: StateFlow<List<CarAlert>> =
         combine(obd, _thresholds) { d, t -> monitor.evaluate(d, t) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The single most severe alert that hasn't been snoozed, or null. */
     val alert: StateFlow<CarAlert?> = combine(rawAlerts, snooze, testAlert) { list, snoozed, test ->
@@ -175,16 +185,16 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
             val z = snoozed[a.source]
             z == null || a.level > z.first || System.currentTimeMillis() >= z.second
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
         // Once a problem is gone, forget its snooze so it alerts again if it comes back.
-        viewModelScope.launch {
+        scope.launch {
             rawAlerts.collect { list ->
                 snooze.update { m -> m.filterKeys { k -> list.any { it.source == k } } }
             }
         }
-        viewModelScope.launch {
+        scope.launch {
             // Warn: one beep. Danger: repeat until it clears or is dismissed — every 4s for
             // engine/battery, only every 30s for low fuel (it's a nag, not an emergency).
             alert.map { a -> a?.let { it.source to it.level } }.distinctUntilChanged().collectLatest { key ->
@@ -204,7 +214,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // A soft single beep when a service reminder shows up.
-        viewModelScope.launch {
+        scope.launch {
             maintenanceBanner.map { b -> b?.let { it.item.id to it.state } }.distinctUntilChanged().collect { key ->
                 if (key != null && _alertSound.value) sound.beep(urgent = false)
             }
@@ -226,7 +236,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
             1 -> CarAlert(AlertSource.BATTERY, AlertLevel.DANGER, t.batteryDanger / 10f - 0.3f)
             else -> CarAlert(AlertSource.FUEL, AlertLevel.WARN, t.fuelWarn - 2f)
         }
-        viewModelScope.launch {
+        scope.launch {
             testAlert.value = a
             delay(6000)
             testAlert.value = null
@@ -240,6 +250,10 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         prefs.fuelWarn = t.fuelWarn; prefs.fuelDanger = t.fuelDanger
         _thresholds.value = t
     }
+
+    private val _overlayEnabled = MutableStateFlow(prefs.overlayAlerts)
+    val overlayEnabled: StateFlow<Boolean> = _overlayEnabled.asStateFlow()
+    fun setOverlayEnabled(on: Boolean) { prefs.overlayAlerts = on; _overlayEnabled.value = on }
 
     fun setAlertSound(on: Boolean) { prefs.alertSound = on; _alertSound.value = on }
 
@@ -255,13 +269,13 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pairedDevices() = obdRepo.pairedDevices()
     fun bluetoothAvailable() = obdRepo.bluetoothAvailable()
-    fun deviceInfo() = collectDeviceInfo(getApplication(), apps.value.radioApps())
+    fun deviceInfo() = collectDeviceInfo(app, apps.value.radioApps())
 
     /** Called once runtime permissions have been answered (and whenever the app resumes). */
     fun onPermissionsReady() {
         _resumes.update { it + 1 }
         gps.start()
-        MediaHub.start(getApplication())
+        MediaHub.start(app)
         autoPickObdAdapter()
         if (prefs.autoConnect && !disconnectedByUser && obdStatus.value is ObdStatus.Disconnected && canConnect()) {
             connectObd()
@@ -294,12 +308,10 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun setBtAddress(a: String) { prefs.btAddress = a; _btAddress.value = a }
     fun setAccent(i: Int) { prefs.accentIndex = i; _accent.value = i }
 
-    override fun onCleared() {
-        recorder.flush()
-        odometer.flush()
-        sound.release()
-        gps.stop()
-    }
+    /** Whether our own UI is on screen. The over-other-apps banner is only for when it is not. */
+    private val _inForeground = MutableStateFlow(false)
+    val inForeground: StateFlow<Boolean> = _inForeground.asStateFlow()
+    fun setInForeground(value: Boolean) { _inForeground.value = value }
 
     private companion object {
         const val SNOOZE_MS = 120_000L

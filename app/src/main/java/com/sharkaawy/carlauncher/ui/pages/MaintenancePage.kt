@@ -40,7 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.DueState
 import com.sharkaawy.carlauncher.data.Maintenance
@@ -75,7 +75,7 @@ private fun DueState.rank() = when (this) {
 }
 
 @Composable
-fun MaintenancePage(vm: CarViewModel) {
+fun MaintenancePage(vm: CarCore) {
     val odo by vm.odometerKm.collectAsStateWithLifecycle()
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
     var odoText by remember { mutableStateOf(odo.roundToInt().toString()) }
@@ -134,7 +134,7 @@ fun MaintenancePage(vm: CarViewModel) {
 }
 
 @Composable
-private fun MaintenanceCard(s: MaintenanceStatus, odo: Double, expanded: Boolean, onToggle: () -> Unit, vm: CarViewModel) {
+private fun MaintenanceCard(s: MaintenanceStatus, odo: Double, expanded: Boolean, onToggle: () -> Unit, vm: CarCore) {
     val item = s.item
     val color = when (s.state) {
         DueState.OVERDUE -> Danger
@@ -174,7 +174,7 @@ private fun MaintenanceCard(s: MaintenanceStatus, odo: Double, expanded: Boolean
 }
 
 @Composable
-private fun EditPanel(s: MaintenanceStatus, odo: Double, vm: CarViewModel) {
+private fun EditPanel(s: MaintenanceStatus, odo: Double, vm: CarCore) {
     val item = s.item
     val now = System.currentTimeMillis()
     val kmUnit = stringResource(R.string.unit_km)

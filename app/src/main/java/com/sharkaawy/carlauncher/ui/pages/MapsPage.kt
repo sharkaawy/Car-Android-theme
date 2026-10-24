@@ -38,7 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.SavedPlace
 import com.sharkaawy.carlauncher.data.isCoordinates
@@ -47,7 +47,7 @@ import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 
 @Composable
-fun MapsPage(vm: CarViewModel) {
+fun MapsPage(vm: CarCore) {
     val places by vm.places.collectAsStateWithLifecycle()
     var destination by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }

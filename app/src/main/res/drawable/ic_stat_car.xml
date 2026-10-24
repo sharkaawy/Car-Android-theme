@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: Android only uses the shape, so it is a plain white car. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="480" android:viewportHeight="180">
+    <path android:pathData="M26,128 L26,92 Q27,78 44,72 L84,66 Q106,28 152,24 L298,24 Q340,26 362,60 L412,80 Q444,86 454,102 L458,128 Q458,142 444,143 L40,143 Q26,143 26,128 Z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M84,138 a36,36 0 1,0 72,0 a36,36 0 1,0 -72,0 Z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M334,138 a36,36 0 1,0 72,0 a36,36 0 1,0 -72,0 Z" android:fillColor="#FFFFFFFF" />
+</vector>

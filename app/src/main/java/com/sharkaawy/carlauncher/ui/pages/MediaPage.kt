@@ -47,7 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.media.MediaHub
 import com.sharkaawy.carlauncher.ui.components.Glass
@@ -92,7 +92,7 @@ private fun CircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 }
 
 @Composable
-fun MediaPage(vm: CarViewModel) {
+fun MediaPage(vm: CarCore) {
     val media by vm.media.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val position = rememberPosition(media)

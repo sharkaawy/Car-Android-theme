@@ -47,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AlertSource
@@ -101,7 +101,7 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
 }
 
 @Composable
-fun CarApp(vm: CarViewModel) {
+fun CarApp(vm: CarCore) {
     val accentIndex by vm.accentIndex.collectAsStateWithLifecycle()
     val alert by vm.alert.collectAsStateWithLifecycle()
     val serviceBanner by vm.maintenanceBanner.collectAsStateWithLifecycle()
@@ -203,17 +203,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
         animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
         label = "blinkAlpha",
     )
-    // Battery is shown with one decimal (12.4 V); everything else as a whole number.
-    val shown: Any = if (alert.source == AlertSource.BATTERY) alert.value else alert.value.roundToInt()
-    val message = stringResource(
-        when (alert.source) {
-            AlertSource.COOLANT -> if (danger) R.string.alert_coolant_danger else R.string.alert_coolant_warn
-            AlertSource.OIL -> if (danger) R.string.alert_oil_danger else R.string.alert_oil_warn
-            AlertSource.BATTERY -> if (danger) R.string.alert_battery_danger else R.string.alert_battery_warn
-            AlertSource.FUEL -> if (danger) R.string.alert_fuel_danger else R.string.alert_fuel_warn
-        },
-        shown,
-    )
+    val message = stringResource(alertMessageRes(alert), alertMessageArg(alert))
     val icon = when (alert.source) {
         AlertSource.BATTERY -> Icons.Rounded.BatteryAlert
         AlertSource.FUEL -> Icons.Rounded.LocalGasStation
@@ -243,7 +233,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun TopBar(vm: CarViewModel, onOpenSettings: () -> Unit) {
+private fun TopBar(vm: CarCore, onOpenSettings: () -> Unit) {
     val status by vm.obdStatus.collectAsStateWithLifecycle()
     // Formatted here so the bar only recomposes when the displayed minute actually changes.
     val clock by produceState("") {

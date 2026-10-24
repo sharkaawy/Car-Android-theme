@@ -73,6 +73,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("oil_danger", 145)
         set(v) = sp.edit().putInt("oil_danger", v).apply()
 
+    /** Show alerts over other apps (still needs the "display over other apps" permission). */
+    var overlayAlerts: Boolean
+        get() = sp.getBoolean("overlay_alerts", true)
+        set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()
+
     var alertSound: Boolean
         get() = sp.getBoolean("alert_sound", true)
         set(v) = sp.edit().putBoolean("alert_sound", v).apply()

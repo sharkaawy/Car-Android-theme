@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.Trip
 import com.sharkaawy.carlauncher.ui.Danger
@@ -36,7 +36,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun TripsPage(vm: CarViewModel) {
+fun TripsPage(vm: CarCore) {
     val saved by vm.trips.collectAsStateWithLifecycle()
     val live by vm.liveTrip.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()

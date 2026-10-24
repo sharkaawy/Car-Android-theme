@@ -140,4 +140,11 @@
     <string name="settings_open_bt">Open Bluetooth settings</string>
     <string name="settings_bt_pair_hint">Pair the adapter first (PIN is usually 1234 or 0000), then come back — it is picked automatically.</string>
     <string name="settings_bt_settings_missing">This unit has no Bluetooth settings page for apps. Pair the adapter from the unit\'s own settings.</string>
+
+    <string name="settings_overlay">Show alerts over other apps</string>
+    <string name="settings_overlay_hint">So a warning still appears while Google Maps (or any other app) is open. Needs the “Display over other apps” permission.</string>
+    <string name="settings_overlay_missing">Permission not granted yet.</string>
+    <string name="settings_overlay_grant">Allow</string>
+    <string name="service_channel">Background monitoring</string>
+    <string name="service_running">Watching the car in the background</string>
 </resources>

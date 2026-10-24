@@ -25,11 +25,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.ui.components.Glass
 
 @Composable
-fun AppsPage(vm: CarViewModel) {
+fun AppsPage(vm: CarCore) {
     val apps by vm.apps.collectAsStateWithLifecycle()
     // Show the cached list immediately, then refresh it in the background.
     LaunchedEffect(Unit) { vm.refreshApps() }

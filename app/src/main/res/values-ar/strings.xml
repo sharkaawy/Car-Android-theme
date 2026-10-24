@@ -140,4 +140,11 @@
     <string name="settings_open_bt">افتح إعدادات البلوتوث</string>
     <string name="settings_bt_pair_hint">اقرن القطعة الأول (الرقم السري غالباً 1234 أو 0000) وارجع هنا — بيتم اختيارها تلقائياً.</string>
     <string name="settings_bt_settings_missing">الشاشة دي مفيهاش صفحة إعدادات بلوتوث متاحة للتطبيقات. اقرن القطعة من إعدادات الشاشة نفسها.</string>
+
+    <string name="settings_overlay">إظهار التنبيهات فوق التطبيقات الأخرى</string>
+    <string name="settings_overlay_hint">عشان التحذير يظهر حتى وإنت في خرائط جوجل أو أي تطبيق تاني. محتاج إذن «العرض فوق التطبيقات الأخرى».</string>
+    <string name="settings_overlay_missing">الإذن لسه ما اتفعّلش.</string>
+    <string name="settings_overlay_grant">سماح</string>
+    <string name="service_channel">المراقبة في الخلفية</string>
+    <string name="service_running">بيراقب السيارة في الخلفية</string>
 </resources>

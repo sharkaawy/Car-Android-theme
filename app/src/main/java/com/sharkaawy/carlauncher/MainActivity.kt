@@ -1,20 +1,22 @@
 package com.sharkaawy.carlauncher
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.sharkaawy.carlauncher.service.CarService
 import com.sharkaawy.carlauncher.ui.CarApp
 
 class MainActivity : ComponentActivity() {
-    private val vm: CarViewModel by viewModels()
+    private val vm: CarCore get() = core
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.onPermissionsReady()
@@ -27,6 +29,9 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent { CarApp(vm) }
 
+        // Keeps alerts and trip recording alive while another app (e.g. Google Maps) is in front.
+        runCatching { ContextCompat.startForegroundService(this, Intent(this, CarService::class.java)) }
+
         val wanted = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -37,7 +42,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        vm.setInForeground(true)
         vm.onPermissionsReady() // picks up notification access granted from system settings
+    }
+
+    override fun onPause() {
+        super.onPause()
+        vm.setInForeground(false)
     }
 
     override fun onStop() {

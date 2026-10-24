@@ -34,7 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.radioApps
 import com.sharkaawy.carlauncher.radio.Band
@@ -52,7 +52,7 @@ private fun RoundButton(icon: ImageVector, onClick: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RadioPage(vm: CarViewModel) {
+fun RadioPage(vm: CarCore) {
     val state by vm.radio.state.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshApps() }

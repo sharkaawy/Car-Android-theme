@@ -21,7 +21,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharkaawy.carlauncher.CarViewModel
+import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.Warn
@@ -34,7 +34,7 @@ private fun Float?.fmt(decimals: Int = 0) =
     if (this == null) "--" else if (decimals == 0) roundToInt().toString() else "%.${decimals}f".format(this)
 
 @Composable
-fun DashboardPage(vm: CarViewModel) {
+fun DashboardPage(vm: CarCore) {
     val obd by vm.obd.collectAsStateWithLifecycle()
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
