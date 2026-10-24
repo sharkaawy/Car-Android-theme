@@ -2,6 +2,7 @@ package com.sharkaawy.carlauncher
 
 import android.app.Application
 import com.sharkaawy.carlauncher.data.AlertLevel
+import com.sharkaawy.carlauncher.data.AppEntry
 import com.sharkaawy.carlauncher.data.AppsRepository
 import com.sharkaawy.carlauncher.data.Navigation
 import com.sharkaawy.carlauncher.data.PlacesRepository
@@ -131,7 +132,7 @@ class CarCore(private val app: Application) {
     private val appsRepo = AppsRepository(app)
     val apps = appsRepo.apps
     fun refreshApps() { scope.launch { appsRepo.refresh() } }
-    fun launchApp(packageName: String) = appsRepo.launch(packageName)
+    fun launchApp(app: AppEntry) = appsRepo.launch(app)
 
     // ---- Trips ----
     private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(scope) }

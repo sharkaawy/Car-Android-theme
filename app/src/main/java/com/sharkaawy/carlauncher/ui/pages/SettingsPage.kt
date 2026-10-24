@@ -171,9 +171,10 @@ fun SettingsPage(vm: CarCore) {
             val soundOn by vm.alertSound.collectAsStateWithLifecycle()
             var showLimits by remember { mutableStateOf(false) }
             // 0 = off. Below 60 is not a useful limit, so the stepper jumps between "off" and 60.
+            val offLabel = stringResource(R.string.alert_off)
             Stepper(
                 stringResource(R.string.alert_speed_at), th.speedLimit, "",
-                { if (it == 0) "—" else "$it km/h" }, step = 10,
+                { if (it == 0) offLabel else "$it km/h" }, step = 10,
             ) {
                 val next = when {
                     it <= 0 -> 0

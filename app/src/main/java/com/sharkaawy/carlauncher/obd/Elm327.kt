@@ -19,6 +19,30 @@ interface ObdTransport : Closeable {
     fun connect()
 }
 
+/** The adapter could not be reached at all: unplugged, no power, out of range, or busy with another device. */
+class AdapterUnreachable(message: String) : IOException(message)
+
+/**
+ * Tries each way of opening a connection in turn and returns the first that works. Every attempt must
+ * clean up after itself when it fails. If none works, the failures are reported together.
+ */
+fun <T : Closeable> connectFirstWorking(
+    attempts: List<Pair<String, () -> T>>,
+    pauseMs: Long,
+    pause: (Long) -> Unit = { Thread.sleep(it) },
+): T {
+    val errors = ArrayList<String>()
+    for ((i, attempt) in attempts.withIndex()) {
+        try {
+            return attempt.second()
+        } catch (e: IOException) {
+            errors += "${attempt.first}: ${e.message}"
+        }
+        if (i < attempts.lastIndex) pause(pauseMs)
+    }
+    throw AdapterUnreachable(errors.joinToString("; "))
+}
+
 class BluetoothTransport(private val device: BluetoothDevice) : ObdTransport {
     private var socket: BluetoothSocket? = null
     override val input get() = socket!!.inputStream
@@ -27,16 +51,30 @@ class BluetoothTransport(private val device: BluetoothDevice) : ObdTransport {
     @SuppressLint("MissingPermission")
     override fun connect() {
         BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
+        Thread.sleep(300) // let a running discovery actually stop, it makes connecting fail otherwise
         val spp = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        // ELM327 clones are fussy: some only answer the insecure socket, some don't publish the SPP record at all
+        // and only accept RFCOMM channel 1 directly (hidden API).
+        socket = connectFirstWorking(
+            listOf(
+                open("secure") { device.createRfcommSocketToServiceRecord(spp) },
+                open("insecure") { device.createInsecureRfcommSocketToServiceRecord(spp) },
+                open("channel 1") {
+                    device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(device, 1) as BluetoothSocket
+                },
+            ),
+            pauseMs = 700,
+        )
+    }
+
+    private fun open(name: String, create: () -> BluetoothSocket): Pair<String, () -> BluetoothSocket> = name to {
+        val s = try { create() } catch (e: ReflectiveOperationException) { throw IOException("not supported (${e.javaClass.simpleName})") }
         try {
-            socket = device.createRfcommSocketToServiceRecord(spp).also { it.connect() }
+            s.connect()
+            s
         } catch (e: IOException) {
-            // Some cheap clones only accept the hidden RFCOMM channel-1 socket.
-            runCatching { socket?.close() }
-            val fallback = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-                .invoke(device, 1) as BluetoothSocket
-            fallback.connect()
-            socket = fallback
+            runCatching { s.close() }
+            throw e
         }
     }
 

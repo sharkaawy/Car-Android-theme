@@ -189,4 +189,7 @@
     <string name="fuel_invalid">راجع الأرقام من فضلك.</string>
     <string name="fuel_full_badge">كامل</string>
     <string name="fuel_hint">الاستهلاك بيتحسب من خزان كامل للخزان الكامل اللي بعده، فلو التعبئة جزئية ألغِ «ملأت الخزان».</string>
+
+    <string name="obd_unreachable">مش قادر أوصل لقطعة OBD. اتأكد إنها متركّبة في فيشة OBD في السيارة والكونتاكت شغّال (لازم يكون فيها نور)، وإن مفيش موبايل متوصّل بيها.</string>
+    <string name="alert_off">مقفول</string>
 </resources>

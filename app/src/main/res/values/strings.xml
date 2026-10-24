@@ -189,4 +189,7 @@
     <string name="fuel_invalid">Please check the numbers.</string>
     <string name="fuel_full_badge">full</string>
     <string name="fuel_hint">Consumption is measured from one full tank to the next, so mark part fill-ups as not full.</string>
+
+    <string name="obd_unreachable">Cannot reach the OBD adapter. Check that it is plugged into the car\'s OBD port with the ignition on (its light should be on) and that no phone is connected to it.</string>
+    <string name="alert_off">Off</string>
 </resources>

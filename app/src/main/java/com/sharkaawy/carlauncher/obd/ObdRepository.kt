@@ -3,6 +3,7 @@ package com.sharkaawy.carlauncher.obd
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdConfig
 import com.sharkaawy.carlauncher.data.ObdMode
 import kotlinx.coroutines.CoroutineScope
@@ -95,7 +96,12 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
             ObdMode.WIFI -> WifiTransport(config.host, config.port)
         }
         Elm327(transport).use { client ->
-            client.open()
+            try {
+                client.open()
+            } catch (e: AdapterUnreachable) {
+                // The raw Android message ("read failed, socket might closed…") means nothing to a driver.
+                throw IOException(context.getString(R.string.obd_unreachable) + " [" + e.message + "]", e)
+            }
             _status.value = ObdStatus.Connected
             onConnected()
             var snapshot = ObdData()

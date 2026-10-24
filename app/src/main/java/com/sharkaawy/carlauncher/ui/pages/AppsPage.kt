@@ -41,11 +41,11 @@ fun AppsPage(vm: CarCore) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(apps, key = { it.packageName }) { app ->
+        items(apps, key = { it.key }) { app ->
             Glass(
                 Modifier.fillMaxWidth(),
                 RoundedCornerShape(24.dp),
-                onClick = { vm.launchApp(app.packageName) },
+                onClick = { vm.launchApp(app) },
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(12.dp),

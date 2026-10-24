@@ -6,15 +6,16 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
 
-class BluetoothSocket {
+class BluetoothSocket : java.io.Closeable {
     val inputStream: InputStream get() = throw UnsupportedOperationException()
     val outputStream: OutputStream get() = throw UnsupportedOperationException()
     fun connect() {}
-    fun close() {}
+    override fun close() {}
 }
 
 class BluetoothDevice {
     fun createRfcommSocketToServiceRecord(uuid: UUID): BluetoothSocket = BluetoothSocket()
+    fun createInsecureRfcommSocketToServiceRecord(uuid: UUID): BluetoothSocket = BluetoothSocket()
 }
 
 class BluetoothAdapter {

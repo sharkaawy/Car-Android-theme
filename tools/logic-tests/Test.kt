@@ -550,6 +550,46 @@ fun fuelTests() {
     } finally { java.util.Locale.setDefault(saved) }
 }
 
+class FakeSocket(val name: String) : java.io.Closeable {
+    var closed = false
+    override fun close() { closed = true }
+}
+
+fun connectTests() {
+    val pauses = mutableListOf<Long>()
+    fun attempts(vararg results: Pair<String, Boolean>) = results.map { (name, ok) ->
+        name to { if (ok) FakeSocket(name) else throw IOException("$name failed: read ret: -1") }
+    }
+
+    val first = connectFirstWorking(attempts("secure" to true, "insecure" to true), 700) { pauses += it }
+    eq("first working attempt wins", first.name, "secure")
+    eq("no pause when the first works", pauses.size, 0)
+
+    val second = connectFirstWorking(attempts("secure" to false, "insecure" to true, "channel 1" to true), 700) { pauses += it }
+    eq("falls back to the next way", second.name, "insecure")
+    eq("pauses once between attempts", pauses, listOf(700L))
+
+    pauses.clear()
+    val third = connectFirstWorking(attempts("secure" to false, "insecure" to false, "channel 1" to true), 700) { pauses += it }
+    eq("falls back twice", third.name, "channel 1")
+    eq("pauses between each failed attempt", pauses, listOf(700L, 700L))
+
+    pauses.clear()
+    var thrown: AdapterUnreachable? = null
+    try { connectFirstWorking(attempts("secure" to false, "insecure" to false, "channel 1" to false), 700) { pauses += it } }
+    catch (e: AdapterUnreachable) { thrown = e }
+    check("all failed -> AdapterUnreachable", thrown != null)
+    check("error names every attempt", thrown!!.message!!.let { "secure" in it && "insecure" in it && "channel 1" in it }) { thrown!!.message ?: "" }
+    eq("no pause after the last attempt", pauses.size, 2)
+    check("AdapterUnreachable is an IOException", thrown is IOException)
+
+    var propagated = false
+    try { connectFirstWorking(listOf<Pair<String, () -> FakeSocket>>("boom" to { error("bug") }), 0) { } }
+    catch (e: IllegalStateException) { propagated = true }
+    check("programming errors are not swallowed", propagated)
+    eq("no attempts -> unreachable", runCatching { connectFirstWorking(emptyList<Pair<String, () -> FakeSocket>>(), 0) { } }.exceptionOrNull() is AdapterUnreachable, true)
+}
+
 fun adapterNameTests() {
     for (n in listOf("OBDII", "KONNWEI", "Konnwei KW902", "OBD2", "ELM327", "ELM 327", "V-LINK", "obdlink", "Veepeak OBDCheck"))
         check("adapter name '$n'", looksLikeObdAdapter(n))
@@ -647,6 +687,7 @@ fun main() {
     tripTests()
     pidTests()
     adapterNameTests()
+    connectTests()
     dtcTests()
     fuelTests()
     prefsTests()

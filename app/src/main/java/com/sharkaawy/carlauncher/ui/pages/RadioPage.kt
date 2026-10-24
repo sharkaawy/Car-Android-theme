@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
-import com.sharkaawy.carlauncher.data.radioApps
+import com.sharkaawy.carlauncher.data.preferredRadioApp
 import com.sharkaawy.carlauncher.radio.Band
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
@@ -126,9 +126,9 @@ fun RadioPage(vm: CarCore) {
 
         if (!radio.profile.isLinked) {
             Text(stringResource(R.string.radio_standalone_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            val vendorRadio = apps.radioApps().firstOrNull()
+            val vendorRadio = apps.preferredRadioApp()
             if (vendorRadio != null) {
-                GlassChip(true, { vm.launchApp(vendorRadio.packageName) }) {
+                GlassChip(true, { vm.launchApp(vendorRadio) }) {
                     Text(
                         stringResource(R.string.radio_open_vendor),
                         fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary,
