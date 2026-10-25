@@ -23,6 +23,11 @@ import com.sharkaawy.carlauncher.data.MaintenanceRepository
 import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.data.Odometer
 import com.sharkaawy.carlauncher.data.GeoPoint
+import com.sharkaawy.carlauncher.data.welcomeDue
+import com.sharkaawy.carlauncher.data.speedBeepWaitMs
+import com.sharkaawy.carlauncher.data.WelcomeSound
+import com.sharkaawy.carlauncher.data.WelcomeMode
+import com.sharkaawy.carlauncher.data.LoudAlarm
 import com.sharkaawy.carlauncher.data.fuelFlowLph
 import com.sharkaawy.carlauncher.data.LiveTrack
 import com.sharkaawy.carlauncher.data.MapMode
@@ -66,6 +71,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -370,6 +376,22 @@ class CarCore(private val app: Application) {
     // ---- Alerts (temperature, battery, fuel) ----
     private val monitor = CarAlertMonitor()
     private val sound = AlertSound()
+    private val loudAlarm = LoudAlarm(app)
+
+    private val _speedSoundMinutes = MutableStateFlow(prefs.speedSoundMinutes)
+    /** Minutes between speeding beeps; 0 = silent. */
+    val speedSoundMinutes: StateFlow<Int> = _speedSoundMinutes.asStateFlow()
+    fun setSpeedSoundMinutes(v: Int) { prefs.speedSoundMinutes = v; _speedSoundMinutes.value = prefs.speedSoundMinutes }
+    private var lastSpeedBeepMs = 0L
+
+    private val _loudTempAlarm = MutableStateFlow(prefs.loudTempAlarm)
+    val loudTempAlarm: StateFlow<Boolean> = _loudTempAlarm.asStateFlow()
+    fun setLoudTempAlarm(on: Boolean) { prefs.loudTempAlarm = on; _loudTempAlarm.value = on }
+
+    /** Engine and oil temperature alarms go through the loud path; everything else uses the ordinary beep. */
+    private fun ring(source: AlertSource, urgent: Boolean) {
+        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL)) loudAlarm.play(urgent) else sound.beep(urgent)
+    }
 
     private val _thresholds = MutableStateFlow(prefs.thresholds())
     val thresholds: StateFlow<Thresholds> = _thresholds.asStateFlow()
@@ -408,11 +430,21 @@ class CarCore(private val app: Application) {
             alert.map { a -> a?.let { it.source to it.level } }.distinctUntilChanged().collectLatest { key ->
                 if (key == null || !_alertSound.value) return@collectLatest
                 val (source, level) = key
+                if (source == AlertSource.SPEED) {
+                    // Speeding: the banner shows for as long as you are over the limit, but the beep only comes every few
+                    // minutes (or never, from Settings) so it does not nag. Dipping under and back over does not restart it.
+                    while (true) {
+                        val wait = speedBeepWaitMs(System.currentTimeMillis(), lastSpeedBeepMs, _speedSoundMinutes.value) ?: return@collectLatest
+                        if (wait > 0) { delay(wait); continue }
+                        sound.beep(urgent = false)
+                        lastSpeedBeepMs = System.currentTimeMillis()
+                    }
+                }
                 when (level) {
-                    AlertLevel.WARN -> sound.beep(urgent = false)
+                    AlertLevel.WARN -> ring(source, urgent = false)
                     AlertLevel.DANGER -> {
                         val every = if (source == AlertSource.FUEL) 30_000L else 4_000L
-                        while (true) { sound.beep(urgent = true); delay(every) }
+                        while (true) { ring(source, urgent = true); delay(every) }
                     }
                     else -> Unit
                 }
@@ -465,6 +497,58 @@ class CarCore(private val app: Application) {
     fun setOverlayEnabled(on: Boolean) { prefs.overlayAlerts = on; _overlayEnabled.value = on }
 
     fun setAlertSound(on: Boolean) { prefs.alertSound = on; _alertSound.value = on }
+
+    // ---- Welcome sound ----
+    private val welcome = WelcomeSound(app)
+    private val _welcomeMode = MutableStateFlow(prefs.welcomeMode)
+    val welcomeMode: StateFlow<WelcomeMode> = _welcomeMode.asStateFlow()
+    private val _welcomeVolume = MutableStateFlow(prefs.welcomeVolume)
+    val welcomeVolume: StateFlow<Int> = _welcomeVolume.asStateFlow()
+    fun setWelcomeMode(m: WelcomeMode) { prefs.welcomeMode = m; _welcomeMode.value = m }
+    fun setWelcomeVolume(v: Int) { prefs.welcomeVolume = v; _welcomeVolume.value = prefs.welcomeVolume }
+
+    private fun welcomeFile() = WelcomeSound.findFile(Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()))
+    /** The sound file picked up from the storage root, for the Settings screen. */
+    fun welcomeFileName(): String? = welcomeFile()?.absolutePath
+
+    fun playWelcome() = welcome.play(_welcomeMode.value, _welcomeVolume.value, app.getString(R.string.welcome_phrase), welcomeFile())
+
+    /** Greets the driver, but only if the car has been left alone for a while (so not at every screen wake-up). */
+    fun maybeWelcome() {
+        val now = System.currentTimeMillis()
+        if (_welcomeMode.value == WelcomeMode.OFF || !welcomeDue(now, prefs.lastWelcomeMs)) return
+        prefs.lastWelcomeMs = now
+        playWelcome()
+    }
+
+    init {
+        // The process starts when the unit boots with the ignition: that is the moment of getting in.
+        scope.launch { delay(2500); maybeWelcome() }
+    }
+
+    // ---- Status icons (top bar) ----
+    data class StatusIcons(val gps: Boolean = false, val wifi: Boolean = false, val bluetooth: Boolean = false, val usb: Boolean = false)
+
+    val statusIcons: StateFlow<StatusIcons> = flow {
+        while (true) {
+            emit(readStatusIcons())
+            delay(5_000)
+        }
+    }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, StatusIcons())
+
+    private fun readStatusIcons(): StatusIcons {
+        val wifi = runCatching {
+            val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+            cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+        }.getOrDefault(false)
+        val bluetooth = runCatching {
+            val a = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+            a != null && a.isEnabled
+        }.getOrDefault(false)
+        val primary = android.os.Environment.getExternalStorageDirectory()
+        val usb = runCatching { Storage.roots(java.io.File("/storage"), primary).any { primary == null || it.absolutePath != primary.absolutePath } }.getOrDefault(false)
+        return StatusIcons(gps = gps.speedKmh.value != null, wifi = wifi, bluetooth = bluetooth, usb = usb)
+    }
 
     // ---- UI settings ----
     private val _accent = MutableStateFlow(prefs.accentIndex)

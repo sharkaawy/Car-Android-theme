@@ -114,6 +114,28 @@ class Prefs(context: Context) {
         get() = sp.getInt("engine_tenths", 24)
         set(v) = sp.edit().putInt("engine_tenths", v.coerceIn(8, 80)).apply()
 
+    /** Minutes between speeding beeps while over the limit; 0 = no sound (the banner still shows). */
+    var speedSoundMinutes: Int
+        get() = sp.getInt("speed_sound_min", 5)
+        set(v) = sp.edit().putInt("speed_sound_min", v.coerceIn(0, 60)).apply()
+
+    /** Overheating alarm at full volume whatever the unit's volume is set to. */
+    var loudTempAlarm: Boolean
+        get() = sp.getBoolean("loud_temp_alarm", true)
+        set(v) = sp.edit().putBoolean("loud_temp_alarm", v).apply()
+
+    var welcomeMode: WelcomeMode
+        get() = runCatching { WelcomeMode.valueOf(sp.getString("welcome_mode", "")!!) }.getOrDefault(WelcomeMode.CHIME)
+        set(v) = sp.edit().putString("welcome_mode", v.name).apply()
+
+    var welcomeVolume: Int
+        get() = sp.getInt("welcome_volume", 80)
+        set(v) = sp.edit().putInt("welcome_volume", v.coerceIn(10, 100)).apply()
+
+    var lastWelcomeMs: Long
+        get() = sp.getLong("welcome_last", 0L)
+        set(v) = sp.edit().putLong("welcome_last", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

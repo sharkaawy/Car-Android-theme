@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdMode
+import com.sharkaawy.carlauncher.data.WelcomeMode
 import com.sharkaawy.carlauncher.data.MapMode
 import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.ObdStatus
@@ -242,6 +243,17 @@ fun SettingsPage(vm: CarCore) {
                 }
                 vm.setThresholds(th.copy(speedLimit = next))
             }
+            // The banner shows while you are over the limit; this is only about the beep.
+            val speedMinutes by vm.speedSoundMinutes.collectAsStateWithLifecycle()
+            Stepper(
+                stringResource(R.string.alert_speed_beep), speedMinutes, "",
+                { if (it == 0) offLabel else context.getString(R.string.alert_every_minutes, it) },
+            ) { vm.setSpeedSoundMinutes(it) }
+            val loud by vm.loudTempAlarm.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(loud, { vm.setLoudTempAlarm(it) })
+                Text(stringResource(R.string.alert_loud_temp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(soundOn, { vm.setAlertSound(it) })
                 Text(stringResource(R.string.alert_sound))
@@ -322,6 +334,29 @@ fun SettingsPage(vm: CarCore) {
             Button({
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
+        }
+
+        Section(stringResource(R.string.settings_welcome)) {
+            val welcomeMode by vm.welcomeMode.collectAsStateWithLifecycle()
+            val welcomeVolume by vm.welcomeVolume.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.settings_welcome_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.welcome_off), welcomeMode == WelcomeMode.OFF) { vm.setWelcomeMode(WelcomeMode.OFF) }
+                Chip(stringResource(R.string.welcome_chime), welcomeMode == WelcomeMode.CHIME) { vm.setWelcomeMode(WelcomeMode.CHIME) }
+                Chip(stringResource(R.string.welcome_voice), welcomeMode == WelcomeMode.VOICE) { vm.setWelcomeMode(WelcomeMode.VOICE) }
+                Chip(stringResource(R.string.welcome_file), welcomeMode == WelcomeMode.FILE) { vm.setWelcomeMode(WelcomeMode.FILE) }
+            }
+            if (welcomeMode == WelcomeMode.FILE) {
+                val file by produceState<String?>(null, resumes) { value = withContext(Dispatchers.IO) { vm.welcomeFileName() } }
+                Text(
+                    file?.let { stringResource(R.string.welcome_file_found, it) } ?: stringResource(R.string.welcome_file_missing),
+                    color = if (file == null) Warn else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+                )
+            }
+            if (welcomeMode != WelcomeMode.OFF) {
+                Stepper(stringResource(R.string.welcome_volume), welcomeVolume, "%", step = 10) { vm.setWelcomeVolume(it) }
+                Chip(stringResource(R.string.welcome_test), false) { vm.playWelcome() }
+            }
         }
 
         Section(stringResource(R.string.settings_map)) {

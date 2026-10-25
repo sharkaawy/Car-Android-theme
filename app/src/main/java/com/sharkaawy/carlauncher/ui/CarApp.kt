@@ -16,6 +16,13 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.LocationOff
+import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -279,8 +286,8 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text(clock, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            Text(date, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(clock, fontSize = 54.sp, fontWeight = FontWeight.Bold)
+            Text(date, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         // What is playing, with controls, on every page but the dashboard (which has its own strip) and Media itself.
@@ -305,6 +312,14 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit,
             }
         }
 
+        // What the unit is connected to, at a glance (dim = off / nothing there).
+        val icons by vm.statusIcons.collectAsStateWithLifecycle()
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusIcon(if (icons.gps) Icons.Rounded.LocationOn else Icons.Rounded.LocationOff, icons.gps)
+            StatusIcon(if (icons.wifi) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, icons.wifi)
+            StatusIcon(if (icons.bluetooth) Icons.Rounded.Bluetooth else Icons.Rounded.BluetoothDisabled, icons.bluetooth)
+            StatusIcon(Icons.Rounded.Usb, icons.usb)
+        }
         // Fuel level, with the same warning colours as the alerts.
         val th by vm.thresholds.collectAsStateWithLifecycle()
         obd.fuel?.let { f ->
@@ -341,6 +356,14 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit,
             Text(text, fontSize = 16.sp, color = color)
         }
     }
+}
+
+@Composable
+private fun StatusIcon(icon: ImageVector, on: Boolean) {
+    Icon(
+        icon, null, Modifier.size(32.dp),
+        tint = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+    )
 }
 
 @Composable

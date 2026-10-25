@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class CarService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var overlay: AlertOverlay? = null
+    private var screenReceiver: android.content.BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,6 +43,10 @@ class CarService : Service() {
             return
         }
         val car = core
+        // Getting back in after the unit slept: greet again (the 10-minute rule keeps it from repeating on every wake-up).
+        registerReceiver(object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) = car.maybeWelcome()
+        }.also { screenReceiver = it }, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         val banner = AlertOverlay(this) { car.dismissAlert() }.also { overlay = it }
         scope.launch {
             combine(car.alert, car.inForeground, car.overlayEnabled) { alert, inApp, enabled ->
@@ -59,6 +64,7 @@ class CarService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
         overlay?.hide()
         super.onDestroy()
     }

@@ -281,4 +281,18 @@
     <string name="tile_trip_use">Trip average</string>
     <string name="settings_engine">Engine size</string>
     <string name="settings_engine_hint">Used to estimate fuel use when the car has no air-flow sensor (assumes petrol; the estimate is only approximate).</string>
+    <string name="alert_speed_beep">Speeding beep</string>
+    <string name="alert_every_minutes">every %d min</string>
+    <string name="alert_loud_temp">Overheating alarm at full volume, even if the unit\'s volume is low</string>
+    <string name="settings_welcome">Welcome sound</string>
+    <string name="settings_welcome_hint">Plays when you get in: when the unit starts, or wakes up after being left for 10 minutes or more.</string>
+    <string name="welcome_off">Off</string>
+    <string name="welcome_chime">Chime</string>
+    <string name="welcome_voice">Voice</string>
+    <string name="welcome_file">My file</string>
+    <string name="welcome_file_found">Using %s</string>
+    <string name="welcome_file_missing">No file found. Copy a file named welcome.mp3 (or .wav, .ogg, .m4a) to the unit\'s storage or a USB stick.</string>
+    <string name="welcome_volume">Volume</string>
+    <string name="welcome_test">Play now</string>
+    <string name="welcome_phrase">Welcome. Have a safe trip.</string>
 </resources>

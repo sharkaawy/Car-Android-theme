@@ -417,6 +417,26 @@ fun liveMapTests() {
     eq("address place has no point", SavedPlace(1, "x", "Cairo Tower").geoPoint(), null)
 }
 
+fun welcomeAndSpeedBeepTests() {
+    val min = 60_000L
+    check("first time greets", welcomeDue(1_000_000, 0))
+    check("not again within 10 minutes", !welcomeDue(1_000_000 + 5 * min, 1_000_000))
+    check("again after 10 minutes", welcomeDue(1_000_000 + 10 * min, 1_000_000))
+    check("clock set back greets", welcomeDue(500_000, 1_000_000))
+
+    eq("beep off", speedBeepWaitMs(10 * min, 0, 0), null)
+    eq("first beep now", speedBeepWaitMs(10 * min, 0, 5), 0L)
+    eq("next beep in 3 min", speedBeepWaitMs(12 * min, 10 * min, 5), 3 * min)
+    eq("due again after 5 min", speedBeepWaitMs(15 * min, 10 * min, 5), 0L)
+    eq("clock set back beeps", speedBeepWaitMs(5 * min, 10 * min, 5), 0L)
+
+    val samples = chimeSamples(22_050)
+    check("chime is about 1.6 s", samples.size in 30_000..40_000)
+    check("chime is audible", samples.maxOf { kotlin.math.abs(it.toInt()) } > 3_000)
+    check("chime does not clip", samples.maxOf { kotlin.math.abs(it.toInt()) } < 32_000)
+    check("chime fades out", samples.takeLast(200).maxOf { kotlin.math.abs(it.toInt()) } < 500)
+}
+
 fun fuelFlowTests() {
     near("air from manifold pressure", estimateAirflowGs(100f, 3000f, 27f, 2.4f).toDouble(), 59.2, 0.3)
     near("half the pressure, half the air", estimateAirflowGs(50f, 3000f, 27f, 2.4f).toDouble(), 29.6, 0.2)
@@ -917,6 +937,7 @@ fun main() {
     liveMapTests()
     mapAndYoutubeTests()
     fuelFlowTests()
+    welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

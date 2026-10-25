@@ -281,4 +281,18 @@
     <string name="tile_trip_use">متوسط الرحلة</string>
     <string name="settings_engine">سعة المحرك</string>
     <string name="settings_engine_hint">بتتستخدم لتقدير الاستهلاك لو السيارة مفيهاش حساس تدفق هواء (على أساس بنزين، والتقدير تقريبي).</string>
+    <string name="alert_speed_beep">صوت تجاوز السرعة</string>
+    <string name="alert_every_minutes">كل %d دقيقة</string>
+    <string name="alert_loud_temp">إنذار الحرارة بأعلى صوت حتى لو صوت الشاشة واطي</string>
+    <string name="settings_welcome">صوت الترحيب</string>
+    <string name="settings_welcome_hint">بيشتغل لما تركب العربية: لما الشاشة تشتغل، أو تصحى بعد ما تتساب 10 دقايق أو أكتر.</string>
+    <string name="welcome_off">مقفول</string>
+    <string name="welcome_chime">نغمة</string>
+    <string name="welcome_voice">صوت بشري</string>
+    <string name="welcome_file">ملفي</string>
+    <string name="welcome_file_found">بيستخدم %s</string>
+    <string name="welcome_file_missing">مفيش ملف. انسخ ملف اسمه welcome.mp3 (أو .wav أو .ogg أو .m4a) لتخزين الشاشة أو فلاشة.</string>
+    <string name="welcome_volume">مستوى الصوت</string>
+    <string name="welcome_test">شغّله دلوقتي</string>
+    <string name="welcome_phrase">أهلاً بك. رحلة سعيدة.</string>
 </resources>
