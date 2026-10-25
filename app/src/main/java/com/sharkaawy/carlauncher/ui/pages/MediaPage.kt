@@ -217,7 +217,7 @@ private fun PlayerView(vm: CarCore, onOpenFiles: () -> Unit) {
 }
 
 
-/** Compact player used on the dashboard. */
+/** Slim player strip used on the dashboard: title and artist on the start side, the three buttons on the other. */
 @Composable
 fun MiniMedia(
     media: MediaState,
@@ -227,24 +227,23 @@ fun MiniMedia(
     modifier: Modifier = Modifier,
 ) {
     Glass(modifier, RoundedCornerShape(24.dp)) {
-    Column(
-        Modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (media.active) media.title ?: stringResource(R.string.media_unknown_title) else stringResource(R.string.media_no_session),
-                fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            media.artist?.let {
-                Text(it, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (media.active) media.title ?: stringResource(R.string.media_unknown_title) else stringResource(R.string.media_no_session),
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                media.artist?.let {
+                    Text(it, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(Icons.Rounded.SkipPrevious, 56, false, onPrev)
-            CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 72, true, onToggle)
-            CircleButton(Icons.Rounded.SkipNext, 56, false, onNext)
+            CircleButton(Icons.Rounded.SkipPrevious, 52, false, onPrev)
+            CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 64, true, onToggle)
+            CircleButton(Icons.Rounded.SkipNext, 52, false, onNext)
         }
     }
-}
 }

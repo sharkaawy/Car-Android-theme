@@ -139,7 +139,11 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                         cycleOk = true
                         misses[pid] = 0
                         // The tank sensor sloshes in corners, so fuel gets an EMA; everything else is raw.
-                        val value = if (pid == Pid.FUEL) smooth(snapshot.fuel, v, FUEL_ALPHA) else v
+                        val value = when (pid) {
+                            Pid.FUEL -> smooth(snapshot.fuel, v, FUEL_ALPHA)
+                            Pid.MAF -> smooth(snapshot.maf, v, MAF_ALPHA)
+                            else -> v
+                        }
                         snapshot = snapshot.with(pid, value)
                     }
                 }
@@ -176,5 +180,6 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         const val RETRY_MIN_MS = 3_000L
         const val RETRY_MAX_MS = 15_000L
         const val FUEL_ALPHA = 0.25f
+        const val MAF_ALPHA = 0.4f
     }
 }

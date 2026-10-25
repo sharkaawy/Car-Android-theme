@@ -85,6 +85,8 @@ fun StatTile(
     unit: String,
     modifier: Modifier = Modifier,
     level: Level = Level.Normal,
+    /** A smaller second line, e.g. the range under the fuel level. */
+    sub: String? = null,
 ) {
     val tint = when (level) {
         Level.Normal -> MaterialTheme.colorScheme.onSurface
@@ -92,16 +94,17 @@ fun StatTile(
         Level.Warn -> Warn
         Level.Danger -> Danger
     }
-    Glass(modifier, RoundedCornerShape(20.dp)) {
+    Glass(modifier, RoundedCornerShape(22.dp)) {
         Column(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = tint)
-                Text(unit, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
+            Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(value, fontSize = 46.sp, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
+                Text(unit, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
             }
+            if (sub != null) Text(sub, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

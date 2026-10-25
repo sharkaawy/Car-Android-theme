@@ -112,6 +112,8 @@ fun CarApp(vm: CarCore) {
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
         var page by rememberSaveable { mutableIntStateOf(0) }
+        // The Radio button opens the unit's own radio app, which needs the app list.
+        LaunchedEffect(Unit) { vm.refreshApps() }
         // This is the launcher: Back goes to the dashboard and never closes the app.
         BackHandler { page = Page.Dashboard.ordinal }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
@@ -125,14 +127,14 @@ fun CarApp(vm: CarCore) {
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.
-            BoxWithConstraints(Modifier.width(104.dp).fillMaxHeight()) {
+            BoxWithConstraints(Modifier.width(116.dp).fillMaxHeight()) {
             val compact = maxHeight < 700.dp
             Glass(Modifier.fillMaxSize().padding(12.dp), RoundedCornerShape(28.dp)) {
             Column(
                 Modifier.fillMaxSize()
                     .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(vertical = 8.dp, horizontal = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Page.entries.forEachIndexed { i, p ->
@@ -142,14 +144,14 @@ fun CarApp(vm: CarCore) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { page = i }
-                            .padding(vertical = 6.dp),
+                            .clickable { if (p == Page.Radio && vm.openRadioApp()) Unit else page = i }
+                            .padding(vertical = if (compact) 7.dp else 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Box {
                             Icon(
-                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) 32.dp else 34.dp),
+                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) 44.dp else 40.dp),
                                 tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (p == Page.Maintenance && serviceDue > 0) {
@@ -157,7 +159,7 @@ fun CarApp(vm: CarCore) {
                             }
                         }
                         if (!compact) Text(
-                            stringResource(p.labelRes), fontSize = 12.sp,
+                            stringResource(p.labelRes), fontSize = 13.sp,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -170,10 +172,10 @@ fun CarApp(vm: CarCore) {
                 TopBar(vm, onOpenSettings = { page = Page.Settings.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
-                        Page.Dashboard -> DashboardPage(vm)
+                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal })
                         Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
-                        Page.Radio -> RadioPage(vm)
+                        Page.Radio -> RadioPage(onOpenApps = { page = Page.Apps.ordinal })
                         Page.Trips -> TripsPage(vm)
                         Page.Faults -> FaultsPage(vm)
                         Page.Maintenance -> MaintenancePage(vm)

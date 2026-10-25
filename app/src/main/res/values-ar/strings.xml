@@ -218,4 +218,11 @@
     <string name="bt_kind_dual">عادي + BLE</string>
     <string name="settings_kind_is_le">القطعة دي بلوتوث LE فقط — الوضع العادي مش هيوصلها.</string>
     <string name="settings_kind_is_classic">القطعة دي بلوتوث عادي — وضع BLE مش هيوصلها.</string>
+    <string name="map_waiting_gps">في انتظار GPS…</string>
+    <string name="tile_range">≈ %d كم متبقي</string>
+    <string name="tile_consumption">الاستهلاك</string>
+    <string name="tile_trip">الرحلة</string>
+    <string name="tile_trip_avg">متوسط %d كم/س</string>
+    <string name="radio_no_app">مفيش تطبيق راديو في الشاشة دي.</string>
+    <string name="radio_open_apps">فتح كل التطبيقات</string>
 </resources>

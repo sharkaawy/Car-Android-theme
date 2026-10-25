@@ -356,6 +356,49 @@ class ScriptedTransport(private val responses: Map<String, String>, private val 
     override fun close() {}
 }
 
+fun liveMapTests() {
+    val o = GeoPoint(30.0, 31.0)
+    val north = GeoPoint(30.001, 31.0)   // ~110 m north
+    val east = GeoPoint(30.0, 31.001)    // ~96 m east
+    near("north is ~110 m", distanceMeters(o, north), 110.5, 1.0)
+    near("bearing north", bearingDegrees(o, north), 0.0, 0.5)
+    near("bearing east", bearingDegrees(o, east), 90.0, 0.5)
+    near("bearing south-west wraps", bearingDegrees(o, GeoPoint(29.999, 30.999)), 220.0, 3.0)
+    val (x1, y1) = toHeadingUp(o, north, 0.0)
+    near("north when heading north: ahead", y1.toDouble(), 110.5, 1.0); near("north when heading north: centred", x1.toDouble(), 0.0, 0.5)
+    val (x2, y2) = toHeadingUp(o, north, 90.0)
+    near("north when heading east: on the left", x2.toDouble(), -110.5, 1.0); near("north when heading east: level", y2.toDouble(), 0.0, 0.5)
+    val (x3, y3) = toHeadingUp(o, east, 90.0)
+    near("east when heading east: ahead", y3.toDouble(), 96.4, 1.0); near("east when heading east: centred", x3.toDouble(), 0.0, 0.5)
+
+    val track = LiveTrack(maxPoints = 3, minStepM = 8.0)
+    track.add(o)
+    eq("first point kept", track.state.value.points.size, 1)
+    track.add(GeoPoint(30.00002, 31.0))   // ~2 m: GPS jitter
+    eq("jitter ignored", track.state.value.points.size, 1)
+    track.add(north)
+    eq("moved point added", track.state.value.points.size, 2)
+    near("heading follows movement", track.state.value.headingDeg, 0.0, 0.5)
+    track.add(GeoPoint(30.001, 31.001))
+    near("heading turns east", track.state.value.headingDeg, 90.0, 0.5)
+    track.add(GeoPoint(30.002, 31.001)); track.add(GeoPoint(30.003, 31.001))
+    eq("history capped", track.state.value.points.size, 3)
+
+    eq("no MAF -> no consumption", liveConsumption(null, 60f), null)
+    val moving = liveConsumption(10f, 100f) as Consumption.PerHundredKm
+    near("10 g/s at 100 km/h", moving.value.toDouble(), 3.29, 0.02)
+    val idle = liveConsumption(2.5f, 0f) as Consumption.PerHour
+    near("idle 2.5 g/s", idle.value.toDouble(), 0.822, 0.01)
+    eq("crawling counts as standing", liveConsumption(2f, 3f) is Consumption.PerHour, true)
+    eq("nonsense flow", liveConsumption(-1f, 50f), null)
+    eq("range", estimatedRangeKm(50f, 64, 8.0f), 400)
+    eq("range unknown", estimatedRangeKm(50f, 64, null), null)
+    eq("range empty tank", estimatedRangeKm(0f, 64, 8f), null)
+    eq("MAF decode", Pid.MAF.decode(intArrayOf(0x03, 0xE8)).toDouble(), 10.0)
+    eq("coordinates place", SavedPlace(1, "x", "30.5, 31.25").geoPoint(), GeoPoint(30.5, 31.25))
+    eq("address place has no point", SavedPlace(1, "x", "Cairo Tower").geoPoint(), null)
+}
+
 fun bleTests() {
     fun u(id: Int) = java.util.UUID.fromString(String.format("0000%04x-0000-1000-8000-00805f9b34fb", id))
     fun ch(svc: Int, id: Int, n: Boolean, w: Boolean) = GattChannel(u(svc), u(id), n, w)
@@ -789,6 +832,7 @@ fun main() {
     elmTests()
     promptTests()
     bleTests()
+    liveMapTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

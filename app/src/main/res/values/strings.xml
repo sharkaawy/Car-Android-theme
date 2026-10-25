@@ -218,4 +218,11 @@
     <string name="bt_kind_dual">classic + BLE</string>
     <string name="settings_kind_is_le">This adapter is Bluetooth LE only — classic mode cannot reach it.</string>
     <string name="settings_kind_is_classic">This adapter is classic Bluetooth — BLE mode cannot reach it.</string>
+    <string name="map_waiting_gps">Waiting for GPS…</string>
+    <string name="tile_range">≈ %d km left</string>
+    <string name="tile_consumption">Consumption</string>
+    <string name="tile_trip">Trip</string>
+    <string name="tile_trip_avg">avg %d km/h</string>
+    <string name="radio_no_app">No radio app was found on this unit.</string>
+    <string name="radio_open_apps">Open all apps</string>
 </resources>

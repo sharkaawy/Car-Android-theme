@@ -22,7 +22,11 @@ import com.sharkaawy.carlauncher.data.MaintenanceItem
 import com.sharkaawy.carlauncher.data.MaintenanceRepository
 import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.data.Odometer
+import com.sharkaawy.carlauncher.data.GeoPoint
+import com.sharkaawy.carlauncher.data.LiveTrack
 import com.sharkaawy.carlauncher.data.ObdMode
+import com.sharkaawy.carlauncher.data.preferredRadioApp
+import com.sharkaawy.carlauncher.data.TrackState
 import com.sharkaawy.carlauncher.obd.BleScanner
 import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.FoundDevice
@@ -112,6 +116,13 @@ class CarCore(private val app: Application) {
     private val placesRepo = PlacesRepository(app)
     val places = placesRepo.places
     val lastFix = gps.lastFix
+
+    /** The last stretch of the route, for the dashboard's live map. */
+    private val liveTrack = LiveTrack()
+    val track: StateFlow<TrackState> = liveTrack.state
+    init {
+        scope.launch { gps.lastFix.collect { f -> if (f != null) liveTrack.add(GeoPoint(f.first, f.second)) } }
+    }
     fun mapsInstalled() = Navigation.isMapsInstalled(app)
     fun openMaps() = Navigation.openMaps(app)
     fun navigate(query: String) = Navigation.navigate(app, query)
@@ -159,6 +170,13 @@ class CarCore(private val app: Application) {
     val apps = appsRepo.apps
     fun refreshApps() { scope.launch { appsRepo.refresh() } }
     fun launchApp(app: AppEntry) = appsRepo.launch(app)
+
+    /** The radio is the head unit's own app, so the Radio button just opens it. False if the unit has none. */
+    fun openRadioApp(): Boolean {
+        val radioApp = apps.value.preferredRadioApp() ?: return false
+        launchApp(radioApp)
+        return true
+    }
 
     // ---- Trips ----
     private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(scope) }

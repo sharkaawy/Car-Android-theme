@@ -22,6 +22,13 @@ private val COORDINATES = Regex("""^\s*-?\d{1,3}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?
 
 fun isCoordinates(query: String): Boolean = COORDINATES.matches(query)
 
+/** The position of a place saved from GPS ("lat,lng"); null for places saved as an address. */
+fun SavedPlace.geoPoint(): GeoPoint? {
+    if (!isCoordinates(query)) return null
+    val (lat, lng) = query.split(",").map { it.trim().toDoubleOrNull() ?: return null }
+    return GeoPoint(lat, lng)
+}
+
 /** Always uses '.' and Latin digits, whatever the device language is — Maps would not parse "٣٠٫٠٤". */
 fun formatCoordinates(lat: Double, lng: Double): String = String.format(Locale.US, "%.6f,%.6f", lat, lng)
 
