@@ -16,14 +16,26 @@ android {
         versionName = "1.4.1"
     }
 
+    // One fixed key for every build. A fresh CI runner otherwise invents a new debug key each time, and Android
+    // refuses to update an app signed with a different key: you would have to uninstall first and lose all data.
+    // This is a personal sideloaded app, so the key lives in the repo instead of in a secret store.
+    signingConfigs {
+        create("shared") {
+            storeFile = file("carlauncher.keystore")
+            storePassword = "carlauncher"
+            keyAlias = "carlauncher"
+            keyPassword = "carlauncher"
+        }
+    }
+
     buildTypes {
         release {
             // R8 + resource shrinking: a much smaller, noticeably faster APK than a debug build
-            // (Compose is slow without it). Signed with the debug key so it installs by sideloading.
+            // (Compose is slow without it). Signed with the shared key so it installs by sideloading.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("shared")
         }
     }
     compileOptions {
