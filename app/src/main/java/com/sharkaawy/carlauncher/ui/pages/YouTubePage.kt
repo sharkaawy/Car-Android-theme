@@ -13,6 +13,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -42,7 +44,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,8 +95,9 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     var query by remember { mutableStateOf("") }
     var search by remember { mutableStateOf<Search>(Search.Idle) }
     var playing by remember { mutableStateOf<Video?>(null) }
-    // One player that moves between the small slot and the full screen without restarting the video.
-    val player = remember { movableContentOf { id: String -> YouTubePlayer(id, Modifier.fillMaxSize()) } }
+    val video = playing
+    // Another way of loading the player, for units where the first one shows nothing; resets for every new video.
+    var variant by remember(video?.id) { mutableIntStateOf(0) }
 
     fun run(q: String) {
         val text = q.trim()
@@ -112,26 +114,15 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
         }
     }
 
-    val video = playing
     val blocked = block && (speed ?: 0f) >= BLOCK_KMH
-    if (fullscreen && video != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (blocked) {
-                Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 22.sp, modifier = Modifier.align(Alignment.Center).padding(32.dp))
-            } else {
-                player(video.id)
-            }
-            GlassChip(true, { onFullscreen(false) }, Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.FullscreenExit, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                    Text(stringResource(R.string.yt_exit_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
-        }
-        return
-    }
+    // No video, no full screen: otherwise the side rail would stay hidden with nothing to exit from.
+    LaunchedEffect(video == null) { if (video == null) onFullscreen(false) }
 
-    Row(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Where the small player sits: exactly over the 16:9 slot of the right-hand column (weights 1 and 1.35).
+    val rightW = (maxWidth - 48.dp - 20.dp) * (1.35f / 2.35f)
+    val leftW = maxWidth - 48.dp - 20.dp - rightW
+    if (!fullscreen) Row(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (key == null) {
                 KeySetup(vm)
@@ -188,13 +179,9 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
         }
 
         Column(Modifier.weight(1.35f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Not Glass: clipping or blurring the layer under a WebView can turn its video black (sound but no picture).
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
-                when {
-                    video == null -> Text(stringResource(R.string.yt_pick), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
-                    blocked -> Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 20.sp, modifier = Modifier.padding(24.dp))
-                    else -> player(video.id)
-                }
+            // The empty 16:9 slot; the player itself is drawn over it below, so it never has to move between parents.
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                if (video == null) Text(stringResource(R.string.yt_pick), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
             }
             if (video != null) {
                 Text(video.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -217,6 +204,39 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                 }
             }
         }
+    }
+
+    if (video != null) {
+        // The same node is used small and full screen (only its size changes), so the video keeps playing across the switch.
+        // Plain black background, no Glass: a clipped or blurred layer under a WebView can turn its video black.
+        val frame = if (fullscreen) Modifier.fillMaxSize() else Modifier.offset(x = 24.dp + leftW + 20.dp, y = 8.dp).width(rightW).aspectRatio(16f / 9f)
+        Box(frame.background(Color.Black)) {
+            if (blocked) {
+                Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+            } else {
+                YouTubePlayer(video.id, variant, Modifier.fillMaxSize())
+            }
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!fullscreen) {
+                    GlassChip(false, { onFullscreen(true) }) {
+                        Icon(Icons.Rounded.Fullscreen, stringResource(R.string.yt_fullscreen), Modifier.padding(8.dp).size(28.dp))
+                    }
+                }
+                // Some units/WebViews are picky about how the player is loaded: a tap tries the next way.
+                GlassChip(false, { variant = (variant + 1) % 3 }) {
+                    Text(stringResource(R.string.yt_retry), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+            }
+            if (fullscreen) {
+                GlassChip(true, { onFullscreen(false) }, Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.FullscreenExit, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                        Text(stringResource(R.string.yt_exit_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+        }
+    }
     }
 }
 
@@ -260,15 +280,14 @@ private fun KeySetup(vm: CarCore) {
 }
 
 /**
- * The official YouTube embedded player inside a WebView. Playback is the YouTube player itself (its own controls,
- * ads and quality choice); this page only supplies the search and the layout. The page we load needs an https origin
- * or YouTube refuses with "error 153", which is why it is loaded with a base URL.
+ * YouTube inside a WebView. [variant] picks how it is loaded: 0 the embed in an iframe of our own page, 1 the embed page
+ * opened directly (with a Referer, or YouTube answers "error 153"), 2 the normal mobile YouTube page. The player
+ * itself is YouTube's (its controls, ads and quality choice); this page only supplies the search and the layout.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubePlayer(videoId: String, modifier: Modifier) {
+private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier) {
     val context = LocalContext.current
-    var variant by remember { mutableIntStateOf(0) }
     val web = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -277,31 +296,31 @@ private fun YouTubePlayer(videoId: String, modifier: Modifier) {
             setBackgroundColor(AndroidColor.BLACK)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             webChromeClient = WebChromeClient()
-            // The video stays on this page: nothing inside it may navigate the page away.
+            // The video stays on this page: only YouTube and Google addresses may load inside it.
             webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val host = request.url.host.orEmpty()
+                    val ours = host == "com.sharkaawy.carlauncher" || listOf("youtube.com", "google.com", "youtube-nocookie.com").any { host == it || host.endsWith(".$it") }
+                    return !ours
+                }
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { web.destroy() } }
+    DisposableEffect(Unit) { onDispose { runCatching { web.destroy() } } }
     LaunchedEffect(videoId, variant) {
-        web.loadDataWithBaseURL(playerBase(variant), playerHtml(videoId, variant), "text/html", "utf-8", null)
-    }
-    Box(modifier) {
-        AndroidView({ web }, Modifier.fillMaxSize())
-        // Some units/WebViews are picky about the page origin: a tap tries the next way of loading the player.
-        GlassChip(false, { variant = (variant + 1) % 3 }, Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-            Text(stringResource(R.string.yt_retry), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+        when (variant) {
+            0 -> web.loadDataWithBaseURL(PLAYER_ORIGIN, playerHtml(videoId), "text/html", "utf-8", null)
+            1 -> web.loadUrl("https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&fs=0", mapOf("Referer" to PLAYER_ORIGIN))
+            else -> web.loadUrl("https://m.youtube.com/watch?v=$videoId")
         }
     }
+    AndroidView({ web }, modifier)
 }
 
-private fun playerBase(variant: Int) = if (variant == 1) "https://www.youtube.com/" else "https://com.sharkaawy.carlauncher/"
+private const val PLAYER_ORIGIN = "https://com.sharkaawy.carlauncher/"
 
-private fun playerHtml(id: String, variant: Int): String {
-    val host = if (variant == 2) "www.youtube-nocookie.com" else "www.youtube.com"
-    return """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+private fun playerHtml(id: String): String =
+    """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head>
-<body><iframe src="https://$host/embed/$id?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0" referrerpolicy="strict-origin-when-cross-origin"
+<body><iframe src="https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0" referrerpolicy="strict-origin-when-cross-origin"
 allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></body></html>"""
-}
