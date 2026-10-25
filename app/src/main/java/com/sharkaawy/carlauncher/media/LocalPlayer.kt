@@ -42,6 +42,8 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     private var tags: Tags? = null
     private var tagsJob: Job? = null
     private var failures = 0
+    /** Where an unfinished seek is heading: MediaPlayer keeps reporting the old position until it lands. */
+    private var seekTarget: Int? = null
     private var resumeAfterFocusLoss = false
     private var focusRequest: AudioFocusRequest? = null
 
@@ -70,8 +72,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         if (queue.size == 0) return
         val p = player
         if (p != null && prepared && runCatching { p.currentPosition }.getOrDefault(0) > RESTART_AFTER_MS) {
-            p.seekTo(0)
-            publish()
+            seek(p, 0)
             return
         }
         queue.previous()
@@ -81,7 +82,12 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     fun seekTo(ms: Long) {
         val p = player ?: return
         if (!prepared) return
-        runCatching { p.seekTo(ms.toInt()) }
+        seek(p, ms.toInt())
+    }
+
+    private fun seek(p: MediaPlayer, ms: Int) {
+        seekTarget = ms
+        runCatching { p.seekTo(ms) }.onFailure { seekTarget = null }
         publish()
     }
 
@@ -91,6 +97,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         abandonFocus()
         queue = PlayQueue(emptyList())
         tags = null
+        seekTarget = null
         _state.value = MediaState()
     }
 
@@ -106,6 +113,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         val mp = MediaPlayer()
         player = mp
         prepared = false
+        seekTarget = null
         mp.setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         )
@@ -116,6 +124,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
             mp.start()
             publish()
         }
+        mp.setOnSeekCompleteListener { if (player === mp) { seekTarget = null; publish() } }
         mp.setOnCompletionListener { if (player === mp) next() }
         mp.setOnErrorListener { _, _, _ ->
             if (player === mp) onFailure()
@@ -179,7 +188,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         val t = tags ?: return
         val p = player
         val ready = p != null && prepared
-        val position = if (ready) runCatching { p!!.currentPosition }.getOrDefault(0) else 0
+        val position = if (ready) seekTarget ?: runCatching { p!!.currentPosition }.getOrDefault(0) else 0
         val duration = if (ready) runCatching { p!!.duration }.getOrDefault(0) else 0
         _state.value = MediaState(
             active = true,

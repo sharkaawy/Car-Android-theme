@@ -70,7 +70,8 @@ fun FilesView(vm: CarCore, onPlay: () -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it || hasStoragePermission(context) }
 
     val defaultFolder by vm.defaultMusicFolder.collectAsStateWithLifecycle()
-    var path by rememberSaveable { mutableStateOf(vm.lastMusicFolder) }
+    // Opening the Files tab starts in the default folder (if one is set); after that, wherever you browse to.
+    var path by rememberSaveable { mutableStateOf(defaultFolder ?: vm.lastMusicFolder) }
     val primary = remember { Environment.getExternalStorageDirectory() }
     // USB sticks can be plugged in at any time, so look again whenever the app comes back to the front.
     val roots = remember(granted, resumes, path == null) { Storage.roots(File("/storage"), primary) }

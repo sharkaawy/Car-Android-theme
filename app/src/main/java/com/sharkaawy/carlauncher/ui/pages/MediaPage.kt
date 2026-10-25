@@ -34,11 +34,13 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -180,24 +182,19 @@ private fun PlayerView(vm: CarCore, onOpenFiles: () -> Unit) {
                 }
                 if (media.durationMs > 0) {
                     Column {
-                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                        Box(
-                            Modifier.fillMaxWidth().height(32.dp).pointerInput(media.durationMs, rtl) {
-                                detectTapGestures { tap ->
-                                    val f = (tap.x / size.width).coerceIn(0f, 1f).let { if (rtl) 1f - it else it }
-                                    vm.mediaSeekTo((f * media.durationMs).toLong())
-                                }
+                        // A real slider: big enough to hit in a car, drag it or tap anywhere on it; it mirrors itself in Arabic.
+                        var dragging by remember { mutableStateOf<Float?>(null) }
+                        Slider(
+                            value = dragging ?: (position.toFloat() / media.durationMs).coerceIn(0f, 1f),
+                            onValueChange = { dragging = it },
+                            onValueChangeFinished = {
+                                dragging?.let { vm.mediaSeekTo((it * media.durationMs).toLong()) }
+                                dragging = null
                             },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            LinearProgressIndicator(
-                                progress = { position.toFloat() / media.durationMs },
-                                modifier = Modifier.fillMaxWidth().height(8.dp),
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(position.clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text((dragging?.let { (it * media.durationMs).toLong() } ?: position).clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(media.durationMs.clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
