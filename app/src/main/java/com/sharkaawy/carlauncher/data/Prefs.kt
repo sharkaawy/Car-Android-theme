@@ -79,6 +79,11 @@ class Prefs(context: Context) {
         get() = sp.getString("music_folder", null)
         set(v) = sp.edit().putString("music_folder", v).apply()
 
+    /** Where the Files tab opens whenever the app starts; empty means "the storage list". */
+    var defaultMusicFolder: String?
+        get() = sp.getString("music_default_folder", null)
+        set(v) = sp.edit().putString("music_default_folder", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

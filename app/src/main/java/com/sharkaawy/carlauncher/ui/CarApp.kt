@@ -10,6 +10,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -169,7 +176,7 @@ fun CarApp(vm: CarCore) {
             }
 
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(vm, onOpenSettings = { page = Page.Settings.ordinal })
+                TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
                         Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal })
@@ -240,8 +247,10 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun TopBar(vm: CarCore, onOpenSettings: () -> Unit) {
+private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit) {
     val status by vm.obdStatus.collectAsStateWithLifecycle()
+    val obd by vm.obd.collectAsStateWithLifecycle()
+    val media by vm.media.collectAsStateWithLifecycle()
     // Formatted here so the bar only recomposes when the displayed minute actually changes.
     val clock by produceState("") {
         val format = DateFormat.getTimeInstance(DateFormat.SHORT)
@@ -250,12 +259,52 @@ private fun TopBar(vm: CarCore, onOpenSettings: () -> Unit) {
             delay(1000)
         }
     }
+    val date by produceState("") {
+        val format = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        while (true) {
+            value = format.format(Date())
+            delay(60_000)
+        }
+    }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(clock, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Column {
+            Text(clock, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(date, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        // What is playing, with controls, on every page but the dashboard (which has its own strip) and Media itself.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            if (showPlayer && media.active) {
+                Glass(Modifier.fillMaxWidth(0.9f).height(56.dp), RoundedCornerShape(28.dp), onClick = onOpenMedia) {
+                    Row(
+                        Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            listOfNotNull(media.title, media.artist).joinToString(" · ").ifBlank { stringResource(R.string.media_unknown_title) },
+                            Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        TopBarButton(Icons.Rounded.SkipPrevious, vm::mediaPrevious)
+                        TopBarButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, vm::mediaToggle)
+                        TopBarButton(Icons.Rounded.SkipNext, vm::mediaNext)
+                    }
+                }
+            }
+        }
+
+        // Battery voltage at a glance (the first sign of a dying battery or a weak alternator).
+        obd.voltage?.let { v ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.BatteryChargingFull, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("%.1f V".format(v), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         val (text, color) = when (status) {
             ObdStatus.Connected -> stringResource(R.string.obd_connected) to MaterialTheme.colorScheme.primary
             ObdStatus.Connecting -> stringResource(R.string.obd_connecting) to Warn
@@ -271,6 +320,13 @@ private fun TopBar(vm: CarCore, onOpenSettings: () -> Unit) {
             Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(color))
             Text(text, fontSize = 16.sp, color = color)
         }
+    }
+}
+
+@Composable
+private fun TopBarButton(icon: ImageVector, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(32.dp))
     }
 }
 

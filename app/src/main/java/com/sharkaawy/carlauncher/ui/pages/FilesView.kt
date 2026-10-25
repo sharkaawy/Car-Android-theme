@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Icon
@@ -67,6 +69,7 @@ fun FilesView(vm: CarCore, onPlay: () -> Unit) {
     var granted by remember(resumes) { mutableStateOf(hasStoragePermission(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it || hasStoragePermission(context) }
 
+    val defaultFolder by vm.defaultMusicFolder.collectAsStateWithLifecycle()
     var path by rememberSaveable { mutableStateOf(vm.lastMusicFolder) }
     val primary = remember { Environment.getExternalStorageDirectory() }
     // USB sticks can be plugged in at any time, so look again whenever the app comes back to the front.
@@ -111,6 +114,22 @@ fun FilesView(vm: CarCore, onPlay: () -> Unit) {
                     path!!, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
+                val isDefault = path == defaultFolder
+                GlassChip(isDefault, { vm.setDefaultMusicFolder(if (isDefault) null else path) }) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            if (isDefault) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, Modifier.size(24.dp),
+                            tint = if (isDefault) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            stringResource(if (isDefault) R.string.files_is_default else R.string.files_set_default), fontSize = 16.sp,
+                            color = if (isDefault) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
                 val tracks = (listing as? Listing.Ready)?.let { Storage.tracks(it.files) }.orEmpty()
                 if (tracks.isNotEmpty()) {
                     GlassChip(true, { vm.playFiles(tracks.map { it.absolutePath }, 0); onPlay() }) {

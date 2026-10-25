@@ -225,4 +225,15 @@
     <string name="tile_trip_avg">avg %d km/h</string>
     <string name="radio_no_app">No radio app was found on this unit.</string>
     <string name="radio_open_apps">Open all apps</string>
+    <string name="files_set_default">Set as default</string>
+    <string name="files_is_default">Default folder</string>
+    <string name="settings_music">Music</string>
+    <string name="settings_music_default">Default music folder — the Files tab opens here every time the app starts</string>
+    <string name="settings_music_none">Not set (the Files tab opens at the storage list)</string>
+    <string name="settings_music_choose">Choose folder</string>
+    <string name="settings_music_clear">Clear</string>
+    <string name="settings_music_pick">Choose the default folder</string>
+    <string name="settings_music_pick_root">Storage</string>
+    <string name="settings_music_use_folder">Use this folder</string>
+    <string name="cancel">Cancel</string>
 </resources>

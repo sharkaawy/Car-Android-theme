@@ -106,6 +106,18 @@ class CarCore(private val app: Application) {
     var lastMusicFolder: String?
         get() = prefs.lastMusicFolder
         set(v) { prefs.lastMusicFolder = v }
+
+    /** The folder the Files tab opens in each time the app starts (set in Settings or from the Files tab). */
+    private val _defaultMusicFolder = MutableStateFlow(prefs.defaultMusicFolder)
+    val defaultMusicFolder: StateFlow<String?> = _defaultMusicFolder.asStateFlow()
+    fun setDefaultMusicFolder(path: String?) {
+        prefs.defaultMusicFolder = path
+        _defaultMusicFolder.value = path
+    }
+    init {
+        // A new start of the app begins in the default folder; browsing elsewhere only lasts until the next start.
+        prefs.defaultMusicFolder?.let { prefs.lastMusicFolder = it }
+    }
     val radio = RadioController(app, prefs)
 
     /** OBD speed when available, GPS speed otherwise. Eager so the trip recorder can read `.value`. */

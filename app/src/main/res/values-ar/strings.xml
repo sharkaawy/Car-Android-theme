@@ -225,4 +225,15 @@
     <string name="tile_trip_avg">متوسط %d كم/س</string>
     <string name="radio_no_app">مفيش تطبيق راديو في الشاشة دي.</string>
     <string name="radio_open_apps">فتح كل التطبيقات</string>
+    <string name="files_set_default">اجعله الافتراضي</string>
+    <string name="files_is_default">المجلد الافتراضي</string>
+    <string name="settings_music">الموسيقى</string>
+    <string name="settings_music_default">مجلد الموسيقى الافتراضي — تبويب الملفات بيفتح عليه كل ما التطبيق يشتغل</string>
+    <string name="settings_music_none">غير محدد (تبويب الملفات بيفتح على قائمة التخزين)</string>
+    <string name="settings_music_choose">اختيار مجلد</string>
+    <string name="settings_music_clear">مسح</string>
+    <string name="settings_music_pick">اختار المجلد الافتراضي</string>
+    <string name="settings_music_pick_root">التخزين</string>
+    <string name="settings_music_use_folder">استخدم المجلد ده</string>
+    <string name="cancel">إلغاء</string>
 </resources>

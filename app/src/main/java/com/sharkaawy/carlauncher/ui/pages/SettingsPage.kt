@@ -317,6 +317,21 @@ fun SettingsPage(vm: CarCore) {
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
         }
 
+        Section(stringResource(R.string.settings_music)) {
+            val defaultFolder by vm.defaultMusicFolder.collectAsStateWithLifecycle()
+            var picking by remember { mutableStateOf(false) }
+            Text(stringResource(R.string.settings_music_default), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                defaultFolder ?: stringResource(R.string.settings_music_none), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, color = if (defaultFolder == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.settings_music_choose), true) { picking = true }
+                if (defaultFolder != null) Chip(stringResource(R.string.settings_music_clear), false) { vm.setDefaultMusicFolder(null) }
+            }
+            if (picking) FolderPicker(defaultFolder ?: vm.lastMusicFolder, onPick = { vm.setDefaultMusicFolder(it); picking = false }, onDismiss = { picking = false })
+        }
+
         Section(stringResource(R.string.settings_device_info)) {
             LaunchedEffect(Unit) { vm.refreshApps() }
             val info = remember(apps) { vm.deviceInfo() }
