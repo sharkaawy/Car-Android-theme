@@ -336,6 +336,15 @@ fun SettingsPage(vm: CarCore) {
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
         }
 
+        Section(stringResource(R.string.settings_startup)) {
+            val autoStart by vm.autoStart.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(autoStart, { vm.setAutoStart(it) })
+                Text(stringResource(R.string.settings_autostart))
+            }
+            Text(stringResource(R.string.settings_autostart_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+
         Section(stringResource(R.string.settings_welcome)) {
             val welcomeMode by vm.welcomeMode.collectAsStateWithLifecycle()
             val welcomeVolume by vm.welcomeVolume.collectAsStateWithLifecycle()

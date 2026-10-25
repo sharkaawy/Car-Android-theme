@@ -498,6 +498,11 @@ class CarCore(private val app: Application) {
 
     fun setAlertSound(on: Boolean) { prefs.alertSound = on; _alertSound.value = on }
 
+    // ---- Start at boot ----
+    private val _autoStart = MutableStateFlow(prefs.autoStart)
+    val autoStart: StateFlow<Boolean> = _autoStart.asStateFlow()
+    fun setAutoStart(on: Boolean) { prefs.autoStart = on; _autoStart.value = on }
+
     // ---- Welcome sound ----
     private val welcome = WelcomeSound(app)
     private val _welcomeMode = MutableStateFlow(prefs.welcomeMode)

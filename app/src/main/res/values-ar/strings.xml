@@ -295,4 +295,7 @@
     <string name="welcome_volume">مستوى الصوت</string>
     <string name="welcome_test">شغّله دلوقتي</string>
     <string name="welcome_phrase">أهلاً بك. رحلة سعيدة.</string>
+    <string name="settings_startup">بدء التشغيل</string>
+    <string name="settings_autostart">افتح اللانشر تلقائياً أول ما الشاشة تشتغل</string>
+    <string name="settings_autostart_hint">وبيشغّل كمان الخدمة اللي في الخلفية (التنبيهات والرحلات) مع التشغيل. عشان ده يشتغل لازم اللانشر يكون مسموح له يبدأ لوحده من إعدادات الصلاحيات أو \'التشغيل التلقائي\' بتاعة الشاشة، لو فيها القائمة دي.</string>
 </resources>

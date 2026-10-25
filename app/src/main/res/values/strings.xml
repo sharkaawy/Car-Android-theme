@@ -295,4 +295,7 @@
     <string name="welcome_volume">Volume</string>
     <string name="welcome_test">Play now</string>
     <string name="welcome_phrase">Welcome. Have a safe trip.</string>
+    <string name="settings_startup">Start-up</string>
+    <string name="settings_autostart">Open the launcher automatically when the unit starts</string>
+    <string name="settings_autostart_hint">Also starts the background service (alerts, trips) at boot. For this to work the launcher must be allowed to start by itself in the unit\'s own app-permission or auto-start settings, if it has such a list.</string>
 </resources>

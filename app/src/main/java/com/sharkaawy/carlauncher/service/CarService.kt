@@ -45,7 +45,7 @@ class CarService : Service() {
         val car = core
         // Getting back in after the unit slept: greet again (the 10-minute rule keeps it from repeating on every wake-up).
         registerReceiver(object : android.content.BroadcastReceiver() {
-            override fun onReceive(context: android.content.Context?, intent: Intent?) = car.maybeWelcome()
+            override fun onReceive(context: android.content.Context, intent: Intent) = car.maybeWelcome()
         }.also { screenReceiver = it }, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         val banner = AlertOverlay(this) { car.dismissAlert() }.also { overlay = it }
         scope.launch {

@@ -136,6 +136,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("welcome_last", 0L)
         set(v) = sp.edit().putLong("welcome_last", v).apply()
 
+    /** Start the launcher by itself when the unit boots. */
+    var autoStart: Boolean
+        get() = sp.getBoolean("auto_start", true)
+        set(v) = sp.edit().putBoolean("auto_start", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()
