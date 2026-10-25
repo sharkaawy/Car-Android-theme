@@ -272,4 +272,7 @@
     <string name="settings_youtube_nokey">No key set.</string>
     <string name="settings_youtube_key_set">Key saved: %s</string>
     <string name="settings_youtube_block">Hide video while the car is moving</string>
+    <string name="yt_err_not_enabled">YouTube Data API v3 is not enabled for the project this key belongs to. Enable it in Google Cloud → APIs &amp; Services → Library.</string>
+    <string name="yt_err_restricted">The key works but is restricted (to other apps, websites or IP addresses). In Google Cloud → Credentials, set its application restriction to None, or to Android apps with the package and SHA-1 shown in Settings → YouTube.</string>
+    <string name="settings_youtube_identity">If you restrict the key to \'Android apps\', use package %1$s and SHA-1 %2$s.</string>
 </resources>

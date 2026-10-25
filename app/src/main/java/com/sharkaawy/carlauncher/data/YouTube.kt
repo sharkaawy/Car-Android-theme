@@ -8,7 +8,7 @@ import java.net.URLEncoder
 
 data class Video(val id: String, val title: String, val channel: String, val thumb: String?)
 
-enum class SearchProblem { NO_KEY, OFFLINE, QUOTA, BAD_KEY, OTHER }
+enum class SearchProblem { NO_KEY, OFFLINE, QUOTA, BAD_KEY, NOT_ENABLED, RESTRICTED, OTHER }
 
 sealed interface SearchResult {
     data class Found(val videos: List<Video>) : SearchResult
@@ -39,28 +39,36 @@ fun parseSearch(json: String): List<Video> {
     }
 }
 
-/** Turns an error reply from the API into something the driver can act on. */
+/** Turns an error reply from the API into something the driver can act on; Google's own message is kept as the detail. */
 fun parseFailure(httpCode: Int, body: String): SearchResult.Failed {
     val error = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull()
     val reason = error?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason").orEmpty()
     val message = error?.optString("message")?.takeIf { it.isNotEmpty() }
-    return when {
-        reason == "quotaExceeded" || reason == "rateLimitExceeded" || reason == "dailyLimitExceeded" -> SearchResult.Failed(SearchProblem.QUOTA, message)
-        reason == "keyInvalid" || reason == "badRequest" && message?.contains("API key", true) == true -> SearchResult.Failed(SearchProblem.BAD_KEY, message)
-        httpCode == 400 && message?.contains("API key", true) == true -> SearchResult.Failed(SearchProblem.BAD_KEY, message)
-        httpCode == 403 && reason == "accessNotConfigured" -> SearchResult.Failed(SearchProblem.BAD_KEY, message)
-        else -> SearchResult.Failed(SearchProblem.OTHER, message ?: "HTTP $httpCode")
+    val text = message.orEmpty().lowercase()
+    val problem = when {
+        reason in listOf("quotaExceeded", "rateLimitExceeded", "dailyLimitExceeded") -> SearchProblem.QUOTA
+        reason == "keyInvalid" || "api key not valid" in text || "api key expired" in text -> SearchProblem.BAD_KEY
+        reason == "accessNotConfigured" || "has not been used in project" in text || "is disabled" in text -> SearchProblem.NOT_ENABLED
+        // The key itself is fine but restricted to other apps, websites or IP addresses.
+        reason in listOf("forbidden", "ipRefererBlocked") || "are blocked" in text || "referer" in text || "restriction" in text -> SearchProblem.RESTRICTED
+        else -> SearchProblem.OTHER
     }
+    return SearchResult.Failed(problem, message ?: "HTTP $httpCode")
 }
 
 object YouTubeApi {
     /** Blocking: call from a background thread. */
-    fun search(query: String, key: String?): SearchResult {
+    fun search(query: String, key: String?, androidPackage: String? = null, androidCertSha1: String? = null): SearchResult {
         if (key.isNullOrBlank()) return SearchResult.Failed(SearchProblem.NO_KEY)
         val c = URL(searchUrl(query, key)).openConnection() as HttpURLConnection
         return try {
             c.connectTimeout = 8000
             c.readTimeout = 10_000
+            // A key restricted to "Android apps" is only accepted when the request says which app signed it.
+            if (androidPackage != null && androidCertSha1 != null) {
+                c.setRequestProperty("X-Android-Package", androidPackage)
+                c.setRequestProperty("X-Android-Cert", androidCertSha1)
+            }
             val code = c.responseCode
             if (code == 200) {
                 SearchResult.Found(parseSearch(c.inputStream.bufferedReader().use { it.readText() }))

@@ -366,6 +366,7 @@ fun SettingsPage(vm: CarCore) {
                 if (ytKey != null) Chip(stringResource(R.string.settings_music_clear), false) { vm.setYoutubeKey(null) }
             }
             Text(stringResource(R.string.yt_setup_steps), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(stringResource(R.string.settings_youtube_identity, vm.appIdentity.first, vm.appIdentity.second.chunked(2).joinToString(":")), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(block, { vm.setBlockVideoMoving(it) })
                 Text(stringResource(R.string.settings_youtube_block))

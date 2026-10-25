@@ -207,6 +207,16 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    /** Package name and signing-certificate SHA-1 of this app, as Google's "Android apps" key restriction wants them. */
+    val appIdentity: Pair<String, String> by lazy {
+        val sha1 = runCatching {
+            @Suppress("DEPRECATION")
+            val signature = app.packageManager.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures?.firstOrNull()
+            java.security.MessageDigest.getInstance("SHA-1").digest(signature!!.toByteArray()).joinToString("") { "%02X".format(it) }
+        }.getOrNull()
+        app.packageName to (sha1 ?: "")
+    }
+
     private val _youtubeHistory = MutableStateFlow(prefs.youtubeHistory)
     val youtubeHistory: StateFlow<List<String>> = _youtubeHistory.asStateFlow()
     fun rememberSearch(query: String) {

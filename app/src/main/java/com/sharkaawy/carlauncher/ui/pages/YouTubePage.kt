@@ -98,7 +98,7 @@ fun YouTubePage(vm: CarCore) {
         vm.rememberSearch(text)
         search = Search.Loading
         scope.launch {
-            val result = withContext(Dispatchers.IO) { YouTubeApi.search(text, key) }
+            val result = withContext(Dispatchers.IO) { vm.appIdentity.let { (pkg, sha1) -> YouTubeApi.search(text, key, pkg, sha1.ifEmpty { null }) } }
             search = when (result) {
                 is SearchResult.Found -> Search.Done(result.videos)
                 is SearchResult.Failed -> Search.Failed(result.problem, result.detail)
@@ -140,9 +140,11 @@ fun YouTubePage(vm: CarCore) {
                             SearchProblem.OFFLINE -> R.string.yt_err_offline
                             SearchProblem.QUOTA -> R.string.yt_err_quota
                             SearchProblem.BAD_KEY -> R.string.yt_err_bad_key
+                            SearchProblem.NOT_ENABLED -> R.string.yt_err_not_enabled
+                            SearchProblem.RESTRICTED -> R.string.yt_err_restricted
                             SearchProblem.OTHER -> R.string.yt_err_other
                         },
-                    ) + (if (s.problem == SearchProblem.OTHER && s.detail != null) "\n${s.detail}" else ""),
+                    ) + (if (s.problem != SearchProblem.OFFLINE && s.problem != SearchProblem.NO_KEY && s.detail != null) "\n(${s.detail.take(220)})" else ""),
                     color = Warn, fontSize = 17.sp,
                 )
                 is Search.Done -> if (s.videos.isEmpty()) {
