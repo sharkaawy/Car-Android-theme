@@ -125,7 +125,10 @@ fun CarApp(vm: CarCore) {
         // The Radio button opens the unit's own radio app, which needs the app list.
         LaunchedEffect(Unit) { vm.refreshApps() }
         // This is the launcher: Back goes to the dashboard and never closes the app.
-        BackHandler { page = Page.Dashboard.ordinal }
+        // A video can take the whole screen: the rail and the top bar go away until Back or the exit button.
+        var fullscreen by remember { mutableStateOf(false) }
+        LaunchedEffect(page) { if (page != Page.YouTube.ordinal) fullscreen = false }
+        BackHandler { if (fullscreen) fullscreen = false else page = Page.Dashboard.ordinal }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
         CompositionLocalProvider(LocalBackdropSize provides backdrop) {
         Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
@@ -137,7 +140,7 @@ fun CarApp(vm: CarCore) {
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.
-            BoxWithConstraints(Modifier.width(116.dp).fillMaxHeight()) {
+            if (!fullscreen) BoxWithConstraints(Modifier.width(116.dp).fillMaxHeight()) {
             val compact = maxHeight < 700.dp
             Glass(Modifier.fillMaxSize().padding(12.dp), RoundedCornerShape(28.dp)) {
             Column(
@@ -179,13 +182,13 @@ fun CarApp(vm: CarCore) {
             }
 
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
+                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
                         Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal })
                         Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
-                        Page.YouTube -> YouTubePage(vm)
+                        Page.YouTube -> YouTubePage(vm, fullscreen) { fullscreen = it }
                         Page.Radio -> RadioPage(onOpenApps = { page = Page.Apps.ordinal })
                         Page.Trips -> TripsPage(vm)
                         Page.Faults -> FaultsPage(vm)

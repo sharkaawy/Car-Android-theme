@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -29,6 +30,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,7 +84,7 @@ private sealed interface Search {
 
 /** Search YouTube and play the video right here, beside the results. Needs internet and a (free) YouTube API key. */
 @Composable
-fun YouTubePage(vm: CarCore) {
+fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit) {
     val key by vm.youtubeKey.collectAsStateWithLifecycle()
     val history by vm.youtubeHistory.collectAsStateWithLifecycle()
     val block by vm.blockVideoMoving.collectAsStateWithLifecycle()
@@ -90,6 +94,8 @@ fun YouTubePage(vm: CarCore) {
     var query by remember { mutableStateOf("") }
     var search by remember { mutableStateOf<Search>(Search.Idle) }
     var playing by remember { mutableStateOf<Video?>(null) }
+    // One player that moves between the small slot and the full screen without restarting the video.
+    val player = remember { movableContentOf { id: String -> YouTubePlayer(id, Modifier.fillMaxSize()) } }
 
     fun run(q: String) {
         val text = q.trim()
@@ -104,6 +110,25 @@ fun YouTubePage(vm: CarCore) {
                 is SearchResult.Failed -> Search.Failed(result.problem, result.detail)
             }
         }
+    }
+
+    val video = playing
+    val blocked = block && (speed ?: 0f) >= BLOCK_KMH
+    if (fullscreen && video != null) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            if (blocked) {
+                Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 22.sp, modifier = Modifier.align(Alignment.Center).padding(32.dp))
+            } else {
+                player(video.id)
+            }
+            GlassChip(true, { onFullscreen(false) }, Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.FullscreenExit, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                    Text(stringResource(R.string.yt_exit_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+        return
     }
 
     Row(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -163,13 +188,12 @@ fun YouTubePage(vm: CarCore) {
         }
 
         Column(Modifier.weight(1.35f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val video = playing
-            val blocked = block && (speed ?: 0f) >= BLOCK_KMH
-            Glass(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(20.dp), contentAlignment = Alignment.Center) {
+            // Not Glass: clipping or blurring the layer under a WebView can turn its video black (sound but no picture).
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
                 when {
                     video == null -> Text(stringResource(R.string.yt_pick), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
                     blocked -> Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 20.sp, modifier = Modifier.padding(24.dp))
-                    else -> YouTubePlayer(video.id, Modifier.fillMaxSize())
+                    else -> player(video.id)
                 }
             }
             if (video != null) {
@@ -177,6 +201,12 @@ fun YouTubePage(vm: CarCore) {
                 Text(video.channel, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 val context = LocalContext.current
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassChip(true, { onFullscreen(true) }) {
+                        Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.Fullscreen, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                            Text(stringResource(R.string.yt_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    }
                     GlassChip(false, { playing = null }) { Text(stringResource(R.string.yt_close), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
                     // If the embedded player refuses a video (the owner blocked embedding), it can still be opened in YouTube.
                     GlassChip(false, {
@@ -245,6 +275,7 @@ private fun YouTubePlayer(videoId: String, modifier: Modifier) {
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             setBackgroundColor(AndroidColor.BLACK)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             webChromeClient = WebChromeClient()
             // The video stays on this page: nothing inside it may navigate the page away.
             webViewClient = object : WebViewClient() {
