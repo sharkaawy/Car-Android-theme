@@ -53,7 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -84,6 +87,7 @@ private sealed interface Search {
 }
 
 /** Search YouTube and play the video right here, beside the results. Needs internet and a (free) YouTube API key. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit) {
     val key by vm.youtubeKey.collectAsStateWithLifecycle()
@@ -91,6 +95,10 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     val block by vm.blockVideoMoving.collectAsStateWithLifecycle()
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    // Searching or picking a video is the end of typing: put the keyboard away so the results and the video can be seen.
+    fun hideKeyboard() { keyboard?.hide(); focus.clearFocus() }
 
     var query by remember { mutableStateOf("") }
     var search by remember { mutableStateOf<Search>(Search.Idle) }
@@ -103,6 +111,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
         val text = q.trim()
         if (text.isEmpty()) return
         query = text
+        hideKeyboard()
         vm.rememberSearch(text)
         search = Search.Loading
         scope.launch {
@@ -169,6 +178,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(s.videos, key = { it.id }) { v ->
                             VideoRow(v, selected = v.id == playing?.id) {
+                                hideKeyboard()
                                 vm.pauseForVideo()
                                 playing = v
                             }
