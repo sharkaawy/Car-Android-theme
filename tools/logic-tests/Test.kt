@@ -1,6 +1,7 @@
 import android.content.Context
 import com.sharkaawy.carlauncher.data.*
 import com.sharkaawy.carlauncher.media.*
+import com.sharkaawy.carlauncher.map.*
 import com.sharkaawy.carlauncher.obd.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -414,6 +415,41 @@ fun liveMapTests() {
     eq("MAF decode", Pid.MAF.decode(intArrayOf(0x03, 0xE8)).toDouble(), 10.0)
     eq("coordinates place", SavedPlace(1, "x", "30.5, 31.25").geoPoint(), GeoPoint(30.5, 31.25))
     eq("address place has no point", SavedPlace(1, "x", "Cairo Tower").geoPoint(), null)
+}
+
+fun mapAndYoutubeTests() {
+    eq("z0 is one tile", listOf(tileX(31.2, 0), tileY(30.0, 0)), listOf(0, 0))
+    eq("equator/greenwich at z1", listOf(tileX(0.0, 1), tileY(0.0, 1)), listOf(1, 1))
+    val cairo = GeoPoint(30.0444, 31.2357)
+    for (z in listOf(8, 12, 16)) {
+        val x = tileX(cairo.lon, z); val y = tileY(cairo.lat, z)
+        check("tile $z contains the point (lon)", tileWestLon(x, z) <= cairo.lon && cairo.lon < tileWestLon(x + 1, z))
+        check("tile $z contains the point (lat)", tileNorthLat(y + 1, z) <= cairo.lat && cairo.lat < tileNorthLat(y, z))
+    }
+    near("pixel size z16 at 30N", metersPerPixel(30.0, 16), 2.07, 0.02)
+    eq("zoom follows scale", bestZoom(30.0, 1.7, 3, 18), 18)
+    eq("zoom is capped by the file", bestZoom(30.0, 1.7, 8, 15), 15)
+    eq("zoom out when fast", bestZoom(30.0, 0.26, 3, 18), 15)
+    val tiles = visibleTiles(cairo, 300.0, 16)
+    check("tiles around the car", tiles.size in 1..9 && tiles.any { it.x == tileX(cairo.lon, 16) && it.y == tileY(cairo.lat, 16) })
+    eq("tms row flips", tmsRow(2, 0), 3)
+    eq("tile url", tileUrl("https://t/{z}/{x}/{y}.png", TileId(5, 7, 9)), "https://t/5/7/9.png")
+
+    val json = """{"items":[{"id":{"kind":"youtube#video","videoId":"abc123"},"snippet":{"title":"Tom &amp; Jerry &#39;best&#39;","channelTitle":"Fun &quot;TV&quot;","thumbnails":{"default":{"url":"https://i/d.jpg"},"medium":{"url":"https://i/m.jpg"}}}},
+        {"id":{"kind":"youtube#channel","channelId":"c"},"snippet":{"title":"not a video"}},
+        {"id":{"videoId":"zzz"},"snippet":{"title":"no thumb","channelTitle":"X"}}]}"""
+    val found = parseSearch(json)
+    eq("only videos are kept", found.map { it.id }, listOf("abc123", "zzz"))
+    eq("title unescaped", found[0].title, "Tom & Jerry 'best'")
+    eq("channel unescaped", found[0].channel, "Fun \"TV\"")
+    eq("medium thumbnail preferred", found[0].thumb, "https://i/m.jpg")
+    eq("no thumbnail", found[1].thumb, null)
+    eq("empty reply", parseSearch("{}"), emptyList())
+    eq("quota", parseFailure(403, "{\"error\":{\"message\":\"quota\",\"errors\":[{\"reason\":\"quotaExceeded\"}]}}").problem, SearchProblem.QUOTA)
+    eq("bad key", parseFailure(400, "{\"error\":{\"message\":\"API key not valid. Please pass a valid API key.\",\"errors\":[{\"reason\":\"badRequest\"}]}}").problem, SearchProblem.BAD_KEY)
+    eq("garbage body", parseFailure(500, "<html>").problem, SearchProblem.OTHER)
+    eq("search needs a key", (YouTubeApi.search("x", null) as SearchResult.Failed).problem, SearchProblem.NO_KEY)
+    check("search url is encoded", searchUrl("a b&c", "K").contains("q=a+b%26c"))
 }
 
 fun bleTests() {
@@ -850,6 +886,7 @@ fun main() {
     promptTests()
     bleTests()
     liveMapTests()
+    mapAndYoutubeTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

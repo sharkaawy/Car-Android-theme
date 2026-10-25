@@ -5,6 +5,8 @@ import android.content.Context
 /** BLUETOOTH is classic serial (SPP); BLE is Bluetooth Low Energy (GATT). */
 enum class ObdMode { BLUETOOTH, BLE, WIFI }
 
+enum class MapMode { OFF, ONLINE, FILE }
+
 data class ObdConfig(
     val mode: ObdMode,
     val btAddress: String?,
@@ -83,6 +85,29 @@ class Prefs(context: Context) {
     var defaultMusicFolder: String?
         get() = sp.getString("music_default_folder", null)
         set(v) = sp.edit().putString("music_default_folder", v).apply()
+
+    /** What the dashboard map draws under the route: nothing, tiles from the internet (cached), or an .mbtiles file. */
+    var mapMode: MapMode
+        get() = runCatching { MapMode.valueOf(sp.getString("map_mode", "")!!) }.getOrDefault(MapMode.ONLINE)
+        set(v) = sp.edit().putString("map_mode", v.name).apply()
+
+    var mapFile: String?
+        get() = sp.getString("map_file", null)
+        set(v) = sp.edit().putString("map_file", v).apply()
+
+    var youtubeKey: String?
+        get() = sp.getString("youtube_key", null)
+        set(v) = sp.edit().putString("youtube_key", v?.trim()?.ifEmpty { null }).apply()
+
+    /** Recent YouTube searches, newest first, one per line. */
+    var youtubeHistory: List<String>
+        get() = sp.getString("youtube_history", "")!!.split("\n").filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("youtube_history", v.joinToString("\n")).apply()
+
+    /** Hide video while the car is moving. Off by default. */
+    var blockVideoWhileMoving: Boolean
+        get() = sp.getBoolean("block_video_moving", false)
+        set(v) = sp.edit().putBoolean("block_video_moving", v).apply()
 
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)

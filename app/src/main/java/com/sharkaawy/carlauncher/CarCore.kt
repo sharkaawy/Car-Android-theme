@@ -24,7 +24,12 @@ import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.data.Odometer
 import com.sharkaawy.carlauncher.data.GeoPoint
 import com.sharkaawy.carlauncher.data.LiveTrack
+import com.sharkaawy.carlauncher.data.MapMode
 import com.sharkaawy.carlauncher.data.ObdMode
+import com.sharkaawy.carlauncher.map.MbtilesSource
+import com.sharkaawy.carlauncher.map.OnlineTileSource
+import com.sharkaawy.carlauncher.map.TileLayer
+import com.sharkaawy.carlauncher.media.Storage
 import com.sharkaawy.carlauncher.data.preferredRadioApp
 import com.sharkaawy.carlauncher.data.TrackState
 import com.sharkaawy.carlauncher.obd.BleScanner
@@ -68,6 +73,9 @@ import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
+
+/** Identifies this app to the tile server, as the OpenStreetMap tile policy requires. */
+private const val TILE_USER_AGENT = "CarLauncher (personal Android head-unit launcher; https://github.com/sharkaawy/Car-Android-theme)"
 
 /**
  * Everything the car side of the app does — OBD, alerts, trips, odometer, maintenance, radio, maps.
@@ -151,6 +159,68 @@ class CarCore(private val app: Application) {
         placesRepo.add(label, formatCoordinates(fix.first, fix.second))
         return true
     }
+
+    // ---- Dashboard map tiles ----
+    private val tileDir = java.io.File(app.filesDir, "maptiles")
+    private val _mapMode = MutableStateFlow(prefs.mapMode)
+    val mapMode: StateFlow<MapMode> = _mapMode.asStateFlow()
+    private val _mapFile = MutableStateFlow(prefs.mapFile)
+    val mapFile: StateFlow<String?> = _mapFile.asStateFlow()
+    private val _tileLayer = MutableStateFlow<TileLayer?>(null)
+    val tileLayer: StateFlow<TileLayer?> = _tileLayer.asStateFlow()
+    private val _mapFileUnreadable = MutableStateFlow(false)
+    /** True when the chosen map file could not be opened (not a raster .mbtiles). */
+    val mapFileUnreadable: StateFlow<Boolean> = _mapFileUnreadable.asStateFlow()
+
+    private fun rebuildTiles() {
+        _tileLayer.value?.close()
+        _mapFileUnreadable.value = false
+        _tileLayer.value = when (_mapMode.value) {
+            MapMode.OFF -> null
+            MapMode.ONLINE -> TileLayer(OnlineTileSource(tileDir, userAgent = TILE_USER_AGENT), scope)
+            MapMode.FILE -> _mapFile.value?.let { path ->
+                MbtilesSource.open(java.io.File(path))?.let { TileLayer(it, scope) }.also { if (it == null) _mapFileUnreadable.value = true }
+            }
+        }
+    }
+    init { rebuildTiles() }
+
+    fun setMapMode(m: MapMode) { prefs.mapMode = m; _mapMode.value = m; rebuildTiles() }
+    fun setMapFile(path: String) { prefs.mapFile = path; _mapFile.value = path; setMapMode(MapMode.FILE) }
+    fun tileCacheBytes(): Long = OnlineTileSource.cacheSizeBytes(tileDir)
+    fun clearTileCache() { OnlineTileSource.clear(tileDir); rebuildTiles() }
+    fun findMapFiles(): List<java.io.File> =
+        MbtilesSource.find(Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()))
+
+    // ---- YouTube ----
+    private val _youtubeKey = MutableStateFlow(prefs.youtubeKey)
+    val youtubeKey: StateFlow<String?> = _youtubeKey.asStateFlow()
+    fun setYoutubeKey(key: String?) { prefs.youtubeKey = key; _youtubeKey.value = prefs.youtubeKey }
+
+    /** Reads the API key from youtube_key.txt in the root of the unit's storage or a USB stick (typing 39 characters on a head unit is painful). */
+    fun importYoutubeKey(): Boolean {
+        val roots = Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory())
+        val key = roots.firstNotNullOfOrNull { r ->
+            runCatching { java.io.File(r, "youtube_key.txt").takeIf { it.isFile }?.readText()?.trim()?.lines()?.firstOrNull()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        } ?: return false
+        setYoutubeKey(key)
+        return true
+    }
+
+    private val _youtubeHistory = MutableStateFlow(prefs.youtubeHistory)
+    val youtubeHistory: StateFlow<List<String>> = _youtubeHistory.asStateFlow()
+    fun rememberSearch(query: String) {
+        val list = (listOf(query.trim()) + _youtubeHistory.value.filterNot { it.equals(query.trim(), true) }).filter { it.isNotEmpty() }.take(8)
+        prefs.youtubeHistory = list
+        _youtubeHistory.value = list
+    }
+
+    private val _blockVideoMoving = MutableStateFlow(prefs.blockVideoWhileMoving)
+    val blockVideoMoving: StateFlow<Boolean> = _blockVideoMoving.asStateFlow()
+    fun setBlockVideoMoving(on: Boolean) { prefs.blockVideoWhileMoving = on; _blockVideoMoving.value = on }
+
+    /** The song stops when a video starts, so the two do not play over each other. */
+    fun pauseForVideo() { if (media.value.playing) mediaToggle() }
 
     // ---- Fault codes (DTC) ----
     private val _faults = MutableStateFlow<FaultsState>(FaultsState.Idle)

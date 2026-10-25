@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
@@ -94,6 +95,7 @@ import com.sharkaawy.carlauncher.ui.pages.MaintenancePage
 import com.sharkaawy.carlauncher.ui.pages.MapsPage
 import com.sharkaawy.carlauncher.ui.pages.SettingsPage
 import com.sharkaawy.carlauncher.ui.pages.TripsPage
+import com.sharkaawy.carlauncher.ui.pages.YouTubePage
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -102,6 +104,7 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
     Dashboard(R.string.nav_dashboard, Icons.Rounded.Speed),
     Maps(R.string.nav_maps, Icons.Rounded.Map),
     Media(R.string.nav_media, Icons.Rounded.MusicNote),
+    YouTube(R.string.nav_youtube, Icons.Rounded.SmartDisplay),
     Radio(R.string.nav_radio, Icons.Rounded.Radio),
     Trips(R.string.nav_trips, Icons.Rounded.History),
     Faults(R.string.nav_faults, Icons.Rounded.ReportProblem),
@@ -182,6 +185,7 @@ fun CarApp(vm: CarCore) {
                         Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal })
                         Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
+                        Page.YouTube -> YouTubePage(vm)
                         Page.Radio -> RadioPage(onOpenApps = { page = Page.Apps.ordinal })
                         Page.Trips -> TripsPage(vm)
                         Page.Faults -> FaultsPage(vm)

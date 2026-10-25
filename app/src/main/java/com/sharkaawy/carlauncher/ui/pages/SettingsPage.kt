@@ -44,8 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarCore
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.ObdMode
+import com.sharkaawy.carlauncher.data.MapMode
 import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.obd.btKind
@@ -315,6 +319,57 @@ fun SettingsPage(vm: CarCore) {
             Button({
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
+        }
+
+        Section(stringResource(R.string.settings_map)) {
+            val mapMode by vm.mapMode.collectAsStateWithLifecycle()
+            val mapFile by vm.mapFile.collectAsStateWithLifecycle()
+            val unreadable by vm.mapFileUnreadable.collectAsStateWithLifecycle()
+            var cacheBytes by remember { mutableStateOf(vm.tileCacheBytes()) }
+            val files by produceState(emptyList<java.io.File>(), resumes) { value = withContext(Dispatchers.IO) { vm.findMapFiles() } }
+            Text(stringResource(R.string.settings_map_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.settings_map_off), mapMode == MapMode.OFF) { vm.setMapMode(MapMode.OFF) }
+                Chip(stringResource(R.string.settings_map_online), mapMode == MapMode.ONLINE) { vm.setMapMode(MapMode.ONLINE) }
+                Chip(stringResource(R.string.settings_map_file), mapMode == MapMode.FILE) { vm.setMapMode(MapMode.FILE) }
+            }
+            if (mapMode == MapMode.ONLINE) {
+                Text(stringResource(R.string.settings_map_cache, cacheBytes / 1_048_576), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                Chip(stringResource(R.string.settings_map_clear), false) { vm.clearTileCache(); cacheBytes = vm.tileCacheBytes() }
+                Text(stringResource(R.string.settings_map_credit), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+            if (mapMode == MapMode.FILE) {
+                if (files.isEmpty()) {
+                    Text(stringResource(R.string.settings_map_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                } else {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        files.forEach { f -> Chip(f.name, f.absolutePath == mapFile) { vm.setMapFile(f.absolutePath) } }
+                    }
+                }
+                if (unreadable) Text(stringResource(R.string.settings_map_unreadable), color = Warn, fontSize = 14.sp)
+            }
+        }
+
+        Section(stringResource(R.string.settings_youtube)) {
+            val ytKey by vm.youtubeKey.collectAsStateWithLifecycle()
+            val block by vm.blockVideoMoving.collectAsStateWithLifecycle()
+            var editing by remember { mutableStateOf("") }
+            Text(
+                if (ytKey == null) stringResource(R.string.settings_youtube_nokey)
+                else stringResource(R.string.settings_youtube_key_set, ytKey!!.take(6) + "…" + ytKey!!.takeLast(4)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(editing, { editing = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.yt_key_label)) })
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.yt_key_save), true) { if (editing.isNotBlank()) { vm.setYoutubeKey(editing); editing = "" } }
+                Chip(stringResource(R.string.yt_key_import), false) { vm.importYoutubeKey() }
+                if (ytKey != null) Chip(stringResource(R.string.settings_music_clear), false) { vm.setYoutubeKey(null) }
+            }
+            Text(stringResource(R.string.yt_setup_steps), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(block, { vm.setBlockVideoMoving(it) })
+                Text(stringResource(R.string.settings_youtube_block))
+            }
         }
 
         Section(stringResource(R.string.settings_music)) {
