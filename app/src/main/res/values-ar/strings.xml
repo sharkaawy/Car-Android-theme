@@ -273,6 +273,6 @@
     <string name="settings_youtube_key_set">المفتاح محفوظ: %s</string>
     <string name="settings_youtube_block">إخفاء الفيديو والعربية ماشية</string>
     <string name="yt_err_not_enabled">YouTube Data API v3 مش مفعّلة على المشروع بتاع المفتاح ده. فعّلها من Google Cloud ← APIs &amp; Services ← Library.</string>
-    <string name="yt_err_restricted">المفتاح شغال بس عليه قيود (لتطبيقات أو مواقع أو عناوين IP تانية). من Google Cloud ← Credentials خلّي قيد التطبيق None، أو Android apps بالـ package والـ SHA-1 المكتوبين في الإعدادات ← يوتيوب.</string>
+    <string name="yt_err_restricted">المفتاح عليه قيود. من Google Cloud ← Credentials ← المفتاح: ضيف YouTube Data API v3 في \'API restrictions\' (لازم تفعّلها من Library الأول)، أو اختار \'Don\'t restrict key\'. وتأكد إن \'Application restrictions\' = None (أو Android apps بالـ package والـ SHA-1 المكتوبين في الإعدادات ← يوتيوب).</string>
     <string name="settings_youtube_identity">لو قيّدت المفتاح على \'Android apps\' استخدم package: %1$s و SHA-1: %2$s.</string>
 </resources>
