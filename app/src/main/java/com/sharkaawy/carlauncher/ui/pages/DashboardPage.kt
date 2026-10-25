@@ -32,7 +32,8 @@ import com.sharkaawy.carlauncher.ui.components.StatTile
 import com.sharkaawy.carlauncher.data.Consumption
 import com.sharkaawy.carlauncher.data.estimatedRangeKm
 import com.sharkaawy.carlauncher.data.geoPoint
-import com.sharkaawy.carlauncher.data.liveConsumption
+import com.sharkaawy.carlauncher.data.consumptionFromFlow
+import com.sharkaawy.carlauncher.data.fuelFlowLph
 import androidx.compose.runtime.remember
 import kotlin.math.roundToInt
 
@@ -116,35 +117,21 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
                     else -> Level.Normal
                 },
             )
-            val range = estimatedRangeKm(obd.fuel, tank, fuelSummary.averageL100)
-            StatTile(
-                stringResource(R.string.tile_fuel), obd.fuel.fmt(), "%", tile,
-                level = when {
-                    (obd.fuel ?: 100f) <= th.fuelDanger -> Level.Danger
-                    (obd.fuel ?: 100f) <= th.fuelWarn -> Level.Warn
-                    else -> Level.Normal
-                },
-                sub = range?.let { stringResource(R.string.tile_range, it) },
-            )
-            StatTile(
-                stringResource(R.string.tile_battery), obd.voltage.fmt(1), "V", tile,
-                level = run {
-                    val v = obd.voltage
-                    val running = (obd.rpm ?: 0f) >= com.sharkaawy.carlauncher.data.Thresholds.RUNNING_RPM
-                    when {
-                        v == null -> Level.Normal
-                        v <= th.batteryDangerV(running) -> Level.Danger
-                        v <= th.batteryWarnV(running) -> Level.Warn
-                        else -> Level.Normal
-                    }
-                },
-            )
-            // Live consumption needs the air-flow sensor; cars without it show engine load instead.
-            when (val use = liveConsumption(obd.maf, speed)) {
-                is Consumption.PerHundredKm -> StatTile(stringResource(R.string.tile_consumption), use.value.fmt(1), "L/100", tile)
-                is Consumption.PerHour -> StatTile(stringResource(R.string.tile_consumption), use.value.fmt(1), "L/h", tile)
-                null -> StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile)
+            // Live consumption (the fuel level and the battery voltage are in the top bar now).
+            val engineTenths by vm.engineTenths.collectAsStateWithLifecycle()
+            val flow = fuelFlowLph(obd.maf, obd.map, obd.rpm, obd.intake, engineTenths / 10f)
+            when (val use = consumptionFromFlow(flow, speed)) {
+                is Consumption.PerHundredKm -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/100", tile)
+                is Consumption.PerHour -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/h", tile)
+                null -> StatTile(stringResource(R.string.tile_instant), "--", "L/100", tile)
             }
+            // This trip's average, with the distance the fuel left should cover at that rate.
+            val tripUse = trip?.avgConsumptionL100(tank)
+            StatTile(
+                stringResource(R.string.tile_trip_use), tripUse.fmt(1), "L/100", tile,
+                sub = estimatedRangeKm(obd.fuel, tank, tripUse ?: fuelSummary.averageL100)?.let { stringResource(R.string.tile_range, it) },
+            )
+            StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile)
             StatTile(
                 stringResource(R.string.tile_trip), "%.1f".format(trip?.distanceKm ?: 0f), "km", tile,
                 sub = trip?.takeIf { it.movingSeconds > 0 }?.let { stringResource(R.string.tile_trip_avg, it.avgSpeed.roundToInt()) },

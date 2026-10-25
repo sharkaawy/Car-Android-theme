@@ -12,6 +12,8 @@ enum class Pid(val code: String, val bytes: Int, val slow: Boolean, val decode: 
     OIL("5C", 1, true, { it[0] - 40f }),
     /** Mass air flow in g/s: with the speed it gives the live fuel consumption. */
     MAF("10", 2, false, { (it[0] * 256 + it[1]) / 100f }),
+    /** Intake manifold pressure in kPa: lets cars without an air-flow sensor estimate fuel use. */
+    MAP("0B", 1, false, { it[0].toFloat() }),
 }
 
 data class ObdData(
@@ -24,6 +26,7 @@ data class ObdData(
     val voltage: Float? = null,
     val oil: Float? = null,
     val maf: Float? = null,
+    val map: Float? = null,
 ) {
     fun with(pid: Pid, v: Float?) = when (pid) {
         Pid.SPEED -> copy(speed = v)
@@ -35,6 +38,7 @@ data class ObdData(
         Pid.VOLTAGE -> copy(voltage = v)
         Pid.OIL -> copy(oil = v)
         Pid.MAF -> copy(maf = v)
+        Pid.MAP -> copy(map = v)
     }
 }
 

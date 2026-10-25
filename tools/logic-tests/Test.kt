@@ -417,6 +417,31 @@ fun liveMapTests() {
     eq("address place has no point", SavedPlace(1, "x", "Cairo Tower").geoPoint(), null)
 }
 
+fun fuelFlowTests() {
+    near("air from manifold pressure", estimateAirflowGs(100f, 3000f, 27f, 2.4f).toDouble(), 59.2, 0.3)
+    near("half the pressure, half the air", estimateAirflowGs(50f, 3000f, 27f, 2.4f).toDouble(), 29.6, 0.2)
+    eq("engine stopped burns nothing", estimateAirflowGs(100f, 0f, 27f, 2.4f), 0f)
+    near("cruise ~5 L/h", fuelFlowLph(null, 40f, 2000f, 30f, 2.4f)!!.toDouble(), 5.1, 0.4)
+    near("air-flow sensor wins", fuelFlowLph(10f, 99f, 9999f, 99f, 2.4f)!!.toDouble(), 3.287, 0.01)
+    eq("nothing to work with", fuelFlowLph(null, null, 2000f, 30f, 2.4f), null)
+    eq("no engine speed", fuelFlowLph(null, 40f, null, 30f, 2.4f), null)
+    val moving = consumptionFromFlow(5f, 100f) as Consumption.PerHundredKm
+    near("5 L/h at 100 km/h", moving.value.toDouble(), 5.0, 0.001)
+    check("standing gives L/h", consumptionFromFlow(1.2f, 0f) is Consumption.PerHour)
+    eq("unknown flow", consumptionFromFlow(null, 50f), null)
+
+    // The trip adds up the fuel burnt second by second.
+    val sp = MutableStateFlow<Float?>(36f)
+    val rec = TripRecorder(TripStore(Context(tmpDir())), sp, MutableStateFlow(ObdData(rpm = 2000f)), { 1.8f })
+    repeat(360) { rec.tick() }
+    val live = rec.live.value!!
+    near("fuel burnt", live.usedLiters.toDouble(), 0.18, 0.001)
+    near("trip average L/100", live.avgConsumptionL100(64)!!.toDouble(), 5.0, 0.05)
+    eq("short trips are not averaged", Trip(1, 0, 1, distanceKm = 0.2f, usedLiters = 0.05f).avgConsumptionL100(64), null)
+    near("falls back on the fuel level", Trip(1, 0, 1, distanceKm = 100f, fuelStart = 80f, fuelEnd = 70f).avgConsumptionL100(60)!!.toDouble(), 6.0, 0.01)
+    eq("no data, no average", TripRecorder(TripStore(Context(tmpDir())), sp, MutableStateFlow(ObdData())).also { repeat(120) { _ -> it.tick() } }.live.value!!.usedLiters, 0f)
+}
+
 fun mapAndYoutubeTests() {
     eq("z0 is one tile", listOf(tileX(31.2, 0), tileY(30.0, 0)), listOf(0, 0))
     eq("equator/greenwich at z1", listOf(tileX(0.0, 1), tileY(0.0, 1)), listOf(1, 1))
@@ -891,6 +916,7 @@ fun main() {
     bleTests()
     liveMapTests()
     mapAndYoutubeTests()
+    fuelFlowTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

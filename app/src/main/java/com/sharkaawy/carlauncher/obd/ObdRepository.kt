@@ -142,6 +142,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                         val value = when (pid) {
                             Pid.FUEL -> smooth(snapshot.fuel, v, FUEL_ALPHA)
                             Pid.MAF -> smooth(snapshot.maf, v, MAF_ALPHA)
+                            Pid.MAP -> smooth(snapshot.map, v, MAF_ALPHA)
                             else -> v
                         }
                         snapshot = snapshot.with(pid, value)

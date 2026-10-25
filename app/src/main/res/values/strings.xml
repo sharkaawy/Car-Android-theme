@@ -277,4 +277,8 @@
     <string name="settings_youtube_identity">If you restrict the key to \'Android apps\', use package %1$s and SHA-1 %2$s.</string>
     <string name="yt_fullscreen">Full screen</string>
     <string name="yt_exit_fullscreen">Exit full screen</string>
+    <string name="tile_instant">Fuel use now</string>
+    <string name="tile_trip_use">Trip average</string>
+    <string name="settings_engine">Engine size</string>
+    <string name="settings_engine_hint">Used to estimate fuel use when the car has no air-flow sensor (assumes petrol; the estimate is only approximate).</string>
 </resources>

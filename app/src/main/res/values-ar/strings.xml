@@ -277,4 +277,8 @@
     <string name="settings_youtube_identity">لو قيّدت المفتاح على \'Android apps\' استخدم package: %1$s و SHA-1: %2$s.</string>
     <string name="yt_fullscreen">ملء الشاشة</string>
     <string name="yt_exit_fullscreen">خروج من ملء الشاشة</string>
+    <string name="tile_instant">الاستهلاك الآن</string>
+    <string name="tile_trip_use">متوسط الرحلة</string>
+    <string name="settings_engine">سعة المحرك</string>
+    <string name="settings_engine_hint">بتتستخدم لتقدير الاستهلاك لو السيارة مفيهاش حساس تدفق هواء (على أساس بنزين، والتقدير تقريبي).</string>
 </resources>

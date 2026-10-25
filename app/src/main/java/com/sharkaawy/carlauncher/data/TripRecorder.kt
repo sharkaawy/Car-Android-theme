@@ -25,6 +25,8 @@ class TripRecorder(
     private val store: TripStore,
     private val speed: StateFlow<Float?>,
     private val obd: StateFlow<ObdData>,
+    /** Litres per hour the engine is burning right now, or null when the car gives nothing to work it out from. */
+    private val fuelFlowLph: (ObdData) -> Float? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _trips = MutableStateFlow(store.load())
@@ -82,6 +84,7 @@ class TripRecorder(
             maxCoolant = t.maxCoolant.maxWith(o.coolant),
             maxRpm = t.maxRpm.maxWith(o.rpm),
             fuelEnd = o.fuel ?: t.fuelEnd,
+            usedLiters = t.usedLiters + (fuelFlowLph(o) ?: 0f) / 3600f,
         )
         _live.value = t
 

@@ -305,6 +305,9 @@ fun SettingsPage(vm: CarCore) {
         Section(stringResource(R.string.settings_trips)) {
             val tank by vm.tankLiters.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+            val engine by vm.engineTenths.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.settings_engine), engine, " L", format = { "%.1f L".format(it / 10f) }) { vm.setEngineTenths(it) }
+            Text(stringResource(R.string.settings_engine_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
 
         Section(stringResource(R.string.settings_maps)) {

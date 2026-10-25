@@ -23,6 +23,7 @@ import com.sharkaawy.carlauncher.data.MaintenanceRepository
 import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.data.Odometer
 import com.sharkaawy.carlauncher.data.GeoPoint
+import com.sharkaawy.carlauncher.data.fuelFlowLph
 import com.sharkaawy.carlauncher.data.LiveTrack
 import com.sharkaawy.carlauncher.data.MapMode
 import com.sharkaawy.carlauncher.data.ObdMode
@@ -271,7 +272,7 @@ class CarCore(private val app: Application) {
     }
 
     // ---- Trips ----
-    private val recorder = TripRecorder(TripStore(app), speedKmh, obd).also { it.start(scope) }
+    private val recorder = TripRecorder(TripStore(app), speedKmh, obd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) }).also { it.start(scope) }
     val trips = recorder.trips
 
     private val _autoParking = MutableStateFlow(prefs.autoParking)
@@ -290,6 +291,11 @@ class CarCore(private val app: Application) {
             }
         }
     }
+
+    private val _engineTenths = MutableStateFlow(prefs.engineTenths)
+    /** Engine size in tenths of a litre. */
+    val engineTenths: StateFlow<Int> = _engineTenths.asStateFlow()
+    fun setEngineTenths(v: Int) { prefs.engineTenths = v; _engineTenths.value = prefs.engineTenths }
 
     // ---- Fuel log & export ----
     private val fuelRepo = FuelRepository(app)

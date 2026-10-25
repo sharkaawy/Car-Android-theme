@@ -305,6 +305,19 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit,
             }
         }
 
+        // Fuel level, with the same warning colours as the alerts.
+        val th by vm.thresholds.collectAsStateWithLifecycle()
+        obd.fuel?.let { f ->
+            val tint = when {
+                f <= th.fuelDanger -> Danger
+                f <= th.fuelWarn -> Warn
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.LocalGasStation, null, Modifier.size(24.dp), tint = if (tint == MaterialTheme.colorScheme.onSurface) MaterialTheme.colorScheme.onSurfaceVariant else tint)
+                Text("${f.roundToInt()}%", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = tint)
+            }
+        }
         // Battery voltage at a glance (the first sign of a dying battery or a weak alternator).
         obd.voltage?.let { v ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

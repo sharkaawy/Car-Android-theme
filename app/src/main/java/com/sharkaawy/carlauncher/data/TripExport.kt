@@ -20,7 +20,7 @@ fun tripsToCsv(trips: List<Trip>, tankLiters: Int): String {
             append(num(t.maxCoolant, 0)).append(',')
             append(num(t.maxRpm, 0)).append(',')
             append(num(t.fuelUsedPct, 1)).append(',')
-            append(num(t.consumptionL100(tankLiters), 1)).append('\n')
+            append(num(t.avgConsumptionL100(tankLiters), 1)).append('\n')
         }
     }
 }

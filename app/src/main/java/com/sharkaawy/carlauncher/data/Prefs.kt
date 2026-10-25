@@ -109,6 +109,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("block_video_moving", false)
         set(v) = sp.edit().putBoolean("block_video_moving", v).apply()
 
+    /** Engine size in tenths of a litre (24 = 2.4 L); used to estimate fuel use on cars without an air-flow sensor. */
+    var engineTenths: Int
+        get() = sp.getInt("engine_tenths", 24)
+        set(v) = sp.edit().putInt("engine_tenths", v.coerceIn(8, 80)).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

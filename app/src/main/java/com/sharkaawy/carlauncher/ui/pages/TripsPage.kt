@@ -142,7 +142,7 @@ private fun TripCard(t: Trip, isLive: Boolean, tank: Int) {
             Metric(R.string.trip_avg, "%.0f".format(t.avgSpeed), Modifier.weight(1f))
             Metric(R.string.trip_max, "%.0f".format(t.maxSpeed), Modifier.weight(1f))
             Metric(R.string.trip_max_coolant, t.maxCoolant?.let { "%.0f°".format(it) } ?: "--", Modifier.weight(1f))
-            Metric(R.string.trip_consumption, t.consumptionL100(tank)?.let { "≈%.1f".format(it) } ?: "--", Modifier.weight(1f))
+            Metric(R.string.trip_consumption, t.avgConsumptionL100(tank)?.let { "≈%.1f".format(it) } ?: "--", Modifier.weight(1f))
         }
     }
 }
