@@ -6,6 +6,7 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.view.View
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -44,6 +45,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,6 +108,8 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     val video = playing
     // Another way of loading the player, for units where the first one shows nothing; resets for every new video.
     var variant by remember(video?.id) { mutableIntStateOf(0) }
+    // What the WebView says about itself (version, load errors): the first thing to look at when the picture is black.
+    var playerStatus by remember(video?.id, variant) { mutableStateOf("") }
 
     fun run(q: String) {
         val text = q.trim()
@@ -196,6 +200,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
             if (video != null) {
                 Text(video.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(video.channel, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (playerStatus.isNotEmpty()) Text(playerStatus, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 val context = LocalContext.current
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassChip(true, { onFullscreen(true) }) {
@@ -224,7 +229,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
             if (blocked) {
                 Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             } else {
-                YouTubePlayer(video.id, variant, Modifier.fillMaxSize())
+                YouTubePlayer(video.id, variant, Modifier.fillMaxSize()) { playerStatus = it }
             }
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!fullscreen) {
@@ -233,8 +238,8 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                     }
                 }
                 // Some units/WebViews are picky about how the player is loaded: a tap tries the next way.
-                GlassChip(false, { variant = (variant + 1) % 3 }) {
-                    Text(stringResource(R.string.yt_retry), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                GlassChip(false, { variant = (variant + 1) % PLAYER_MODES }) {
+                    Text(stringResource(R.string.yt_retry) + " ${variant + 1}/$PLAYER_MODES", fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
             if (fullscreen) {
@@ -291,20 +296,23 @@ private fun KeySetup(vm: CarCore) {
 
 /**
  * YouTube inside a WebView. [variant] picks how it is loaded: 0 the embed in an iframe of our own page, 1 the embed page
- * opened directly (with a Referer, or YouTube answers "error 153"), 2 the normal mobile YouTube page. The player
+ * opened directly (with a Referer, or YouTube answers "error 153"), 2–4 the normal mobile YouTube page (4 and 3 also change
+ * the view's layer type, for GPUs that show black video). The player
  * itself is YouTube's (its controls, ads and quality choice); this page only supplies the search and the layout.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier) {
+private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier, onStatus: (String) -> Unit) {
     val context = LocalContext.current
+    val report by rememberUpdatedState(onStatus)
     val web = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
             setBackgroundColor(AndroidColor.BLACK)
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             webChromeClient = WebChromeClient()
             // The video stays on this page: only YouTube and Google addresses may load inside it.
             webViewClient = object : WebViewClient() {
@@ -313,11 +321,24 @@ private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier) {
                     val ours = host == "com.sharkaawy.carlauncher" || listOf("youtube.com", "google.com", "youtube-nocookie.com").any { host == it || host.endsWith(".$it") }
                     return !ours
                 }
+
+                override fun onPageFinished(view: WebView, url: String?) = report(webViewInfo() + " · loaded")
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) report(webViewInfo() + " · error ${error.errorCode} ${error.description}")
+                }
             }
         }
     }
     DisposableEffect(Unit) { onDispose { runCatching { web.destroy() } } }
     LaunchedEffect(videoId, variant) {
+        // Some GPUs in cheap head units cannot draw WebView video in a hardware layer (sound but a black picture), so the
+        // later modes also change how the view is composited.
+        web.setLayerType(
+            when (variant) { 3 -> View.LAYER_TYPE_NONE; 4 -> View.LAYER_TYPE_SOFTWARE; else -> View.LAYER_TYPE_HARDWARE },
+            null,
+        )
+        report(webViewInfo() + " · loading")
         when (variant) {
             0 -> web.loadDataWithBaseURL(PLAYER_ORIGIN, playerHtml(videoId), "text/html", "utf-8", null)
             1 -> web.loadUrl("https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&fs=0", mapOf("Referer" to PLAYER_ORIGIN))
@@ -326,6 +347,11 @@ private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier) {
     }
     AndroidView({ web }, modifier)
 }
+
+/** How many ways of loading the player there are (see the "Not loading?" button). */
+private const val PLAYER_MODES = 5
+
+private fun webViewInfo(): String = "WebView " + (runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "?")
 
 private const val PLAYER_ORIGIN = "https://com.sharkaawy.carlauncher/"
 
