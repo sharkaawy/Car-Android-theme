@@ -25,6 +25,7 @@ class TripRecorder(
     private val store: TripStore,
     private val speed: StateFlow<Float?>,
     private val obd: StateFlow<ObdData>,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _trips = MutableStateFlow(store.load())
     val trips: StateFlow<List<Trip>> = _trips.asStateFlow()
@@ -37,6 +38,7 @@ class TripRecorder(
 
     private var idleSeconds = 0
     private var sinceSave = 0
+    private var lastTickMs = 0L
 
     fun start(scope: CoroutineScope) {
         scope.launch(Dispatchers.Default) {
@@ -52,7 +54,12 @@ class TripRecorder(
         val v = speed.value ?: 0f
         val o = obd.value
         val moving = v >= MOVING_KMH
-        val now = System.currentTimeMillis()
+        val now = clock()
+
+        // The head unit sleeps with the ignition. The timer stops with it, so the stop never counts up to "trip
+        // over" and the next drive would be glued to the last one. A long gap between two ticks is such a stop.
+        if (lastTickMs != 0L && now - lastTickMs > SLEEP_GAP_MS) _live.value?.let(::finish)
+        lastTickMs = now
 
         var t = _live.value
         if (t == null) {
@@ -122,6 +129,7 @@ class TripRecorder(
     private companion object {
         const val MOVING_KMH = 3f
         const val END_IDLE_SECONDS = 180
+        const val SLEEP_GAP_MS = 60_000L
         const val SAVE_EVERY_SECONDS = 15
         const val MIN_TRIP_KM = 0.3f
         const val MAX_TRIPS = 200

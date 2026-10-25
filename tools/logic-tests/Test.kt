@@ -272,6 +272,23 @@ fun tripTests() {
     repeat(10) { rec.tick() }
     check("same trip continues", rec.live.value!!.distanceKm > 1.0f)
 
+    // the unit going to sleep (a long gap between ticks) ends the trip even though the timer never counted the stop
+    run {
+        var now = 1_000_000_000L
+        val sp = MutableStateFlow<Float?>(36f)
+        val r = TripRecorder(TripStore(Context(tmpDir())), sp, MutableStateFlow(ObdData()), clock = { now })
+        repeat(100) { now += 1000; r.tick() }
+        val first = r.live.value!!.id
+        now += 8 * 3600_000L // parked overnight, unit asleep
+        repeat(100) { now += 1000; r.tick() }
+        check("new trip after sleep", r.live.value!!.id != first)
+        eq("old trip kept", r.trips.value.count { it.id == first }, 1)
+        eq("two trips in the list", r.trips.value.size, 2)
+        near("new trip starts from zero", r.live.value!!.distanceKm.toDouble(), 1.0, 0.02)
+        repeat(30) { now += 1000; r.tick() }
+        eq("no extra trips while driving on", r.trips.value.size, 2)
+    }
+
     // standing for 3 minutes ends it
     speed.value = 0f
     repeat(179) { rec.tick() }
