@@ -141,6 +141,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_start", true)
         set(v) = sp.edit().putBoolean("auto_start", v).apply()
 
+    /** Draw under the unit's status-bar space instead of leaving it empty. */
+    var useFullScreen: Boolean
+        get() = sp.getBoolean("use_full_screen", true)
+        set(v) = sp.edit().putBoolean("use_full_screen", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

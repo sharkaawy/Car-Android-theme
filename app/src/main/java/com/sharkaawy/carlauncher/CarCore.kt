@@ -498,6 +498,12 @@ class CarCore(private val app: Application) {
 
     fun setAlertSound(on: Boolean) { prefs.alertSound = on; _alertSound.value = on }
 
+    // ---- Screen area ----
+    private val _fullScreen = MutableStateFlow(prefs.useFullScreen)
+    /** True: use the space the unit reserves for its (hidden) status bar. */
+    val fullScreen: StateFlow<Boolean> = _fullScreen.asStateFlow()
+    fun setFullScreen(on: Boolean) { prefs.useFullScreen = on; _fullScreen.value = on }
+
     // ---- Start at boot ----
     private val _autoStart = MutableStateFlow(prefs.autoStart)
     val autoStart: StateFlow<Boolean> = _autoStart.asStateFlow()

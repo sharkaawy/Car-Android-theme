@@ -298,4 +298,7 @@
     <string name="settings_startup">Start-up</string>
     <string name="settings_autostart">Open the launcher automatically when the unit starts</string>
     <string name="settings_autostart_hint">Also starts the background service (alerts, trips) at boot. For this to work the launcher must be allowed to start by itself in the unit\'s own app-permission or auto-start settings, if it has such a list.</string>
+    <string name="settings_screen">Screen</string>
+    <string name="settings_full_screen">Use the whole screen, including the strip at the top</string>
+    <string name="settings_full_screen_hint">Many head units reserve room for a status bar that is hidden, which leaves an empty strip at the top. Turn this off if the unit\'s own bar shows over the clock.</string>
 </resources>

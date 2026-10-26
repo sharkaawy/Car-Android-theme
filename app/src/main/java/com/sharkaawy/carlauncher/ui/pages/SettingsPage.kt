@@ -336,6 +336,15 @@ fun SettingsPage(vm: CarCore) {
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
         }
 
+        Section(stringResource(R.string.settings_screen)) {
+            val fullScreen by vm.fullScreen.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(fullScreen, { vm.setFullScreen(it) })
+                Text(stringResource(R.string.settings_full_screen))
+            }
+            Text(stringResource(R.string.settings_full_screen_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+
         Section(stringResource(R.string.settings_startup)) {
             val autoStart by vm.autoStart.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

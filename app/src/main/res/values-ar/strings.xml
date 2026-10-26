@@ -298,4 +298,7 @@
     <string name="settings_startup">بدء التشغيل</string>
     <string name="settings_autostart">افتح اللانشر تلقائياً أول ما الشاشة تشتغل</string>
     <string name="settings_autostart_hint">وبيشغّل كمان الخدمة اللي في الخلفية (التنبيهات والرحلات) مع التشغيل. عشان ده يشتغل لازم اللانشر يكون مسموح له يبدأ لوحده من إعدادات الصلاحيات أو \'التشغيل التلقائي\' بتاعة الشاشة، لو فيها القائمة دي.</string>
+    <string name="settings_screen">الشاشة</string>
+    <string name="settings_full_screen">استخدم الشاشة كلها بما فيها الشريط اللي فوق</string>
+    <string name="settings_full_screen_hint">كتير من شاشات السيارات بتسيب مكان لشريط حالة مخفي، فبيفضل شريط فاضي فوق. اقفل الخيار ده لو شريط الشاشة الأصلي ظهر فوق الساعة.</string>
 </resources>

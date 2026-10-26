@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -125,6 +126,7 @@ fun CarApp(vm: CarCore) {
     val accentIndex by vm.accentIndex.collectAsStateWithLifecycle()
     val alert by vm.alert.collectAsStateWithLifecycle()
     val serviceBanner by vm.maintenanceBanner.collectAsStateWithLifecycle()
+    val fullScreen by vm.fullScreen.collectAsStateWithLifecycle()
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
@@ -143,7 +145,12 @@ fun CarApp(vm: CarCore) {
         Row(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
+                // Many head units keep reporting room for a status bar that is hidden, which left an empty strip at the top.
+                // Using the whole screen only still makes room for the on-screen keyboard.
+                .windowInsetsPadding(
+                    if (fullScreen) androidx.compose.foundation.layout.WindowInsets.ime
+                    else androidx.compose.foundation.layout.WindowInsets.safeDrawing,
+                ),
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.
