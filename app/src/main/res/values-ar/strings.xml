@@ -119,6 +119,13 @@
 
     <string name="radio_open_vendor">افتح تطبيق الراديو الأصلي</string>
     <string name="settings_bt_unavailable">البلوتوث غير متاح للتطبيقات على هذه الشاشة (بعض الشاشات تحتفظ به داخل وحدة التحكم MCU). استخدم قطعة OBD واي فاي بدلاً منه.</string>
+    <string name="settings_backup">نسخة احتياطية</string>
+    <string name="backup_save">احفظ نسخة احتياطية</string>
+    <string name="backup_restore">استعادة نسخة احتياطية</string>
+    <string name="backup_restore_confirm">ده هيستبدل كل اللي هنا — اضغط تاني</string>
+    <string name="backup_saved">اتحفظت النسخة الاحتياطية.</string>
+    <string name="backup_bad_file">الملف ده مش نسخة احتياطية للتطبيق (أو تالف). ما اتغيّرش أي حاجة.</string>
+    <string name="backup_hint">ملف واحد فيه إعداداتك والرحلات وسجل الوقود والصيانة والأماكن المحفوظة وسجل الفحوصات وعدّاد الكيلومترات، تحتفظ بيه على فلاشة قبل حذف التطبيق أو الانتقال لجهاز تاني. فيه مفتاح يوتيوب بتاعك فخليه خاص. بعد الاستعادة التطبيق بيعيد تشغيل نفسه.</string>
     <string name="settings_device_info">عن الجهاز</string>
     <string name="settings_device_info_hint">لو في حاجة مش شغالة ابعت صورة للقسم ده — بيوضّح بالظبط إيه اللي شاشتك بتدعمه.</string>
 

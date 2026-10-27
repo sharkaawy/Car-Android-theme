@@ -1064,6 +1064,7 @@ fun main() {
     connectTests()
     dtcTests()
     diagnosticsTests()
+    backupTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1076,4 +1077,38 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun backupTests() {
+    val dir = java.nio.file.Files.createTempDirectory("backup").toFile()
+    val ctx = Context(dir)
+    val prefs = Prefs(ctx)
+    prefs.speedLimit = 110; prefs.engineTenths = 24; prefs.youtubeKey = "KEY"; prefs.autoStart = false
+    java.io.File(dir, "trips.json").writeText("[{\"id\":1}]")
+    java.io.File(dir, "fuel.json").writeText("[]")
+    val text = Backup.create(ctx, prefs, 5L)
+    check("backup is valid", Backup.isValid(text))
+    check("backup has the key", text.contains("KEY"))
+
+    // another unit: empty, then restored
+    val dir2 = java.nio.file.Files.createTempDirectory("backup2").toFile()
+    val ctx2 = Context(dir2)
+    val prefs2 = Prefs(ctx2)
+    java.io.File(dir2, "places.json").writeText("[1]")  // not in the backup: must be gone afterwards
+    check("restore works", Backup.restore(ctx2, prefs2, text))
+    eq("restored speed limit", Prefs(ctx2).speedLimit, 110)
+    eq("restored engine", Prefs(ctx2).engineTenths, 24)
+    eq("restored key", Prefs(ctx2).youtubeKey, "KEY")
+    eq("restored boolean", Prefs(ctx2).autoStart, false)
+    eq("restored trips file", java.io.File(dir2, "trips.json").readText(), "[{\"id\":1}]")
+    check("file missing in backup is removed", !java.io.File(dir2, "places.json").exists())
+
+    // bad input changes nothing
+    java.io.File(dir2, "trips.json").writeText("[]")
+    check("garbage is refused", !Backup.restore(ctx2, prefs2, "nope"))
+    check("another app's json is refused", !Backup.restore(ctx2, prefs2, "{\"app\":\"x\"}"))
+    check("newer version is refused", !Backup.isValid(text.replace("\"version\":1", "\"version\":9")))
+    check("damaged data file is refused", !Backup.restore(ctx2, prefs2, text.replace("[{\\\"id\\\":1}]", "{broken")))
+    eq("refused restore left files alone", java.io.File(dir2, "trips.json").readText(), "[]")
+    eq("refused restore left settings alone", Prefs(ctx2).speedLimit, 110)
 }

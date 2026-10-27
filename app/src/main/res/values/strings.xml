@@ -119,6 +119,13 @@
 
     <string name="radio_open_vendor">Open the car\'s radio app</string>
     <string name="settings_bt_unavailable">Bluetooth is not available to apps on this device (some head units keep it inside the car\'s MCU). Use a Wi-Fi OBD adapter instead.</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_save">Save a backup</string>
+    <string name="backup_restore">Restore a backup</string>
+    <string name="backup_restore_confirm">This replaces everything here — tap again</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_bad_file">That file is not a Car Launcher backup (or is damaged). Nothing was changed.</string>
+    <string name="backup_hint">One file with your settings, trips, fuel log, maintenance, saved places, scan history and odometer, to keep on a USB stick before uninstalling or moving to another unit. It includes your YouTube key, so keep it private. After a restore the app restarts by itself.</string>
     <string name="settings_device_info">About this device</string>
     <string name="settings_device_info_hint">Send a screenshot of this section if something does not work — it tells us exactly what your head unit supports.</string>
 

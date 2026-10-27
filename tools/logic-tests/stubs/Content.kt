@@ -11,8 +11,11 @@ interface SharedPreferences {
     fun getFloat(key: String, def: Float): Float
     fun getLong(key: String, def: Long): Long
     fun edit(): Editor
+    val all: Map<String, *>
 
     interface Editor {
+        fun clear(): Editor
+        fun commit(): Boolean
         fun putString(key: String, v: String?): Editor
         fun putInt(key: String, v: Int): Editor
         fun putBoolean(key: String, v: Boolean): Editor
@@ -29,12 +32,15 @@ class MemoryPrefs : SharedPreferences {
     override fun getBoolean(key: String, def: Boolean) = map[key] as Boolean? ?: def
     override fun getFloat(key: String, def: Float) = map[key] as Float? ?: def
     override fun getLong(key: String, def: Long) = map[key] as Long? ?: def
+    override val all: Map<String, *> get() = map.filterValues { it != null }
     override fun edit() = object : SharedPreferences.Editor {
         override fun putString(key: String, v: String?) = apply { map[key] = v }
         override fun putInt(key: String, v: Int) = apply { map[key] = v }
         override fun putBoolean(key: String, v: Boolean) = apply { map[key] = v }
         override fun putFloat(key: String, v: Float) = apply { map[key] = v }
         override fun putLong(key: String, v: Long) = apply { map[key] = v }
+        override fun clear() = apply { map.clear() }
+        override fun commit() = true
         override fun apply() {}
     }
 }

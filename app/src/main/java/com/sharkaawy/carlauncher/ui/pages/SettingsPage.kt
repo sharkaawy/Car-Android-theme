@@ -31,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.sharkaawy.carlauncher.ui.Danger
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -463,6 +466,37 @@ fun SettingsPage(vm: CarCore) {
                 if (defaultFolder != null) Chip(stringResource(R.string.settings_music_clear), false) { vm.setDefaultMusicFolder(null) }
             }
             if (picking) FolderPicker(defaultFolder ?: vm.lastMusicFolder, onPick = { vm.setDefaultMusicFolder(it); picking = false }, onDismiss = { picking = false })
+        }
+
+        Section(stringResource(R.string.settings_backup)) {
+            val backupContext = androidx.compose.ui.platform.LocalContext.current
+            var backupMessage by remember { mutableStateOf<String?>(null) }
+            var confirmRestore by remember { mutableStateOf(false) }
+            val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                if (uri != null) backupMessage = backupContext.getString(if (vm.exportBackup(uri)) R.string.backup_saved else R.string.trips_export_failed)
+            }
+            val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                confirmRestore = false
+                if (uri != null && !vm.importBackup(uri)) backupMessage = backupContext.getString(R.string.backup_bad_file)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassChip(false, {
+                    runCatching { saveBackup.launch("car-launcher-backup-" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date()) + ".json") }
+                        .onFailure { backupMessage = backupContext.getString(R.string.trips_export_failed) }
+                }) { Text(stringResource(R.string.backup_save), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }
+                GlassChip(false, {
+                    if (confirmRestore) runCatching { openBackup.launch(arrayOf("*/*")) }.onFailure { backupMessage = backupContext.getString(R.string.backup_bad_file) }
+                    else confirmRestore = true
+                }) {
+                    Text(
+                        stringResource(if (confirmRestore) R.string.backup_restore_confirm else R.string.backup_restore), fontSize = 18.sp,
+                        color = if (confirmRestore) Danger else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                    )
+                }
+                backupMessage?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Text(stringResource(R.string.backup_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
         Section(stringResource(R.string.settings_device_info)) {

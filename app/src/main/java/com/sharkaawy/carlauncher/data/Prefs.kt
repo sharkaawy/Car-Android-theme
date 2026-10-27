@@ -1,6 +1,7 @@
 package com.sharkaawy.carlauncher.data
 
 import android.content.Context
+import org.json.JSONObject
 
 /** BLUETOOTH is classic serial (SPP); BLE is Bluetooth Low Energy (GATT). */
 enum class ObdMode { BLUETOOTH, BLE, WIFI }
@@ -197,6 +198,40 @@ class Prefs(context: Context) {
     var smartAlerts: Boolean
         get() = sp.getBoolean("smart_alerts", true)
         set(v) = sp.edit().putBoolean("smart_alerts", v).apply()
+
+    /** Every setting, typed, for a backup. The moment of the last welcome is left out: it means nothing on another day. */
+    fun snapshot(): JSONObject {
+        val out = JSONObject()
+        for ((key, v) in sp.all) {
+            if (key == "last_welcome_ms") continue
+            val entry = when (v) {
+                is Boolean -> JSONObject().put("t", "b").put("v", v)
+                is Int -> JSONObject().put("t", "i").put("v", v)
+                is Long -> JSONObject().put("t", "l").put("v", v)
+                is Float -> JSONObject().put("t", "f").put("v", v.toDouble())
+                is String -> JSONObject().put("t", "s").put("v", v)
+                else -> continue
+            }
+            out.put(key, entry)
+        }
+        return out
+    }
+
+    /** Replaces every setting with those of a [snapshot]. Written at once (not queued) because the app restarts right after. */
+    fun restore(values: JSONObject): Boolean {
+        val edit = sp.edit().clear()
+        for (key in values.keys()) {
+            val e = values.optJSONObject(key) ?: continue
+            when (e.optString("t")) {
+                "b" -> edit.putBoolean(key, e.getBoolean("v"))
+                "i" -> edit.putInt(key, e.getInt("v"))
+                "l" -> edit.putLong(key, e.getLong("v"))
+                "f" -> edit.putFloat(key, e.getDouble("v").toFloat())
+                "s" -> edit.putString(key, e.getString("v"))
+            }
+        }
+        return edit.commit()
+    }
 
     fun thresholds() = Thresholds(
         coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit, smartAlerts,

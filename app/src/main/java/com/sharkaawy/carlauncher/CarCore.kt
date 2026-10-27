@@ -16,6 +16,7 @@ import com.sharkaawy.carlauncher.data.FuelRepository
 import com.sharkaawy.carlauncher.data.FuelStats
 import com.sharkaawy.carlauncher.data.FuelSummary
 import com.sharkaawy.carlauncher.data.GpsSpeed
+import com.sharkaawy.carlauncher.data.Backup
 import com.sharkaawy.carlauncher.data.SavedScan
 import com.sharkaawy.carlauncher.data.ScanStore
 import com.sharkaawy.carlauncher.data.csvToTrips
@@ -344,6 +345,24 @@ class CarCore(private val app: Application) {
         val text = app.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return -1
         recorder.import(csvToTrips(text))
     }.getOrDefault(-1)
+
+    // ---- Backup ----
+    /** Writes the full backup (settings, trips, fuel, maintenance, places, scans) to the document the user picked. */
+    fun exportBackup(uri: android.net.Uri): Boolean = runCatching {
+        flushTrip()
+        app.contentResolver.openOutputStream(uri)?.use { it.write(Backup.create(app, prefs, System.currentTimeMillis()).toByteArray()) } != null
+    }.getOrDefault(false)
+
+    /** Restores a backup and starts the app again so every page loads the restored data. False (nothing changed) if the file is no backup. */
+    fun importBackup(uri: android.net.Uri): Boolean {
+        val text = runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() ?: return false
+        if (!Backup.restore(app, prefs, text)) return false
+        val launch = app.packageManager.getLaunchIntentForPackage(app.packageName)
+        if (launch != null) app.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        // The running copy still holds the old data in memory and would write it back: end it at once.
+        Runtime.getRuntime().exit(0)
+        return true
+    }
 
     // ---- Odometer & maintenance ----
     private val odometer = Odometer(prefs, speedKmh).also { it.start(scope) }
