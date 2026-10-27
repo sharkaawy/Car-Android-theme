@@ -126,6 +126,20 @@
     <string name="backup_saved">اتحفظت النسخة الاحتياطية.</string>
     <string name="backup_bad_file">الملف ده مش نسخة احتياطية للتطبيق (أو تالف). ما اتغيّرش أي حاجة.</string>
     <string name="backup_hint">ملف واحد فيه إعداداتك والرحلات وسجل الوقود والصيانة والأماكن المحفوظة وسجل الفحوصات وعدّاد الكيلومترات، تحتفظ بيه على فلاشة قبل حذف التطبيق أو الانتقال لجهاز تاني. فيه مفتاح يوتيوب بتاعك فخليه خاص. بعد الاستعادة التطبيق بيعيد تشغيل نفسه.</string>
+    <string name="apps_tab_open">التطبيقات</string>
+    <string name="apps_tab_manage">إدارة</string>
+    <string name="manage_clean_memory">تنظيف الذاكرة</string>
+    <string name="manage_clear_cache">مسح الكاش</string>
+    <string name="manage_show_system">تطبيقات النظام</string>
+    <string name="manage_memory">الذاكرة الفاضية: %1$d من %2$d ميجا</string>
+    <string name="manage_cleaned">اتقفل %1$d تطبيق؛ وفضّى %2$d ميجا.</string>
+    <string name="manage_cache_cleared">اتمسح كاش التطبيق ده (%1$d ميجا). استخدم نافذة النظام اللي هتفتح لمسح كاش باقي التطبيقات.</string>
+    <string name="manage_hint">«إغلاق» بيقفل التطبيق لو شغّال في الخلفية. «إبقاء مغلق» بيكرر ده كل دقيقتين وعند التشغيل، فأي تطبيق بيفتح لوحده بيتقفل تاني (ممكن يظهر لحظة؛ اللي يمنعه يبدأ أصلًا هو إعدادات الجهاز نفسها من زر «معلومات»). التطبيق اللي على الشاشة واللي بيشغّل موسيقى ما بيتلمسش.</string>
+    <string name="manage_stopped">مش شغّال</string>
+    <string name="manage_may_run">ممكن يكون شغّال</string>
+    <string name="manage_close">إغلاق</string>
+    <string name="manage_keep_closed">إبقاء مغلق</string>
+    <string name="manage_info">معلومات</string>
     <string name="settings_device_info">عن الجهاز</string>
     <string name="settings_device_info_hint">لو في حاجة مش شغالة ابعت صورة للقسم ده — بيوضّح بالظبط إيه اللي شاشتك بتدعمه.</string>
 

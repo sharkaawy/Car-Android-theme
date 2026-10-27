@@ -16,7 +16,11 @@ import com.sharkaawy.carlauncher.data.FuelRepository
 import com.sharkaawy.carlauncher.data.FuelStats
 import com.sharkaawy.carlauncher.data.FuelSummary
 import com.sharkaawy.carlauncher.data.GpsSpeed
+import com.sharkaawy.carlauncher.data.AppControl
+import com.sharkaawy.carlauncher.data.AppRules
 import com.sharkaawy.carlauncher.data.Backup
+import com.sharkaawy.carlauncher.data.ManagedApp
+import com.sharkaawy.carlauncher.data.MemoryState
 import com.sharkaawy.carlauncher.data.SavedScan
 import com.sharkaawy.carlauncher.data.ScanStore
 import com.sharkaawy.carlauncher.data.csvToTrips
@@ -68,6 +72,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -294,6 +299,75 @@ class CarCore(private val app: Application) {
     val apps = appsRepo.apps
     fun refreshApps() { scope.launch { appsRepo.refresh() } }
     fun launchApp(app: AppEntry) = appsRepo.launch(app)
+
+    // ---- Managing other apps ----
+    private val appControl = AppControl(app)
+    private val _managedApps = MutableStateFlow<List<ManagedApp>>(emptyList())
+    val managedApps: StateFlow<List<ManagedApp>> = _managedApps.asStateFlow()
+    private val _memory = MutableStateFlow(appControl.memory())
+    val memory: StateFlow<MemoryState> = _memory.asStateFlow()
+    private val _keepClosed = MutableStateFlow(AppRules.decode(prefs.keepClosed))
+    /** Apps that are closed again every couple of minutes (and at start-up), so they stay out of the way. */
+    val keepClosed: StateFlow<Set<String>> = _keepClosed.asStateFlow()
+    private val _cleanNote = MutableStateFlow<String?>(null)
+    /** The result of the last clean, in words, for the screen. */
+    val cleanNote: StateFlow<String?> = _cleanNote.asStateFlow()
+
+    fun refreshManaged() {
+        scope.launch {
+            _managedApps.value = withContext(Dispatchers.IO) { runCatching { appControl.installed() }.getOrDefault(emptyList()) }
+            _memory.value = appControl.memory()
+        }
+    }
+
+    fun closeApp(pkg: String) {
+        appControl.close(pkg)
+        scope.launch { delay(700); refreshManaged() }
+    }
+
+    fun openAppInfo(pkg: String) = appControl.openInfo(pkg)
+
+    fun toggleKeepClosed(pkg: String) {
+        val next = if (pkg in _keepClosed.value) _keepClosed.value - pkg else _keepClosed.value + pkg
+        prefs.keepClosed = AppRules.encode(next)
+        _keepClosed.value = next
+        if (pkg in next) appControl.close(pkg)
+    }
+
+    /** Closes the apps in "keep closed". Cheap; called on a timer, at start-up and when the screen comes on. */
+    fun enforceClosed() {
+        val targets = AppRules.keepClosedTargets(_keepClosed.value, appControl.protectedPackages())
+        for (p in targets) appControl.close(p)
+    }
+
+    /** Closes every user app that may be running in the background and reports how much memory came free. */
+    fun cleanMemory() {
+        scope.launch {
+            val before = appControl.memory().freeMb
+            val apps = withContext(Dispatchers.IO) { runCatching { appControl.installed() }.getOrDefault(emptyList()) }
+            val targets = AppRules.cleanTargets(apps, appControl.protectedPackages())
+            for (p in targets) appControl.close(p)
+            delay(1200) // the system takes a moment to give the memory back
+            val after = appControl.memory()
+            _memory.value = after
+            _cleanNote.value = app.getString(R.string.manage_cleaned, targets.size, (after.freeMb - before).coerceAtLeast(0))
+            _managedApps.value = withContext(Dispatchers.IO) { runCatching { appControl.installed() }.getOrDefault(emptyList()) }
+        }
+    }
+
+    /** Clears this app's cache, then offers the system's cleaner for the other apps' caches. */
+    fun clearCaches() {
+        val freed = appControl.clearOwnCache()
+        _cleanNote.value = app.getString(R.string.manage_cache_cleared, freed / 1_048_576L)
+        appControl.openSystemCacheCleaner()
+    }
+
+    init {
+        scope.launch {
+            delay(8_000)
+            while (true) { runCatching { enforceClosed() }; delay(120_000) }
+        }
+    }
 
     /** The radio is the head unit's own app, so the Radio button just opens it. False if the unit has none. */
     fun openRadioApp(): Boolean {

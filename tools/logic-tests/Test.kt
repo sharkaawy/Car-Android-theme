@@ -1066,6 +1066,7 @@ fun main() {
     diagnosticsTests()
     backupTests()
     standInTests()
+    appRulesTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1078,6 +1079,24 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun appRulesTests() {
+    val apps = listOf(
+        ManagedApp("Zeta", "z.app", system = false, stopped = false),
+        ManagedApp("Alpha", "a.app", system = false, stopped = false),
+        ManagedApp("Idle", "i.app", system = false, stopped = true),
+        ManagedApp("Settings", "sys.settings", system = true, stopped = false),
+        ManagedApp("Mine", "me.launcher", system = false, stopped = false),
+    )
+    eq("clean closes running user apps only", AppRules.cleanTargets(apps, setOf("me.launcher")), listOf("z.app", "a.app"))
+    eq("protected is never closed", AppRules.cleanTargets(apps, setOf("me.launcher", "a.app")), listOf("z.app"))
+    eq("keep-closed skips protected", AppRules.keepClosedTargets(setOf("b", "a", "me"), setOf("me")), listOf("a", "b"))
+    eq("list hides system apps", AppRules.listFor(apps, false).map { it.packageName }, listOf("a.app", "me.launcher", "z.app", "i.app"))
+    eq("list can show system apps", AppRules.listFor(apps, true).map { it.packageName }, listOf("a.app", "me.launcher", "sys.settings", "z.app", "i.app"))
+    eq("encode round trip", AppRules.decode(AppRules.encode(setOf("b.app", "a.app"))), setOf("a.app", "b.app"))
+    eq("decode nothing", AppRules.decode(null), emptySet<String>())
+    eq("decode blank lines", AppRules.decode("\n a \n\nb\n"), setOf("a", "b"))
 }
 
 fun standInTests() {

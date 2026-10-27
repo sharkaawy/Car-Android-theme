@@ -157,6 +157,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("tile_cache_mb", 500)
         set(v) = sp.edit().putInt("tile_cache_mb", v).apply()
 
+    /** Packages the user wants kept closed (newline-separated, see [AppRules.decode]). */
+    var keepClosed: String
+        get() = sp.getString("keep_closed", "") ?: ""
+        set(v) = sp.edit().putString("keep_closed", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()
