@@ -15,6 +15,21 @@ import kotlin.math.tan
 /** One 256×256 map tile in the usual web-map ("slippy map") numbering. */
 data class TileId(val z: Int, val x: Int, val y: Int)
 
+/** The part of a coarser tile that covers a finer one: [parent] is the tile, (x, y, size) a square of its image in pixels. */
+data class StandIn(val parent: TileId, val x: Int, val y: Int, val size: Int)
+
+/**
+ * With no connection a tile that was never saved can often be stood in for by the saved tile [up] zoom levels above it
+ * (blurrier, but the roads are there). [parentPx] is the width of that image in pixels.
+ */
+fun standIn(t: TileId, up: Int, parentPx: Int): StandIn? {
+    if (up < 1 || t.z - up < 0) return null
+    val size = parentPx shr up
+    if (size < 1) return null
+    val parent = TileId(t.z - up, t.x shr up, t.y shr up)
+    return StandIn(parent, (t.x - (parent.x shl up)) * size, (t.y - (parent.y shl up)) * size, size)
+}
+
 private const val EARTH_CIRCUMFERENCE_M = 40_075_016.686
 private const val MAX_LAT = 85.0511
 

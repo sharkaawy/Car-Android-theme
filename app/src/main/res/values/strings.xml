@@ -298,6 +298,7 @@
     <string name="settings_map_file">Offline file</string>
     <string name="settings_map_cache">Saved map tiles: %d MB (kept so places you have seen work without internet)</string>
     <string name="settings_map_clear">Delete saved tiles</string>
+    <string name="settings_map_cache_limit">Keep up to (older tiles are removed first):</string>
     <string name="settings_map_credit">Map data © OpenStreetMap contributors. Tiles load only for the part of the map on screen: downloading whole areas in advance is not allowed by OpenStreetMap, so use an offline file for that.</string>
     <string name="settings_map_no_files">No .mbtiles file found. Copy a raster map (made on a computer, e.g. with QGIS or MOBAC) to the unit or a USB stick.</string>
     <string name="settings_map_unreadable">This file cannot be used. It must be a raster .mbtiles (png/jpg), not vector tiles.</string>

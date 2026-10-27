@@ -152,6 +152,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("lite_mode", false)
         set(v) = sp.edit().putBoolean("lite_mode", v).apply()
 
+    /** How much disk the saved map tiles may use, in MB. */
+    var tileCacheMb: Int
+        get() = sp.getInt("tile_cache_mb", 500)
+        set(v) = sp.edit().putInt("tile_cache_mb", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

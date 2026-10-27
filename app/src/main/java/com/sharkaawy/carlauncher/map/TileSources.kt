@@ -11,6 +11,8 @@ interface TileSource {
     val minZoom: Int
     val maxZoom: Int
     fun load(tile: TileId): ByteArray?
+    /** Like [load] but never goes to the network: only what is already here. */
+    fun loadCached(tile: TileId): ByteArray? = load(tile)
     fun close() {}
 }
 
@@ -23,6 +25,8 @@ class OnlineTileSource(
     private val dir: File,
     private val template: String = DEFAULT_TEMPLATE,
     private val userAgent: String,
+    /** The saved tiles are trimmed to about this size, oldest first. */
+    private val maxBytes: Long = DEFAULT_MAX_BYTES,
 ) : TileSource {
     override val minZoom = 3
     override val maxZoom = 18
@@ -31,6 +35,8 @@ class OnlineTileSource(
     private var writes = 0
 
     private fun file(t: TileId) = File(dir, "${t.z}/${t.x}/${t.y}.png")
+
+    override fun loadCached(tile: TileId): ByteArray? = file(tile).takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
 
     override fun load(tile: TileId): ByteArray? {
         val f = file(tile)
@@ -65,13 +71,13 @@ class OnlineTileSource(
         }
     }
 
-    /** Keeps the cache under [MAX_BYTES] by deleting the least recently written tiles. */
+    /** Keeps the cache under [maxBytes] by deleting the least recently written tiles. */
     private fun prune() {
         val files = dir.walkTopDown().filter { it.isFile }.toList()
         var total = files.sumOf { it.length() }
-        if (total <= MAX_BYTES) return
+        if (total <= maxBytes) return
         for (f in files.sortedBy { it.lastModified() }) {
-            if (total <= MAX_BYTES * 8 / 10) break
+            if (total <= maxBytes * 8 / 10) break
             total -= f.length()
             f.delete()
         }
@@ -81,7 +87,7 @@ class OnlineTileSource(
         const val DEFAULT_TEMPLATE = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         private const val OFFLINE_RETRY_MS = 30_000L
         private const val PRUNE_EVERY = 100
-        private const val MAX_BYTES = 150L * 1024 * 1024
+        const val DEFAULT_MAX_BYTES = 500L * 1024 * 1024
 
         fun cacheSizeBytes(dir: File): Long = if (dir.isDirectory) dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
         fun clear(dir: File) { runCatching { dir.deleteRecursively() } }

@@ -298,6 +298,7 @@
     <string name="settings_map_file">ملف أوفلاين</string>
     <string name="settings_map_cache">خرائط محفوظة: %d ميجا (بتتحفظ عشان الأماكن اللي شفتها تشتغل من غير نت)</string>
     <string name="settings_map_clear">حذف الخرائط المحفوظة</string>
+    <string name="settings_map_cache_limit">الحد الأقصى للمحفوظ (الأقدم بيتشال الأول):</string>
     <string name="settings_map_credit">بيانات الخريطة © مساهمو OpenStreetMap. الخرائط بتتحمّل بس للجزء اللي على الشاشة: OpenStreetMap مابتسمحش بتحميل مناطق كاملة مقدماً، فاستخدم ملف أوفلاين لده.</string>
     <string name="settings_map_no_files">مفيش ملف .mbtiles. انسخ خريطة (Raster) اتعملت على الكمبيوتر (مثلاً بـ QGIS أو MOBAC) للشاشة أو لفلاشة.</string>
     <string name="settings_map_unreadable">الملف ده مش مناسب. لازم يكون .mbtiles من نوع صور (png/jpg) مش خرائط vector.</string>

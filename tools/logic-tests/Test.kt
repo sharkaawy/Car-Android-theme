@@ -1065,6 +1065,7 @@ fun main() {
     dtcTests()
     diagnosticsTests()
     backupTests()
+    standInTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1077,6 +1078,16 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun standInTests() {
+    eq("stand-in one up, top-left child", standIn(TileId(15, 10, 20), 1, 256), StandIn(TileId(14, 5, 10), 0, 0, 128))
+    eq("stand-in one up, bottom-right child", standIn(TileId(15, 11, 21), 1, 256), StandIn(TileId(14, 5, 10), 128, 128, 128))
+    eq("stand-in two up", standIn(TileId(15, 7, 6), 2, 256), StandIn(TileId(13, 1, 1), 192, 128, 64))
+    eq("stand-in of a bigger image", standIn(TileId(15, 11, 20), 1, 512), StandIn(TileId(14, 5, 10), 256, 0, 256))
+    eq("no stand-in above zoom 0", standIn(TileId(1, 0, 0), 2, 256), null)
+    eq("no stand-in of zero levels", standIn(TileId(5, 0, 0), 0, 256), null)
+    eq("too coarse to cut", standIn(TileId(12, 1, 1), 9, 256), null)
 }
 
 fun backupTests() {

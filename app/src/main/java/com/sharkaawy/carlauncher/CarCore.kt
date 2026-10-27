@@ -191,7 +191,7 @@ class CarCore(private val app: Application) {
         _mapFileUnreadable.value = false
         _tileLayer.value = when (_mapMode.value) {
             MapMode.OFF -> null
-            MapMode.ONLINE -> TileLayer(OnlineTileSource(tileDir, userAgent = TILE_USER_AGENT), scope)
+            MapMode.ONLINE -> TileLayer(OnlineTileSource(tileDir, userAgent = TILE_USER_AGENT, maxBytes = prefs.tileCacheMb * 1_048_576L), scope)
             MapMode.FILE -> _mapFile.value?.let { path ->
                 MbtilesSource.open(java.io.File(path))?.let { TileLayer(it, scope) }.also { if (it == null) _mapFileUnreadable.value = true }
             }
@@ -201,6 +201,10 @@ class CarCore(private val app: Application) {
 
     fun setMapMode(m: MapMode) { prefs.mapMode = m; _mapMode.value = m; rebuildTiles() }
     fun setMapFile(path: String) { prefs.mapFile = path; _mapFile.value = path; setMapMode(MapMode.FILE) }
+    private val _tileCacheMb = MutableStateFlow(prefs.tileCacheMb)
+    /** The most disk the saved map tiles may take. */
+    val tileCacheMb: StateFlow<Int> = _tileCacheMb.asStateFlow()
+    fun setTileCacheMb(mb: Int) { prefs.tileCacheMb = mb; _tileCacheMb.value = mb; rebuildTiles() }
     fun tileCacheBytes(): Long = OnlineTileSource.cacheSizeBytes(tileDir)
     fun clearTileCache() { OnlineTileSource.clear(tileDir); rebuildTiles() }
     fun findMapFiles(): List<java.io.File> =

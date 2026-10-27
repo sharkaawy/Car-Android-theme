@@ -111,13 +111,16 @@ fun LiveMap(
             if (here != null && tiles != null) {
                 rotate(-track.headingDeg.toFloat(), Offset(cx, cy)) {
                     for (t in wanted) {
-                        val image = tiles.images[t] ?: continue
+                        val own = tiles.images[t]
+                        val stand = if (own == null) tiles.standInFor(t) else null
+                        val image = own ?: stand?.first ?: continue
                         val (e1, n1) = offsetMeters(here, GeoPoint(tileNorthLat(t.y, t.z), tileWestLon(t.x, t.z)))
                         val (e2, n2) = offsetMeters(here, GeoPoint(tileNorthLat(t.y + 1, t.z), tileWestLon(t.x + 1, t.z)))
                         val left = (cx + e1 * pxPerM).roundToInt()
                         val top = (cy - n1 * pxPerM).roundToInt()
                         drawImage(
-                            image, IntOffset.Zero, IntSize(image.width, image.height),
+                            image, if (stand != null) IntOffset(stand.second.x, stand.second.y) else IntOffset.Zero,
+                            if (stand != null) IntSize(stand.second.size, stand.second.size) else IntSize(image.width, image.height),
                             IntOffset(left, top), IntSize(((e2 - e1) * pxPerM).roundToInt() + 1, ((n1 - n2) * pxPerM).roundToInt() + 1),
                             colorFilter = DIM_MAP,
                         )

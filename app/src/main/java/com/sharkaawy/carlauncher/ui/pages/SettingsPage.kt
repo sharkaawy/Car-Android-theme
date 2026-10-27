@@ -415,6 +415,11 @@ fun SettingsPage(vm: CarCore) {
             }
             if (mapMode == MapMode.ONLINE) {
                 Text(stringResource(R.string.settings_map_cache, cacheBytes / 1_048_576), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                val cacheMb by vm.tileCacheMb.collectAsStateWithLifecycle()
+                Text(stringResource(R.string.settings_map_cache_limit), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (mb in listOf(150, 500, 1000, 2000)) Chip(if (mb >= 1000) "${mb / 1000} GB" else "$mb MB", cacheMb == mb) { vm.setTileCacheMb(mb) }
+                }
                 Chip(stringResource(R.string.settings_map_clear), false) { vm.clearTileCache(); cacheBytes = vm.tileCacheBytes() }
                 Text(stringResource(R.string.settings_map_credit), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
