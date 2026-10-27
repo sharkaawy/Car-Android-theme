@@ -89,6 +89,7 @@ import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.LocalBackdropSize
+import com.sharkaawy.carlauncher.ui.components.LocalLite
 import com.sharkaawy.carlauncher.ui.components.StepBackground
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -127,6 +128,7 @@ fun CarApp(vm: CarCore) {
     val alert by vm.alert.collectAsStateWithLifecycle()
     val serviceBanner by vm.maintenanceBanner.collectAsStateWithLifecycle()
     val fullScreen by vm.fullScreen.collectAsStateWithLifecycle()
+    val lite by vm.liteMode.collectAsStateWithLifecycle()
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
@@ -139,7 +141,7 @@ fun CarApp(vm: CarCore) {
         LaunchedEffect(page) { if (page != Page.YouTube.ordinal) fullscreen = false }
         BackHandler { if (fullscreen) fullscreen = false else page = Page.Dashboard.ordinal }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
-        CompositionLocalProvider(LocalBackdropSize provides backdrop) {
+        CompositionLocalProvider(LocalBackdropSize provides backdrop, LocalLite provides lite) {
         Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
         StepBackground()
         Row(
@@ -233,7 +235,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
     val danger = alert.level == AlertLevel.DANGER
     val blink by rememberInfiniteTransition(label = "blink").animateFloat(
         initialValue = 1f,
-        targetValue = if (danger) 0.6f else 1f,
+        targetValue = if (danger && !LocalLite.current) 0.6f else 1f,
         animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
         label = "blinkAlpha",
     )

@@ -16,6 +16,8 @@ fun alertMessageRes(alert: CarAlert): Int {
         AlertSource.OIL -> if (danger) R.string.alert_oil_danger else R.string.alert_oil_warn
         AlertSource.BATTERY -> if (danger) R.string.alert_battery_danger else R.string.alert_battery_warn
         AlertSource.FUEL -> if (danger) R.string.alert_fuel_danger else R.string.alert_fuel_warn
+        AlertSource.CHECK_ENGINE -> R.string.alert_mil
+        AlertSource.FUEL_TRIM -> if (danger) R.string.alert_trim_danger else R.string.alert_trim_warn
         AlertSource.SPEED -> if (danger) R.string.alert_speed_danger else R.string.alert_speed_warn
     }
 }

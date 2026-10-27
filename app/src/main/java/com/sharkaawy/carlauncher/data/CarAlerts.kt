@@ -7,7 +7,7 @@ import com.sharkaawy.carlauncher.obd.ObdData
 enum class AlertLevel { NORMAL, WARN, DANGER }
 
 /** Declaration order is also the priority when several alerts are active at once. */
-enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, SPEED }
+enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, CHECK_ENGINE, FUEL_TRIM, SPEED }
 
 data class CarAlert(val source: AlertSource, val level: AlertLevel, val value: Float)
 
@@ -26,6 +26,11 @@ data class Thresholds(
     val fuelDanger: Int = 8,
     /** km/h; 0 = off. */
     val speedLimit: Int = 0,
+    /** The alerts that come from the engine computer's own findings: check-engine lamp, fuel trim far from zero. */
+    val smart: Boolean = true,
+    /** Long-term fuel trim, in % away from zero. */
+    val trimWarn: Int = 15,
+    val trimDanger: Int = 25,
 ) {
     /** With the engine running the alternator should be charging, so a healthy car reads ~0.8 V higher. */
     fun batteryWarnV(running: Boolean) = batteryWarn / 10f + if (running) RUNNING_OFFSET_V else 0f
@@ -53,6 +58,8 @@ class CarAlertMonitor {
             check(AlertSource.OIL, d.oil, t.oilWarn.toFloat(), t.oilDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.BATTERY, d.voltage, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
             check(AlertSource.FUEL, d.fuel, t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
+            if (!t.smart) null else check(AlertSource.CHECK_ENGINE, d.milOn?.let { if (it) 1f else 0f }, 1f, 2f, 0.5f, lowIsBad = false),
+            if (!t.smart) null else check(AlertSource.FUEL_TRIM, d.ltft?.let { kotlin.math.abs(it) }, t.trimWarn.toFloat(), t.trimDanger.toFloat(), 2f, lowIsBad = false),
             // 5 km/h of hysteresis so hovering around the limit does not make it beep on and off.
             check(AlertSource.SPEED, speed.takeIf { t.speedLimit > 0 }, t.speedLimit.toFloat(), t.speedLimit + 40f, 5f, lowIsBad = false),
         ).sortedWith(compareByDescending<CarAlert> { it.level }.thenBy { it.source })

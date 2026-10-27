@@ -642,6 +642,64 @@ fun diagnosticsTests() {
     eq("scan protocol", scan.protocol, "ISO 15765-4 (CAN 11/500)")
     check("scan reports its steps in order", steps == steps.sorted() && steps.first() == SCAN_STEP_CODES && steps.last() == SCAN_STEP_INFO)
 
+    // analysis, history and comparison
+    fun reading(pid: Int, vararg b: Int) = PidReading(PidTable.byPid(pid)!!, b)
+    fun data(
+        stored: List<String> = emptyList(), mil: Boolean = false, readings: List<PidReading> = emptyList(),
+        monitors: List<Monitor> = emptyList(), volts: String? = null,
+    ) = ScanData(
+        mil = MilStatus(mil, stored.size), stored = stored, pending = emptyList(), permanent = emptyList(),
+        freezeCode = null, freeze = emptyList(), readiness = Readiness(MilStatus(mil, stored.size), monitors), readings = readings,
+        supported = readings.map { it.spec.pid }.toSet(), vin = null, calibration = null, ecuName = null, protocol = null, adapter = null, adapterVolts = volts,
+    )
+    eq("healthy car", ScanAnalysis.findings(data(readings = listOf(reading(0x07, 0x80), reading(0x0C, 0x0D, 0xAC), reading(0x42, 0x37, 0x0C)))).map { it.level }, listOf(0))
+    val lean = ScanAnalysis.findings(data(readings = listOf(reading(0x07, 0xA0))))   // +25%
+    eq("lean trim is danger", lean.first().level, 2)
+    check("lean trim text names a leak", lean.first().en.contains("air leak"))
+    eq("rich trim warns", ScanAnalysis.findings(data(readings = listOf(reading(0x09, 0x6C)))).first().level, 1)
+    eq("mil + code", ScanAnalysis.findings(data(stored = listOf("P0133"), mil = true)).map { it.level }, listOf(2, 2))
+    check("weak charging while running", ScanAnalysis.findings(data(readings = listOf(reading(0x0C, 0x0D, 0xAC), reading(0x42, 0x2D, 0xE0)))).any { it.level == 2 && it.en.contains("Charging") })
+    check("weak battery engine off", ScanAnalysis.findings(data(volts = "11.2V")).any { it.level == 2 && it.en.contains("Battery") })
+    check("normal battery engine off", ScanAnalysis.findings(data(volts = "12.6V")).all { it.level == 0 })
+    check("unfinished tests are only information soon after clearing", ScanAnalysis.findings(data(monitors = listOf(Monitor("ا", "Catalyst", false)))).all { it.level == 0 })
+    check("unfinished tests after many km warn", ScanAnalysis.findings(data(monitors = listOf(Monitor("ا", "Catalyst", false)), readings = listOf(reading(0x31, 0x02, 0x58)))).any { it.level == 1 })
+
+    val before = data(stored = listOf("P0133"), readings = listOf(reading(0x07, 0x80), reading(0x42, 0x32, 0xC8)), monitors = listOf(Monitor("ا", "Catalyst", false)))
+    val after = data(stored = listOf("P0300"), readings = listOf(reading(0x07, 0xA0), reading(0x42, 0x32, 0xD0)), monitors = listOf(Monitor("ا", "Catalyst", true)))
+    val diff = compareScans(before, after)
+    eq("diff new codes", diff.newCodes, listOf("P0300"))
+    eq("diff gone codes", diff.goneCodes, listOf("P0133"))
+    eq("diff only the trim moved", diff.changes.map { it.after.spec.pid }, listOf(0x07))
+    eq("diff test finished", diff.readiness.map { it.first.en to it.second }, listOf("Catalyst" to true))
+    check("same scan has no diff", compareScans(before, before).isEmpty)
+
+    val dir = java.nio.file.Files.createTempDirectory("scans").toFile()
+    val store = ScanStore(Context(dir))
+    store.save(listOf(SavedScan(2000, after), SavedScan(1000, before)))
+    val loaded = ScanStore(Context(dir)).load()
+    eq("history size", loaded.size, 2)
+    eq("history order and id", loaded.map { it.id }, listOf(2000L, 1000L))
+    eq("history codes", loaded[0].data.stored, listOf("P0300"))
+    eq("history readings", loaded[0].data.readings.map { it.text(false) }, after.readings.map { it.text(false) })
+    eq("history readiness", loaded[1].data.readiness!!.monitors.map { it.en to it.ready }, listOf("Catalyst" to false))
+    store.save(List(40) { SavedScan(it.toLong(), before) })
+    eq("history is capped", ScanStore(Context(dir)).load().size, ScanStore.MAX)
+    java.io.File(dir, "scans.json").writeText("garbage")
+    eq("corrupt history", ScanStore(Context(dir)).load().size, 0)
+    val report = scanToText(after, 0, false)
+    check("report lists codes and findings", report.contains("P0300") && report.contains("Findings") && report.contains("Catalyst"))
+
+    // live alerts from the new PIDs
+    val mon = CarAlertMonitor()
+    val th = Thresholds()
+    eq("no mil, no alert", mon.evaluate(ObdData(milByte = 3f), th).map { it.source }, emptyList<AlertSource>())
+    eq("mil alert", mon.evaluate(ObdData(milByte = 130f), th).map { it.source }, listOf(AlertSource.CHECK_ENGINE))
+    eq("trim warn", CarAlertMonitor().evaluate(ObdData(ltft = -18f), th).map { it.source to it.level }, listOf(AlertSource.FUEL_TRIM to AlertLevel.WARN))
+    eq("trim danger", CarAlertMonitor().evaluate(ObdData(ltft = 26f), th).first().level, AlertLevel.DANGER)
+    eq("smart alerts can be off", CarAlertMonitor().evaluate(ObdData(ltft = 26f, milByte = 130f), th.copy(smart = false)), emptyList<CarAlert>())
+    eq("milOn", listOf(ObdData(milByte = 130f).milOn, ObdData(milByte = 3f).milOn, ObdData().milOn), listOf(true, false, null))
+    check("ltft decodes", Math.abs(Pid.LTFT.decode(intArrayOf(0x90)) - 12.5f) < 0.01f)
+
     // a silent car (nothing answers): empty result, no crash
     val mute = Elm327(ScriptedTransport(base)).also { it.open() }.fullScan()
     eq("mute car: no codes", mute.stored, emptyList<String>())

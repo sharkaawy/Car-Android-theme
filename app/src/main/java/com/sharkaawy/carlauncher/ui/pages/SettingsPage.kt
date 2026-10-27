@@ -243,6 +243,11 @@ fun SettingsPage(vm: CarCore) {
                 }
                 vm.setThresholds(th.copy(speedLimit = next))
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(th.smart, { vm.setThresholds(th.copy(smart = it)) })
+                Text(stringResource(R.string.alert_smart))
+            }
+            Text(stringResource(R.string.alert_smart_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             // The banner shows while you are over the limit; this is only about the beep.
             val speedMinutes by vm.speedSoundMinutes.collectAsStateWithLifecycle()
             Stepper(
@@ -343,6 +348,12 @@ fun SettingsPage(vm: CarCore) {
                 Text(stringResource(R.string.settings_full_screen))
             }
             Text(stringResource(R.string.settings_full_screen_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            val lite by vm.liteMode.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(lite, { vm.setLiteMode(it) })
+                Text(stringResource(R.string.settings_lite))
+            }
+            Text(stringResource(R.string.settings_lite_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
         Section(stringResource(R.string.settings_startup)) {

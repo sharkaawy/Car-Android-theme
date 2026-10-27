@@ -146,6 +146,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("use_full_screen", true)
         set(v) = sp.edit().putBoolean("use_full_screen", v).apply()
 
+    /** Fewer effects and slower updates, for units that struggle to keep up. */
+    var liteMode: Boolean
+        get() = sp.getBoolean("lite_mode", false)
+        set(v) = sp.edit().putBoolean("lite_mode", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()
@@ -188,7 +193,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_parking", true)
         set(v) = sp.edit().putBoolean("auto_parking", v).apply()
 
+    /** Alerts from the engine computer's findings (check-engine lamp, fuel trim). */
+    var smartAlerts: Boolean
+        get() = sp.getBoolean("smart_alerts", true)
+        set(v) = sp.edit().putBoolean("smart_alerts", v).apply()
+
     fun thresholds() = Thresholds(
-        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit,
+        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit, smartAlerts,
     )
 }

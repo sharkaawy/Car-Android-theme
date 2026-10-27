@@ -14,6 +14,10 @@ enum class Pid(val code: String, val bytes: Int, val slow: Boolean, val decode: 
     MAF("10", 2, false, { (it[0] * 256 + it[1]) / 100f }),
     /** Intake manifold pressure in kPa: lets cars without an air-flow sensor estimate fuel use. */
     MAP("0B", 1, false, { it[0].toFloat() }),
+    /** Long-term fuel trim in %: how far the engine computer has had to bend the mixture; far from 0 means a leak or a failing part. */
+    LTFT("07", 1, true, { (it[0] - 128) * 100f / 128f }),
+    /** First data byte of the monitor status: bit 7 is the check-engine lamp (see [ObdData.milOn]). */
+    MIL("01", 4, true, { it[0].toFloat() }),
 }
 
 data class ObdData(
@@ -27,7 +31,12 @@ data class ObdData(
     val oil: Float? = null,
     val maf: Float? = null,
     val map: Float? = null,
+    val ltft: Float? = null,
+    val milByte: Float? = null,
 ) {
+    /** The check-engine lamp, or null when the car does not say. */
+    val milOn: Boolean? get() = milByte?.let { it.toInt() and 0x80 != 0 }
+
     fun with(pid: Pid, v: Float?) = when (pid) {
         Pid.SPEED -> copy(speed = v)
         Pid.RPM -> copy(rpm = v)
@@ -39,6 +48,8 @@ data class ObdData(
         Pid.OIL -> copy(oil = v)
         Pid.MAF -> copy(maf = v)
         Pid.MAP -> copy(map = v)
+        Pid.LTFT -> copy(ltft = v)
+        Pid.MIL -> copy(milByte = v)
     }
 }
 

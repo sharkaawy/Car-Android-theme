@@ -16,6 +16,8 @@ import com.sharkaawy.carlauncher.data.FuelRepository
 import com.sharkaawy.carlauncher.data.FuelStats
 import com.sharkaawy.carlauncher.data.FuelSummary
 import com.sharkaawy.carlauncher.data.GpsSpeed
+import com.sharkaawy.carlauncher.data.SavedScan
+import com.sharkaawy.carlauncher.data.ScanStore
 import com.sharkaawy.carlauncher.data.csvToTrips
 import com.sharkaawy.carlauncher.data.tripsToCsv
 import com.sharkaawy.carlauncher.data.Maintenance
@@ -56,6 +58,7 @@ import com.sharkaawy.carlauncher.obd.looksLikeObdAdapter
 import com.sharkaawy.carlauncher.obd.Elm327
 import com.sharkaawy.carlauncher.obd.SCAN_STEP_CODES
 import com.sharkaawy.carlauncher.obd.ScanState
+import com.sharkaawy.carlauncher.obd.scanToText
 import com.sharkaawy.carlauncher.obd.fullScan
 import com.sharkaawy.carlauncher.obd.ObdRepository
 import com.sharkaawy.carlauncher.obd.ObdStatus
@@ -81,8 +84,10 @@ import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 /** Identifies this app to the tile server, as the OpenStreetMap tile policy requires. */
+private const val LITE_PUBLISH_MS = 800L
 private const val TILE_USER_AGENT = "CarLauncher (personal Android head-unit launcher; https://github.com/sharkaawy/Car-Android-theme)"
 
 /**
@@ -244,6 +249,18 @@ class CarCore(private val app: Application) {
     private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
     val scan: StateFlow<ScanState> = _scan.asStateFlow()
 
+    private val scanStore = ScanStore(app)
+    private val _scanHistory = MutableStateFlow(scanStore.load())
+    /** Every scan made, newest first, so one can be compared with the last. */
+    val scanHistory: StateFlow<List<SavedScan>> = _scanHistory.asStateFlow()
+    fun deleteScan(id: Long) { _scanHistory.value = _scanHistory.value.filter { it.id != id }.also(scanStore::save) }
+
+    /** Writes a scan as a text report to the document the user picked. */
+    fun exportScan(uri: android.net.Uri, scan: SavedScan): Boolean = runCatching {
+        val text = scanToText(scan.data, scan.id, Locale.getDefault().language == "ar")
+        app.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+    }.getOrDefault(false)
+
     /** Runs the full scan over the live OBD connection. */
     fun runScan() = scanJob(justCleared = false) { }
 
@@ -257,7 +274,10 @@ class CarCore(private val app: Application) {
         _scan.value = ScanState.Busy(SCAN_STEP_CODES)
         scope.launch {
             _scan.value = try {
-                ScanState.Done(withTimeout(120_000) { obdRepo.withClient { client -> first(client); client.fullScan { _scan.value = ScanState.Busy(it) } } }, justCleared)
+                val data = withTimeout(120_000) { obdRepo.withClient { client -> first(client); client.fullScan { _scan.value = ScanState.Busy(it) } } }
+                val now = System.currentTimeMillis()
+                _scanHistory.value = (listOf(SavedScan(now, data)) + _scanHistory.value).take(ScanStore.MAX).also(scanStore::save)
+                ScanState.Done(data, justCleared, now)
             } catch (e: Exception) {
                 ScanState.Failed(e.message ?: e.javaClass.simpleName)
             }
@@ -494,7 +514,7 @@ class CarCore(private val app: Application) {
         prefs.oilWarn = t.oilWarn; prefs.oilDanger = t.oilDanger
         prefs.batteryWarn = t.batteryWarn; prefs.batteryDanger = t.batteryDanger
         prefs.fuelWarn = t.fuelWarn; prefs.fuelDanger = t.fuelDanger
-        prefs.speedLimit = t.speedLimit
+        prefs.speedLimit = t.speedLimit; prefs.smartAlerts = t.smart
         _thresholds.value = t
     }
 
@@ -509,6 +529,13 @@ class CarCore(private val app: Application) {
     /** True: use the space the unit reserves for its (hidden) status bar. */
     val fullScreen: StateFlow<Boolean> = _fullScreen.asStateFlow()
     fun setFullScreen(on: Boolean) { prefs.useFullScreen = on; _fullScreen.value = on }
+
+    // ---- Lite mode ----
+    private val _liteMode = MutableStateFlow(prefs.liteMode)
+    /** No frosted panels, gauge animation, blinking, map tiles; the dashboard refreshes about once a second. */
+    val liteMode: StateFlow<Boolean> = _liteMode.asStateFlow()
+    fun setLiteMode(on: Boolean) { prefs.liteMode = on; _liteMode.value = on; obdRepo.publishIntervalMs = if (on) LITE_PUBLISH_MS else 0L }
+    init { obdRepo.publishIntervalMs = if (prefs.liteMode) LITE_PUBLISH_MS else 0L }
 
     // ---- Start at boot ----
     private val _autoStart = MutableStateFlow(prefs.autoStart)

@@ -32,8 +32,11 @@ class PidSpec(
 }
 
 /** A value as the car sent it; [text] words it for the screen in the language asked for. */
-class PidReading(val spec: PidSpec, private val data: IntArray) {
+class PidReading(val spec: PidSpec, val data: IntArray) {
     fun text(arabic: Boolean) = spec.format(data, arabic)
+
+    /** The number, or null for a status that is words rather than a measurement. */
+    val value: Double? get() = if (spec.label == null) spec.decode(data) else null
 }
 
 /** One emissions self-test ("monitor") the car runs by itself; only the ones this car supports are listed. */
@@ -47,7 +50,7 @@ sealed interface ScanState {
     data object Idle : ScanState
     /** [step] is one of the SCAN_STEP_* constants. */
     data class Busy(val step: Int) : ScanState
-    data class Done(val data: ScanData, val justCleared: Boolean = false) : ScanState
+    data class Done(val data: ScanData, val justCleared: Boolean = false, val timeMs: Long = 0L) : ScanState
     data class Failed(val message: String) : ScanState
 }
 
@@ -68,7 +71,10 @@ data class ScanData(
     val protocol: String?,
     val adapter: String?,
     val adapterVolts: String?,
-)
+) {
+    /** The number the car reported for a PID, if it did. */
+    fun value(pid: Int): Double? = readings.firstOrNull { it.spec.pid == pid }?.value
+}
 
 private fun pct(b: Int) = b * 100.0 / 255.0
 private fun word(a: IntArray) = a[0] * 256 + a[1]

@@ -35,9 +35,13 @@ import com.sharkaawy.carlauncher.ui.BandColors
 /** Size of the screen-wide stepped background, so glass panels can sample the same colours. */
 val LocalBackdropSize = compositionLocalOf { IntSize.Zero }
 
+/** Lite mode: panels are plain translucent rectangles and nothing animates, so a slow unit has less to draw. */
+val LocalLite = compositionLocalOf { false }
+
 /** The main background: vertical colour steps (one band per colour in [BandColors]). */
 @Composable
 fun StepBackground(modifier: Modifier = Modifier) {
+    val lite = LocalLite.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width / BandColors.size
         BandColors.forEachIndexed { i, c ->
@@ -45,7 +49,7 @@ fun StepBackground(modifier: Modifier = Modifier) {
             drawRect(c, Offset(i * w, 0f), Size(w + 1f, size.height))
         }
         // Soft vignette keeps the bottom calmer behind the gauges.
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
+        if (!lite) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
     }
 }
 
@@ -64,6 +68,21 @@ fun Glass(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (LocalLite.current) {
+        Box(
+            modifier
+                .clip(shape)
+                .background(Color(0x30FFFFFF))
+                .then(
+                    if (onClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    else Modifier
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.25f), shape),
+            contentAlignment = contentAlignment,
+            content = content,
+        )
+        return
+    }
     val backdrop = LocalBackdropSize.current
     var x by remember { mutableFloatStateOf(0f) }
     val stops = remember {

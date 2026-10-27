@@ -153,6 +153,19 @@
     <string name="faults_clear_confirm">اضغط مرة أخرى للمسح</string>
     <string name="faults_read">فحص شامل</string>
     <string name="faults_hint">شغّل الكونتاكت ثم اضغط «فحص شامل». بيقرأ أكواد الأعطال واختبارات العادم وكل قراءات الحساسات اللي السيارة بترد عليها وهويتها، ويوزّعها على التبويبات فوق. يشتغل والمحرك شغّال أو واقف، وممكن ياخد لحد دقيقة.</string>
+    <string name="scan_tab_summary">الملخص</string>
+    <string name="scan_tab_history">السجل</string>
+    <string name="scan_from">فحص %1$s</string>
+    <string name="scan_old_from">فحص قديم بتاريخ %1$s</string>
+    <string name="scan_export">تصدير التقرير</string>
+    <string name="scan_findings">اللي لاحظه الفحص</string>
+    <string name="scan_vs_previous">مقارنة بفحص %1$s</string>
+    <string name="scan_no_change">ما فيش تغيير مهم.</string>
+    <string name="scan_codes_new">أكواد جديدة: %1$s</string>
+    <string name="scan_codes_gone">أكواد اختفت: %1$s</string>
+    <string name="scan_history_empty">لسه ما فيش فحوصات. اعمل «فحص شامل» وهيتحفظ هنا.</string>
+    <string name="scan_history_line">%1$d مخزّن، %2$d معلّق، %3$d قراءة</string>
+    <string name="scan_delete">حذف</string>
     <string name="scan_tab_codes">أكواد الأعطال</string>
     <string name="scan_tab_ready">جاهزية الاختبارات</string>
     <string name="scan_tab_engine">المحرك</string>
@@ -194,6 +207,11 @@
     <string name="alert_speed_at">تنبيه السرعة فوق</string>
     <string name="alert_speed_warn">تجاوزت حد السرعة: %1$d كم/س</string>
     <string name="alert_speed_danger">خفّف السرعة! %1$d كم/س</string>
+    <string name="alert_mil">لمبة فحص المحرك شغّالة — افتح صفحة الأعطال واعمل فحص شامل</string>
+    <string name="alert_trim_warn">خليط الوقود مختل بنسبة %1$d%% (التصحيح الطويل) — ممكن يكون فيه تسريب هواء أو قطعة ضعيفة؛ اعمل فحص شامل</string>
+    <string name="alert_trim_danger">خليط الوقود مختل جدًا: %1$d%% (التصحيح الطويل) — اعرضها على ميكانيكي قريب</string>
+    <string name="alert_smart">تنبيهات من كمبيوتر المحرك</string>
+    <string name="alert_smart_hint">لمبة فحص المحرك واختلال خليط الوقود (لازم السيارة تبلّغ بيهم).</string>
     <string name="maps_parked">مكان السيارة</string>
     <string name="settings_maps">الخرائط</string>
     <string name="settings_auto_parking">احفظ مكان ركنة السيارة تلقائياً</string>
@@ -334,4 +352,6 @@
     <string name="settings_screen">الشاشة</string>
     <string name="settings_full_screen">استخدم الشاشة كلها بما فيها الشريط اللي فوق</string>
     <string name="settings_full_screen_hint">كتير من شاشات السيارات بتسيب مكان لشريط حالة مخفي، فبيفضل شريط فاضي فوق. اقفل الخيار ده لو شريط الشاشة الأصلي ظهر فوق الساعة.</string>
+    <string name="settings_lite">الوضع الخفيف (للجهاز البطيء)</string>
+    <string name="settings_lite_hint">لوحات عادية بدل الزجاج المصنفر، من غير حركة في العدادات ولا وميض، ومن غير صور الخريطة في الشاشة الرئيسية، والأرقام بتتحدّث تقريبًا مرة كل ثانية. فعّله لو الشاشة تقيلة.</string>
 </resources>

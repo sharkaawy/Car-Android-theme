@@ -153,6 +153,19 @@
     <string name="faults_clear_confirm">Tap again to clear</string>
     <string name="faults_read">Full scan</string>
     <string name="faults_hint">Turn the ignition on, then tap “Full scan”. It reads the fault codes, the emissions tests, every sensor value the car answers and its identity, and sorts them into the tabs above. Works with the engine running or stopped; takes up to a minute.</string>
+    <string name="scan_tab_summary">Summary</string>
+    <string name="scan_tab_history">History</string>
+    <string name="scan_from">Scan of %1$s</string>
+    <string name="scan_old_from">Older scan from %1$s</string>
+    <string name="scan_export">Export report</string>
+    <string name="scan_findings">What the scan noticed</string>
+    <string name="scan_vs_previous">Compared with the scan of %1$s</string>
+    <string name="scan_no_change">Nothing important changed.</string>
+    <string name="scan_codes_new">New codes: %1$s</string>
+    <string name="scan_codes_gone">Codes gone: %1$s</string>
+    <string name="scan_history_empty">No scans yet. Run a Full scan and it is kept here.</string>
+    <string name="scan_history_line">%1$d stored, %2$d pending, %3$d readings</string>
+    <string name="scan_delete">Delete</string>
     <string name="scan_tab_codes">Fault codes</string>
     <string name="scan_tab_ready">Readiness</string>
     <string name="scan_tab_engine">Engine</string>
@@ -194,6 +207,11 @@
     <string name="alert_speed_at">Speed alert above</string>
     <string name="alert_speed_warn">Speed limit exceeded: %1$d km/h</string>
     <string name="alert_speed_danger">Slow down! %1$d km/h</string>
+    <string name="alert_mil">The check-engine light is on — open Faults and run a Full scan</string>
+    <string name="alert_trim_warn">The fuel mixture is off by %1$d%% (long-term trim) — possible air leak or a weak part; run a Full scan</string>
+    <string name="alert_trim_danger">The fuel mixture is far off: %1$d%% (long-term trim) — have it checked soon</string>
+    <string name="alert_smart">Warnings from the engine computer</string>
+    <string name="alert_smart_hint">The check-engine light and a fuel mixture far from normal (needs a car that reports them).</string>
     <string name="maps_parked">Parked car</string>
     <string name="settings_maps">Maps</string>
     <string name="settings_auto_parking">Remember where I parked automatically</string>
@@ -334,4 +352,6 @@
     <string name="settings_screen">Screen</string>
     <string name="settings_full_screen">Use the whole screen, including the strip at the top</string>
     <string name="settings_full_screen_hint">Many head units reserve room for a status bar that is hidden, which leaves an empty strip at the top. Turn this off if the unit\'s own bar shows over the clock.</string>
+    <string name="settings_lite">Lite mode (for a slow unit)</string>
+    <string name="settings_lite_hint">Plain panels instead of the frosted glass, no gauge animation or blinking, no map pictures on the dashboard, and the numbers refresh about once a second. Turn it on if the screen feels sluggish.</string>
 </resources>

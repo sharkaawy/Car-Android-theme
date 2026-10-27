@@ -30,6 +30,9 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
 
     private var job: Job? = null
 
+    /** Smallest gap between two updates of [data]; 0 = after every pass over the PIDs. Slower units set it higher to save work. */
+    @Volatile var publishIntervalMs = 0L
+
     private class Request(val block: (Elm327) -> Any?, val result: CompletableDeferred<Any?>)
     private val requests = Channel<Request>(Channel.UNLIMITED)
 
@@ -117,6 +120,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
             val misses = mutableMapOf<Pid, Int>()
             val unsupported = mutableSetOf<Pid>()
             var tick = 0
+            var lastPublish = 0L
             var ecuAnswered = false
             try {
             while (currentCoroutineContext().isActive) {
@@ -150,7 +154,8 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                 }
                 // One publish per pass over the PIDs (~5 Hz) instead of one per PID: far fewer recompositions.
                 currentCoroutineContext().ensureActive() // a late result must not overwrite the reset after disconnect()
-                if (cycleOk) _data.value = snapshot
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (cycleOk && now - lastPublish >= publishIntervalMs) { _data.value = snapshot; lastPublish = now }
                 tick++
                 if (!cycleOk) delay(1000)
             }

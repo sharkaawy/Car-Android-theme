@@ -42,7 +42,9 @@ fun ArcGauge(
     modifier: Modifier = Modifier,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    val fraction by animateFloatAsState(((value ?: 0f) / max).coerceIn(0f, 1f), tween(350), label = "gauge")
+    val target = ((value ?: 0f) / max).coerceIn(0f, 1f)
+    val animated by animateFloatAsState(target, tween(350), label = "gauge")
+    val fraction = if (LocalLite.current) target else animated
     val track = Color.White.copy(alpha = 0.16f)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
