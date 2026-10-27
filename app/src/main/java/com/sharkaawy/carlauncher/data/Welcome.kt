@@ -10,7 +10,7 @@ enum class WelcomeMode { OFF, CHIME, VOICE, FILE }
 private const val MINUTE_MS = 60_000L
 
 /** The greeting is played again only after the car has been left alone for a while (not at every screen wake-up). */
-fun welcomeDue(nowMs: Long, lastMs: Long, gapMs: Long = 10 * MINUTE_MS): Boolean =
+fun welcomeDue(nowMs: Long, lastMs: Long, gapMs: Long = 3 * MINUTE_MS): Boolean =
     lastMs == 0L || nowMs < lastMs || nowMs - lastMs >= gapMs
 
 /** How long to wait before the next speeding beep: 0 when one is due now, null when the beep is switched off. */

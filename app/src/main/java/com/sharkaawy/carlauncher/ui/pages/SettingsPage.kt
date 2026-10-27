@@ -352,6 +352,16 @@ fun SettingsPage(vm: CarCore) {
                 Text(stringResource(R.string.settings_autostart))
             }
             Text(stringResource(R.string.settings_autostart_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            val homeContext = androidx.compose.ui.platform.LocalContext.current
+            GlassChip(false, {
+                // The system's own "home app" picker: choosing this app there with "Always" makes it the screen the unit returns to.
+                val ok = runCatching { homeContext.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||
+                    runCatching { homeContext.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+                if (!ok) android.widget.Toast.makeText(homeContext, R.string.settings_home_failed, android.widget.Toast.LENGTH_LONG).show()
+            }) {
+                Text(stringResource(R.string.settings_set_home), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp))
+            }
+            Text(stringResource(R.string.settings_home_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
         Section(stringResource(R.string.settings_welcome)) {

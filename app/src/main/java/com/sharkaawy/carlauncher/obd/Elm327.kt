@@ -193,7 +193,7 @@ class Elm327(private val transport: ObdTransport) : Closeable {
         if ("UNABLE" in up || "ERROR" in up || "BUSBUSY" in up) throw IOException("The car did not answer (${raw.trim().replace('\r', ' ')})")
     }
 
-    private fun send(cmd: String, timeoutMs: Long = 2000): String {
+    internal fun send(cmd: String, timeoutMs: Long = 2000): String {
         val input = transport.input
         while (input.available() > 0) input.read() // drop stale bytes
         transport.output.write("$cmd\r".toByteArray())

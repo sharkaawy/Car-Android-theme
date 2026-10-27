@@ -66,10 +66,17 @@ private fun TripsTab(vm: CarCore) {
     val live by vm.liveTrip.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
-    var exportMessage by remember { mutableStateOf<Int?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     // Saves through the system file picker, so it works with a USB stick without any storage permission.
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) exportMessage = if (vm.exportTrips(uri)) R.string.trips_export_done else R.string.trips_export_failed
+        if (uri != null) exportMessage = context.getString(if (vm.exportTrips(uri)) R.string.trips_export_done else R.string.trips_export_failed)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val n = vm.importTrips(uri)
+            exportMessage = if (n < 0) context.getString(R.string.trips_import_failed) else context.getString(R.string.trips_import_done, n)
+        }
     }
 
     val all = listOfNotNull(live) + saved.filter { it.id != live?.id }
@@ -90,6 +97,10 @@ private fun TripsTab(vm: CarCore) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp,
                 modifier = Modifier.weight(1f),
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                ImportChip { runCatching { importLauncher.launch(arrayOf("*/*")) }.onFailure { exportMessage = context.getString(R.string.trips_import_failed) } }
+                exportMessage?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) }
@@ -105,15 +116,23 @@ private fun TripsTab(vm: CarCore) {
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                     )
                 }
-                GlassChip(false, { runCatching { exportLauncher.launch("trips.csv") }.onFailure { exportMessage = R.string.trips_export_failed } }) {
+                GlassChip(false, { runCatching { exportLauncher.launch("trips.csv") }.onFailure { exportMessage = context.getString(R.string.trips_export_failed) } }) {
                     Text(
                         stringResource(R.string.trips_export), fontSize = 18.sp,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                     )
                 }
-                exportMessage?.let { Text(stringResource(it), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ImportChip { runCatching { importLauncher.launch(arrayOf("*/*")) }.onFailure { exportMessage = context.getString(R.string.trips_import_failed) } }
+                exportMessage?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+    }
+}
+
+@Composable
+private fun ImportChip(onClick: () -> Unit) {
+    GlassChip(false, onClick) {
+        Text(stringResource(R.string.trips_import), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
     }
 }
 

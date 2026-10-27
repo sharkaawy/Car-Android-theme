@@ -16,6 +16,7 @@ import com.sharkaawy.carlauncher.data.FuelRepository
 import com.sharkaawy.carlauncher.data.FuelStats
 import com.sharkaawy.carlauncher.data.FuelSummary
 import com.sharkaawy.carlauncher.data.GpsSpeed
+import com.sharkaawy.carlauncher.data.csvToTrips
 import com.sharkaawy.carlauncher.data.tripsToCsv
 import com.sharkaawy.carlauncher.data.Maintenance
 import com.sharkaawy.carlauncher.data.MaintenanceItem
@@ -53,10 +54,10 @@ import com.sharkaawy.carlauncher.media.MediaHub
 import com.sharkaawy.carlauncher.media.MediaState
 import com.sharkaawy.carlauncher.obd.looksLikeObdAdapter
 import com.sharkaawy.carlauncher.obd.Elm327
-import com.sharkaawy.carlauncher.obd.FaultReport
-import com.sharkaawy.carlauncher.obd.FaultsState
+import com.sharkaawy.carlauncher.obd.SCAN_STEP_CODES
+import com.sharkaawy.carlauncher.obd.ScanState
+import com.sharkaawy.carlauncher.obd.fullScan
 import com.sharkaawy.carlauncher.obd.ObdRepository
-import com.sharkaawy.carlauncher.obd.readReport
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.radio.RadioController
 import kotlinx.coroutines.CoroutineScope
@@ -239,27 +240,26 @@ class CarCore(private val app: Application) {
     /** The song stops when a video starts, so the two do not play over each other. */
     fun pauseForVideo() { if (media.value.playing) mediaToggle() }
 
-    // ---- Fault codes (DTC) ----
-    private val _faults = MutableStateFlow<FaultsState>(FaultsState.Idle)
-    val faults: StateFlow<FaultsState> = _faults.asStateFlow()
+    // ---- Diagnostics (fault codes and everything else the car will tell) ----
+    private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
+    val scan: StateFlow<ScanState> = _scan.asStateFlow()
 
-    /** Reads stored codes and the check-engine lamp over the live OBD connection. */
-    fun readFaults() = runFaultJob(justCleared = false) { it.readReport() }
+    /** Runs the full scan over the live OBD connection. */
+    fun runScan() = scanJob(justCleared = false) { }
 
-    /** Clears the codes (and turns the lamp off), then reads again so the screen shows what the car says now. */
-    fun clearFaults() = runFaultJob(justCleared = true) { client ->
+    /** Clears the codes (and turns the lamp off), then scans again so the screen shows what the car says now. */
+    fun clearFaults() = scanJob(justCleared = true) { client ->
         if (!client.clearDtcs()) throw IOException("The car did not confirm clearing the codes")
-        client.readReport()
     }
 
-    private fun runFaultJob(justCleared: Boolean, work: (Elm327) -> FaultReport) {
-        if (_faults.value == FaultsState.Busy) return
-        _faults.value = FaultsState.Busy
+    private fun scanJob(justCleared: Boolean, first: (Elm327) -> Unit) {
+        if (_scan.value is ScanState.Busy) return
+        _scan.value = ScanState.Busy(SCAN_STEP_CODES)
         scope.launch {
-            _faults.value = try {
-                FaultsState.Report(withTimeout(30_000) { obdRepo.withClient(work) }, justCleared)
+            _scan.value = try {
+                ScanState.Done(withTimeout(120_000) { obdRepo.withClient { client -> first(client); client.fullScan { _scan.value = ScanState.Busy(it) } } }, justCleared)
             } catch (e: Exception) {
-                FaultsState.Failed(e.message ?: e.javaClass.simpleName)
+                ScanState.Failed(e.message ?: e.javaClass.simpleName)
             }
         }
     }
@@ -318,6 +318,12 @@ class CarCore(private val app: Application) {
         val csv = tripsToCsv(trips.value, tankLiters.value)
         app.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } != null
     }.getOrDefault(false)
+
+    /** Reads trips from a CSV the user picked (a backup made by "Export"). Returns how many were added, or -1 if the file cannot be read. */
+    fun importTrips(uri: android.net.Uri): Int = runCatching {
+        val text = app.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return -1
+        recorder.import(csvToTrips(text))
+    }.getOrDefault(-1)
 
     // ---- Odometer & maintenance ----
     private val odometer = Odometer(prefs, speedKmh).also { it.start(scope) }

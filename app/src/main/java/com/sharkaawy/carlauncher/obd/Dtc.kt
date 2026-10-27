@@ -5,13 +5,6 @@ data class MilStatus(val on: Boolean, val count: Int)
 
 data class FaultReport(val codes: List<String>, val mil: MilStatus?)
 
-sealed interface FaultsState {
-    data object Idle : FaultsState
-    data object Busy : FaultsState
-    data class Report(val report: FaultReport, val justCleared: Boolean = false) : FaultsState
-    data class Failed(val message: String) : FaultsState
-}
-
 /** Diagnostic trouble codes: decoding the ELM327's replies to modes 03 (stored codes) and 01 01 (lamp). */
 object Dtc {
     /** Two bytes -> "P0133". Top two bits pick P/C/B/U, the next two the first digit, the rest are hex. */
@@ -26,14 +19,16 @@ object Dtc {
     /**
      * Parses the reply to `03`.
      *
+     * Also reads pending codes (`07`, header 47) and permanent ones (`0A`, header 4A), which are answered the same way.
+     *
      * On CAN (ISO 15765) the reply is `43 <count> <code>…`, padded with zeros, and may be split over several
      * frames shown as `009` / `0: …` / `1: …`. On older protocols it is `43` followed by three 2-byte codes,
      * padded with `0000`, one line per frame. Several ECUs may each answer; duplicates are dropped.
      */
-    fun parseStored(raw: String, can: Boolean): List<String> {
+    fun parseStored(raw: String, can: Boolean, header: String = "43"): List<String> {
         val codes = LinkedHashSet<String>()
         for (message in messages(raw)) {
-            if (!message.startsWith("43")) continue
+            if (!message.startsWith(header)) continue
             val bytes = message.substring(2).chunked(2).filter { it.length == 2 }.map { it.toInt(16) }
             val body = if (can) {
                 val count = bytes.firstOrNull() ?: continue
@@ -59,7 +54,7 @@ object Dtc {
     }
 
     /** Splits the raw reply into one hex string per ECU message, joining multi-frame ones. */
-    private fun messages(raw: String): List<String> {
+    internal fun messages(raw: String): List<String> {
         val out = mutableListOf<String>()
         var multi: StringBuilder? = null
         fun flush() { multi?.let { out += it.toString() }; multi = null }

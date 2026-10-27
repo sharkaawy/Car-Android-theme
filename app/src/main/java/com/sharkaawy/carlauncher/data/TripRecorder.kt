@@ -111,6 +111,17 @@ class TripRecorder(
         _live.value?.takeIf { it.distanceKm >= MIN_TRIP_KM }?.let(::persist)
     }
 
+    /** Adds trips from a backup; one that starts within a minute of a trip already here is taken as the same trip. Returns how many were new. */
+    fun import(incoming: List<Trip>): Int {
+        val known = _trips.value
+        val fresh = incoming.filter { n -> known.none { kotlin.math.abs(it.startMs - n.startMs) < 60_000 } }.distinctBy { it.startMs }
+        if (fresh.isEmpty()) return 0
+        val list = (known + fresh).sortedByDescending { it.startMs }.take(MAX_TRIPS)
+        _trips.value = list
+        store.save(list)
+        return fresh.size
+    }
+
     fun clear() {
         _trips.value = emptyList()
         store.save(emptyList())

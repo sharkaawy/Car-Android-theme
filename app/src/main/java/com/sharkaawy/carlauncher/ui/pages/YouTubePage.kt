@@ -78,6 +78,7 @@ import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.ui.components.rememberThumbnail
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -107,7 +108,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     var playing by remember { mutableStateOf<Video?>(null) }
     val video = playing
     // Another way of loading the player, for units where the first one shows nothing; resets for every new video.
-    var variant by remember(video?.id) { mutableIntStateOf(0) }
+    var variant by remember(video?.id) { mutableIntStateOf(DEFAULT_PLAYER_MODE) }
     // What the WebView says about itself (version, load errors): the first thing to look at when the picture is black.
     var playerStatus by remember(video?.id, variant) { mutableStateOf("") }
 
@@ -322,7 +323,10 @@ private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier, onS
                     return !ours
                 }
 
-                override fun onPageFinished(view: WebView, url: String?) = report(webViewInfo() + " · loaded")
+                override fun onPageFinished(view: WebView, url: String?) {
+                    report(webViewInfo() + " · loaded")
+                    view.evaluateJavascript(PLAYER_FILL_JS, null)
+                }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) report(webViewInfo() + " · error ${error.errorCode} ${error.description}")
@@ -345,8 +349,23 @@ private fun YouTubePlayer(videoId: String, variant: Int, modifier: Modifier, onS
             else -> web.loadUrl("https://m.youtube.com/watch?v=$videoId")
         }
     }
+    // The mobile YouTube page is a whole page (title, comments…): this keeps only the player, filling the view, small or full screen.
+    // The page changes by itself (it is a single-page app), so the style is put back whenever it is missing.
+    LaunchedEffect(videoId, variant) {
+        if (variant < 2) return@LaunchedEffect
+        while (true) { web.evaluateJavascript(PLAYER_FILL_JS, null); delay(1500) }
+    }
     AndroidView({ web }, modifier)
 }
+
+/** The way of loading that works on the head unit (the third one in the "Not loading?" button). */
+private const val DEFAULT_PLAYER_MODE = 2
+
+private const val PLAYER_FILL_JS = """(function(){if(document.getElementById('cl-fill'))return;var s=document.createElement('style');s.id='cl-fill';
+s.textContent='html,body{overflow:hidden!important;background:#000!important}'+
+'#player-container-id,.html5-video-player{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;max-height:none!important;z-index:2147483646!important;background:#000!important}'+
+'video{width:100%!important;height:100%!important;left:0!important;top:0!important;object-fit:contain!important}';
+(document.head||document.documentElement).appendChild(s);window.dispatchEvent(new Event('resize'));})();"""
 
 /** How many ways of loading the player there are (see the "Not loading?" button). */
 private const val PLAYER_MODES = 5

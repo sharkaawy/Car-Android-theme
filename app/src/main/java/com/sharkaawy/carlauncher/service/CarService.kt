@@ -33,7 +33,11 @@ class CarService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Started again by a Bluetooth connection or a boot signal while already running: that is getting in as well.
+        core.maybeWelcome()
+        return START_STICKY
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -43,7 +47,7 @@ class CarService : Service() {
             return
         }
         val car = core
-        // Getting back in after the unit slept: greet again (the 10-minute rule keeps it from repeating on every wake-up).
+        // Getting back in after the unit slept: greet again (the 3-minute rule keeps it from repeating on every wake-up).
         registerReceiver(object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context, intent: Intent) = car.maybeWelcome()
         }.also { screenReceiver = it }, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))

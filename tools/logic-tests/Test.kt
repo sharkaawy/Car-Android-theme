@@ -420,8 +420,8 @@ fun liveMapTests() {
 fun welcomeAndSpeedBeepTests() {
     val min = 60_000L
     check("first time greets", welcomeDue(1_000_000, 0))
-    check("not again within 10 minutes", !welcomeDue(1_000_000 + 5 * min, 1_000_000))
-    check("again after 10 minutes", welcomeDue(1_000_000 + 10 * min, 1_000_000))
+    check("not again within 3 minutes", !welcomeDue(1_000_000 + 2 * min, 1_000_000))
+    check("again after 3 minutes", welcomeDue(1_000_000 + 3 * min, 1_000_000))
     check("clock set back greets", welcomeDue(500_000, 1_000_000))
 
     eq("beep off", speedBeepWaitMs(10 * min, 0, 0), null)
@@ -582,6 +582,73 @@ fun elmTests() {
     check("timeout is bounded (~5 s)", secs in 4.5..6.5) { "took $secs s" }
 }
 
+fun diagnosticsTests() {
+    eq("supported 00", Diagnostics.parseSupported("41 00 BE 1F A8 13", 0)!!.take(8), listOf(1, 3, 4, 5, 6, 7, 12, 13))
+    check("supported 00 has 0x20 (next block)", 0x20 in Diagnostics.parseSupported("41 00 BE 1F A8 13", 0)!!)
+    eq("supported 20 offset", Diagnostics.parseSupported("41 20 80 00 00 00", 0x20)!!.toList(), listOf(0x21))
+    eq("supported none", Diagnostics.parseSupported("NO DATA", 0), null)
+
+    // readiness: lamp on, 2 codes; misfire ready, fuel system not ready; catalyst + evap supported (evap not ready)
+    val r = Diagnostics.parseReadiness("41 01 82 23 05 04")!!
+    eq("readiness mil", r.mil, MilStatus(true, 2))
+    eq("readiness monitors", r.monitors.map { it.en to it.ready }, listOf(
+        "Misfire" to true, "Fuel system" to false, "Catalyst" to true, "Evaporative system" to false))
+    check("diesel flag switches test names", Diagnostics.parseReadiness("41 01 00 08 01 00")!!.monitors.map { it.en } == listOf("NMHC catalyst"))
+    eq("readiness junk", Diagnostics.parseReadiness("NO DATA"), null)
+
+    // VIN over CAN (multi-frame) and over a legacy protocol
+    eq("vin can", Diagnostics.parseInfoText("014\r0: 49 02 01 4B 4D 48\r1: 4A 55 34 31 44 46 46\r2: 31 32 33 34 35 36 37", 2), "KMHJU41DFF1234567".take(17))
+    eq("vin legacy", Diagnostics.parseInfoText("49 02 01 00 00 00 4B\r49 02 02 4D 48 4A 55\r49 02 03 34 31 44 46\r49 02 04 46 31 32 33\r49 02 05 34 35 36 37", 2), "KMHJU41DFF1234567")
+    eq("vin none", Diagnostics.parseInfoText("NO DATA", 2), null)
+    eq("calibration text", Diagnostics.parseInfoText("49 04 01 41 42 43 00 00", 4), "ABC")
+
+    eq("freeze code", Diagnostics.parseFreezeCode("42 02 00 01 33"), "P0133")
+    eq("freeze none", Diagnostics.parseFreezeCode("42 02 00 00 00"), null)
+    eq("pending header", Dtc.parseStored("47 02 01 33 03 00", true, "47"), listOf("P0133", "P0300"))
+    eq("permanent header ignores 43", Dtc.parseStored("43 01 01 33", true, "4A"), emptyList<String>())
+
+    fun spec(pid: Int) = PidTable.byPid(pid)!!
+    eq("coolant text", spec(0x05).format(intArrayOf(0x7B), false), "83 °C")
+    eq("rpm text", spec(0x0C).format(intArrayOf(0x1A, 0xF8), false), "1726 rpm")
+    eq("trim text", spec(0x06).format(intArrayOf(0x90), false), "12.5 %")
+    eq("o2 text", spec(0x14).format(intArrayOf(0x5A, 0xFF), false), "0.45 V")
+    eq("maf text", spec(0x10).format(intArrayOf(0x01, 0xF4), false), "5.00 g/s")
+    eq("fuel status ar", spec(0x03).format(intArrayOf(2, 0), true), "حلقة مغلقة (بيعتمد على حساس الأكسجين)")
+    eq("fuel type", spec(0x51).format(intArrayOf(1), false), "Gasoline")
+    check("pids are unique", PidTable.all.map { it.pid }.toSet().size == PidTable.all.size)
+
+    // a whole scan against a scripted car
+    val base = mapOf("ATZ" to "ELM327 v1.5", "ATE0" to "OK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK")
+    val car = Elm327(ScriptedTransport(base + mapOf(
+        "ATDPN" to "A6", "ATDP" to "ISO 15765-4 (CAN 11/500)", "ATI" to "ELM327 v1.5", "ATRV" to "12.4V",
+        "03" to "43 01 01 33", "07" to "NO DATA", "0A" to "47 00", "0101" to "41 01 81 07 E5 00",
+        "020200" to "42 02 00 01 33", "02040 0".replace(" ", "") to "420400 80", "020C00" to "420C00 1AF8",
+        "0100" to "41 00 18 18 80 01", "0104" to "41 04 80", "0120" to "41 20 00 00 00 00",
+        "0105" to "41 05 7B", "0111" to "41 11 33", "010C" to "41 0C 1A F8",
+        "0902" to "014\r0: 49 02 01 4B 4D 48\r1: 4A 55 34 31 44 46 46\r2: 31 32 33 34 35 36 37",
+    ))).also { it.open() }
+    val steps = mutableListOf<Int>()
+    val scan = car.fullScan { steps += it }
+    eq("scan stored", scan.stored, listOf("P0133"))
+    eq("scan pending", scan.pending, emptyList<String>())
+    eq("scan mil", scan.mil, MilStatus(true, 1))
+    eq("scan freeze code", scan.freezeCode, "P0133")
+    eq("scan freeze readings", scan.freeze.map { it.spec.pid to it.text(false) }, listOf(0x04 to "50 %", 0x0C to "1726 rpm"))
+    eq("scan supported has 0x05", 0x05 in scan.supported, true)
+    eq("scan live readings", scan.readings.map { it.spec.pid }, listOf(0x04, 0x05, 0x0C, 0x11))
+    eq("scan vin", scan.vin, "KMHJU41DFF1234567")
+    eq("scan adapter", scan.adapter, "ELM327 v1.5")
+    eq("scan volts", scan.adapterVolts, "12.4V")
+    eq("scan protocol", scan.protocol, "ISO 15765-4 (CAN 11/500)")
+    check("scan reports its steps in order", steps == steps.sorted() && steps.first() == SCAN_STEP_CODES && steps.last() == SCAN_STEP_INFO)
+
+    // a silent car (nothing answers): empty result, no crash
+    val mute = Elm327(ScriptedTransport(base)).also { it.open() }.fullScan()
+    eq("mute car: no codes", mute.stored, emptyList<String>())
+    eq("mute car: no readings", mute.readings, emptyList<PidReading>())
+    eq("mute car: no vin", mute.vin, null)
+}
+
 fun dtcTests() {
     eq("decode P0133", Dtc.decode(0x01, 0x33), "P0133")
     eq("decode P0300", Dtc.decode(0x03, 0x00), "P0300")
@@ -718,9 +785,9 @@ fun fuelTests() {
         java.util.Locale.setDefault(java.util.Locale("ar", "EG"))
         val trip = Trip(1, 1_700_000_000_000, 1_700_000_000_000 + 45 * 60_000, 31.5f, 120f, 1800, 96f, 3100f, 60f, 56f)
         val csv = tripsToCsv(listOf(trip), 64).trim().split("\n")
-        eq("csv header", csv[0], "start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km")
+        eq("csv header", csv[0], "start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km,used_liters")
         val cols = csv[1].split(",")
-        eq("csv column count", cols.size, 10)
+        eq("csv column count", cols.size, 11)
         eq("csv duration", cols[2], "45")
         eq("csv distance", cols[3], "31.50")
         eq("csv avg speed", cols[4], "63")
@@ -729,7 +796,17 @@ fun fuelTests() {
         eq("csv l/100", cols[9], "8.1")
         check("csv date is ASCII", cols[0].all { it.code < 128 })
         val bare = tripsToCsv(listOf(Trip(2, 0, 60_000)), 64).trim().split("\n")[1].split(",")
-        eq("csv empty optionals", bare.subList(6, 10), listOf("", "", "", ""))
+        eq("csv empty optionals", bare.subList(6, 11), listOf("", "", "", "", ""))
+        // and back again
+        val back = csvToTrips(tripsToCsv(listOf(trip), 64))
+        eq("csv import count", back.size, 1)
+        check("csv import distance", Math.abs(back[0].distanceKm - 31.5f) < 0.01f)
+        check("csv import duration", Math.abs(back[0].durationMs - 45 * 60_000L) < 60_000)
+        check("csv import avg speed", Math.abs(back[0].avgSpeed - 63f) < 1f)
+        eq("csv import coolant", back[0].maxCoolant, 96f)
+        check("csv import fuel drop", back[0].fuelUsedPct == 4f)
+        eq("csv import skips junk", csvToTrips("start,end\nhello,world\n\n2024-01-01 10:00,2024-01-01 09:00,1,2,3,4").size, 0)
+        eq("csv import of nothing", csvToTrips("").size, 0)
     } finally { java.util.Locale.setDefault(saved) }
 }
 
@@ -928,6 +1005,7 @@ fun main() {
     playlistTests()
     connectTests()
     dtcTests()
+    diagnosticsTests()
     fuelTests()
     prefsTests()
     placesTests()

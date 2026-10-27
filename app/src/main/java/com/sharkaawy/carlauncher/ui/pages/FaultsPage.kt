@@ -1,6 +1,7 @@
 package com.sharkaawy.carlauncher.ui.pages
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +34,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.obd.DtcInfo
-import com.sharkaawy.carlauncher.obd.FaultReport
-import com.sharkaawy.carlauncher.obd.FaultsState
+import com.sharkaawy.carlauncher.obd.ReadingGroup
+import com.sharkaawy.carlauncher.obd.SCAN_STEP_CODES
+import com.sharkaawy.carlauncher.obd.SCAN_STEP_FREEZE
+import com.sharkaawy.carlauncher.obd.SCAN_STEP_INFO
+import com.sharkaawy.carlauncher.obd.SCAN_STEP_LIVE
+import com.sharkaawy.carlauncher.obd.SCAN_STEP_READINESS
+import com.sharkaawy.carlauncher.obd.PidReading
+import com.sharkaawy.carlauncher.obd.ScanData
+import com.sharkaawy.carlauncher.obd.ScanState
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.Warn
@@ -37,16 +50,23 @@ import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import java.util.Locale
 
+private val TABS = listOf(
+    R.string.scan_tab_codes, R.string.scan_tab_ready, R.string.scan_tab_engine,
+    R.string.scan_tab_fuel, R.string.scan_tab_emissions, R.string.scan_tab_car,
+)
+
+/** Every check the OBD adapter can do, sorted into tabs: codes, emissions tests, sensor groups and the car's identity. */
 @Composable
 fun FaultsPage(vm: CarCore) {
-    val state by vm.faults.collectAsStateWithLifecycle()
+    val state by vm.scan.collectAsStateWithLifecycle()
     val obdStatus by vm.obdStatus.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
-    val busy = state == FaultsState.Busy
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val busy = state is ScanState.Busy
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassChip(true, { if (!busy) { confirmClear = false; vm.readFaults() } }) {
+            GlassChip(true, { if (!busy) { confirmClear = false; vm.runScan() } }) {
                 Text(
                     stringResource(R.string.faults_read), fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -63,60 +83,184 @@ fun FaultsPage(vm: CarCore) {
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
                 )
             }
+            if (state is ScanState.Busy) {
+                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                Text(stringResource(stepText((state as ScanState.Busy).step)), fontSize = 18.sp)
+            }
         }
         if (obdStatus != ObdStatus.Connected) {
             Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 16.sp)
         }
 
-        when (val s = state) {
-            FaultsState.Idle -> Text(stringResource(R.string.faults_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-            FaultsState.Busy -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-                Text(stringResource(R.string.faults_reading), fontSize = 18.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TABS.forEachIndexed { i, label ->
+                GlassChip(tab == i, { tab = i }) {
+                    Text(
+                        stringResource(label), fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        color = if (tab == i) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    )
+                }
             }
-            is FaultsState.Failed -> Text(s.message, color = Danger, fontSize = 16.sp)
-            is FaultsState.Report -> ReportView(s.report, s.justCleared, Modifier.weight(1f))
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (val s = state) {
+                ScanState.Idle -> Text(stringResource(R.string.faults_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                is ScanState.Busy -> Unit
+                is ScanState.Failed -> Text(s.message, color = Danger, fontSize = 16.sp)
+                is ScanState.Done -> when (tab) {
+                    0 -> CodesTab(s.data, s.justCleared)
+                    1 -> ReadinessTab(s.data)
+                    2 -> ReadingsTab(s.data, ReadingGroup.ENGINE)
+                    3 -> ReadingsTab(s.data, ReadingGroup.FUEL_AIR)
+                    4 -> ReadingsTab(s.data, ReadingGroup.EMISSIONS)
+                    else -> CarInfoTab(s.data)
+                }
+            }
         }
 
         Text(stringResource(R.string.faults_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     }
 }
 
+private fun stepText(step: Int) = when (step) {
+    SCAN_STEP_CODES -> R.string.scan_step_codes
+    SCAN_STEP_READINESS -> R.string.scan_step_ready
+    SCAN_STEP_FREEZE -> R.string.scan_step_freeze
+    SCAN_STEP_LIVE -> R.string.scan_step_live
+    SCAN_STEP_INFO -> R.string.scan_step_info
+    else -> R.string.faults_reading
+}
+
+private fun isArabic() = Locale.getDefault().language == "ar"
+
 @Composable
-private fun ReportView(report: FaultReport, justCleared: Boolean, modifier: Modifier) {
-    val arabic = Locale.getDefault().language == "ar"
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        report.mil?.let { mil ->
-            Text(
-                stringResource(if (mil.on) R.string.faults_mil_on else R.string.faults_mil_off) +
-                    "  •  " + stringResource(R.string.faults_count, report.codes.size),
-                fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (mil.on) Danger else MaterialTheme.colorScheme.primary,
-            )
+private fun CodesTab(d: ScanData, justCleared: Boolean) {
+    val arabic = isArabic()
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                d.mil?.let { mil ->
+                    Text(
+                        stringResource(if (mil.on) R.string.faults_mil_on else R.string.faults_mil_off) +
+                            "  •  " + stringResource(R.string.faults_count, d.stored.size),
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (mil.on) Danger else MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (justCleared) Text(stringResource(R.string.faults_cleared), color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
+            }
         }
-        if (justCleared) Text(stringResource(R.string.faults_cleared), color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
-        if (report.codes.isEmpty()) {
-            Text(stringResource(R.string.faults_none), fontSize = 20.sp)
-        } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(report.codes, key = { it }) { code ->
-                    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            Text(code, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text(
-                                DtcInfo.describe(code, arabic)
-                                    ?: stringResource(
-                                        if (DtcInfo.isManufacturerSpecific(code)) R.string.faults_maker_code else R.string.faults_unknown_code
-                                    ),
-                                fontSize = 18.sp, modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+        codeSection(R.string.scan_stored, d.stored, arabic)
+        codeSection(R.string.scan_pending, d.pending, arabic)
+        codeSection(R.string.scan_permanent, d.permanent, arabic)
+        if (d.freezeCode != null) {
+            item { SectionTitle(stringResource(R.string.scan_freeze, d.freezeCode)) }
+            readingRows(d.freeze, arabic)
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) =
+    Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+
+private fun LazyListScope.codeSection(title: Int, codes: List<String>, arabic: Boolean) {
+    item { SectionTitle(stringResource(title)) }
+    if (codes.isEmpty()) {
+        item { Text(stringResource(R.string.scan_none_here), fontSize = 18.sp) }
+        return
+    }
+    items(codes, key = { title.toString() + it }) { code ->
+        Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Text(code, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    DtcInfo.describe(code, arabic)
+                        ?: stringResource(if (DtcInfo.isManufacturerSpecific(code)) R.string.faults_maker_code else R.string.faults_unknown_code),
+                    fontSize = 18.sp, modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** Readings as name / value cards, two to a row. */
+private fun LazyListScope.readingRows(readings: List<PidReading>, arabic: Boolean) {
+    items(readings.chunked(2), key = { it.first().spec.pid.toString() + "-" + it.first().spec.group }) { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (r in pair) ReadingCard(r.spec.name(arabic), r.text(arabic), Modifier.weight(1f))
+            if (pair.size == 1) Box(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ReadingCard(name: String, value: String, modifier: Modifier) {
+    Glass(modifier, RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(name, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun ReadingsTab(d: ScanData, group: ReadingGroup) {
+    val arabic = isArabic()
+    val list = d.readings.filter { it.spec.group == group }
+    if (list.isEmpty()) {
+        Text(stringResource(R.string.scan_no_readings), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) { readingRows(list, arabic) }
+}
+
+@Composable
+private fun ReadinessTab(d: ScanData) {
+    val arabic = isArabic()
+    val monitors = d.readiness?.monitors.orEmpty()
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text(stringResource(R.string.scan_ready_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp) }
+        if (monitors.isEmpty()) item { Text(stringResource(R.string.scan_unknown), fontSize = 18.sp) }
+        items(monitors, key = { it.en }) { m ->
+            Glass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.name(arabic), fontSize = 20.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(if (m.ready) R.string.scan_ready_yes else R.string.scan_ready_no),
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (m.ready) MaterialTheme.colorScheme.primary else Warn,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CarInfoTab(d: ScanData) {
+    val arabic = isArabic()
+    val unknown = stringResource(R.string.scan_unknown)
+    val rows = listOf(
+        stringResource(R.string.scan_vin) to (d.vin ?: unknown),
+        stringResource(R.string.scan_ecu) to (d.ecuName ?: unknown),
+        stringResource(R.string.scan_calibration) to (d.calibration ?: unknown),
+        stringResource(R.string.scan_protocol) to (d.protocol ?: unknown),
+        stringResource(R.string.scan_adapter) to (d.adapter ?: unknown),
+        stringResource(R.string.scan_adapter_volts) to (d.adapterVolts ?: unknown),
+        stringResource(R.string.scan_supported) to d.supported.size.toString(),
+    )
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(rows.chunked(2), key = { it.first().first }) { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((name, value) in pair) ReadingCard(name, value, Modifier.weight(1f))
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+        readingRows(d.readings.filter { it.spec.group == ReadingGroup.VEHICLE }, arabic)
     }
 }
