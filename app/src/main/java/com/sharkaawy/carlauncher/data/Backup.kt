@@ -13,7 +13,7 @@ import java.io.File
  */
 object Backup {
     private const val VERSION = 1
-    private val FILES = listOf("trips.json", "fuel.json", "maintenance.json", "places.json", "scans.json")
+    private val FILES = listOf("trips.json", "fuel.json", "maintenance.json", "places.json", "scans.json", StringOverrides.FILE_NAME)
 
     fun create(context: Context, prefs: Prefs, nowMs: Long): String {
         val files = JSONObject()

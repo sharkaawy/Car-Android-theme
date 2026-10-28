@@ -1067,6 +1067,7 @@ fun main() {
     backupTests()
     standInTests()
     appRulesTests()
+    textOverrideTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1079,6 +1080,28 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun textOverrideTests() {
+    eq("markers of a plain text", TextRules.placeholders("Hello"), emptyList<String>())
+    eq("numbered markers", TextRules.placeholders("Free: %1\$d of %2\$d MB"), listOf("%1\$d", "%2\$d"))
+    eq("percent sign", TextRules.placeholders("100%% done"), listOf("%%"))
+    eq("decimal marker", TextRules.placeholders("Low: %1\$.1f V"), listOf("%1\$.1f"))
+    check("same markers are fine", TextRules.compatible("Closed %1\$d apps; %2\$d MB", "تم %2\$d ميجا و%1\$d تطبيق"))
+    check("missing marker is refused", !TextRules.compatible("Closed %1\$d apps; %2\$d MB", "Closed %1\$d apps"))
+    check("extra marker is refused", !TextRules.compatible("Hello", "Hello %1\$d"))
+    check("changed type is refused", !TextRules.compatible("%1\$d km", "%1\$s km"))
+    check("plain text is fine", TextRules.compatible("Back", "رجوع"))
+
+    val dir = java.nio.file.Files.createTempDirectory("texts").toFile()
+    val store = StringOverrides(Context(dir))
+    eq("nothing yet", store.load(), emptyMap<String, Map<String, String>>())
+    store.save(mapOf("ar" to mapOf("texts_back" to "عودة"), "en" to mapOf("texts_back" to "Return", "texts_save" to "Store")))
+    eq("round trip", StringOverrides(Context(dir)).load(), mapOf("ar" to mapOf("texts_back" to "عودة"), "en" to mapOf("texts_back" to "Return", "texts_save" to "Store")))
+    store.save(mapOf("ar" to emptyMap()))
+    check("empty means no file", !java.io.File(dir, StringOverrides.FILE_NAME).exists())
+    java.io.File(dir, StringOverrides.FILE_NAME).writeText("garbage")
+    eq("corrupt file", StringOverrides(Context(dir)).load(), emptyMap<String, Map<String, String>>())
 }
 
 fun appRulesTests() {

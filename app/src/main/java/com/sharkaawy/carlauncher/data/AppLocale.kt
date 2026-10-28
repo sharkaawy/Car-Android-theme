@@ -14,10 +14,25 @@ object AppLocale {
 
     /** [base] with the chosen language (and its text direction) applied, and the same set as the default for dates and numbers. */
     fun wrap(base: Context, code: String): Context {
-        val locale = localeFor(code) ?: return base
-        Locale.setDefault(locale)
-        val config = Configuration(base.resources.configuration)
-        config.setLocale(locale)
-        return base.createConfigurationContext(config)
+        var ctx = base
+        localeFor(code)?.let { locale ->
+            Locale.setDefault(locale)
+            val config = Configuration(base.resources.configuration)
+            config.setLocale(locale)
+            ctx = base.createConfigurationContext(config)
+        }
+        return withOwnWords(ctx, base)
+    }
+
+    /** [ctx] answering with the user's own words (Settings ← edit words) for the language it is showing. */
+    @Suppress("DEPRECATION")
+    private fun withOwnWords(ctx: Context, base: Context): Context {
+        val language = ctx.resources.configuration.locale.language
+        val named = StringOverrides(base).load()[language].orEmpty()
+        if (named.isEmpty()) return ctx
+        val byId = named.mapNotNull { (name, text) ->
+            ctx.resources.getIdentifier(name, "string", base.packageName).takeIf { it != 0 }?.let { it to text }
+        }.toMap()
+        return if (byId.isEmpty()) ctx else OverridingContext(ctx, OverridingResources(ctx.resources, byId))
     }
 }

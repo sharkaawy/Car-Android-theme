@@ -95,6 +95,12 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun SettingsPage(vm: CarCore) {
+    var editingTexts by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (editingTexts) TextEditor(vm) { editingTexts = false } else SettingsContent(vm) { editingTexts = true }
+}
+
+@Composable
+private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
     val context = LocalContext.current
     val mode by vm.obdMode.collectAsStateWithLifecycle()
     val status by vm.obdStatus.collectAsStateWithLifecycle()
@@ -529,6 +535,7 @@ fun SettingsPage(vm: CarCore) {
                 Chip("English", language == Language.ENGLISH) { vm.setLanguage(Language.ENGLISH) }
             }
             Text(stringResource(R.string.settings_language_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Chip(stringResource(R.string.settings_edit_texts), false) { onEditTexts() }
             Text(stringResource(R.string.settings_font), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip("Cairo", useCairo) { vm.setUseCairo(true) }

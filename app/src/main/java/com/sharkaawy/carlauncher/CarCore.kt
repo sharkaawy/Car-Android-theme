@@ -22,6 +22,8 @@ import com.sharkaawy.carlauncher.data.Backup
 import com.sharkaawy.carlauncher.data.ManagedApp
 import com.sharkaawy.carlauncher.data.MemoryState
 import com.sharkaawy.carlauncher.data.SavedScan
+import com.sharkaawy.carlauncher.data.StringOverrides
+import com.sharkaawy.carlauncher.data.TextRules
 import com.sharkaawy.carlauncher.data.ScanStore
 import com.sharkaawy.carlauncher.data.csvToTrips
 import com.sharkaawy.carlauncher.data.tripsToCsv
@@ -444,6 +446,47 @@ class CarCore(private val app: Application) {
     fun setRailIconDp(v: Int) { val c = v.coerceIn(RAIL_ICON_MIN, RAIL_ICON_MAX); prefs.railIconDp = c; _railIconDp.value = c }
 
     val language: String get() = prefs.language
+
+    // ---- The app's own words, editable by the user ----
+    private val textStore = StringOverrides(app)
+    private val _textOverrides = MutableStateFlow(textStore.load())
+    /** Changed texts: language -> string name -> text. They take effect when the app restarts ([applyTexts]). */
+    val textOverrides: StateFlow<Map<String, Map<String, String>>> = _textOverrides.asStateFlow()
+
+    /** Names of every string in the app, in the order they were declared. */
+    fun stringNames(): List<String> =
+        R.string::class.java.fields.filter { it.type == Int::class.javaPrimitiveType }.sortedBy { it.getInt(null) }.map { it.name }
+
+    /** The text the app ships with for [name] in [lang] ("ar" / "en"), whatever has been changed. */
+    @Suppress("DEPRECATION")
+    fun defaultText(name: String, lang: String): String? = runCatching {
+        val config = android.content.res.Configuration(app.resources.configuration)
+        config.setLocale(java.util.Locale(lang))
+        val plain = app.createConfigurationContext(config)
+        plain.getString(plain.resources.getIdentifier(name, "string", app.packageName))
+    }.getOrNull()
+
+    /** Saves a changed text. False when it does not keep the original's format markers (%1$d…), which would crash the screen that shows it. */
+    fun saveText(lang: String, name: String, text: String): Boolean {
+        val original = defaultText(name, lang) ?: return false
+        if (!TextRules.compatible(original, text)) return false
+        updateTexts(lang, name, text.takeIf { it != original })
+        return true
+    }
+
+    fun resetText(lang: String, name: String) = updateTexts(lang, name, null)
+
+    fun resetAllTexts(lang: String) {
+        _textOverrides.value = (_textOverrides.value - lang).also(textStore::save)
+    }
+
+    private fun updateTexts(lang: String, name: String, text: String?) {
+        val mine = _textOverrides.value[lang].orEmpty().let { if (text == null) it - name else it + (name to text) }
+        _textOverrides.value = (_textOverrides.value + (lang to mine)).filterValues { it.isNotEmpty() }.also(textStore::save)
+    }
+
+    /** Restarts the app so every screen is built with the new words. */
+    fun applyTexts() = restartApp()
 
     /** Switches the language, which restarts the app (every screen, the service and the notification are built in the new one). */
     fun setLanguage(code: String) {
