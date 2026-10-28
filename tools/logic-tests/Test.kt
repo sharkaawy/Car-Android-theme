@@ -1068,6 +1068,7 @@ fun main() {
     standInTests()
     appRulesTests()
     textOverrideTests()
+    pngTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1080,6 +1081,27 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun pngTests() {
+    fun png(colorType: Int, vararg chunks: Pair<String, ByteArray>): ByteArray {
+        fun chunk(type: String, data: ByteArray) = byteArrayOf(0, 0, 0, data.size.toByte()) + type.toByteArray(Charsets.ISO_8859_1) + data + byteArrayOf(0, 0, 0, 0)
+        val ihdr = byteArrayOf(0, 0, 2, 0x58, 0, 0, 1, 0x2C, 8, colorType.toByte(), 0, 0, 0)   // 600 x 300
+        return byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + chunk("IHDR", ihdr) +
+            chunks.fold(ByteArray(0)) { a, c -> a + chunk(c.first, c.second) } + chunk("IDAT", ByteArray(4)) + chunk("IEND", ByteArray(0))
+    }
+    check("RGBA png is transparent", PngCheck.hasTransparency(png(6)))
+    check("grey+alpha png is transparent", PngCheck.hasTransparency(png(4)))
+    check("plain RGB png is not", !PngCheck.hasTransparency(png(2)))
+    check("palette png without tRNS is not", !PngCheck.hasTransparency(png(3, "PLTE" to ByteArray(3))))
+    check("palette png with tRNS is transparent", PngCheck.hasTransparency(png(3, "PLTE" to ByteArray(3), "tRNS" to ByteArray(1))))
+    check("RGB png with tRNS is transparent", PngCheck.hasTransparency(png(2, "tRNS" to ByteArray(6))))
+    check("tRNS after the data does not count", !PngCheck.hasTransparency(png(2) + byteArrayOf(0, 0, 0, 1) + "tRNS".toByteArray() + byteArrayOf(0, 0, 0, 0, 0)))
+    check("a png is a png", PngCheck.isPng(png(6)))
+    check("jpeg is not a png", !PngCheck.isPng(byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(60)))
+    check("empty is not a png", !PngCheck.isPng(ByteArray(0)) && !PngCheck.hasTransparency(ByteArray(10)))
+    eq("png size", PngCheck.size(png(6)), 600 to 300)
+    eq("size of a non-png", PngCheck.size(ByteArray(50)), null)
 }
 
 fun textOverrideTests() {

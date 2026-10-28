@@ -358,6 +358,16 @@
     <string name="yt_key_save">حفظ المفتاح</string>
     <string name="yt_key_import">استيراد youtube_key.txt</string>
     <string name="yt_key_import_missing">ما لقيتش youtube_key.txt في جذر التخزين.</string>
+    <string name="settings_car">سيارتي</string>
+    <string name="car_image_pick">اختر صورة PNG</string>
+    <string name="car_image_reset">استخدم الصورة الأصلية</string>
+    <string name="car_image_hint">PNG بخلفية شفافة بس، علشان تقعد على الشاشة من غير مربع: السيارة من الجنب أو شعار، بعرض حوالي 600–1000 بكسل. بتظهر جوه عداد السرعة، واسم السيارة واللوحة تحتها.</string>
+    <string name="car_image_not_png">الملف ده مش صورة PNG.</string>
+    <string name="car_image_not_transparent">الصورة ملهاش خلفية شفافة (مستطيل مصمت). استخدم صورة بخلفية شفافة.</string>
+    <string name="car_image_too_big">الملف كبير أوي (أكتر من 8 ميجا).</string>
+    <string name="car_image_unreadable">ما قدرتش أقرا الصورة.</string>
+    <string name="car_name_label">اسم السيارة (الماركة والموديل والسنة)</string>
+    <string name="car_plate_label">رقم اللوحة (اختياري)</string>
     <string name="settings_youtube">يوتيوب</string>
     <string name="settings_youtube_nokey">مفيش مفتاح.</string>
     <string name="settings_youtube_key_set">المفتاح محفوظ: %s</string>

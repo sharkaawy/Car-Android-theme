@@ -21,6 +21,7 @@ import com.sharkaawy.carlauncher.data.AppRules
 import com.sharkaawy.carlauncher.data.Backup
 import com.sharkaawy.carlauncher.data.ManagedApp
 import com.sharkaawy.carlauncher.data.MemoryState
+import com.sharkaawy.carlauncher.data.PngCheck
 import com.sharkaawy.carlauncher.data.SavedScan
 import com.sharkaawy.carlauncher.data.StringOverrides
 import com.sharkaawy.carlauncher.data.TextRules
@@ -96,6 +97,8 @@ import java.util.Locale
 
 /** Identifies this app to the tile server, as the OpenStreetMap tile policy requires. */
 private const val LITE_PUBLISH_MS = 800L
+private const val CAR_IMAGE_MAX_BYTES = 8 * 1024 * 1024
+private const val CAR_IMAGE_MAX_PX = 1000
 const val FONT_SCALE_MIN = 80
 const val FONT_SCALE_MAX = 130
 const val RAIL_ICON_MIN = 32
@@ -446,6 +449,43 @@ class CarCore(private val app: Application) {
     fun setRailIconDp(v: Int) { val c = v.coerceIn(RAIL_ICON_MIN, RAIL_ICON_MAX); prefs.railIconDp = c; _railIconDp.value = c }
 
     val language: String get() = prefs.language
+
+    // ---- The car's picture and name on the dashboard ----
+    private val carFile = java.io.File(app.filesDir, "car_logo.png")
+    private val _carImage = MutableStateFlow(loadCarImage())
+    /** The user's own PNG (see-through background), or null for the picture that comes with the app. */
+    val carImage: StateFlow<android.graphics.Bitmap?> = _carImage.asStateFlow()
+    private val _carName = MutableStateFlow(prefs.carName)
+    val carName: StateFlow<String> = _carName.asStateFlow()
+    private val _carPlate = MutableStateFlow(prefs.carPlate)
+    val carPlate: StateFlow<String> = _carPlate.asStateFlow()
+    fun setCarName(v: String) { prefs.carName = v; _carName.value = v }
+    fun setCarPlate(v: String) { prefs.carPlate = v; _carPlate.value = v }
+
+    private fun loadCarImage(): android.graphics.Bitmap? =
+        if (carFile.isFile) runCatching { android.graphics.BitmapFactory.decodeFile(carFile.absolutePath) }.getOrNull() else null
+
+    /** Result of [setCarImage]: null when it worked, otherwise the text to show. */
+    fun setCarImage(uri: android.net.Uri): String? {
+        val bytes = runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            ?: return app.getString(R.string.car_image_unreadable)
+        if (bytes.size > CAR_IMAGE_MAX_BYTES) return app.getString(R.string.car_image_too_big)
+        if (!PngCheck.isPng(bytes)) return app.getString(R.string.car_image_not_png)
+        if (!PngCheck.hasTransparency(bytes)) return app.getString(R.string.car_image_not_transparent)
+        // Big pictures are made smaller while loading: the dashboard shows it at a few hundred pixels.
+        val (w, h) = PngCheck.size(bytes) ?: return app.getString(R.string.car_image_not_png)
+        var sample = 1
+        while (maxOf(w, h) / (sample * 2) >= CAR_IMAGE_MAX_PX) sample *= 2
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
+            ?: return app.getString(R.string.car_image_unreadable)
+        val saved = runCatching { carFile.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }.getOrDefault(false)
+        if (!saved) return app.getString(R.string.car_image_unreadable)
+        _carImage.value = bitmap
+        return null
+    }
+
+    fun resetCarImage() { runCatching { carFile.delete() }; _carImage.value = null }
 
     // ---- The app's own words, editable by the user ----
     private val textStore = StringOverrides(app)

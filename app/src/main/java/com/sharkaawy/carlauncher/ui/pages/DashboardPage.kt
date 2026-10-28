@@ -1,5 +1,6 @@
 package com.sharkaawy.carlauncher.ui.pages
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -51,6 +54,9 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
     val track by vm.track.collectAsStateWithLifecycle()
     val tiles by vm.tileLayer.collectAsStateWithLifecycle()
     val lite by vm.liteMode.collectAsStateWithLifecycle()
+    val carImage by vm.carImage.collectAsStateWithLifecycle()
+    val carName by vm.carName.collectAsStateWithLifecycle()
+    val carPlate by vm.carPlate.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
     val trip by vm.liveTrip.collectAsStateWithLifecycle()
     val fuelSummary by vm.fuelSummary.collectAsStateWithLifecycle()
@@ -85,11 +91,13 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
                     modifier = Modifier.fillMaxHeight().aspectRatio(1f),
                     // The car sits in the open gap at the bottom of the 270° speed arc.
                     overlay = {
-                        Image(
-                            painterResource(R.drawable.car), null,
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.58f),
-                            contentScale = ContentScale.Fit,
-                        )
+                        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.58f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val own = carImage
+                            if (own != null) Image(own.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+                            else Image(painterResource(R.drawable.car), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+                            val label = listOf(carName, carPlate).filter { it.isNotBlank() }.joinToString("  ·  ")
+                            if (label.isNotEmpty()) Text(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     },
                 )
             }

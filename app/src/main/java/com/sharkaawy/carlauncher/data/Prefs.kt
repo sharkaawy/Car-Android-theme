@@ -189,6 +189,15 @@ class Prefs(context: Context) {
         get() = sp.getInt("rail_icon_dp", 44)
         set(v) = sp.edit().putInt("rail_icon_dp", v).apply()
 
+    /** What the car is called on the dashboard, under its picture (make and model, year…). */
+    var carName: String
+        get() = sp.getString("car_name", "") ?: ""
+        set(v) = sp.edit().putString("car_name", v).apply()
+
+    var carPlate: String
+        get() = sp.getString("car_plate", "") ?: ""
+        set(v) = sp.edit().putString("car_plate", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

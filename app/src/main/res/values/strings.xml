@@ -358,6 +358,16 @@
     <string name="yt_key_save">Save key</string>
     <string name="yt_key_import">Import youtube_key.txt</string>
     <string name="yt_key_import_missing">youtube_key.txt was not found in the storage root.</string>
+    <string name="settings_car">My car</string>
+    <string name="car_image_pick">Choose a PNG picture</string>
+    <string name="car_image_reset">Use the original picture</string>
+    <string name="car_image_hint">Only PNG with a see-through (transparent) background, so it sits on the dashboard without a box: the car from the side or a logo, about 600–1000 pixels wide. Shown inside the speed gauge, with the name and plate under it.</string>
+    <string name="car_image_not_png">That file is not a PNG picture.</string>
+    <string name="car_image_not_transparent">The PNG has no see-through background (it is a solid rectangle). Use one with a transparent background.</string>
+    <string name="car_image_too_big">The file is too big (over 8 MB).</string>
+    <string name="car_image_unreadable">The picture could not be read.</string>
+    <string name="car_name_label">Car name (make, model, year)</string>
+    <string name="car_plate_label">Plate number (optional)</string>
     <string name="settings_youtube">YouTube</string>
     <string name="settings_youtube_nokey">No key set.</string>
     <string name="settings_youtube_key_set">Key saved: %s</string>

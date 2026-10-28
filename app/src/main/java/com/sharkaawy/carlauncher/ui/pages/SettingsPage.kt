@@ -1,5 +1,7 @@
 package com.sharkaawy.carlauncher.ui.pages
 
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -440,6 +442,34 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 }
                 if (unreadable) Text(stringResource(R.string.settings_map_unreadable), color = Warn, fontSize = 14.sp)
             }
+        }
+
+        Section(stringResource(R.string.settings_car)) {
+            val carImage by vm.carImage.collectAsStateWithLifecycle()
+            val carName by vm.carName.collectAsStateWithLifecycle()
+            val carPlate by vm.carPlate.collectAsStateWithLifecycle()
+            var carMessage by remember { mutableStateOf<String?>(null) }
+            val pickCar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) carMessage = vm.setCarImage(uri)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 200.dp, height = 110.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                    val own = carImage
+                    if (own != null) androidx.compose.foundation.Image(own.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp))
+                    else androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.car), null, Modifier.fillMaxSize().padding(8.dp))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip(stringResource(R.string.car_image_pick), false) {
+                        carMessage = null
+                        runCatching { pickCar.launch(arrayOf("image/png")) }.onFailure { carMessage = context.getString(R.string.car_image_unreadable) }
+                    }
+                    if (carImage != null) Chip(stringResource(R.string.car_image_reset), false) { vm.resetCarImage(); carMessage = null }
+                }
+            }
+            carMessage?.let { Text(it, color = Warn, fontSize = 15.sp) }
+            Text(stringResource(R.string.car_image_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            OutlinedTextField(carName, { vm.setCarName(it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.car_name_label)) })
+            OutlinedTextField(carPlate, { vm.setCarPlate(it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.car_plate_label)) })
         }
 
         Section(stringResource(R.string.settings_youtube)) {
