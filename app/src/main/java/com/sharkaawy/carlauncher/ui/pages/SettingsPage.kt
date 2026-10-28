@@ -51,7 +51,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
 import com.sharkaawy.carlauncher.R
-import com.sharkaawy.carlauncher.data.AppLocale
+import com.sharkaawy.carlauncher.data.Language
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.data.WelcomeMode
 import com.sharkaawy.carlauncher.data.MapMode
@@ -524,9 +524,9 @@ fun SettingsPage(vm: CarCore) {
             Text(stringResource(R.string.settings_language), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val language = vm.language
-                Chip(stringResource(R.string.settings_language_system), language == AppLocale.SYSTEM) { vm.setLanguage(AppLocale.SYSTEM) }
-                Chip("العربية", language == AppLocale.ARABIC) { vm.setLanguage(AppLocale.ARABIC) }
-                Chip("English", language == AppLocale.ENGLISH) { vm.setLanguage(AppLocale.ENGLISH) }
+                Chip(stringResource(R.string.settings_language_system), language == Language.SYSTEM) { vm.setLanguage(Language.SYSTEM) }
+                Chip("العربية", language == Language.ARABIC) { vm.setLanguage(Language.ARABIC) }
+                Chip("English", language == Language.ENGLISH) { vm.setLanguage(Language.ENGLISH) }
             }
             Text(stringResource(R.string.settings_language_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Text(stringResource(R.string.settings_font), color = MaterialTheme.colorScheme.onSurfaceVariant)

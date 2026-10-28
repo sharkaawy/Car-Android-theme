@@ -6,6 +6,13 @@ import org.json.JSONObject
 /** BLUETOOTH is classic serial (SPP); BLE is Bluetooth Low Energy (GATT). */
 enum class ObdMode { BLUETOOTH, BLE, WIFI }
 
+/** The values of the language setting: "" follows the unit. */
+object Language {
+    const val SYSTEM = ""
+    const val ARABIC = "ar"
+    const val ENGLISH = "en"
+}
+
 enum class MapMode { OFF, ONLINE, FILE }
 
 data class ObdConfig(
@@ -164,7 +171,7 @@ class Prefs(context: Context) {
 
     /** "" = the unit's language, "ar" or "en". Written at once: the app restarts right after a change. */
     var language: String
-        get() = sp.getString("language", AppLocale.SYSTEM) ?: AppLocale.SYSTEM
+        get() = sp.getString("language", Language.SYSTEM) ?: Language.SYSTEM
         set(v) { sp.edit().putString("language", v).commit() }
 
     /** The Cairo font (true) or the unit's own font. */
