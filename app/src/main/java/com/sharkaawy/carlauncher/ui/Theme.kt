@@ -1,6 +1,15 @@
 package com.sharkaawy.carlauncher.ui
 
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Typography
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import com.sharkaawy.carlauncher.R
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -29,8 +38,10 @@ val BandColors: List<Color> = listOf(
 
 /** Dark-only on purpose: a bright screen is distracting and glaring when driving at night. */
 @Composable
-fun CarTheme(accent: Color, content: @Composable () -> Unit) {
+fun CarTheme(accent: Color, fontFamily: FontFamily? = null, fontScalePct: Int = 100, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
     MaterialTheme(
+        typography = if (fontFamily == null) Typography() else Typography().withFamily(fontFamily),
         colorScheme = darkColorScheme(
             primary = accent,
             onPrimary = Color(0xFF1A0E00),
@@ -43,6 +54,27 @@ fun CarTheme(accent: Color, content: @Composable () -> Unit) {
         ),
     ) {
         // There is no Surface at the root, so without this every un-coloured Text would be black.
-        CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides Color.White,
+            LocalDensity provides Density(density.density, density.fontScale * fontScalePct / 100f),
+            LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = fontFamily)),
+            content = content,
+        )
     }
 }
+
+/** The Cairo font in the four weights the app uses (bundled, OFL-licensed: see licenses/Cairo-OFL.txt). */
+val CairoFamily = FontFamily(
+    Font(R.font.cairo_regular, FontWeight.Normal),
+    Font(R.font.cairo_medium, FontWeight.Medium),
+    Font(R.font.cairo_semibold, FontWeight.SemiBold),
+    Font(R.font.cairo_bold, FontWeight.Bold),
+)
+
+private fun Typography.withFamily(f: FontFamily) = copy(
+    displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
+    headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
+    titleLarge = titleLarge.copy(fontFamily = f), titleMedium = titleMedium.copy(fontFamily = f), titleSmall = titleSmall.copy(fontFamily = f),
+    bodyLarge = bodyLarge.copy(fontFamily = f), bodyMedium = bodyMedium.copy(fontFamily = f), bodySmall = bodySmall.copy(fontFamily = f),
+    labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
+)

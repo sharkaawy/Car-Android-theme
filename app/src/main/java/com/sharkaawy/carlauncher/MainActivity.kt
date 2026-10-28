@@ -12,6 +12,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.sharkaawy.carlauncher.data.AppLocale
+import com.sharkaawy.carlauncher.data.Prefs
 import com.sharkaawy.carlauncher.media.storagePermission
 import com.sharkaawy.carlauncher.service.CarService
 import com.sharkaawy.carlauncher.ui.CarApp
@@ -21,6 +23,10 @@ class MainActivity : ComponentActivity() {
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.onPermissionsReady()
+    }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase, Prefs(newBase).language))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

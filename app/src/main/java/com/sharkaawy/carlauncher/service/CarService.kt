@@ -31,6 +31,10 @@ class CarService : Service() {
     private var overlay: AlertOverlay? = null
     private var screenReceiver: android.content.BroadcastReceiver? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.sharkaawy.carlauncher.data.AppLocale.wrap(newBase, com.sharkaawy.carlauncher.data.Prefs(newBase).language))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

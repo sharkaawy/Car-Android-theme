@@ -162,6 +162,26 @@ class Prefs(context: Context) {
         get() = sp.getString("keep_closed", "") ?: ""
         set(v) = sp.edit().putString("keep_closed", v).apply()
 
+    /** "" = the unit's language, "ar" or "en". Written at once: the app restarts right after a change. */
+    var language: String
+        get() = sp.getString("language", AppLocale.SYSTEM) ?: AppLocale.SYSTEM
+        set(v) { sp.edit().putString("language", v).commit() }
+
+    /** The Cairo font (true) or the unit's own font. */
+    var useCairo: Boolean
+        get() = sp.getBoolean("use_cairo", true)
+        set(v) = sp.edit().putBoolean("use_cairo", v).apply()
+
+    /** All text size, in percent of normal. */
+    var fontScalePct: Int
+        get() = sp.getInt("font_scale_pct", 100)
+        set(v) = sp.edit().putInt("font_scale_pct", v).apply()
+
+    /** Size of the side-bar icons, in dp. */
+    var railIconDp: Int
+        get() = sp.getInt("rail_icon_dp", 44)
+        set(v) = sp.edit().putInt("rail_icon_dp", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

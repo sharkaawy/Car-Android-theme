@@ -51,6 +51,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
 import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.data.AppLocale
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.data.WelcomeMode
 import com.sharkaawy.carlauncher.data.MapMode
@@ -517,6 +518,24 @@ fun SettingsPage(vm: CarCore) {
         }
 
         Section(stringResource(R.string.settings_appearance)) {
+            val useCairo by vm.useCairo.collectAsStateWithLifecycle()
+            val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()
+            val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.settings_language), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val language = vm.language
+                Chip(stringResource(R.string.settings_language_system), language == AppLocale.SYSTEM) { vm.setLanguage(AppLocale.SYSTEM) }
+                Chip("العربية", language == AppLocale.ARABIC) { vm.setLanguage(AppLocale.ARABIC) }
+                Chip("English", language == AppLocale.ENGLISH) { vm.setLanguage(AppLocale.ENGLISH) }
+            }
+            Text(stringResource(R.string.settings_language_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(stringResource(R.string.settings_font), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip("Cairo", useCairo) { vm.setUseCairo(true) }
+                Chip(stringResource(R.string.settings_font_system), !useCairo) { vm.setUseCairo(false) }
+            }
+            Stepper(stringResource(R.string.settings_font_size), fontScale, "%", step = 10) { vm.setFontScalePct(it) }
+            Stepper(stringResource(R.string.settings_rail_icons), railIcon, " dp", step = 4) { vm.setRailIconDp(it) }
             Text(stringResource(R.string.settings_accent), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Accents.forEachIndexed { i, c ->

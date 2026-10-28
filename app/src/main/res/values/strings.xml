@@ -39,6 +39,13 @@
     <string name="settings_auto_connect">Connect automatically on start</string>
     <string name="settings_connect">Connect</string>
     <string name="settings_disconnect">Disconnect</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Unit\'s language</string>
+    <string name="settings_language_hint">Changing the language restarts the app.</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_font_system">Unit\'s font</string>
+    <string name="settings_font_size">Text size</string>
+    <string name="settings_rail_icons">Side-bar icon size</string>
     <string name="settings_accent">Accent color</string>
     <string name="settings_notification_access">Open notification access settings</string>
     <string name="settings_media">Media control</string>

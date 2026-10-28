@@ -131,7 +131,10 @@ fun CarApp(vm: CarCore) {
     val lite by vm.liteMode.collectAsStateWithLifecycle()
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
-    CarTheme(Accents[accentIndex.coerceIn(Accents.indices)]) {
+    val useCairo by vm.useCairo.collectAsStateWithLifecycle()
+    val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()
+    val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
+    CarTheme(Accents[accentIndex.coerceIn(Accents.indices)], if (useCairo) CairoFamily else null, fontScale) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         // The Radio button opens the unit's own radio app, which needs the app list.
         LaunchedEffect(Unit) { vm.refreshApps() }
@@ -156,7 +159,7 @@ fun CarApp(vm: CarCore) {
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.
-            if (!fullscreen) BoxWithConstraints(Modifier.width(116.dp).fillMaxHeight()) {
+            if (!fullscreen) BoxWithConstraints(Modifier.width((railIcon + 72).dp).fillMaxHeight()) {
             val compact = maxHeight < 700.dp
             Glass(Modifier.fillMaxSize().padding(12.dp), RoundedCornerShape(28.dp)) {
             Column(
@@ -180,7 +183,7 @@ fun CarApp(vm: CarCore) {
                     ) {
                         Box {
                             Icon(
-                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) 44.dp else 40.dp),
+                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) railIcon.dp else (railIcon - 4).dp),
                                 tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (p == Page.Maintenance && serviceDue > 0) {

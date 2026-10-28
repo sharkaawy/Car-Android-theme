@@ -94,6 +94,10 @@ import java.util.Locale
 
 /** Identifies this app to the tile server, as the OpenStreetMap tile policy requires. */
 private const val LITE_PUBLISH_MS = 800L
+const val FONT_SCALE_MIN = 80
+const val FONT_SCALE_MAX = 130
+const val RAIL_ICON_MIN = 32
+const val RAIL_ICON_MAX = 64
 private const val TILE_USER_AGENT = "CarLauncher (personal Android head-unit launcher; https://github.com/sharkaawy/Car-Android-theme)"
 
 /**
@@ -424,6 +428,37 @@ class CarCore(private val app: Application) {
         recorder.import(csvToTrips(text))
     }.getOrDefault(-1)
 
+    // ---- Look: language, font, text size, side-bar icons ----
+    private val _useCairo = MutableStateFlow(prefs.useCairo)
+    val useCairo: StateFlow<Boolean> = _useCairo.asStateFlow()
+    fun setUseCairo(on: Boolean) { prefs.useCairo = on; _useCairo.value = on }
+
+    private val _fontScalePct = MutableStateFlow(prefs.fontScalePct)
+    /** All text size, in percent (80–130). */
+    val fontScalePct: StateFlow<Int> = _fontScalePct.asStateFlow()
+    fun setFontScalePct(v: Int) { val c = v.coerceIn(FONT_SCALE_MIN, FONT_SCALE_MAX); prefs.fontScalePct = c; _fontScalePct.value = c }
+
+    private val _railIconDp = MutableStateFlow(prefs.railIconDp)
+    /** Side-bar icon size in dp (32–64); the bar widens with it. */
+    val railIconDp: StateFlow<Int> = _railIconDp.asStateFlow()
+    fun setRailIconDp(v: Int) { val c = v.coerceIn(RAIL_ICON_MIN, RAIL_ICON_MAX); prefs.railIconDp = c; _railIconDp.value = c }
+
+    val language: String get() = prefs.language
+
+    /** Switches the language, which restarts the app (every screen, the service and the notification are built in the new one). */
+    fun setLanguage(code: String) {
+        if (code == prefs.language) return
+        prefs.language = code
+        restartApp()
+    }
+
+    private fun restartApp() {
+        val launch = app.packageManager.getLaunchIntentForPackage(app.packageName)
+        if (launch != null) app.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        // The running copy holds the old data and language in memory: end it at once.
+        Runtime.getRuntime().exit(0)
+    }
+
     // ---- Backup ----
     /** Writes the full backup (settings, trips, fuel, maintenance, places, scans) to the document the user picked. */
     fun exportBackup(uri: android.net.Uri): Boolean = runCatching {
@@ -435,10 +470,7 @@ class CarCore(private val app: Application) {
     fun importBackup(uri: android.net.Uri): Boolean {
         val text = runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() ?: return false
         if (!Backup.restore(app, prefs, text)) return false
-        val launch = app.packageManager.getLaunchIntentForPackage(app.packageName)
-        if (launch != null) app.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        // The running copy still holds the old data in memory and would write it back: end it at once.
-        Runtime.getRuntime().exit(0)
+        restartApp()
         return true
     }
 
