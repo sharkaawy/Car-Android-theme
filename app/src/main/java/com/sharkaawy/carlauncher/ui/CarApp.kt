@@ -123,6 +123,32 @@ private enum class Page(val labelRes: Int, val icon: ImageVector) {
 }
 
 @Composable
+private fun RailItem(page: Page, selected: Boolean, labels: Boolean, iconDp: Int, badge: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = if (labels) 6.dp else 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box {
+            Icon(
+                page.icon, if (labels) null else stringResource(page.labelRes), Modifier.size(if (labels) (iconDp - 4).dp else iconDp.dp),
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (badge) Box(Modifier.align(Alignment.TopEnd).size(13.dp).clip(CircleShape).background(Danger))
+        }
+        if (labels) Text(
+            stringResource(page.labelRes), fontSize = 13.sp, maxLines = 1,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 fun CarApp(vm: CarCore) {
     val accentIndex by vm.accentIndex.collectAsStateWithLifecycle()
     val alert by vm.alert.collectAsStateWithLifecycle()
@@ -160,42 +186,24 @@ fun CarApp(vm: CarCore) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.
             if (!fullscreen) BoxWithConstraints(Modifier.width((railIcon + 72).dp).fillMaxHeight()) {
-            val compact = maxHeight < 700.dp
+            // Labels under the icons only when every item fits with them (a bigger font or a shorter screen needs the room);
+            // otherwise icons only. Either way the list scrolls, and Settings stays pinned at the bottom so it can never be cut off.
+            val perItem = railIcon.dp + 4.dp + 22.dp * (fontScale / 100f) + 12.dp + 4.dp
+            val labels = maxHeight >= perItem * Page.entries.size + 56.dp
             Glass(Modifier.fillMaxSize().padding(12.dp), RoundedCornerShape(28.dp)) {
-            Column(
-                Modifier.fillMaxSize()
-                    .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Page.entries.forEachIndexed { i, p ->
-                    val selected = i == page
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { if (p == Page.Radio && vm.openRadioApp()) Unit else page = i }
-                            .padding(vertical = if (compact) 7.dp else 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box {
-                            Icon(
-                                p.icon, if (compact) stringResource(p.labelRes) else null, Modifier.size(if (compact) railIcon.dp else (railIcon - 4).dp),
-                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (p == Page.Maintenance && serviceDue > 0) {
-                                Box(Modifier.align(Alignment.TopEnd).size(13.dp).clip(CircleShape).background(Danger))
-                            }
+            Column(Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Page.entries.forEachIndexed { i, p ->
+                        if (p != Page.Settings) RailItem(p, i == page, labels, railIcon, badge = p == Page.Maintenance && serviceDue > 0) {
+                            if (p == Page.Radio && vm.openRadioApp()) Unit else page = i
                         }
-                        if (!compact) Text(
-                            stringResource(p.labelRes), fontSize = 13.sp,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
+                RailItem(Page.Settings, page == Page.Settings.ordinal, labels, railIcon, badge = false) { page = Page.Settings.ordinal }
             }
             }
             }
