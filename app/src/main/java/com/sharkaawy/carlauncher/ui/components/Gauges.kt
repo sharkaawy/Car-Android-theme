@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,17 +97,19 @@ fun StatTile(
         Level.Warn -> Warn
         Level.Danger -> Danger
     }
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     Glass(modifier, RoundedCornerShape(22.dp)) {
-        Column(
-            Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(value, fontSize = 46.sp, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
-                Text(unit, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
+        BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+            // The number shrinks when it and its unit would not fit the tile (long unit like L/100, big font setting).
+            val valueSp = fitValueSp(maxWidth.value, value.length, unit.length, fontScale)
+            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(value, fontSize = valueSp.sp, fontWeight = FontWeight.Bold, color = tint, maxLines = 1, softWrap = false)
+                    Text(unit, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                if (sub != null) Text(sub, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            if (sub != null) Text(sub, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

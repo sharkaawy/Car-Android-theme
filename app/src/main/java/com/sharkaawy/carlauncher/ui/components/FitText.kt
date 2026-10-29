@@ -1,0 +1,13 @@
+package com.sharkaawy.carlauncher.ui.components
+
+/**
+ * The biggest size, in sp, at which a value and its unit still fit side by side in [widthDp]: digits are about 0.62 em wide
+ * and the unit (drawn at [unitSp]) about 0.6 em per character. [fontScale] is the user's text-size setting (1.0 = normal).
+ * Never above [maxSp] or below [minSp], so a very long value shrinks to a readable size instead of being cut off.
+ */
+fun fitValueSp(widthDp: Float, valueChars: Int, unitChars: Int, fontScale: Float, maxSp: Float = 46f, minSp: Float = 26f, unitSp: Float = 18f, gapDp: Float = 5f): Float {
+    if (valueChars <= 0) return maxSp
+    val unitDp = if (unitChars > 0) (unitChars * 0.6f * unitSp * fontScale + gapDp) else 0f
+    val sp = (widthDp - unitDp) / (valueChars * 0.62f * fontScale)
+    return sp.coerceIn(minSp, maxSp)
+}

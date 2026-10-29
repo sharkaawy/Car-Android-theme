@@ -3,6 +3,7 @@ import com.sharkaawy.carlauncher.data.*
 import com.sharkaawy.carlauncher.media.*
 import com.sharkaawy.carlauncher.map.*
 import com.sharkaawy.carlauncher.obd.*
+import com.sharkaawy.carlauncher.ui.components.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.io.IOException
@@ -1069,6 +1070,7 @@ fun main() {
     appRulesTests()
     textOverrideTests()
     pngTests()
+    fitTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1081,6 +1083,15 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun fitTests() {
+    eq("short value keeps the full size", fitValueSp(180f, 3, 2, 1f), 46f)
+    check("a long value with a long unit shrinks", fitValueSp(150f, 4, 5, 1f) < 46f)
+    check("shrunk value still fits", 4 * 0.62f * fitValueSp(150f, 4, 5, 1f) + 5 * 0.6f * 18f + 5f <= 150f + 0.5f)
+    eq("never below the minimum", fitValueSp(40f, 6, 6, 1f), 26f)
+    check("bigger text setting shrinks more", fitValueSp(150f, 4, 5, 1.3f) < fitValueSp(150f, 4, 5, 1f))
+    eq("no value, no change", fitValueSp(100f, 0, 3, 1f), 46f)
 }
 
 fun pngTests() {
