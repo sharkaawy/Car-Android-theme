@@ -59,6 +59,10 @@
     <string name="settings_font_system">خط الجهاز</string>
     <string name="settings_font_size">حجم الخط</string>
     <string name="settings_rail_icons">حجم أيقونات الشريط الجانبي</string>
+    <string name="settings_rail_side">مكان الشريط الجانبي</string>
+    <string name="settings_rail_left">يسار</string>
+    <string name="settings_rail_right">يمين</string>
+    <string name="settings_rail_language">حسب اللغة</string>
     <string name="settings_accent">لون التمييز</string>
     <string name="settings_notification_access">فتح إعدادات الوصول للإشعارات</string>
     <string name="settings_media">التحكم في الصوت</string>

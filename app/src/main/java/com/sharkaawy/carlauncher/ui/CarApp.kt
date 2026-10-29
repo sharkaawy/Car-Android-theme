@@ -92,6 +92,8 @@ import com.sharkaawy.carlauncher.ui.components.LocalBackdropSize
 import com.sharkaawy.carlauncher.ui.components.LocalLite
 import com.sharkaawy.carlauncher.ui.components.StepBackground
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -160,6 +162,7 @@ fun CarApp(vm: CarCore) {
     val useCairo by vm.useCairo.collectAsStateWithLifecycle()
     val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()
     val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
+    val railSide by vm.railSide.collectAsStateWithLifecycle()
     CarTheme(Accents[accentIndex.coerceIn(Accents.indices)], if (useCairo) CairoFamily else null, fontScale) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         // The Radio button opens the unit's own radio app, which needs the app list.
@@ -173,6 +176,11 @@ fun CarApp(vm: CarCore) {
         CompositionLocalProvider(LocalBackdropSize provides backdrop, LocalLite provides lite) {
         Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
         StepBackground()
+        // The side bar sits on the left by default, also in Arabic (Settings ← Appearance can move it to the right, or make it follow
+        // the language). Only the bar's edge changes: the pages keep reading in the language's own direction.
+        val textDir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val barDir = when (railSide) { 0 -> LayoutDirection.Ltr; 1 -> LayoutDirection.Rtl; else -> textDir }
+        CompositionLocalProvider(LocalLayoutDirection provides barDir) {
         Row(
             Modifier
                 .fillMaxSize()
@@ -208,6 +216,7 @@ fun CarApp(vm: CarCore) {
             }
             }
 
+            CompositionLocalProvider(LocalLayoutDirection provides textDir) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -225,6 +234,8 @@ fun CarApp(vm: CarCore) {
                     }
                 }
             }
+            }
+        }
         }
         AlertBanner(alert, vm::dismissAlert, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
         if (alert == null) {

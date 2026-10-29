@@ -448,6 +448,11 @@ class CarCore(private val app: Application) {
     val railIconDp: StateFlow<Int> = _railIconDp.asStateFlow()
     fun setRailIconDp(v: Int) { val c = v.coerceIn(RAIL_ICON_MIN, RAIL_ICON_MAX); prefs.railIconDp = c; _railIconDp.value = c }
 
+    private val _railSide = MutableStateFlow(prefs.railSide)
+    /** 0 = side bar on the left, 1 = on the right, 2 = follows the language (the right in Arabic). */
+    val railSide: StateFlow<Int> = _railSide.asStateFlow()
+    fun setRailSide(v: Int) { prefs.railSide = v; _railSide.value = v }
+
     val language: String get() = prefs.language
 
     // ---- The car's picture and name on the dashboard ----
@@ -493,9 +498,23 @@ class CarCore(private val app: Application) {
     /** Changed texts: language -> string name -> text. They take effect when the app restarts ([applyTexts]). */
     val textOverrides: StateFlow<Map<String, Map<String, String>>> = _textOverrides.asStateFlow()
 
-    /** Names of every string in the app, in the order they were declared. */
-    fun stringNames(): List<String> =
-        R.string::class.java.fields.filter { it.type == Int::class.javaPrimitiveType }.sortedBy { it.getInt(null) }.map { it.name }
+    /**
+     * Names of every string in the app. Read from the installed resources (the ids of one type are consecutive), not from the
+     * R class: the release build's shrinker removes that class, which left this list empty.
+     */
+    fun stringNames(): List<String> {
+        val base = R.string.app_name and 0xFFFF0000.toInt()
+        val names = ArrayList<String>()
+        var misses = 0
+        var i = 0
+        while (i <= 0xFFFF && misses < 64) {
+            val id = base or i
+            val name = runCatching { if (app.resources.getResourceTypeName(id) == "string") app.resources.getResourceEntryName(id) else null }.getOrNull()
+            if (name != null) { names += name; misses = 0 } else misses++
+            i++
+        }
+        return names
+    }
 
     /** The text the app ships with for [name] in [lang] ("ar" / "en"), whatever has been changed. */
     @Suppress("DEPRECATION")

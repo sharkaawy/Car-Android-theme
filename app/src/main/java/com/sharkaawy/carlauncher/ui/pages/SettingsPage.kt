@@ -573,6 +573,13 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
             Stepper(stringResource(R.string.settings_font_size), fontScale, "%", step = 10) { vm.setFontScalePct(it) }
             Stepper(stringResource(R.string.settings_rail_icons), railIcon, " dp", step = 4) { vm.setRailIconDp(it) }
+            val railSide by vm.railSide.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.settings_rail_side), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.settings_rail_left), railSide == 0) { vm.setRailSide(0) }
+                Chip(stringResource(R.string.settings_rail_right), railSide == 1) { vm.setRailSide(1) }
+                Chip(stringResource(R.string.settings_rail_language), railSide == 2) { vm.setRailSide(2) }
+            }
             Text(stringResource(R.string.settings_accent), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Accents.forEachIndexed { i, c ->

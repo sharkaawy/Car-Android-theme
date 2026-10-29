@@ -59,6 +59,10 @@
     <string name="settings_font_system">Unit\'s font</string>
     <string name="settings_font_size">Text size</string>
     <string name="settings_rail_icons">Side-bar icon size</string>
+    <string name="settings_rail_side">Side bar position</string>
+    <string name="settings_rail_left">Left</string>
+    <string name="settings_rail_right">Right</string>
+    <string name="settings_rail_language">By language</string>
     <string name="settings_accent">Accent color</string>
     <string name="settings_notification_access">Open notification access settings</string>
     <string name="settings_media">Media control</string>

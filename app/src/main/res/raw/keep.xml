@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words editor looks strings up by name at run time, so the resource shrinker must not drop any of them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/*,@font/*" />

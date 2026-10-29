@@ -198,6 +198,11 @@ class Prefs(context: Context) {
         get() = sp.getString("car_plate", "") ?: ""
         set(v) = sp.edit().putString("car_plate", v).apply()
 
+    /** Which edge the side bar sits on: 0 left, 1 right, 2 the reading side of the language (right in Arabic). */
+    var railSide: Int
+        get() = sp.getInt("rail_side", 0)
+        set(v) = sp.edit().putInt("rail_side", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()
