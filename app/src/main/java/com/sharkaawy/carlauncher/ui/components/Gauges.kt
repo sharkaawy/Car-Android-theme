@@ -101,7 +101,7 @@ fun StatTile(
     Glass(modifier, RoundedCornerShape(22.dp)) {
         BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             // The number shrinks when it and its unit would not fit the tile (long unit like L/100, big font setting).
-            val valueSp = fitValueSp(maxWidth.value, value.length, unit.length, fontScale)
+            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale), fitValueHeightSp(maxHeight.value, fontScale, sub != null))
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {

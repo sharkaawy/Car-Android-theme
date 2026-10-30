@@ -31,6 +31,11 @@ data class Thresholds(
     /** Long-term fuel trim, in % away from zero. */
     val trimWarn: Int = 15,
     val trimDanger: Int = 25,
+    /**
+     * Also judge the battery while the engine is off. Off by default: with the key off (or on without the engine) the voltage
+     * simply shows what the battery rests at and drops with every load, so it warned each time the engine stopped.
+     */
+    val batteryEngineOff: Boolean = false,
 ) {
     /** With the engine running the alternator should be charging, so a healthy car reads ~0.8 V higher. */
     fun batteryWarnV(running: Boolean) = batteryWarn / 10f + if (running) RUNNING_OFFSET_V else 0f
@@ -39,6 +44,8 @@ data class Thresholds(
     companion object {
         const val RUNNING_OFFSET_V = 0.8f
         const val RUNNING_RPM = 600f
+        /** After the engine starts the alternator needs a few seconds before the voltage means anything (cranking pulls it down). */
+        const val SETTLE_MS = 8_000L
     }
 }
 
@@ -49,14 +56,23 @@ data class Thresholds(
  */
 class CarAlertMonitor {
     private val levels = mutableMapOf<AlertSource, AlertLevel>()
+    private var runningSince: Long? = null
 
     /** Active alerts, most severe first. */
-    fun evaluate(d: ObdData, t: Thresholds, speed: Float? = null): List<CarAlert> {
+    fun evaluate(d: ObdData, t: Thresholds, speed: Float? = null, nowMs: Long = System.currentTimeMillis()): List<CarAlert> {
         val running = (d.rpm ?: 0f) >= Thresholds.RUNNING_RPM
+        if (!running) runningSince = null else if (runningSince == null) runningSince = nowMs
+        val settled = running && nowMs - (runningSince ?: nowMs) >= Thresholds.SETTLE_MS
+        // The charging system is judged once the engine has run a few seconds; the resting battery only if asked for.
+        val batteryVolts = when {
+            settled -> d.voltage
+            !running && t.batteryEngineOff -> d.voltage
+            else -> null
+        }
         return listOfNotNull(
             check(AlertSource.COOLANT, d.coolant, t.coolantWarn.toFloat(), t.coolantDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.OIL, d.oil, t.oilWarn.toFloat(), t.oilDanger.toFloat(), 3f, lowIsBad = false),
-            check(AlertSource.BATTERY, d.voltage, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
+            check(AlertSource.BATTERY, batteryVolts, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
             check(AlertSource.FUEL, d.fuel, t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
             if (!t.smart) null else check(AlertSource.CHECK_ENGINE, d.milOn?.let { if (it) 1f else 0f }, 1f, 2f, 0.5f, lowIsBad = false),
             if (!t.smart) null else check(AlertSource.FUEL_TRIM, d.ltft?.let { kotlin.math.abs(it) }, t.trimWarn.toFloat(), t.trimDanger.toFloat(), 2f, lowIsBad = false),

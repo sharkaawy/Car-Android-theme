@@ -261,6 +261,8 @@
     <string name="alert_trim_danger">The fuel mixture is far off: %1$d%% (long-term trim) — have it checked soon</string>
     <string name="alert_smart">Warnings from the engine computer</string>
     <string name="alert_smart_hint">The check-engine light and a fuel mixture far from normal (needs a car that reports them).</string>
+    <string name="alert_battery_engine_off">Battery warning with the engine off too</string>
+    <string name="alert_battery_engine_off_hint">Off: the battery is only checked while the engine runs (the charging), a few seconds after it starts. With the engine off the voltage just shows what the battery rests at and kept triggering the warning each time you stopped.</string>
     <string name="maps_parked">Parked car</string>
     <string name="settings_maps">Maps</string>
     <string name="settings_auto_parking">Remember where I parked automatically</string>

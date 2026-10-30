@@ -11,3 +11,12 @@ fun fitValueSp(widthDp: Float, valueChars: Int, unitChars: Int, fontScale: Float
     val sp = (widthDp - unitDp) / (valueChars * 0.62f * fontScale)
     return sp.coerceIn(minSp, maxSp)
 }
+
+/**
+ * The biggest value size that fits the tile's height: the label (18 sp), the value and, when there is one, a second line
+ * (16 sp) each need about 1.6 line heights in the Cairo font. Never above [maxSp] or below [minSp].
+ */
+fun fitValueHeightSp(heightDp: Float, fontScale: Float, hasSub: Boolean, maxSp: Float = 46f, minSp: Float = 20f): Float {
+    val sp = heightDp / (1.6f * fontScale) - 18f - (if (hasSub) 16f else 0f)
+    return sp.coerceIn(minSp, maxSp)
+}

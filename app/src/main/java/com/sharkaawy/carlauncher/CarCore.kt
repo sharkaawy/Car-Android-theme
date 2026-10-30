@@ -753,7 +753,7 @@ class CarCore(private val app: Application) {
         prefs.oilWarn = t.oilWarn; prefs.oilDanger = t.oilDanger
         prefs.batteryWarn = t.batteryWarn; prefs.batteryDanger = t.batteryDanger
         prefs.fuelWarn = t.fuelWarn; prefs.fuelDanger = t.fuelDanger
-        prefs.speedLimit = t.speedLimit; prefs.smartAlerts = t.smart
+        prefs.speedLimit = t.speedLimit; prefs.smartAlerts = t.smart; prefs.batteryEngineOffAlert = t.batteryEngineOff
         _thresholds.value = t
     }
 

@@ -67,7 +67,7 @@ fun FuelTab(vm: CarCore) {
 
     Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val tile = Modifier.weight(1f).fillMaxHeight()
                 StatTile(stringResource(R.string.fuel_avg), fmt(summary.averageL100, 1), "L/100", tile)
                 StatTile(stringResource(R.string.fuel_last), fmt(summary.lastL100, 1), "L/100", tile)

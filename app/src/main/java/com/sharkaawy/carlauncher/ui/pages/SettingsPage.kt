@@ -256,6 +256,11 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 vm.setThresholds(th.copy(speedLimit = next))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(th.batteryEngineOff, { vm.setThresholds(th.copy(batteryEngineOff = it)) })
+                Text(stringResource(R.string.alert_battery_engine_off))
+            }
+            Text(stringResource(R.string.alert_battery_engine_off_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(th.smart, { vm.setThresholds(th.copy(smart = it)) })
                 Text(stringResource(R.string.alert_smart))
             }

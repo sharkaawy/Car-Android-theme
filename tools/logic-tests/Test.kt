@@ -53,7 +53,10 @@ fun alertTests() {
     // battery, engine off
     run {
         val m = CarAlertMonitor()
-        fun lv(v: Float, rpm: Float? = null) = m.evaluate(ObdData(voltage = v, rpm = rpm), t).firstOrNull { it.source == AlertSource.BATTERY }?.level ?: AlertLevel.NORMAL
+        val te = t.copy(batteryEngineOff = true)
+        fun lv(v: Float, rpm: Float? = null) = m.evaluate(ObdData(voltage = v, rpm = rpm), te).firstOrNull { it.source == AlertSource.BATTERY }?.level ?: AlertLevel.NORMAL
+        eq("by default the resting battery raises no alert", CarAlertMonitor().evaluate(ObdData(voltage = 10.9f, rpm = 0f), t).isEmpty(), true)
+        eq("by default no alert with no rpm either", CarAlertMonitor().evaluate(ObdData(voltage = 11.0f), t).isEmpty(), true)
         eq("batt 12.4 ok", lv(12.4f), AlertLevel.NORMAL)
         eq("batt 11.9 ok", lv(11.9f), AlertLevel.NORMAL)
         eq("batt 11.8 warn", lv(11.8f), AlertLevel.WARN)
@@ -64,12 +67,26 @@ fun alertTests() {
     }
     // battery, engine running => +0.8 V
     run {
-        fun lv(v: Float) = CarAlertMonitor().evaluate(ObdData(voltage = v, rpm = 800f), t).firstOrNull { it.source == AlertSource.BATTERY }?.level ?: AlertLevel.NORMAL
+        // judged once the engine has run for a few seconds
+        fun lv(v: Float): AlertLevel {
+            val m = CarAlertMonitor()
+            m.evaluate(ObdData(voltage = v, rpm = 800f), t, null, 0L)
+            return m.evaluate(ObdData(voltage = v, rpm = 800f), t, null, 9_000L).firstOrNull { it.source == AlertSource.BATTERY }?.level ?: AlertLevel.NORMAL
+        }
+        eq("cranking dip is not judged", CarAlertMonitor().evaluate(ObdData(voltage = 10.5f, rpm = 800f), t, null, 1_000L).isEmpty(), true)
+        run {
+            val m = CarAlertMonitor()
+            m.evaluate(ObdData(voltage = 12.0f, rpm = 800f), t, null, 0L)
+            eq("still settling at 7 s", m.evaluate(ObdData(voltage = 12.0f, rpm = 800f), t, null, 7_000L).isEmpty(), true)
+            eq("judged at 8 s", m.evaluate(ObdData(voltage = 12.0f, rpm = 800f), t, null, 8_000L).firstOrNull()?.source, AlertSource.BATTERY)
+            m.evaluate(ObdData(voltage = 12.0f, rpm = 0f), t, null, 9_000L)   // engine stops: the clock restarts
+            eq("a restart has to settle again", m.evaluate(ObdData(voltage = 12.0f, rpm = 800f), t, null, 10_000L).isEmpty(), true)
+        }
         eq("running 13.8 ok", lv(13.8f), AlertLevel.NORMAL)
         eq("running 12.7 ok", lv(12.7f), AlertLevel.NORMAL)
         eq("running 12.5 warn", lv(12.5f), AlertLevel.WARN)
         eq("running 11.7 danger", lv(11.7f), AlertLevel.DANGER)
-        eq("same 12.5 engine-off is fine", CarAlertMonitor().evaluate(ObdData(voltage = 12.5f, rpm = 0f), t).isEmpty(), true)
+        eq("same 12.5 engine-off is fine", CarAlertMonitor().evaluate(ObdData(voltage = 12.5f, rpm = 0f), t.copy(batteryEngineOff = true)).isEmpty(), true)
     }
     // fuel
     run {
@@ -1071,6 +1088,7 @@ fun main() {
     textOverrideTests()
     pngTests()
     fitTests()
+    fitHeightTests()
     loopTests()
     lastPlayedTests()
     fuelTests()
@@ -1120,6 +1138,17 @@ fun loopTests() {
     eq("before A plays on (user seeked there)", l.jumpFor(2_000), null)
     eq("third press clears", l.step(30_000), Loop())
     eq("minimum loop is accepted", Loop(start = 5_000).step(6_000), Loop(5_000, 6_000))
+}
+
+fun fitHeightTests() {
+    eq("a tall tile keeps the full size", fitValueHeightSp(120f, 1f, false), 46f)
+    check("a short tile shrinks the number", fitValueHeightSp(70f, 1f, false) < 46f)
+    check("a bigger text setting shrinks it more", fitValueHeightSp(70f, 1.3f, false) < fitValueHeightSp(70f, 1f, false))
+    check("a second line takes room too", fitValueHeightSp(90f, 1f, true) < fitValueHeightSp(90f, 1f, false))
+    eq("never below the minimum", fitValueHeightSp(10f, 1f, true), 20f)
+    // what the lines need fits the tile: label 18 + value + sub 16, each ~1.6 line heights
+    val sp = fitValueHeightSp(80f, 1f, false)
+    check("shrunk number fits the height", (18f + sp) * 1.6f <= 80f + 0.5f)
 }
 
 fun fitTests() {

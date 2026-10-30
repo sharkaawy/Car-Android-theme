@@ -289,7 +289,13 @@ class Prefs(context: Context) {
         return edit.commit()
     }
 
+    /** Warn about the battery also with the engine off (off by default). */
+    var batteryEngineOffAlert: Boolean
+        get() = sp.getBoolean("battery_engine_off", false)
+        set(v) = sp.edit().putBoolean("battery_engine_off", v).apply()
+
     fun thresholds() = Thresholds(
         coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit, smartAlerts,
+        batteryEngineOff = batteryEngineOffAlert,
     )
 }

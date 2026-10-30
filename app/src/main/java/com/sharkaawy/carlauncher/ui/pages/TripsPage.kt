@@ -84,7 +84,7 @@ private fun TripsTab(vm: CarCore) {
     val totalSeconds = all.sumOf { it.movingSeconds }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val tile = Modifier.weight(1f).fillMaxHeight()
             StatTile(stringResource(R.string.trips_count), all.size.toString(), "", tile)
             StatTile(stringResource(R.string.trips_total_distance), "%.0f".format(totalKm), stringResource(R.string.unit_km), tile)
