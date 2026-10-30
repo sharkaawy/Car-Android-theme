@@ -23,6 +23,10 @@
     <string name="media_no_session">لا يوجد تشغيل حالياً</string>
     <string name="media_grant_access">اسمح بالوصول للإشعارات ليتمكن اللانشر من التحكم في أي مشغل صوت</string>
     <string name="media_unknown_title">مقطع غير معروف</string>
+    <string name="media_repeat_track">تكرار الملف</string>
+    <string name="media_loop_set_a">تكرار مقطع: حدّد البداية (A)</string>
+    <string name="media_loop_set_b">من %1$s — حدّد النهاية (B)</string>
+    <string name="media_loop_active">بيكرر %1$s – %2$s (اضغط للإلغاء)</string>
 
     <string name="radio_fm">FM</string>
     <string name="radio_am">AM</string>

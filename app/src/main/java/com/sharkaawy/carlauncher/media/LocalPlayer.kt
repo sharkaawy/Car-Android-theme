@@ -44,6 +44,9 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     private var failures = 0
     /** Where an unfinished seek is heading: MediaPlayer keeps reporting the old position until it lands. */
     private var seekTarget: Int? = null
+    private var repeatTrack = false
+    private var loop = Loop()
+    private var loopJob: Job? = null
     private var resumeAfterFocusLoss = false
     private var focusRequest: AudioFocusRequest? = null
 
@@ -79,6 +82,37 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         startCurrent()
     }
 
+    /** Repeat the current track over and over (a manual Next still moves on, and the setting stays on). */
+    fun toggleRepeat() {
+        repeatTrack = !repeatTrack
+        player?.let { runCatching { it.isLooping = repeatTrack } }
+        publish()
+    }
+
+    /** The A–B button: mark the start, then the end (the section then repeats), then clear it. */
+    fun loopStep() {
+        val p = player ?: return
+        if (!prepared) return
+        val position = seekTarget ?: runCatching { p.currentPosition }.getOrDefault(0)
+        loop = loop.step(position)
+        watchLoop()
+        publish()
+    }
+
+    /** While a section is set, checks about five times a second whether B was reached and jumps back to A. */
+    private fun watchLoop() {
+        loopJob?.cancel()
+        if (!loop.active) return
+        loopJob = scope.launch {
+            while (loop.active) {
+                delay(LOOP_CHECK_MS)
+                val p = player ?: continue
+                if (!prepared || !isPlaying(p) || seekTarget != null) continue
+                loop.jumpFor(runCatching { p.currentPosition }.getOrDefault(0))?.let { seek(p, it) }
+            }
+        }
+    }
+
     fun seekTo(ms: Long) {
         val p = player ?: return
         if (!prepared) return
@@ -98,6 +132,8 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         queue = PlayQueue(emptyList())
         tags = null
         seekTarget = null
+        loop = Loop()
+        loopJob?.cancel()
         _state.value = MediaState()
     }
 
@@ -114,6 +150,9 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         player = mp
         prepared = false
         seekTarget = null
+        loop = Loop()           // a section belongs to one track
+        loopJob?.cancel()
+        mp.isLooping = repeatTrack
         mp.setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         )
@@ -199,6 +238,10 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
             positionMs = position.toLong(),
             durationMs = if (duration > 0) duration.toLong() else t.durationMs,
             updatedAt = SystemClock.elapsedRealtime(),
+            canLoop = true,
+            repeatTrack = repeatTrack,
+            loopStartMs = loop.start?.toLong(),
+            loopEndMs = loop.end?.toLong(),
         )
     }
 
@@ -280,6 +323,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
 
     private companion object {
         const val RESTART_AFTER_MS = 3_000
+        const val LOOP_CHECK_MS = 200L
         const val DUCKED_VOLUME = 0.25f
         const val COVER_PX = 512
     }

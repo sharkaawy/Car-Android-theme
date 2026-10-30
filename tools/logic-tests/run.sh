@@ -20,6 +20,6 @@ cp_compiler="$(ls "$lib"/kotlin-compiler-embeddable-*.jar "$lib"/kotlin-stdlib-2
 rm -rf "$out" && mkdir -p "$out"
 java -cp "$cp_compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$cp_run" -d "$out" \
   "$here"/stubs/*.kt \
-  "$src/data/CarAlerts.kt" "$src/data/Maintenance.kt" "$src/data/Prefs.kt" "$src/data/Trip.kt" "$src/data/TripRecorder.kt" "$src/data/Places.kt" "$src/data/LiveTrack.kt" "$src/data/YouTube.kt" "$src/data/Welcome.kt" "$src/map/MapTiles.kt" "$src/media/Playlist.kt" "$src/data/Fuel.kt" "$src/data/TripExport.kt" \
+  "$src/data/CarAlerts.kt" "$src/data/Maintenance.kt" "$src/data/Prefs.kt" "$src/data/Trip.kt" "$src/data/TripRecorder.kt" "$src/data/Places.kt" "$src/data/LiveTrack.kt" "$src/data/YouTube.kt" "$src/data/Welcome.kt" "$src/map/MapTiles.kt" "$src/media/Playlist.kt" "$src/media/Loop.kt" "$src/data/Fuel.kt" "$src/data/TripExport.kt" \
   "$src/obd/ObdModels.kt" "$src/obd/BleSupport.kt" "$src/obd/Dtc.kt" "$src/obd/DtcInfo.kt" "$src/obd/Diagnostics.kt" "$src/obd/ScanAnalysis.kt" "$src/data/ScanStore.kt" "$src/data/Backup.kt" "$src/data/AppRules.kt" "$src/data/PngCheck.kt" "$src/ui/components/FitText.kt" "$src/data/StringOverrides.kt" "$src/obd/Elm327.kt" "$here/Test.kt"
 java -cp "$out:$cp_run" TestKt

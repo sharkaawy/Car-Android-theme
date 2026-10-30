@@ -23,6 +23,11 @@ data class MediaState(
     val durationMs: Long = 0,
     /** SystemClock.elapsedRealtime() at which [positionMs] was valid. */
     val updatedAt: Long = 0,
+    /** Only our own file player can repeat a track or loop a section; the buttons are hidden for other apps. */
+    val canLoop: Boolean = false,
+    val repeatTrack: Boolean = false,
+    val loopStartMs: Long? = null,
+    val loopEndMs: Long? = null,
 )
 
 /** Mirrors whichever media app is playing (Spotify, YouTube Music, USB player…) via MediaSession. */

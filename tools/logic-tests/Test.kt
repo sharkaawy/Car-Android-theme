@@ -1071,6 +1071,7 @@ fun main() {
     textOverrideTests()
     pngTests()
     fitTests()
+    loopTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1083,6 +1084,25 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun loopTests() {
+    var l = Loop()
+    check("a new loop is not active", !l.active)
+    l = l.step(10_000)
+    eq("first press marks A", l, Loop(start = 10_000))
+    check("A alone is not active", !l.active)
+    check("A alone never jumps", l.jumpFor(50_000) == null)
+    eq("B too close to A moves A", l.step(10_500), Loop(start = 10_500))
+    l = l.step(25_000)
+    eq("second press marks B", l, Loop(10_000, 25_000))
+    check("loop is active", l.active)
+    eq("before B plays on", l.jumpFor(24_900), null)
+    eq("at B jumps to A", l.jumpFor(25_000), 10_000)
+    eq("past B jumps to A", l.jumpFor(25_300), 10_000)
+    eq("before A plays on (user seeked there)", l.jumpFor(2_000), null)
+    eq("third press clears", l.step(30_000), Loop())
+    eq("minimum loop is accepted", Loop(start = 5_000).step(6_000), Loop(5_000, 6_000))
 }
 
 fun fitTests() {

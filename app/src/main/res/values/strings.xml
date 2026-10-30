@@ -23,6 +23,10 @@
     <string name="media_no_session">Nothing is playing</string>
     <string name="media_grant_access">Allow notification access so the launcher can control any media player</string>
     <string name="media_unknown_title">Unknown track</string>
+    <string name="media_repeat_track">Repeat track</string>
+    <string name="media_loop_set_a">Repeat a part: mark the start (A)</string>
+    <string name="media_loop_set_b">From %1$s — mark the end (B)</string>
+    <string name="media_loop_active">Repeating %1$s – %2$s (tap to clear)</string>
 
     <string name="radio_fm">FM</string>
     <string name="radio_am">AM</string>

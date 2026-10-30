@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -193,9 +194,49 @@ private fun PlayerView(vm: CarCore, onOpenFiles: () -> Unit) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        // The marked section A–B drawn under the slider, so you can see what is being repeated.
+                        val a = media.loopStartMs
+                        val b = media.loopEndMs
+                        if (a != null) {
+                            val primary = MaterialTheme.colorScheme.primary
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(8.dp).padding(horizontal = 10.dp)) {
+                                val from = a.toFloat() / media.durationMs * size.width
+                                val to = (b ?: a).toFloat() / media.durationMs * size.width
+                                drawRoundRect(primary.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size((to - from).coerceAtLeast(6f), size.height), androidx.compose.ui.geometry.CornerRadius(4f))
+                                drawRect(primary, androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size(4f, size.height))
+                                if (b != null) drawRect(primary, androidx.compose.ui.geometry.Offset(to - 4f, 0f), androidx.compose.ui.geometry.Size(4f, size.height))
+                            }
+                        }
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text((dragging?.let { (it * media.durationMs).toLong() } ?: position).clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(media.durationMs.clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (media.canLoop) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        GlassChip(media.repeatTrack, vm::mediaToggleRepeat) {
+                            Row(Modifier.padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.RepeatOne, null, Modifier.size(26.dp), tint = if (media.repeatTrack) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    stringResource(R.string.media_repeat_track), fontSize = 18.sp,
+                                    color = if (media.repeatTrack) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        val a = media.loopStartMs
+                        val b = media.loopEndMs
+                        GlassChip(a != null, vm::mediaLoopStep) {
+                            Text(
+                                when {
+                                    a == null -> stringResource(R.string.media_loop_set_a)
+                                    b == null -> stringResource(R.string.media_loop_set_b, a.clock())
+                                    else -> stringResource(R.string.media_loop_active, a.clock(), b.clock())
+                                },
+                                fontSize = 18.sp,
+                                color = if (a != null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                            )
                         }
                     }
                 }

@@ -132,6 +132,8 @@ class CarCore(private val app: Application) {
     fun mediaToggle() = if (localIsCurrent()) localPlayer.toggle() else MediaHub.togglePlay()
     fun mediaNext() { if (localIsCurrent()) localPlayer.next() else MediaHub.next() }
     fun mediaPrevious() { if (localIsCurrent()) localPlayer.previous() else MediaHub.previous() }
+    fun mediaToggleRepeat() = localPlayer.toggleRepeat()
+    fun mediaLoopStep() = localPlayer.loopStep()
     fun mediaSeekTo(ms: Long) { if (localIsCurrent()) localPlayer.seekTo(ms) else MediaHub.seekTo(ms) }
 
     /** Plays the given files (a folder) starting at [startIndex]. */
