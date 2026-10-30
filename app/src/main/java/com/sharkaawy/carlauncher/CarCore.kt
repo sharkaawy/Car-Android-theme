@@ -132,6 +132,12 @@ class CarCore(private val app: Application) {
     fun mediaToggle() = if (localIsCurrent()) localPlayer.toggle() else MediaHub.togglePlay()
     fun mediaNext() { if (localIsCurrent()) localPlayer.next() else MediaHub.next() }
     fun mediaPrevious() { if (localIsCurrent()) localPlayer.previous() else MediaHub.previous() }
+    private val _resumeMusic = MutableStateFlow(prefs.resumeMusic)
+    /** Whether the last track starts playing by itself when the app opens. */
+    val resumeMusic: StateFlow<Boolean> = _resumeMusic.asStateFlow()
+    fun setResumeMusic(on: Boolean) { prefs.resumeMusic = on; _resumeMusic.value = on }
+    init { localPlayer.restore(autoPlay = prefs.resumeMusic) }
+
     fun mediaToggleRepeat() = localPlayer.toggleRepeat()
     fun mediaLoopStep() = localPlayer.loopStep()
     fun mediaSeekTo(ms: Long) { if (localIsCurrent()) localPlayer.seekTo(ms) else MediaHub.seekTo(ms) }

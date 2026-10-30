@@ -329,6 +329,8 @@
     <string name="settings_music_none">Not set (the Files tab opens at the storage list)</string>
     <string name="settings_music_choose">Choose folder</string>
     <string name="settings_music_clear">Clear</string>
+    <string name="settings_resume_music">Play the last track by itself when the app opens</string>
+    <string name="settings_resume_music_hint">The last folder and track, and where you were in it, are always remembered and shown ready (paused) when the app opens. Switch this on to have it start playing too.</string>
     <string name="settings_music_pick">Choose the default folder</string>
     <string name="settings_music_pick_root">Storage</string>
     <string name="settings_music_use_folder">Use this folder</string>

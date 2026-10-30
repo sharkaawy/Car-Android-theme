@@ -44,11 +44,42 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     private var failures = 0
     /** Where an unfinished seek is heading: MediaPlayer keeps reporting the old position until it lands. */
     private var seekTarget: Int? = null
+    private val lastStore = LastPlayedStore(context)
+    /** True while the track from the last session is being got ready (paused): a failure then must not start skipping through the list. */
+    private var restoring = false
     private var repeatTrack = false
     private var loop = Loop()
     private var loopJob: Job? = null
     private var resumeAfterFocusLoss = false
     private var focusRequest: AudioFocusRequest? = null
+
+    /**
+     * Brings back what was playing when the app was left: the same folder and file, paused at the same spot (or playing, when
+     * [autoPlay]). Quietly does nothing if the file is gone or cannot be read (for example the USB stick is not in).
+     */
+    fun restore(autoPlay: Boolean) {
+        val last = lastStore.load() ?: return
+        if (!File(last.paths[last.index]).isFile) return
+        queue = PlayQueue(last.paths, last.index)
+        startCurrent(autoStart = autoPlay, startAtMs = last.positionMs.toInt(), restore = true)
+    }
+
+    /** Writes down where we are, every few seconds and when something changes. */
+    private fun remember() {
+        if (queue.size == 0) return
+        val p = player
+        val position = if (p != null && prepared) seekTarget ?: runCatching { p.currentPosition }.getOrDefault(0) else 0
+        lastStore.save(LastPlayed(queue.items, queue.index, position.toLong()))
+    }
+
+    init {
+        scope.launch {
+            while (true) {
+                delay(REMEMBER_EVERY_MS)
+                if (prepared) remember()
+            }
+        }
+    }
 
     /** Starts playing [paths] from [startIndex]; next/previous move through the same list. */
     fun play(paths: List<String>, startIndex: Int) {
@@ -134,17 +165,19 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         seekTarget = null
         loop = Loop()
         loopJob?.cancel()
+        lastStore.clear()
         _state.value = MediaState()
     }
 
-    private fun startCurrent() {
+    private fun startCurrent(autoStart: Boolean = true, startAtMs: Int = 0, restore: Boolean = false) {
         val path = queue.current ?: return
+        restoring = restore
         tagsJob?.cancel()
         release()
         val file = File(path)
         // Show something immediately; the real tags (and cover art) are read in the background.
         tags = Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
-        requestFocus()
+        if (autoStart) requestFocus()
 
         val mp = MediaPlayer()
         player = mp
@@ -160,8 +193,11 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
             if (player !== mp) return@setOnPreparedListener
             prepared = true
             failures = 0
-            mp.start()
+            restoring = false
+            if (startAtMs > 0) { seekTarget = startAtMs; runCatching { mp.seekTo(startAtMs) }.onFailure { seekTarget = null } }
+            if (autoStart) mp.start()
             publish()
+            remember()
         }
         mp.setOnSeekCompleteListener { if (player === mp) { seekTarget = null; publish() } }
         mp.setOnCompletionListener { if (player === mp) next() }
@@ -189,6 +225,15 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
 
     /** A file that will not play (corrupt, unsupported): skip it, but give up if the whole list is bad. */
     private fun onFailure() {
+        if (restoring) {
+            // The last session's file cannot be opened: forget it quietly instead of skipping through the list.
+            restoring = false
+            release()
+            tags = null
+            queue = PlayQueue(emptyList())
+            _state.value = MediaState()
+            return
+        }
         failures++
         release()
         if (failures > queue.size) {
@@ -206,6 +251,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         runCatching { p.pause() }
         resumeAfterFocusLoss = false
         publish()
+        remember()
     }
 
     private fun resume() {
@@ -324,6 +370,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     private companion object {
         const val RESTART_AFTER_MS = 3_000
         const val LOOP_CHECK_MS = 200L
+        const val REMEMBER_EVERY_MS = 4_000L
         const val DUCKED_VOLUME = 0.25f
         const val COVER_PX = 512
     }

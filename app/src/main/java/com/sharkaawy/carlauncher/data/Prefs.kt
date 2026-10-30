@@ -203,6 +203,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("rail_side", 0)
         set(v) = sp.edit().putInt("rail_side", v).apply()
 
+    /** Start the last played music again by itself when the app opens (off: it is only made ready, paused). */
+    var resumeMusic: Boolean
+        get() = sp.getBoolean("resume_music", false)
+        set(v) = sp.edit().putBoolean("resume_music", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()

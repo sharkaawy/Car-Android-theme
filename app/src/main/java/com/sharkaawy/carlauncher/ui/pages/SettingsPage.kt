@@ -507,6 +507,12 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 Chip(stringResource(R.string.settings_music_choose), true) { picking = true }
                 if (defaultFolder != null) Chip(stringResource(R.string.settings_music_clear), false) { vm.setDefaultMusicFolder(null) }
             }
+            val resumeMusic by vm.resumeMusic.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(resumeMusic, { vm.setResumeMusic(it) })
+                Text(stringResource(R.string.settings_resume_music))
+            }
+            Text(stringResource(R.string.settings_resume_music_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             if (picking) FolderPicker(defaultFolder ?: vm.lastMusicFolder, onPick = { vm.setDefaultMusicFolder(it); picking = false }, onDismiss = { picking = false })
         }
 

@@ -329,6 +329,8 @@
     <string name="settings_music_none">غير محدد (تبويب الملفات بيفتح على قائمة التخزين)</string>
     <string name="settings_music_choose">اختيار مجلد</string>
     <string name="settings_music_clear">مسح</string>
+    <string name="settings_resume_music">شغّل آخر ملف لوحده لما التطبيق يفتح</string>
+    <string name="settings_resume_music_hint">آخر مجلد وآخر ملف والمكان اللي وصلت له بيتحفظوا دايمًا وبيظهروا جاهزين (واقفين) لما التطبيق يفتح. فعّل ده لو عايزه يبدأ يشتغل كمان.</string>
     <string name="settings_music_pick">اختار المجلد الافتراضي</string>
     <string name="settings_music_pick_root">التخزين</string>
     <string name="settings_music_use_folder">استخدم المجلد ده</string>

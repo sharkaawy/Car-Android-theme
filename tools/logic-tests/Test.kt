@@ -1072,6 +1072,7 @@ fun main() {
     pngTests()
     fitTests()
     loopTests()
+    lastPlayedTests()
     fuelTests()
     prefsTests()
     placesTests()
@@ -1084,6 +1085,22 @@ fun main() {
     welcomeAndSpeedBeepTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+fun lastPlayedTests() {
+    val dir = java.nio.file.Files.createTempDirectory("lastplayed").toFile()
+    val store = LastPlayedStore(Context(dir))
+    eq("nothing yet", store.load(), null)
+    store.save(LastPlayed(listOf("/a/1.mp3", "/a/2.mp3", "/a/3 ع.mp3"), 2, 83_500))
+    eq("round trip", LastPlayedStore(Context(dir)).load(), LastPlayed(listOf("/a/1.mp3", "/a/2.mp3", "/a/3 ع.mp3"), 2, 83_500))
+    store.save(LastPlayed(listOf("/a/1.mp3"), 5, -4))
+    eq("index and position are brought into range", store.load(), LastPlayed(listOf("/a/1.mp3"), 0, 0))
+    store.clear()
+    eq("cleared", store.load(), null)
+    java.io.File(dir, "last_played.json").writeText("garbage")
+    eq("corrupt file", store.load(), null)
+    java.io.File(dir, "last_played.json").writeText("{\"paths\":[],\"index\":0,\"position\":5}")
+    eq("empty list", store.load(), null)
 }
 
 fun loopTests() {
