@@ -163,9 +163,10 @@ fun CarApp(vm: CarCore) {
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     val useCairo by vm.useCairo.collectAsStateWithLifecycle()
     val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()
+    val uiScale by vm.uiScalePct.collectAsStateWithLifecycle()
     val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
     val railSide by vm.railSide.collectAsStateWithLifecycle()
-    CarTheme(Accents[accentIndex.coerceIn(Accents.indices)], if (useCairo) CairoFamily else null, fontScale) {
+    CarTheme(Accents[accentIndex.coerceIn(Accents.indices)], if (useCairo) CairoFamily else null, fontScale, uiScale) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         // The Radio button opens the unit's own radio app, which needs the app list.
         LaunchedEffect(Unit) { vm.refreshApps() }

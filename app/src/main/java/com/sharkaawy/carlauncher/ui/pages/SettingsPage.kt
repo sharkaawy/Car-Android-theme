@@ -576,6 +576,13 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 Chip(stringResource(R.string.settings_font_system), !useCairo) { vm.setUseCairo(false) }
             }
             Stepper(stringResource(R.string.settings_font_size), fontScale, "%", step = 10) { vm.setFontScalePct(it) }
+            val uiScale by vm.uiScalePct.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.settings_ui_size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.settings_ui_size_auto), uiScale == 0) { vm.setUiScalePct(0) }
+                for (p in listOf(70, 85, 100, 120)) Chip("$p%", uiScale == p) { vm.setUiScalePct(p) }
+            }
+            Text(stringResource(R.string.settings_ui_size_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Stepper(stringResource(R.string.settings_rail_icons), railIcon, " dp", step = 4) { vm.setRailIconDp(it) }
             val railSide by vm.railSide.collectAsStateWithLifecycle()
             Text(stringResource(R.string.settings_rail_side), color = MaterialTheme.colorScheme.onSurfaceVariant)

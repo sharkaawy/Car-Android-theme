@@ -61,6 +61,9 @@
     <string name="texts_hint">اضغط على أي سطر عشان تعدّله. التعديل بيتحفظ فورًا وبيظهر لما تضغط «تطبيق»، وده بيعيد تشغيل التطبيق. سيب العلامات زي %1$d في مكانها: التطبيق بيحط فيها الأرقام.</string>
     <string name="settings_font">الخط</string>
     <string name="settings_font_system">خط الجهاز</string>
+    <string name="settings_ui_size">حجم الواجهة</string>
+    <string name="settings_ui_size_auto">تلقائي (يناسب الشاشة)</string>
+    <string name="settings_ui_size_hint">التلقائي بيصغّر كل حاجة لتناسب الشاشات الصغيرة زي الموبايل وهو أفقي، وشاشة السيارة بتفضل زي ما هي. اختار نسبة لو عايز حجم ثابت.</string>
     <string name="settings_font_size">حجم الخط</string>
     <string name="settings_rail_icons">حجم أيقونات الشريط الجانبي</string>
     <string name="settings_rail_side">مكان الشريط الجانبي</string>

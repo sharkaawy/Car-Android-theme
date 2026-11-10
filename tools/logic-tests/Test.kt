@@ -1064,6 +1064,7 @@ fun main() {
     connectTests()
     dtcTests()
     diagnosticsTests()
+    uiScaleTests()
     backupTests()
     appRulesTests()
     autoCleanTests()
@@ -1333,6 +1334,18 @@ fun appRulesTests() {
     eq("encode round trip", AppRules.decode(AppRules.encode(setOf("b.app", "a.app"))), setOf("a.app", "b.app"))
     eq("decode nothing", AppRules.decode(null), emptySet<String>())
     eq("decode blank lines", AppRules.decode("\n a \n\nb\n"), setOf("a", "b"))
+}
+
+fun uiScaleTests() {
+    near("car screen is untouched", UiScale.factor(1280f, 720f, 0).toDouble(), (1f).toDouble(), 0.001)
+    near("small head unit is untouched", UiScale.factor(860f, 480f, 0).toDouble(), (1f).toDouble(), 0.001)
+    near("phone sideways shrinks by height", UiScale.factor(873f, 393f, 0).toDouble(), (393f / 430f).toDouble(), 0.001)
+    near("narrow phone shrinks by width", UiScale.factor(640f, 400f, 0).toDouble(), (0.8).toDouble(), 0.001)
+    near("never below the floor", UiScale.factor(300f, 150f, 0).toDouble(), (0.55).toDouble(), 0.001)
+    near("manual percentage wins", UiScale.factor(1280f, 720f, 85).toDouble(), (0.85).toDouble(), 0.001)
+    near("manual is clamped low", UiScale.factor(1280f, 720f, 10).toDouble(), (0.6).toDouble(), 0.001)
+    near("manual is clamped high", UiScale.factor(1280f, 720f, 400).toDouble(), (1.5).toDouble(), 0.001)
+    near("unknown size is safe", UiScale.factor(0f, 0f, 0).toDouble(), (1f).toDouble(), 0.001)
 }
 
 fun backupTests() {

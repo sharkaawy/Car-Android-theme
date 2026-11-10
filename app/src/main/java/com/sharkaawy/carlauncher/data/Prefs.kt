@@ -165,6 +165,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("use_cairo", v).apply()
 
     /** All text size, in percent of normal. */
+    /** Whole-interface size: 0 = fit the screen automatically, otherwise a percentage (see [UiScale]). */
+    var uiScalePct: Int
+        get() = sp.getInt("ui_scale_pct", 0)
+        set(v) = sp.edit().putInt("ui_scale_pct", v).apply()
+
     var fontScalePct: Int
         get() = sp.getInt("font_scale_pct", 100)
         set(v) = sp.edit().putInt("font_scale_pct", v).apply()

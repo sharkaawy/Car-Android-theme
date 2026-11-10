@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.data.UiScale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -38,8 +39,10 @@ val BandColors: List<Color> = listOf(
 
 /** Dark-only on purpose: a bright screen is distracting and glaring when driving at night. */
 @Composable
-fun CarTheme(accent: Color, fontFamily: FontFamily? = null, fontScalePct: Int = 100, content: @Composable () -> Unit) {
+fun CarTheme(accent: Color, fontFamily: FontFamily? = null, fontScalePct: Int = 100, uiScalePct: Int = 0, content: @Composable () -> Unit) {
     val density = LocalDensity.current
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val ui = UiScale.factor(config.screenWidthDp.toFloat(), config.screenHeightDp.toFloat(), uiScalePct)
     MaterialTheme(
         typography = if (fontFamily == null) Typography() else Typography().withFamily(fontFamily),
         colorScheme = darkColorScheme(
@@ -56,7 +59,7 @@ fun CarTheme(accent: Color, fontFamily: FontFamily? = null, fontScalePct: Int = 
         // There is no Surface at the root, so without this every un-coloured Text would be black.
         CompositionLocalProvider(
             LocalContentColor provides Color.White,
-            LocalDensity provides Density(density.density, density.fontScale * fontScalePct / 100f),
+            LocalDensity provides Density(density.density * ui, density.fontScale * fontScalePct / 100f),
             LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = fontFamily)),
             content = content,
         )

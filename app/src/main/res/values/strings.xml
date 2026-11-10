@@ -61,6 +61,9 @@
     <string name="texts_hint">Tap a line to change it. Changes are saved at once and show after you tap Apply, which restarts the app. Keep markers such as %1$d where they are: the app fills them in.</string>
     <string name="settings_font">Font</string>
     <string name="settings_font_system">Unit\'s font</string>
+    <string name="settings_ui_size">Interface size</string>
+    <string name="settings_ui_size_auto">Auto (fit screen)</string>
+    <string name="settings_ui_size_hint">Auto shrinks everything to fit small screens such as a phone held sideways; a car screen stays as it is. Pick a percentage to force a size.</string>
     <string name="settings_font_size">Text size</string>
     <string name="settings_rail_icons">Side-bar icon size</string>
     <string name="settings_rail_side">Side bar position</string>

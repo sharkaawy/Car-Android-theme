@@ -54,6 +54,7 @@ import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.FoundDevice
 import com.sharkaawy.carlauncher.obd.btKind
 import com.sharkaawy.carlauncher.data.Prefs
+import com.sharkaawy.carlauncher.data.UiScale
 import com.sharkaawy.carlauncher.data.CarAlert
 import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
@@ -468,6 +469,11 @@ class CarCore(private val app: Application) {
     /** All text size, in percent (80–130). */
     val fontScalePct: StateFlow<Int> = _fontScalePct.asStateFlow()
     fun setFontScalePct(v: Int) { val c = v.coerceIn(FONT_SCALE_MIN, FONT_SCALE_MAX); prefs.fontScalePct = c; _fontScalePct.value = c }
+
+    private val _uiScalePct = MutableStateFlow(prefs.uiScalePct)
+    /** 0 = fit the screen automatically; otherwise the whole interface size in percent. */
+    val uiScalePct: StateFlow<Int> = _uiScalePct.asStateFlow()
+    fun setUiScalePct(v: Int) { val c = if (v == UiScale.AUTO) UiScale.AUTO else v.coerceIn(UiScale.MIN_PCT, UiScale.MAX_PCT); prefs.uiScalePct = c; _uiScalePct.value = c }
 
     private val _railIconDp = MutableStateFlow(prefs.railIconDp)
     /** Side-bar icon size in dp (32–64); the bar widens with it. */
