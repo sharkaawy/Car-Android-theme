@@ -285,6 +285,7 @@
     <string name="fuel_odometer">قراءة العدّاد (فاضي = الآن)</string>
     <string name="fuel_full">ملأت الخزان للآخر</string>
     <string name="fuel_add">أضف التعبئة</string>
+    <string name="fuel_popup_title">تعبئة بنزين</string>
     <string name="fuel_invalid">راجع الأرقام من فضلك.</string>
     <string name="fuel_full_badge">كامل</string>
     <string name="fuel_hint">الاستهلاك بيتحسب من خزان كامل للخزان الكامل اللي بعده، فلو التعبئة جزئية ألغِ «ملأت الخزان».</string>

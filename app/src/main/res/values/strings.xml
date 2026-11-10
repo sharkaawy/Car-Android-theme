@@ -285,6 +285,7 @@
     <string name="fuel_odometer">Odometer (empty = now)</string>
     <string name="fuel_full">Filled to the top</string>
     <string name="fuel_add">Add fill-up</string>
+    <string name="fuel_popup_title">Fuel fill-up</string>
     <string name="fuel_invalid">Please check the numbers.</string>
     <string name="fuel_full_badge">full</string>
     <string name="fuel_hint">Consumption is measured from one full tank to the next, so mark part fill-ups as not full.</string>

@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -30,6 +32,7 @@ import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.Warn
 import com.sharkaawy.carlauncher.ui.components.ArcGauge
 import com.sharkaawy.carlauncher.ui.components.Level
+import com.sharkaawy.carlauncher.ui.components.FuelFillPopup
 import com.sharkaawy.carlauncher.ui.components.LiveMap
 import com.sharkaawy.carlauncher.ui.components.StatTile
 import com.sharkaawy.carlauncher.data.Consumption
@@ -62,8 +65,10 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
     val fuelSummary by vm.fuelSummary.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     val primary = MaterialTheme.colorScheme.primary
+    var fuelPopup by remember { mutableStateOf(false) }
     val pins = remember(places) { places.mapNotNull { p -> p.geoPoint()?.let { it to p.auto } } }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             Modifier.fillMaxWidth().weight(1f),
@@ -130,9 +135,9 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
             val engineTenths by vm.engineTenths.collectAsStateWithLifecycle()
             val flow = fuelFlowLph(obd.maf, obd.map, obd.rpm, obd.intake, engineTenths / 10f)
             when (val use = consumptionFromFlow(flow, speed)) {
-                is Consumption.PerHundredKm -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/100", tile)
-                is Consumption.PerHour -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/h", tile)
-                null -> StatTile(stringResource(R.string.tile_instant), "--", "L/100", tile)
+                is Consumption.PerHundredKm -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/100", tile, onClick = { fuelPopup = true })
+                is Consumption.PerHour -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/h", tile, onClick = { fuelPopup = true })
+                null -> StatTile(stringResource(R.string.tile_instant), "--", "L/100", tile, onClick = { fuelPopup = true })
             }
             // This trip's average, with the distance the fuel left should cover at that rate.
             val tripUse = trip?.avgConsumptionL100(tank)
@@ -159,5 +164,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
                 StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile)
             }
         }
+    }
+    if (fuelPopup) FuelFillPopup(vm) { fuelPopup = false }
     }
 }

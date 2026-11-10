@@ -90,6 +90,8 @@ fun StatTile(
     level: Level = Level.Normal,
     /** A smaller second line, e.g. the range under the fuel level. */
     sub: String? = null,
+    /** Makes the whole tile a button. */
+    onClick: (() -> Unit)? = null,
 ) {
     val tint = when (level) {
         Level.Normal -> MaterialTheme.colorScheme.onSurface
@@ -98,7 +100,7 @@ fun StatTile(
         Level.Danger -> Danger
     }
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    Glass(modifier, RoundedCornerShape(22.dp)) {
+    Glass(modifier, RoundedCornerShape(22.dp), onClick = onClick) {
         BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             // The number shrinks when it and its unit would not fit the tile (long unit like L/100, big font setting).
             val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale), fitValueHeightSp(maxHeight.value, fontScale, sub != null))
