@@ -116,7 +116,6 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     /** Repeat the current track over and over (a manual Next still moves on, and the setting stays on). */
     fun toggleRepeat() {
         repeatTrack = !repeatTrack
-        player?.let { runCatching { it.isLooping = repeatTrack } }
         publish()
     }
 
@@ -185,7 +184,6 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         seekTarget = null
         loop = Loop()           // a section belongs to one track
         loopJob?.cancel()
-        mp.isLooping = repeatTrack
         mp.setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         )
@@ -200,7 +198,16 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
             remember()
         }
         mp.setOnSeekCompleteListener { if (player === mp) { seekTarget = null; publish() } }
-        mp.setOnCompletionListener { if (player === mp) next() }
+        mp.setOnCompletionListener {
+            if (player !== mp) return@setOnCompletionListener
+            if (repeatTrack) {
+                // Start the same track again ourselves (not MediaPlayer's own looping, which restarts without telling anyone, so the
+                // progress bar stayed stuck at the end): the seek publishes the new position.
+                seek(mp, 0)
+                runCatching { mp.start() }
+                publish()
+            } else next()
+        }
         mp.setOnErrorListener { _, _, _ ->
             if (player === mp) onFailure()
             true

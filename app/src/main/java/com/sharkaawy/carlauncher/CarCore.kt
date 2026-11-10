@@ -853,6 +853,12 @@ class CarCore(private val app: Application) {
     fun bluetoothAvailable() = obdRepo.bluetoothAvailable()
     fun deviceInfo() = collectDeviceInfo(app, apps.value.radioApps())
 
+    init {
+        // The permission may only be granted after start-up, and some units switch their GPS on late: ask again every few seconds
+        // (a no-op once it is listening).
+        scope.launch { while (true) { gps.start(); delay(10_000) } }
+    }
+
     /** Called once runtime permissions have been answered (and whenever the app resumes). */
     fun onPermissionsReady() {
         _resumes.update { it + 1 }

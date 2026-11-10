@@ -345,6 +345,11 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
         }
 
         Section(stringResource(R.string.settings_maps)) {
+            val gpsContext = LocalContext.current
+            GlassChip(false, {
+                runCatching { gpsContext.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }) { Text(stringResource(R.string.settings_location_settings), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }
+            Text(stringResource(R.string.settings_location_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             val autoParking by vm.autoParking.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(autoParking, { vm.setAutoParking(it) })

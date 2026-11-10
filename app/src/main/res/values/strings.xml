@@ -272,6 +272,8 @@
     <string name="alert_battery_engine_off_hint">Off: the battery is only checked while the engine runs (the charging), a few seconds after it starts. With the engine off the voltage just shows what the battery rests at and kept triggering the warning each time you stopped.</string>
     <string name="maps_parked">Parked car</string>
     <string name="settings_maps">Maps</string>
+    <string name="settings_location_settings">Open location settings</string>
+    <string name="settings_location_hint">The live map and the GPS speed need Location switched on in the unit (High accuracy or GPS only) and the Location permission given to this app. The app now keeps waiting for the GPS by itself, so you no longer have to open a maps app first.</string>
     <string name="settings_auto_parking">Remember where I parked automatically</string>
 
     <string name="trips_tab_trips">Trips</string>

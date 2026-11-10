@@ -272,6 +272,8 @@
     <string name="alert_battery_engine_off_hint">مقفول: البطارية بتتفحص بس والمحرك شغّال (الشحن) وبعد ما يشتغل بكام ثانية. والمحرك مطفي الجهد بيبيّن بس راحة البطارية وكان بيطلّع التحذير كل ما توقف.</string>
     <string name="maps_parked">مكان السيارة</string>
     <string name="settings_maps">الخرائط</string>
+    <string name="settings_location_settings">فتح إعدادات الموقع</string>
+    <string name="settings_location_hint">الخريطة الحية وسرعة الـ GPS محتاجين الموقع (Location) شغّال في الجهاز (دقة عالية أو GPS فقط) وإذن الموقع للتطبيق. التطبيق بقى بيفضل مستني الـ GPS لوحده، فمش لازم تفتح تطبيق خرائط الأول.</string>
     <string name="settings_auto_parking">احفظ مكان ركنة السيارة تلقائياً</string>
 
     <string name="trips_tab_trips">الرحلات</string>

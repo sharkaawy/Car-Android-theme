@@ -48,10 +48,11 @@ class GpsSpeed(private val context: Context) {
             != PackageManager.PERMISSION_GRANTED
         ) return
         val lm = context.getSystemService(LocationManager::class.java)
-        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) return
-        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener)
-        started = true
+        // Asked for even while the GPS provider is switched off: the listener then starts receiving as soon as it is switched on
+        // (for example by a maps app asking to turn location on), instead of staying deaf until the next time the app opens.
+        started = runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener) }.isSuccess
     }
+
 
     fun stop() {
         handler.removeCallbacks(clearStale)
