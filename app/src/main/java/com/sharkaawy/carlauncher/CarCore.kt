@@ -26,7 +26,6 @@ import com.sharkaawy.carlauncher.data.ReleaseInfo
 import com.sharkaawy.carlauncher.data.SavedScan
 import com.sharkaawy.carlauncher.data.TrackPoint
 import com.sharkaawy.carlauncher.data.TrackStore
-import com.sharkaawy.carlauncher.map.MapDownload
 import com.sharkaawy.carlauncher.data.Updater
 import com.sharkaawy.carlauncher.data.StringOverrides
 import com.sharkaawy.carlauncher.data.TextRules
@@ -46,11 +45,7 @@ import com.sharkaawy.carlauncher.data.WelcomeMode
 import com.sharkaawy.carlauncher.data.LoudAlarm
 import com.sharkaawy.carlauncher.data.fuelFlowLph
 import com.sharkaawy.carlauncher.data.LiveTrack
-import com.sharkaawy.carlauncher.data.MapMode
 import com.sharkaawy.carlauncher.data.ObdMode
-import com.sharkaawy.carlauncher.map.MbtilesSource
-import com.sharkaawy.carlauncher.map.OnlineTileSource
-import com.sharkaawy.carlauncher.map.TileLayer
 import com.sharkaawy.carlauncher.media.Storage
 import com.sharkaawy.carlauncher.data.preferredRadioApp
 import com.sharkaawy.carlauncher.data.TrackState
@@ -109,7 +104,7 @@ const val FONT_SCALE_MIN = 80
 const val FONT_SCALE_MAX = 130
 const val RAIL_ICON_MIN = 32
 const val RAIL_ICON_MAX = 64
-private const val TILE_USER_AGENT = "CarLauncher (personal Android head-unit launcher; https://github.com/sharkaawy/Car-Android-theme)"
+private const val APP_USER_AGENT = "CarLauncher (personal Android head-unit launcher; https://github.com/sharkaawy/Car-Android-theme)"
 
 /**
  * Everything the car side of the app does — OBD, alerts, trips, odometer, maintenance, radio, maps.
@@ -201,113 +196,6 @@ class CarCore(private val app: Application) {
         placesRepo.add(label, formatCoordinates(fix.first, fix.second))
         return true
     }
-
-    // ---- Dashboard map tiles ----
-    private val tileDir = java.io.File(app.filesDir, "maptiles")
-    private val _mapMode = MutableStateFlow(prefs.mapMode)
-    val mapMode: StateFlow<MapMode> = _mapMode.asStateFlow()
-    private val _mapFile = MutableStateFlow(prefs.mapFile)
-    val mapFile: StateFlow<String?> = _mapFile.asStateFlow()
-    private val _tileLayer = MutableStateFlow<TileLayer?>(null)
-    val tileLayer: StateFlow<TileLayer?> = _tileLayer.asStateFlow()
-    private val _mapFileUnreadable = MutableStateFlow(false)
-    /** True when the chosen map file could not be opened (not a raster .mbtiles). */
-    val mapFileUnreadable: StateFlow<Boolean> = _mapFileUnreadable.asStateFlow()
-
-    private fun rebuildTiles() {
-        _tileLayer.value?.close()
-        _mapFileUnreadable.value = false
-        _tileLayer.value = when (_mapMode.value) {
-            MapMode.OFF -> null
-            MapMode.ONLINE -> TileLayer(OnlineTileSource(tileDir, userAgent = TILE_USER_AGENT, maxBytes = prefs.tileCacheMb * 1_048_576L), scope)
-            MapMode.FILE -> _mapFile.value?.let { path ->
-                MbtilesSource.open(java.io.File(path))?.let { TileLayer(it, scope) }.also { if (it == null) _mapFileUnreadable.value = true }
-            }
-        }
-    }
-    init { rebuildTiles() }
-
-    fun setMapMode(m: MapMode) { prefs.mapMode = m; _mapMode.value = m; rebuildTiles() }
-    fun setMapFile(path: String) { prefs.mapFile = path; _mapFile.value = path; setMapMode(MapMode.FILE) }
-    private val _tileCacheMb = MutableStateFlow(prefs.tileCacheMb)
-    /** The most disk the saved map tiles may take. */
-    val tileCacheMb: StateFlow<Int> = _tileCacheMb.asStateFlow()
-    fun setTileCacheMb(mb: Int) { prefs.tileCacheMb = mb; _tileCacheMb.value = mb; rebuildTiles() }
-    fun tileCacheBytes(): Long = OnlineTileSource.cacheSizeBytes(tileDir)
-    fun clearTileCache() { OnlineTileSource.clear(tileDir); rebuildTiles() }
-    private val mapDownloadDir: java.io.File get() = (app.getExternalFilesDir("maps") ?: java.io.File(app.filesDir, "maps")).apply { mkdirs() }
-
-    fun findMapFiles(): List<java.io.File> =
-        (MbtilesSource.find(Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory())) +
-            (mapDownloadDir.listFiles { f -> f.extension.equals("mbtiles", true) }?.toList().orEmpty())).distinctBy { it.absolutePath }
-
-    sealed interface MapDownloadState {
-        data object Idle : MapDownloadState
-        data class Running(val name: String, val doneMb: Long, val totalMb: Long) : MapDownloadState
-        data class Done(val name: String) : MapDownloadState
-        data class Failed(val message: String) : MapDownloadState
-    }
-
-    private val _mapDownload = MutableStateFlow<MapDownloadState>(MapDownloadState.Idle)
-    val mapDownload: StateFlow<MapDownloadState> = _mapDownload.asStateFlow()
-    private var mapDownloadJob: kotlinx.coroutines.Job? = null
-
-    /** Downloads an offline map (.mbtiles) from a link the user gives, and switches the map to it when it is a usable raster map. */
-    fun downloadMap(url: String) {
-        val name = MapDownload.fileName(url)
-        if (name == null) { _mapDownload.value = MapDownloadState.Failed(app.getString(R.string.map_download_bad_link)); return }
-        if (_mapDownload.value is MapDownloadState.Running) return
-        _mapDownload.value = MapDownloadState.Running(name, 0, 0)
-        mapDownloadJob = scope.launch {
-            _mapDownload.value = try {
-                val file = withContext(Dispatchers.IO) {
-                    val dir = mapDownloadDir
-                    val part = java.io.File(dir, "$name.part")
-                    val target = java.io.File(dir, name)
-                    val c = java.net.URL(url.trim()).openConnection() as java.net.HttpURLConnection
-                    try {
-                        c.connectTimeout = 10_000; c.readTimeout = 30_000
-                        c.setRequestProperty("User-Agent", TILE_USER_AGENT)
-                        if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-                        val total = c.contentLengthLong
-                        if (!MapDownload.enoughSpace(dir.usableSpace, total)) throw IOException(app.getString(R.string.map_download_no_space))
-                        var done = 0L
-                        var lastMb = -1L
-                        c.inputStream.use { input ->
-                            part.outputStream().use { out ->
-                                val buf = ByteArray(64 * 1024)
-                                while (true) {
-                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    done += n
-                                    val mb = done / 1_048_576
-                                    if (mb != lastMb) { lastMb = mb; _mapDownload.value = MapDownloadState.Running(name, mb, if (total > 0) total / 1_048_576 else 0) }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        part.delete(); throw e
-                    } finally { c.disconnect() }
-                    target.delete()
-                    if (!part.renameTo(target)) throw IOException("cannot save the file")
-                    if (MbtilesSource.open(target)?.also { it.close() } == null) {
-                        target.delete(); throw IOException(app.getString(R.string.map_download_unusable))
-                    }
-                    target
-                }
-                setMapFile(file.absolutePath)
-                MapDownloadState.Done(name)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                MapDownloadState.Idle
-            } catch (e: Exception) {
-                MapDownloadState.Failed(e.message ?: e.javaClass.simpleName)
-            }
-        }
-    }
-
-    fun cancelMapDownload() { mapDownloadJob?.cancel() }
 
     // ---- YouTube ----
     private val _youtubeKey = MutableStateFlow(prefs.youtubeKey)
@@ -742,7 +630,7 @@ class CarCore(private val app: Application) {
                     val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                     try {
                         c.connectTimeout = 10_000; c.readTimeout = 20_000
-                        c.setRequestProperty("User-Agent", TILE_USER_AGENT)
+                        c.setRequestProperty("User-Agent", APP_USER_AGENT)
                         if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
                         val total = c.contentLengthLong.takeIf { it > 0 } ?: info.apkBytes
                         var done = 0L
@@ -788,7 +676,7 @@ class CarCore(private val app: Application) {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
             c.connectTimeout = 8_000; c.readTimeout = 10_000
-            c.setRequestProperty("User-Agent", TILE_USER_AGENT)
+            c.setRequestProperty("User-Agent", APP_USER_AGENT)
             c.setRequestProperty("Accept", "application/vnd.github+json")
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
             return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }

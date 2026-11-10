@@ -13,7 +13,6 @@ object Language {
     const val ENGLISH = "en"
 }
 
-enum class MapMode { OFF, ONLINE, FILE }
 
 data class ObdConfig(
     val mode: ObdMode,
@@ -94,15 +93,6 @@ class Prefs(context: Context) {
         get() = sp.getString("music_default_folder", null)
         set(v) = sp.edit().putString("music_default_folder", v).apply()
 
-    /** What the dashboard map draws under the route: nothing, tiles from the internet (cached), or an .mbtiles file. */
-    var mapMode: MapMode
-        get() = runCatching { MapMode.valueOf(sp.getString("map_mode", "")!!) }.getOrDefault(MapMode.ONLINE)
-        set(v) = sp.edit().putString("map_mode", v.name).apply()
-
-    var mapFile: String?
-        get() = sp.getString("map_file", null)
-        set(v) = sp.edit().putString("map_file", v).apply()
-
     var youtubeKey: String?
         get() = sp.getString("youtube_key", null)
         set(v) = sp.edit().putString("youtube_key", v?.trim()?.ifEmpty { null }).apply()
@@ -158,11 +148,6 @@ class Prefs(context: Context) {
     var liteMode: Boolean
         get() = sp.getBoolean("lite_mode", false)
         set(v) = sp.edit().putBoolean("lite_mode", v).apply()
-
-    /** How much disk the saved map tiles may use, in MB. */
-    var tileCacheMb: Int
-        get() = sp.getInt("tile_cache_mb", 500)
-        set(v) = sp.edit().putInt("tile_cache_mb", v).apply()
 
     /** Packages the user wants kept closed (newline-separated, see [AppRules.decode]). */
     var keepClosed: String

@@ -1,7 +1,6 @@
 import android.content.Context
 import com.sharkaawy.carlauncher.data.*
 import com.sharkaawy.carlauncher.media.*
-import com.sharkaawy.carlauncher.map.*
 import com.sharkaawy.carlauncher.obd.*
 import com.sharkaawy.carlauncher.ui.components.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -481,23 +480,6 @@ fun fuelFlowTests() {
 }
 
 fun mapAndYoutubeTests() {
-    eq("z0 is one tile", listOf(tileX(31.2, 0), tileY(30.0, 0)), listOf(0, 0))
-    eq("equator/greenwich at z1", listOf(tileX(0.0, 1), tileY(0.0, 1)), listOf(1, 1))
-    val cairo = GeoPoint(30.0444, 31.2357)
-    for (z in listOf(8, 12, 16)) {
-        val x = tileX(cairo.lon, z); val y = tileY(cairo.lat, z)
-        check("tile $z contains the point (lon)", tileWestLon(x, z) <= cairo.lon && cairo.lon < tileWestLon(x + 1, z))
-        check("tile $z contains the point (lat)", tileNorthLat(y + 1, z) <= cairo.lat && cairo.lat < tileNorthLat(y, z))
-    }
-    near("pixel size z16 at 30N", metersPerPixel(30.0, 16), 2.07, 0.02)
-    eq("zoom follows scale", bestZoom(30.0, 1.7, 3, 18), 18)
-    eq("zoom is capped by the file", bestZoom(30.0, 1.7, 8, 15), 15)
-    eq("zoom out when fast", bestZoom(30.0, 0.26, 3, 18), 15)
-    val tiles = visibleTiles(cairo, 300.0, 16)
-    check("tiles around the car", tiles.size in 1..9 && tiles.any { it.x == tileX(cairo.lon, 16) && it.y == tileY(cairo.lat, 16) })
-    eq("tms row flips", tmsRow(2, 0), 3)
-    eq("tile url", tileUrl("https://t/{z}/{x}/{y}.png", TileId(5, 7, 9)), "https://t/5/7/9.png")
-
     val json = """{"items":[{"id":{"kind":"youtube#video","videoId":"abc123"},"snippet":{"title":"Tom &amp; Jerry &#39;best&#39;","channelTitle":"Fun &quot;TV&quot;","thumbnails":{"default":{"url":"https://i/d.jpg"},"medium":{"url":"https://i/m.jpg"}}}},
         {"id":{"kind":"youtube#channel","channelId":"c"},"snippet":{"title":"not a video"}},
         {"id":{"videoId":"zzz"},"snippet":{"title":"no thumb","channelTitle":"X"}}]}"""
@@ -1083,10 +1065,8 @@ fun main() {
     dtcTests()
     diagnosticsTests()
     backupTests()
-    standInTests()
     appRulesTests()
     autoCleanTests()
-    mapDownloadTests()
     tripTrackTests()
     textOverrideTests()
     pngTests()
@@ -1323,21 +1303,6 @@ fun tripTrackTests() {
     check("no route store, no problem", quiet.live.value != null)
 }
 
-fun mapDownloadTests() {
-    eq("plain link", MapDownload.fileName("https://example.com/maps/cairo.mbtiles"), "cairo.mbtiles")
-    eq("query and fragment are dropped", MapDownload.fileName("https://example.com/dl/cairo.mbtiles?token=abc#x"), "cairo.mbtiles")
-    eq("encoded name", MapDownload.fileName("https://example.com/Cairo%20North.mbtiles"), "Cairo_North.mbtiles")
-    eq("upper case extension", MapDownload.fileName("https://e.com/A.MBTILES"), "A.MBTILES")
-    eq("path tricks are neutralised", MapDownload.fileName("https://e.com/..%2F..%2Fevil.mbtiles"), "evil.mbtiles")
-    eq("not a map file", MapDownload.fileName("https://example.com/maps/cairo.zip"), null)
-    eq("no scheme", MapDownload.fileName("example.com/cairo.mbtiles"), null)
-    eq("file scheme is refused", MapDownload.fileName("file:///sdcard/cairo.mbtiles"), null)
-    eq("just the extension", MapDownload.fileName("https://e.com/.mbtiles"), null)
-    check("space: enough", MapDownload.enoughSpace(500L * 1024 * 1024, 200L * 1024 * 1024))
-    check("space: not enough", !MapDownload.enoughSpace(220L * 1024 * 1024, 200L * 1024 * 1024))
-    check("space: unknown size is allowed", MapDownload.enoughSpace(1L, -1L))
-}
-
 fun autoCleanTests() {
     val min = 60_000L
     check("low memory, never cleaned: clean", AppRules.memoryLow(150, 200, 0, 1_000_000))
@@ -1368,16 +1333,6 @@ fun appRulesTests() {
     eq("encode round trip", AppRules.decode(AppRules.encode(setOf("b.app", "a.app"))), setOf("a.app", "b.app"))
     eq("decode nothing", AppRules.decode(null), emptySet<String>())
     eq("decode blank lines", AppRules.decode("\n a \n\nb\n"), setOf("a", "b"))
-}
-
-fun standInTests() {
-    eq("stand-in one up, top-left child", standIn(TileId(15, 10, 20), 1, 256), StandIn(TileId(14, 5, 10), 0, 0, 128))
-    eq("stand-in one up, bottom-right child", standIn(TileId(15, 11, 21), 1, 256), StandIn(TileId(14, 5, 10), 128, 128, 128))
-    eq("stand-in two up", standIn(TileId(15, 7, 6), 2, 256), StandIn(TileId(13, 1, 1), 192, 128, 64))
-    eq("stand-in of a bigger image", standIn(TileId(15, 11, 20), 1, 512), StandIn(TileId(14, 5, 10), 256, 0, 256))
-    eq("no stand-in above zoom 0", standIn(TileId(1, 0, 0), 2, 256), null)
-    eq("no stand-in of zero levels", standIn(TileId(5, 0, 0), 0, 256), null)
-    eq("too coarse to cut", standIn(TileId(12, 1, 1), 9, 256), null)
 }
 
 fun backupTests() {

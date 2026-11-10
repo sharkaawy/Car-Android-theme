@@ -56,7 +56,6 @@ import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.Language
 import com.sharkaawy.carlauncher.data.ObdMode
 import com.sharkaawy.carlauncher.data.WelcomeMode
-import com.sharkaawy.carlauncher.data.MapMode
 import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.obd.btKind
@@ -417,54 +416,6 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             if (welcomeMode != WelcomeMode.OFF) {
                 Stepper(stringResource(R.string.welcome_volume), welcomeVolume, "%", step = 10) { vm.setWelcomeVolume(it) }
                 Chip(stringResource(R.string.welcome_test), false) { vm.playWelcome() }
-            }
-        }
-
-        Section(stringResource(R.string.settings_map)) {
-            val mapMode by vm.mapMode.collectAsStateWithLifecycle()
-            val mapFile by vm.mapFile.collectAsStateWithLifecycle()
-            val unreadable by vm.mapFileUnreadable.collectAsStateWithLifecycle()
-            var cacheBytes by remember { mutableStateOf(vm.tileCacheBytes()) }
-            val files by produceState(emptyList<java.io.File>(), resumes) { value = withContext(Dispatchers.IO) { vm.findMapFiles() } }
-            Text(stringResource(R.string.settings_map_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Chip(stringResource(R.string.settings_map_off), mapMode == MapMode.OFF) { vm.setMapMode(MapMode.OFF) }
-                Chip(stringResource(R.string.settings_map_online), mapMode == MapMode.ONLINE) { vm.setMapMode(MapMode.ONLINE) }
-                Chip(stringResource(R.string.settings_map_file), mapMode == MapMode.FILE) { vm.setMapMode(MapMode.FILE) }
-            }
-            if (mapMode == MapMode.ONLINE) {
-                Text(stringResource(R.string.settings_map_cache, cacheBytes / 1_048_576), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-                val cacheMb by vm.tileCacheMb.collectAsStateWithLifecycle()
-                Text(stringResource(R.string.settings_map_cache_limit), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (mb in listOf(150, 500, 1000, 2000)) Chip(if (mb >= 1000) "${mb / 1000} GB" else "$mb MB", cacheMb == mb) { vm.setTileCacheMb(mb) }
-                }
-                Chip(stringResource(R.string.settings_map_clear), false) { vm.clearTileCache(); cacheBytes = vm.tileCacheBytes() }
-                Text(stringResource(R.string.settings_map_credit), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            }
-            if (mapMode == MapMode.FILE) {
-                if (files.isEmpty()) {
-                    Text(stringResource(R.string.settings_map_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-                } else {
-                    Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        files.forEach { f -> Chip(f.name, f.absolutePath == mapFile) { vm.setMapFile(f.absolutePath) } }
-                    }
-                }
-                if (unreadable) Text(stringResource(R.string.settings_map_unreadable), color = Warn, fontSize = 14.sp)
-                val download by vm.mapDownload.collectAsStateWithLifecycle()
-                var link by remember { mutableStateOf("") }
-                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.map_download_link)) })
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (download is CarCore.MapDownloadState.Running) Chip(stringResource(R.string.texts_cancel), false) { vm.cancelMapDownload() }
-                    else Chip(stringResource(R.string.map_download_start), true) { vm.downloadMap(link) }
-                    when (val d = download) {
-                        is CarCore.MapDownloadState.Running -> Text(stringResource(R.string.map_download_running, d.name, d.doneMb, d.totalMb), fontSize = 15.sp)
-                        is CarCore.MapDownloadState.Done -> Text(stringResource(R.string.map_download_done, d.name), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-                        is CarCore.MapDownloadState.Failed -> Text(d.message, fontSize = 15.sp, color = Warn)
-                        CarCore.MapDownloadState.Idle -> {}
-                    }
-                }
-                Text(stringResource(R.string.map_download_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
         }
 
