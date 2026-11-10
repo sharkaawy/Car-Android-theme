@@ -186,11 +186,14 @@
     <string name="manage_memory">Free memory: %1$d of %2$d MB</string>
     <string name="manage_cleaned">Closed %1$d apps; %2$d MB freed.</string>
     <string name="manage_cache_cleared">This app\'s cache cleared (%1$d MB). Use the system window that opens to clear the other apps\' caches.</string>
-    <string name="manage_hint">Close ends the app if it is running in the background. Keep closed repeats that every couple of minutes and at start-up, so an app that starts by itself is closed again (it can still flash up for a moment: only the unit\'s own settings can stop it from starting at all, see Info). The app on screen and playing music are left alone.</string>
+    <string name="manage_hint">Never close keeps an app (a dash-cam recorder, say) safe from every clean, manual or automatic. Close ends the app if it is running in the background. Keep closed repeats that every couple of minutes and at start-up, so an app that starts by itself is closed again (it can still flash up for a moment: only the unit\'s own settings can stop it from starting at all, see Info). The app on screen and playing music are left alone.</string>
     <string name="manage_stopped">not running</string>
     <string name="manage_may_run">may be running</string>
     <string name="manage_close">Close</string>
     <string name="manage_keep_closed">Keep closed</string>
+    <string name="manage_never_close">Never close</string>
+    <string name="manage_auto_clean">Clean memory by itself when it runs low</string>
+    <string name="manage_auto_clean_below">below %1$d MB</string>
     <string name="manage_info">Info</string>
     <string name="settings_device_info">About this device</string>
     <string name="settings_device_info_hint">Send a screenshot of this section if something does not work — it tells us exactly what your head unit supports.</string>

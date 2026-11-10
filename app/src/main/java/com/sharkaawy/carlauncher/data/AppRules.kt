@@ -20,6 +20,10 @@ object AppRules {
         apps.filter { showSystem || !it.system }
             .sortedWith(compareBy<ManagedApp> { it.stopped }.thenBy { it.label.lowercase() })
 
+    /** True when free memory is under [thresholdMb] and the last clean was at least [cooldownMs] ago (so it never runs in a loop). */
+    fun memoryLow(freeMb: Long, thresholdMb: Int, lastCleanMs: Long, nowMs: Long, cooldownMs: Long = 5 * 60_000L): Boolean =
+        thresholdMb > 0 && freeMb < thresholdMb && (lastCleanMs == 0L || nowMs < lastCleanMs || nowMs - lastCleanMs >= cooldownMs)
+
     fun encode(packages: Set<String>): String = packages.sorted().joinToString("\n")
     fun decode(text: String?): Set<String> = text.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 }

@@ -355,7 +355,48 @@ class CarCore(private val app: Application) {
         val next = if (pkg in _keepClosed.value) _keepClosed.value - pkg else _keepClosed.value + pkg
         prefs.keepClosed = AppRules.encode(next)
         _keepClosed.value = next
-        if (pkg in next) appControl.close(pkg)
+        if (pkg in next) { appControl.close(pkg); setNeverClose(pkg, false) } // asking for both would contradict itself
+    }
+
+    private val _neverClose = MutableStateFlow(AppRules.decode(prefs.neverClose))
+    /** Apps no clean (manual or automatic) may close. */
+    val neverClose: StateFlow<Set<String>> = _neverClose.asStateFlow()
+
+    fun toggleNeverClose(pkg: String) {
+        val protect = pkg !in _neverClose.value
+        setNeverClose(pkg, protect)
+        if (protect && pkg in _keepClosed.value) toggleKeepClosed(pkg)
+    }
+
+    private fun setNeverClose(pkg: String, on: Boolean) {
+        val next = if (on) _neverClose.value + pkg else _neverClose.value - pkg
+        if (next == _neverClose.value) return
+        prefs.neverClose = AppRules.encode(next)
+        _neverClose.value = next
+    }
+
+    private val _autoClean = MutableStateFlow(prefs.autoCleanMemory)
+    /** Whether low memory closes background apps by itself. */
+    val autoClean: StateFlow<Boolean> = _autoClean.asStateFlow()
+    fun setAutoClean(on: Boolean) { prefs.autoCleanMemory = on; _autoClean.value = on }
+    private val _autoCleanMb = MutableStateFlow(prefs.autoCleanMb)
+    val autoCleanMb: StateFlow<Int> = _autoCleanMb.asStateFlow()
+    fun setAutoCleanMb(v: Int) { val c = v.coerceIn(100, 600); prefs.autoCleanMb = c; _autoCleanMb.value = c }
+    private var lastAutoClean = 0L
+
+    init {
+        scope.launch {
+            delay(30_000)
+            while (true) {
+                val free = appControl.memory().freeMb
+                _memory.value = appControl.memory()
+                if (_autoClean.value && AppRules.memoryLow(free, _autoCleanMb.value, lastAutoClean, System.currentTimeMillis())) {
+                    lastAutoClean = System.currentTimeMillis()
+                    cleanMemory()
+                }
+                delay(30_000)
+            }
+        }
     }
 
     /** Closes the apps in "keep closed". Cheap; called on a timer, at start-up and when the screen comes on. */
@@ -369,7 +410,7 @@ class CarCore(private val app: Application) {
         scope.launch {
             val before = appControl.memory().freeMb
             val apps = withContext(Dispatchers.IO) { runCatching { appControl.installed() }.getOrDefault(emptyList()) }
-            val targets = AppRules.cleanTargets(apps, appControl.protectedPackages())
+            val targets = AppRules.cleanTargets(apps, appControl.protectedPackages() + _neverClose.value)
             for (p in targets) appControl.close(p)
             delay(1200) // the system takes a moment to give the memory back
             val after = appControl.memory()

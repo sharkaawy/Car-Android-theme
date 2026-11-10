@@ -1085,6 +1085,7 @@ fun main() {
     backupTests()
     standInTests()
     appRulesTests()
+    autoCleanTests()
     textOverrideTests()
     pngTests()
     fitTests()
@@ -1266,6 +1267,20 @@ fun textOverrideTests() {
     check("empty means no file", !java.io.File(dir, StringOverrides.FILE_NAME).exists())
     java.io.File(dir, StringOverrides.FILE_NAME).writeText("garbage")
     eq("corrupt file", StringOverrides(Context(dir)).load(), emptyMap<String, Map<String, String>>())
+}
+
+fun autoCleanTests() {
+    val min = 60_000L
+    check("low memory, never cleaned: clean", AppRules.memoryLow(150, 200, 0, 1_000_000))
+    check("enough memory: no clean", !AppRules.memoryLow(250, 200, 0, 1_000_000))
+    check("exactly at the limit is enough", !AppRules.memoryLow(200, 200, 0, 1_000_000))
+    check("cleaned 2 minutes ago: wait", !AppRules.memoryLow(100, 200, 1_000_000, 1_000_000 + 2 * min))
+    check("cleaned 5 minutes ago: allowed again", AppRules.memoryLow(100, 200, 1_000_000, 1_000_000 + 5 * min))
+    check("clock set back: allowed", AppRules.memoryLow(100, 200, 5_000_000, 1_000_000))
+    check("a limit of 0 is off", !AppRules.memoryLow(10, 0, 0, 1_000_000))
+    // the protected list wins over everything a clean would close
+    val apps = listOf(ManagedApp("Cam", "dash.cam", system = false, stopped = false), ManagedApp("Other", "other.app", system = false, stopped = false))
+    eq("a never-close app is skipped", AppRules.cleanTargets(apps, setOf("me") + setOf("dash.cam")), listOf("other.app"))
 }
 
 fun appRulesTests() {

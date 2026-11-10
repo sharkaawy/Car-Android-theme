@@ -65,6 +65,9 @@ private fun ManageApps(vm: CarCore) {
     val memory by vm.memory.collectAsStateWithLifecycle()
     val keep by vm.keepClosed.collectAsStateWithLifecycle()
     val note by vm.cleanNote.collectAsStateWithLifecycle()
+    val neverClose by vm.neverClose.collectAsStateWithLifecycle()
+    val autoClean by vm.autoClean.collectAsStateWithLifecycle()
+    val autoCleanMb by vm.autoCleanMb.collectAsStateWithLifecycle()
     var showSystem by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refreshManaged() }
 
@@ -84,6 +87,15 @@ private fun ManageApps(vm: CarCore) {
                 )
             }
             Text(stringResource(R.string.manage_memory, memory.freeMb, memory.totalMb), fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Switch(autoClean, { vm.setAutoClean(it) })
+            Text(stringResource(R.string.manage_auto_clean), fontSize = 17.sp)
+            if (autoClean) {
+                GlassChip(false, { vm.setAutoCleanMb(autoCleanMb - 50) }) { Text("−", fontSize = 22.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) }
+                Text(stringResource(R.string.manage_auto_clean_below, autoCleanMb), fontSize = 17.sp)
+                GlassChip(false, { vm.setAutoCleanMb(autoCleanMb + 50) }) { Text("+", fontSize = 22.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) }
+            }
         }
         note?.let { Text(it, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary) }
         Text(stringResource(R.string.manage_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -107,6 +119,14 @@ private fun ManageApps(vm: CarCore) {
                             Text(
                                 stringResource(R.string.manage_keep_closed), fontSize = 15.sp,
                                 color = if (kept) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                        val never = a.packageName in neverClose
+                        GlassChip(never, { vm.toggleNeverClose(a.packageName) }) {
+                            Text(
+                                stringResource(R.string.manage_never_close), fontSize = 15.sp,
+                                color = if (never) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }

@@ -208,6 +208,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("resume_music", false)
         set(v) = sp.edit().putBoolean("resume_music", v).apply()
 
+    /** Packages that "Clean memory" (also the automatic one) must never close, e.g. a dash-cam recorder. */
+    var neverClose: String
+        get() = sp.getString("never_close", "") ?: ""
+        set(v) = sp.edit().putString("never_close", v).apply()
+
+    /** Close background apps by itself when free memory falls under [autoCleanMb]. */
+    var autoCleanMemory: Boolean
+        get() = sp.getBoolean("auto_clean_memory", false)
+        set(v) = sp.edit().putBoolean("auto_clean_memory", v).apply()
+
+    var autoCleanMb: Int
+        get() = sp.getInt("auto_clean_mb", 200)
+        set(v) = sp.edit().putInt("auto_clean_mb", v).apply()
+
     var overlayAlerts: Boolean
         get() = sp.getBoolean("overlay_alerts", true)
         set(v) = sp.edit().putBoolean("overlay_alerts", v).apply()
