@@ -1090,6 +1090,7 @@ fun main() {
     fitTests()
     fitHeightTests()
     loopTests()
+    monthlyReportTests()
     lastPlayedTests()
     fuelTests()
     prefsTests()
@@ -1119,6 +1120,46 @@ fun lastPlayedTests() {
     eq("corrupt file", store.load(), null)
     java.io.File(dir, "last_played.json").writeText("{\"paths\":[],\"index\":0,\"position\":5}")
     eq("empty list", store.load(), null)
+}
+
+fun monthlyReportTests() {
+    val utc = java.util.TimeZone.getTimeZone("UTC")
+    fun ms(y: Int, m: Int, d: Int, h: Int = 12): Long = java.util.Calendar.getInstance(utc).apply { clear(); set(y, m - 1, d, h, 0) }.timeInMillis
+    eq("month key", MonthKey.of(ms(2026, 3, 31, 23), utc), MonthKey(2026, 3))
+    eq("previous in January", MonthKey(2026, 1).previous(), MonthKey(2025, 12))
+    eq("next in December", MonthKey(2025, 12).next(), MonthKey(2026, 1))
+    val trips = listOf(
+        Trip(1, ms(2026, 3, 2), ms(2026, 3, 2) + 3_600_000, distanceKm = 60f, maxSpeed = 110f, movingSeconds = 3600, usedLiters = 5f),
+        Trip(2, ms(2026, 3, 10), ms(2026, 3, 10) + 1_800_000, distanceKm = 30f, maxSpeed = 140f, movingSeconds = 1800, usedLiters = 3f),
+        Trip(3, ms(2026, 3, 15), ms(2026, 3, 15) + 600_000, distanceKm = 10f, maxSpeed = 70f, movingSeconds = 600),     // no fuel data
+        Trip(4, ms(2026, 2, 20), ms(2026, 2, 20) + 3_600_000, distanceKm = 50f, maxSpeed = 100f, movingSeconds = 3600, usedLiters = 5f),
+    )
+    val fuel = listOf(
+        FuelEntry(1, ms(2026, 3, 5), 1000.0, 40f, 0.5f, true),
+        FuelEntry(2, ms(2026, 3, 20), 1300.0, 20f, null, false),
+        FuelEntry(3, ms(2026, 2, 5), 700.0, 30f, 0.4f, true),
+    )
+    val r = monthlyReport(trips, fuel, MonthKey(2026, 3), utc)
+    eq("trips in the month", r.trips, 3)
+    near("distance", r.km.toDouble(), 100.0, 0.01)
+    near("driving hours", r.movingHours.toDouble(), 1.0 + 0.5 + 600 / 3600.0, 0.01)
+    near("average speed", r.avgSpeed.toDouble(), 100.0 / (6000 / 3600.0), 0.1)
+    eq("top speed", r.maxSpeed, 140f)
+    near("burnt litres count only measured trips", r.litersBurned.toDouble(), 8.0, 0.001)
+    near("L/100 from measured trips only", r.avgL100!!.toDouble(), 8.0 / 90.0 * 100.0, 0.01)
+    eq("refills", r.refills, 2)
+    near("refilled litres", r.refillLiters.toDouble(), 60.0, 0.001)
+    near("spent counts priced fill-ups", r.spend!!.toDouble(), 20.0, 0.001)
+    eq("one fill-up has no price", r.unpriced, 1)
+    near("cost per km", r.costPerKm!!.toDouble(), 0.2, 0.001)
+    val feb = monthlyReport(trips, fuel, MonthKey(2026, 2), utc)
+    eq("percent change", percentChange(feb.km, r.km), 100)
+    eq("percent change without a base", percentChange(null, 5f), null)
+    eq("percent change from zero", percentChange(0f, 5f), null)
+    val empty = monthlyReport(trips, fuel, MonthKey(2026, 1), utc)
+    check("an empty month", empty.isEmpty && empty.avgL100 == null && empty.spend == null && empty.costPerKm == null)
+    val text = reportToText(r, feb, false)
+    check("text has the figures and the change", text.contains("Trips: 3") && text.contains("Distance: 100.0 km  (+100%)") && text.contains("March 2026"))
 }
 
 fun loopTests() {

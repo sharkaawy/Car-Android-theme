@@ -46,7 +46,7 @@ fun TripsPage(vm: CarCore) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(R.string.trips_tab_trips, R.string.trips_tab_fuel).forEachIndexed { i, label ->
+            listOf(R.string.trips_tab_trips, R.string.trips_tab_fuel, R.string.trips_tab_report).forEachIndexed { i, label ->
                 GlassChip(tab == i, { tab = i }) {
                     Text(
                         stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -56,7 +56,7 @@ fun TripsPage(vm: CarCore) {
                 }
             }
         }
-        Box(Modifier.weight(1f)) { if (tab == 0) TripsTab(vm) else FuelTab(vm) }
+        Box(Modifier.weight(1f)) { when (tab) { 0 -> TripsTab(vm); 1 -> FuelTab(vm); else -> ReportTab(vm) } }
     }
 }
 

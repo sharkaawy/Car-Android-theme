@@ -278,6 +278,17 @@
 
     <string name="trips_tab_trips">Trips</string>
     <string name="trips_tab_fuel">Fuel</string>
+    <string name="trips_tab_report">Report</string>
+    <string name="report_export">Export report</string>
+    <string name="report_empty">No trips or fill-ups in this month.</string>
+    <string name="report_vs_before">%1$s%% vs last month</string>
+    <string name="report_avg_speed">Average speed</string>
+    <string name="report_top_speed">Top speed</string>
+    <string name="report_consumption">Consumption</string>
+    <string name="report_refills">Fill-ups</string>
+    <string name="report_spent">Spent</string>
+    <string name="report_unpriced">%1$d without a price</string>
+    <string name="report_cost_km">Cost per km</string>
     <string name="trips_export">Export CSV</string>
     <string name="trips_export_done">Saved.</string>
     <string name="trips_export_failed">Could not save the file (does this unit have a file picker?).</string>

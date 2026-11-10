@@ -278,6 +278,17 @@
 
     <string name="trips_tab_trips">الرحلات</string>
     <string name="trips_tab_fuel">البنزين</string>
+    <string name="trips_tab_report">التقرير</string>
+    <string name="report_export">تصدير التقرير</string>
+    <string name="report_empty">مفيش رحلات ولا تعبئات في الشهر ده.</string>
+    <string name="report_vs_before">%1$s%% عن الشهر اللي فات</string>
+    <string name="report_avg_speed">متوسط السرعة</string>
+    <string name="report_top_speed">أقصى سرعة</string>
+    <string name="report_consumption">الاستهلاك</string>
+    <string name="report_refills">تعبئات</string>
+    <string name="report_spent">المصروف</string>
+    <string name="report_unpriced">%1$d بدون سعر</string>
+    <string name="report_cost_km">التكلفة لكل كم</string>
     <string name="trips_export">تصدير CSV</string>
     <string name="trips_export_done">تم الحفظ.</string>
     <string name="trips_export_failed">تعذّر حفظ الملف (هل الشاشة فيها متصفح ملفات؟).</string>

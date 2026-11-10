@@ -282,6 +282,11 @@ class CarCore(private val app: Application) {
     val scanHistory: StateFlow<List<SavedScan>> = _scanHistory.asStateFlow()
     fun deleteScan(id: Long) { _scanHistory.value = _scanHistory.value.filter { it.id != id }.also(scanStore::save) }
 
+    /** Writes plain text (a report) to the document the user picked. */
+    fun exportText(uri: android.net.Uri, text: String): Boolean = runCatching {
+        app.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+    }.getOrDefault(false)
+
     /** Writes a scan as a text report to the document the user picked. */
     fun exportScan(uri: android.net.Uri, scan: SavedScan): Boolean = runCatching {
         val text = scanToText(scan.data, scan.id, Locale.getDefault().language == "ar")
