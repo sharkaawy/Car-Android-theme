@@ -99,19 +99,31 @@
     <string name="alert_oil_warn_at">Oil warning at</string>
     <string name="alert_oil_danger_at">Oil danger at</string>
     <string name="alert_dismiss">OK</string>
-    <string name="alert_coolant_warn">Engine temperature high: %1$d°C</string>
-    <string name="alert_coolant_danger">Engine overheating! %1$d°C — pull over safely and stop the engine</string>
-    <string name="alert_oil_warn">Oil temperature high: %1$d°C</string>
-    <string name="alert_oil_danger">Oil overheating! %1$d°C — reduce load or stop</string>
+    <string name="alert_title_coolant">Engine temperature</string>
+    <string name="alert_title_oil">Oil temperature</string>
+    <string name="alert_title_battery">Battery</string>
+    <string name="alert_title_fuel">Fuel</string>
+    <string name="alert_title_mil">Check-engine light</string>
+    <string name="alert_title_trim">Fuel mixture</string>
+    <string name="alert_title_speed">Speed</string>
+    <string name="alert_adv_coolant_warn">Getting hot: ease off the load</string>
+    <string name="alert_adv_coolant_danger">Overheating! Pull over safely and stop the engine</string>
+    <string name="alert_adv_oil_warn">The oil is running hot</string>
+    <string name="alert_adv_oil_danger">Reduce the load or stop the car</string>
+    <string name="alert_adv_battery_warn">Voltage is low</string>
+    <string name="alert_adv_battery_danger">Very low: the charging system may have failed</string>
+    <string name="alert_adv_fuel_warn">Fuel is getting low</string>
+    <string name="alert_adv_fuel_danger">Almost empty: refuel now</string>
+    <string name="alert_adv_mil">It is on. Open Faults and run a Full scan</string>
+    <string name="alert_adv_trim_warn">Possible air leak or a weak part: run a Full scan</string>
+    <string name="alert_adv_trim_danger">Far from normal: have it checked soon</string>
+    <string name="alert_adv_speed_warn">You are over the speed limit</string>
+    <string name="alert_adv_speed_danger">Slow down!</string>
 
     <string name="alert_battery_warn_at">Battery warning below</string>
     <string name="alert_battery_danger_at">Battery danger below</string>
     <string name="alert_fuel_warn_at">Low fuel warning at</string>
     <string name="alert_fuel_danger_at">Fuel almost empty at</string>
-    <string name="alert_battery_warn">Low battery voltage: %1$.1f V</string>
-    <string name="alert_battery_danger">Battery critically low! %1$.1f V — the charging system may have failed</string>
-    <string name="alert_fuel_warn">Low fuel: %1$d%% left</string>
-    <string name="alert_fuel_danger">Fuel almost empty! %1$d%% — refuel now</string>
 
     <string name="nav_maintenance">Service</string>
     <string name="maint_odometer">Odometer</string>
@@ -254,11 +266,6 @@
     <string name="faults_disclaimer">Clearing codes also resets the car\'s emissions readiness monitors, and the light returns if the problem persists. A code points to a circuit or a symptom, not always to a faulty part.</string>
 
     <string name="alert_speed_at">Speed alert above</string>
-    <string name="alert_speed_warn">Speed limit exceeded: %1$d km/h</string>
-    <string name="alert_speed_danger">Slow down! %1$d km/h</string>
-    <string name="alert_mil">The check-engine light is on — open Faults and run a Full scan</string>
-    <string name="alert_trim_warn">The fuel mixture is off by %1$d%% (long-term trim) — possible air leak or a weak part; run a Full scan</string>
-    <string name="alert_trim_danger">The fuel mixture is far off: %1$d%% (long-term trim) — have it checked soon</string>
     <string name="alert_smart">Warnings from the engine computer</string>
     <string name="alert_smart_hint">The check-engine light and a fuel mixture far from normal (needs a car that reports them).</string>
     <string name="alert_battery_engine_off">Battery warning with the engine off too</string>

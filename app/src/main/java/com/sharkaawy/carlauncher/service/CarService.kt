@@ -13,8 +13,7 @@ import com.sharkaawy.carlauncher.MainActivity
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.core
 import com.sharkaawy.carlauncher.data.AlertLevel
-import com.sharkaawy.carlauncher.ui.alertMessageArg
-import com.sharkaawy.carlauncher.ui.alertMessageRes
+import com.sharkaawy.carlauncher.ui.alertParts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,11 +60,13 @@ class CarService : Service() {
                 if (enabled && !inApp) alert else null
             }.collect { alert ->
                 if (alert == null) banner.hide()
-                else banner.show(
-                    getString(alertMessageRes(alert), alertMessageArg(alert)),
-                    alert.level == AlertLevel.DANGER,
-                    getString(R.string.alert_dismiss),
-                )
+                else {
+                    val parts = alertParts(alert)
+                    banner.show(
+                        getString(parts.title), parts.number, parts.unitRes?.let { getString(it) } ?: parts.unit, getString(parts.advice),
+                        alert.level == AlertLevel.DANGER, getString(R.string.alert_dismiss),
+                    )
+                }
             }
         }
     }

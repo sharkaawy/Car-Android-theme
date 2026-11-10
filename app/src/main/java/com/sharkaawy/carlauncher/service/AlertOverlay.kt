@@ -21,52 +21,100 @@ import android.widget.TextView
 class AlertOverlay(private val context: Context, private val onDismiss: () -> Unit) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private var root: LinearLayout? = null
-    private var label: TextView? = null
-    private var shownAsDanger = false
+    private var numberView: TextView? = null
+    private var unitView: TextView? = null
+    private var adviceView: TextView? = null
+    private var shownKey: String? = null
 
     fun hasPermission(): Boolean = Settings.canDrawOverlays(context)
 
-    fun show(message: String, danger: Boolean, okText: String) {
+    /** [title] says what it is about, [number] + [unit] the value that matters, [advice] what to do. Same look as the in-app card. */
+    fun show(title: String, number: String, unit: String, advice: String, danger: Boolean, okText: String) {
         if (!hasPermission()) return
-        if (root != null && shownAsDanger == danger) {
-            label?.text = message // same severity: just refresh the number
+        val key = "$danger|$title"
+        if (root != null && shownKey == key) {
+            // Same alert and severity: only the numbers move.
+            numberView?.text = number
+            unitView?.text = unit
+            adviceView?.text = advice
             return
         }
         hide()
 
         val dm = context.resources.displayMetrics
         fun dp(v: Int) = (v * dm.density).toInt()
-        val fg = if (danger) Color.WHITE else 0xFF1A1200.toInt()
+        val accent = if (danger) 0xFFFF5252.toInt() else 0xFFFFD740.toInt()
+        val ink = 0xFF1A1200.toInt()
 
-        val text = TextView(context).apply {
-            this.text = message
-            setTextColor(fg)
-            textSize = 22f
+        val mark = TextView(context).apply {
+            text = "!"
+            setTextColor(ink)
+            textSize = 40f
             typeface = Typeface.DEFAULT_BOLD
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(accent) }
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
+        }
+        val titleView = TextView(context).apply {
+            text = title
+            setTextColor(accent)
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val numberTv = TextView(context).apply {
+            text = number
+            setTextColor(Color.WHITE)
+            textSize = 46f
+            typeface = Typeface.DEFAULT_BOLD
+            setSingleLine()
+        }
+        val unitTv = TextView(context).apply {
+            text = unit
+            setTextColor(Color.argb(190, 255, 255, 255))
+            textSize = 22f
+            setPadding(dp(8), 0, 0, dp(8))
+        }
+        val numberRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            addView(numberTv)
+            addView(unitTv)
+            // A card with no number (the check-engine light) just drops that line.
+            visibility = if (number.isEmpty()) View.GONE else View.VISIBLE
+        }
+        val adviceTv = TextView(context).apply {
+            text = advice
+            setTextColor(Color.WHITE)
+            textSize = 20f
+        }
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(18), 0, dp(18), 0) }
+            addView(titleView)
+            addView(numberRow)
+            addView(adviceTv)
         }
         val ok = TextView(context).apply {
-            this.text = okText
-            setTextColor(fg)
-            textSize = 18f
+            text = okText
+            setTextColor(ink)
+            textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(20), dp(12), dp(20), dp(12))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(46, Color.red(fg), Color.green(fg), Color.blue(fg)))
-                cornerRadius = dp(14).toFloat()
-            }
+            setPadding(dp(24), dp(14), dp(24), dp(14))
+            background = GradientDrawable().apply { setColor(accent); cornerRadius = dp(16).toFloat() }
             setOnClickListener { onDismiss() }
         }
-        val row = LinearLayout(context).apply {
+        val card = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LOCALE
             background = GradientDrawable().apply {
-                setColor(if (danger) 0xF2FF5252.toInt() else 0xF2FFD740.toInt())
-                cornerRadius = dp(22).toFloat()
+                setColor(0xF2101826.toInt())
+                setStroke(dp(3), accent)
+                cornerRadius = dp(28).toFloat()
             }
-            setPadding(dp(20), dp(14), dp(20), dp(14))
-            addView(text)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            addView(mark)
+            addView(column)
             addView(ok)
         }
 
@@ -74,10 +122,10 @@ class AlertOverlay(private val context: Context, private val onDismiss: () -> Un
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
-            (dm.widthPixels * 0.72f).toInt(),
+            minOf((dm.widthPixels * 0.66f).toInt(), dp(860)),
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
-            // Not focusable and not modal: touches outside the banner still reach the app underneath.
+            // Not focusable and not modal: touches outside the card still reach the app underneath.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
@@ -87,10 +135,12 @@ class AlertOverlay(private val context: Context, private val onDismiss: () -> Un
         }
 
         try {
-            windowManager.addView(row, params)
-            root = row
-            label = text
-            shownAsDanger = danger
+            windowManager.addView(card, params)
+            root = card
+            numberView = numberTv
+            unitView = unitTv
+            adviceView = adviceTv
+            shownKey = key
         } catch (_: RuntimeException) {
             // Permission revoked meanwhile or the window type is refused on this unit: stay silent, the sound still plays.
         }
@@ -99,6 +149,9 @@ class AlertOverlay(private val context: Context, private val onDismiss: () -> Un
     fun hide() {
         root?.let { runCatching { windowManager.removeView(it) } }
         root = null
-        label = null
+        numberView = null
+        unitView = null
+        adviceView = null
+        shownKey = null
     }
 }

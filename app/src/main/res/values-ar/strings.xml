@@ -99,19 +99,31 @@
     <string name="alert_oil_warn_at">تحذير حرارة الزيت عند</string>
     <string name="alert_oil_danger_at">خطر حرارة الزيت عند</string>
     <string name="alert_dismiss">حسناً</string>
-    <string name="alert_coolant_warn">حرارة المحرك مرتفعة: %1$d°م</string>
-    <string name="alert_coolant_danger">المحرك يسخن بشدة! %1$d°م — أوقف السيارة بأمان وأطفئ المحرك</string>
-    <string name="alert_oil_warn">حرارة الزيت مرتفعة: %1$d°م</string>
-    <string name="alert_oil_danger">الزيت يسخن بشدة! %1$d°م — خفّف الحمل أو أوقف السيارة</string>
+    <string name="alert_title_coolant">حرارة المحرك</string>
+    <string name="alert_title_oil">حرارة الزيت</string>
+    <string name="alert_title_battery">البطارية</string>
+    <string name="alert_title_fuel">البنزين</string>
+    <string name="alert_title_mil">لمبة فحص المحرك</string>
+    <string name="alert_title_trim">خليط الوقود</string>
+    <string name="alert_title_speed">السرعة</string>
+    <string name="alert_adv_coolant_warn">الحرارة بتعلى: خفّف الحمل</string>
+    <string name="alert_adv_coolant_danger">المحرك بيسخن بشدة! أوقف السيارة بأمان وأطفئ المحرك</string>
+    <string name="alert_adv_oil_warn">الزيت سخن</string>
+    <string name="alert_adv_oil_danger">خفّف الحمل أو أوقف السيارة</string>
+    <string name="alert_adv_battery_warn">الجهد منخفض</string>
+    <string name="alert_adv_battery_danger">منخفض جدًا: نظام الشحن ممكن يكون معطّل</string>
+    <string name="alert_adv_fuel_warn">البنزين بيقل</string>
+    <string name="alert_adv_fuel_danger">على وشك النفاد: تزوّد بالوقود الآن</string>
+    <string name="alert_adv_mil">شغّالة. افتح صفحة الأعطال واعمل فحص شامل</string>
+    <string name="alert_adv_trim_warn">ممكن تسريب هواء أو قطعة ضعيفة: اعمل فحص شامل</string>
+    <string name="alert_adv_trim_danger">بعيد جدًا عن الطبيعي: اعرضها على ميكانيكي قريب</string>
+    <string name="alert_adv_speed_warn">تجاوزت حد السرعة</string>
+    <string name="alert_adv_speed_danger">خفّف السرعة!</string>
 
     <string name="alert_battery_warn_at">تحذير البطارية أقل من</string>
     <string name="alert_battery_danger_at">خطر البطارية أقل من</string>
     <string name="alert_fuel_warn_at">تحذير البنزين المنخفض عند</string>
     <string name="alert_fuel_danger_at">البنزين على وشك النفاد عند</string>
-    <string name="alert_battery_warn">جهد البطارية منخفض: %1$.1f فولت</string>
-    <string name="alert_battery_danger">البطارية منخفضة جداً! %1$.1f فولت — قد يكون نظام الشحن معطلاً</string>
-    <string name="alert_fuel_warn">البنزين منخفض: متبقي %1$d%%</string>
-    <string name="alert_fuel_danger">البنزين على وشك النفاد! %1$d%% — تزوّد بالوقود الآن</string>
 
     <string name="nav_maintenance">الصيانة</string>
     <string name="maint_odometer">عدّاد الكيلومترات</string>
@@ -254,11 +266,6 @@
     <string name="faults_disclaimer">مسح الأكواد بيصفّر كمان جاهزية فحوصات العادم في السيارة، واللمبة بترجع لو المشكلة موجودة. الكود بيدل على دائرة أو عَرَض، مش دايماً على قطعة بايظة.</string>
 
     <string name="alert_speed_at">تنبيه السرعة فوق</string>
-    <string name="alert_speed_warn">تجاوزت حد السرعة: %1$d كم/س</string>
-    <string name="alert_speed_danger">خفّف السرعة! %1$d كم/س</string>
-    <string name="alert_mil">لمبة فحص المحرك شغّالة — افتح صفحة الأعطال واعمل فحص شامل</string>
-    <string name="alert_trim_warn">خليط الوقود مختل بنسبة %1$d%% (التصحيح الطويل) — ممكن يكون فيه تسريب هواء أو قطعة ضعيفة؛ اعمل فحص شامل</string>
-    <string name="alert_trim_danger">خليط الوقود مختل جدًا: %1$d%% (التصحيح الطويل) — اعرضها على ميكانيكي قريب</string>
     <string name="alert_smart">تنبيهات من كمبيوتر المحرك</string>
     <string name="alert_smart_hint">لمبة فحص المحرك واختلال خليط الوقود (لازم السيارة تبلّغ بيهم).</string>
     <string name="alert_battery_engine_off">تحذير البطارية والمحرك مطفي كمان</string>

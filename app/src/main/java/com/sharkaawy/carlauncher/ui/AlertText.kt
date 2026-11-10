@@ -5,23 +5,32 @@ import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AlertSource
 import com.sharkaawy.carlauncher.data.CarAlert
+import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Shared by the in-app banner and the over-other-apps banner so both always say the same thing. */
-@StringRes
-fun alertMessageRes(alert: CarAlert): Int {
+/**
+ * What an alert card says, in three parts: what it is about ([title]), the number that matters ([number] with its unit)
+ * and one short line on what to do ([advice]). Shared by the in-app card and the one over other apps so they match.
+ */
+data class AlertParts(
+    @StringRes val title: Int,
+    val number: String,
+    /** A fixed unit like "°C", used when [unitRes] is null. */
+    val unit: String,
+    @StringRes val unitRes: Int?,
+    @StringRes val advice: Int,
+)
+
+fun alertParts(alert: CarAlert): AlertParts {
     val danger = alert.level == AlertLevel.DANGER
+    val whole = alert.value.roundToInt().toString()
     return when (alert.source) {
-        AlertSource.COOLANT -> if (danger) R.string.alert_coolant_danger else R.string.alert_coolant_warn
-        AlertSource.OIL -> if (danger) R.string.alert_oil_danger else R.string.alert_oil_warn
-        AlertSource.BATTERY -> if (danger) R.string.alert_battery_danger else R.string.alert_battery_warn
-        AlertSource.FUEL -> if (danger) R.string.alert_fuel_danger else R.string.alert_fuel_warn
-        AlertSource.CHECK_ENGINE -> R.string.alert_mil
-        AlertSource.FUEL_TRIM -> if (danger) R.string.alert_trim_danger else R.string.alert_trim_warn
-        AlertSource.SPEED -> if (danger) R.string.alert_speed_danger else R.string.alert_speed_warn
+        AlertSource.COOLANT -> AlertParts(R.string.alert_title_coolant, whole, "°C", null, if (danger) R.string.alert_adv_coolant_danger else R.string.alert_adv_coolant_warn)
+        AlertSource.OIL -> AlertParts(R.string.alert_title_oil, whole, "°C", null, if (danger) R.string.alert_adv_oil_danger else R.string.alert_adv_oil_warn)
+        AlertSource.BATTERY -> AlertParts(R.string.alert_title_battery, String.format(Locale.US, "%.1f", alert.value), "V", null, if (danger) R.string.alert_adv_battery_danger else R.string.alert_adv_battery_warn)
+        AlertSource.FUEL -> AlertParts(R.string.alert_title_fuel, whole, "%", null, if (danger) R.string.alert_adv_fuel_danger else R.string.alert_adv_fuel_warn)
+        AlertSource.CHECK_ENGINE -> AlertParts(R.string.alert_title_mil, "", "", null, R.string.alert_adv_mil)
+        AlertSource.FUEL_TRIM -> AlertParts(R.string.alert_title_trim, whole, "%", null, if (danger) R.string.alert_adv_trim_danger else R.string.alert_adv_trim_warn)
+        AlertSource.SPEED -> AlertParts(R.string.alert_title_speed, whole, "", R.string.unit_kmh, if (danger) R.string.alert_adv_speed_danger else R.string.alert_adv_speed_warn)
     }
 }
-
-/** Battery is shown with one decimal (12.4 V); everything else as a whole number. */
-fun alertMessageArg(alert: CarAlert): Any =
-    if (alert.source == AlertSource.BATTERY) alert.value else alert.value.roundToInt()

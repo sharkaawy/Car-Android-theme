@@ -73,6 +73,7 @@ import com.sharkaawy.carlauncher.data.DueState
 import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.ui.pages.maintenanceName
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import androidx.activity.compose.BackHandler
@@ -82,6 +83,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.ui.draw.alpha
@@ -255,39 +257,54 @@ fun CarApp(vm: CarCore) {
 private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     if (alert == null) return
     val danger = alert.level == AlertLevel.DANGER
-    val blink by rememberInfiniteTransition(label = "blink").animateFloat(
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 1f,
-        targetValue = if (danger && !LocalLite.current) 0.6f else 1f,
-        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
-        label = "blinkAlpha",
+        targetValue = if (danger && !LocalLite.current) 0.72f else 1f,
+        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
+        label = "pulseAlpha",
     )
-    val message = stringResource(alertMessageRes(alert), alertMessageArg(alert))
+    val parts = alertParts(alert)
     val icon = when (alert.source) {
+        AlertSource.COOLANT, AlertSource.OIL -> Icons.Rounded.Thermostat
         AlertSource.BATTERY -> Icons.Rounded.BatteryAlert
         AlertSource.FUEL -> Icons.Rounded.LocalGasStation
         AlertSource.SPEED -> Icons.Rounded.Speed
         else -> Icons.Rounded.Warning
     }
-    val fg = if (danger) Color.White else Color(0xFF1A1200)
+    // Amber for "look at it", red for "act now"; the card itself stays dark so the colour is what the eye catches.
+    val accent = if (danger) Danger else Warn
+    val shape = RoundedCornerShape(28.dp)
     Row(
         modifier
-            .fillMaxWidth(0.72f)
-            .alpha(blink)
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (danger) Danger else Warn)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .fillMaxWidth(0.66f)
+            .widthIn(max = 860.dp)
+            .clip(shape)
+            .background(Color(0xF2101826))
+            .border(3.dp, accent.copy(alpha = pulse), shape)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Icon(icon, null, Modifier.size(40.dp), tint = fg)
-        Text(message, Modifier.weight(1f), color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(72.dp).clip(CircleShape).background(accent.copy(alpha = pulse)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(46.dp), tint = Color(0xFF1A1200))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(parts.title), color = accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            if (parts.number.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(parts.number, color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(parts.unitRes?.let { stringResource(it) } ?: parts.unit, color = Color.White.copy(alpha = 0.75f), fontSize = 22.sp, modifier = Modifier.padding(bottom = 8.dp))
+                }
+            }
+            Text(stringResource(parts.advice), color = Color.White, fontSize = 20.sp)
+        }
         Box(
             Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(fg.copy(alpha = 0.18f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(accent)
                 .clickable(onClick = onDismiss)
-                .padding(horizontal = 22.dp, vertical = 12.dp),
-        ) { Text(stringResource(R.string.alert_dismiss), color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+        ) { Text(stringResource(R.string.alert_dismiss), color = Color(0xFF1A1200), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
