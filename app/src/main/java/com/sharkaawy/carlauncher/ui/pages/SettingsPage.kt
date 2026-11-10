@@ -526,6 +526,29 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             if (picking) FolderPicker(defaultFolder ?: vm.lastMusicFolder, onPick = { vm.setDefaultMusicFolder(it); picking = false }, onDismiss = { picking = false })
         }
 
+        Section(stringResource(R.string.settings_update)) {
+            val update by vm.update.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.settings_update_current, vm.installedVersion), fontSize = 18.sp)
+            when (val u = update) {
+                CarCore.UpdateState.Idle -> {}
+                CarCore.UpdateState.Checking -> Text(stringResource(R.string.settings_update_checking), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is CarCore.UpdateState.UpToDate -> Text(stringResource(R.string.settings_update_latest), color = MaterialTheme.colorScheme.primary)
+                is CarCore.UpdateState.Available -> {
+                    Text(stringResource(R.string.settings_update_available, u.info.version), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    if (u.info.notes.isNotEmpty()) Text(u.info.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, maxLines = 12)
+                }
+                is CarCore.UpdateState.Downloading -> Text(stringResource(R.string.settings_update_downloading, u.percent), fontSize = 18.sp)
+                is CarCore.UpdateState.Ready -> Text(stringResource(R.string.settings_update_ready, u.info.version), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                is CarCore.UpdateState.Failed -> Text(stringResource(R.string.settings_update_failed, u.message), color = Warn, fontSize = 15.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.settings_update_check), false) { vm.checkForUpdate() }
+                if (update is CarCore.UpdateState.Available) Chip(stringResource(R.string.settings_update_download), true) { vm.downloadUpdate() }
+                if (update is CarCore.UpdateState.Ready) Chip(stringResource(R.string.settings_update_install), true) { vm.installUpdate() }
+            }
+            Text(stringResource(R.string.settings_update_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+
         Section(stringResource(R.string.settings_backup)) {
             val backupContext = androidx.compose.ui.platform.LocalContext.current
             var backupMessage by remember { mutableStateOf<String?>(null) }

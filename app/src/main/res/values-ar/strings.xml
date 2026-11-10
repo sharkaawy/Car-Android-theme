@@ -159,6 +159,18 @@
 
     <string name="radio_open_vendor">افتح تطبيق الراديو الأصلي</string>
     <string name="settings_bt_unavailable">البلوتوث غير متاح للتطبيقات على هذه الشاشة (بعض الشاشات تحتفظ به داخل وحدة التحكم MCU). استخدم قطعة OBD واي فاي بدلاً منه.</string>
+    <string name="settings_update">تحديث التطبيق</string>
+    <string name="settings_update_current">النسخة المثبّتة: %1$s</string>
+    <string name="settings_update_check">افحص التحديثات</string>
+    <string name="settings_update_checking">بفحص…</string>
+    <string name="settings_update_latest">إنت على آخر نسخة.</string>
+    <string name="settings_update_available">فيه نسخة جديدة: %1$s</string>
+    <string name="settings_update_download">تنزيل</string>
+    <string name="settings_update_downloading">بنزّل… %1$d%%</string>
+    <string name="settings_update_ready">نسخة %1$s اتنزّلت.</string>
+    <string name="settings_update_install">تثبيت</string>
+    <string name="settings_update_failed">ما قدرتش أحدّث: %1$s</string>
+    <string name="settings_update_hint">محتاج إنترنت (هوت سبوت الموبايل كفاية). بيبص على صفحة التطبيق في GitHub وينزّل الملف الجديد ويفتح المثبّت بتاع النظام؛ الرحلات والإعدادات بتفضل. أول مرة أندرويد ممكن يطلب تسمح بالتثبيت من التطبيق ده.</string>
     <string name="settings_backup">نسخة احتياطية</string>
     <string name="backup_save">احفظ نسخة احتياطية</string>
     <string name="backup_restore">استعادة نسخة احتياطية</string>

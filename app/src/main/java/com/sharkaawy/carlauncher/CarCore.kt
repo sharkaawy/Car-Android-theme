@@ -22,7 +22,9 @@ import com.sharkaawy.carlauncher.data.Backup
 import com.sharkaawy.carlauncher.data.ManagedApp
 import com.sharkaawy.carlauncher.data.MemoryState
 import com.sharkaawy.carlauncher.data.PngCheck
+import com.sharkaawy.carlauncher.data.ReleaseInfo
 import com.sharkaawy.carlauncher.data.SavedScan
+import com.sharkaawy.carlauncher.data.Updater
 import com.sharkaawy.carlauncher.data.StringOverrides
 import com.sharkaawy.carlauncher.data.TextRules
 import com.sharkaawy.carlauncher.data.ScanStore
@@ -572,6 +574,102 @@ class CarCore(private val app: Application) {
         if (launch != null) app.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
         // The running copy holds the old data and language in memory: end it at once.
         Runtime.getRuntime().exit(0)
+    }
+
+    // ---- Updates from GitHub ----
+    sealed interface UpdateState {
+        data object Idle : UpdateState
+        data object Checking : UpdateState
+        data class UpToDate(val version: String) : UpdateState
+        data class Available(val info: ReleaseInfo) : UpdateState
+        data class Downloading(val info: ReleaseInfo, val percent: Int) : UpdateState
+        data class Ready(val info: ReleaseInfo, val file: java.io.File) : UpdateState
+        data class Failed(val message: String) : UpdateState
+    }
+
+    private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val update: StateFlow<UpdateState> = _update.asStateFlow()
+    val installedVersion: String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
+
+    /** Asks GitHub for the newest release. */
+    fun checkForUpdate() {
+        if (_update.value is UpdateState.Checking || _update.value is UpdateState.Downloading) return
+        _update.value = UpdateState.Checking
+        scope.launch {
+            _update.value = try {
+                val body = withContext(Dispatchers.IO) { httpGet(Updater.LATEST_URL) }
+                val info = Updater.parseRelease(body) ?: throw IOException("unreadable answer")
+                if (Updater.isNewer(installedVersion, info.version) && info.apkUrl != null) UpdateState.Available(info) else UpdateState.UpToDate(installedVersion)
+            } catch (e: Exception) {
+                UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Downloads the APK of an available update into the app's cache (about 2 MB). */
+    fun downloadUpdate() {
+        val info = (_update.value as? UpdateState.Available)?.info ?: return
+        val url = info.apkUrl ?: return
+        _update.value = UpdateState.Downloading(info, 0)
+        scope.launch {
+            _update.value = try {
+                val file = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(app.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                    val target = java.io.File(dir, "CarLauncher-${info.tag}.apk")
+                    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    try {
+                        c.connectTimeout = 10_000; c.readTimeout = 20_000
+                        c.setRequestProperty("User-Agent", TILE_USER_AGENT)
+                        if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+                        val total = c.contentLengthLong.takeIf { it > 0 } ?: info.apkBytes
+                        var done = 0L
+                        var lastPct = -1
+                        c.inputStream.use { input ->
+                            target.outputStream().use { out ->
+                                val buf = ByteArray(32 * 1024)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    done += n
+                                    val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 99) else 0
+                                    if (pct != lastPct) { lastPct = pct; _update.value = UpdateState.Downloading(info, pct) }
+                                }
+                            }
+                        }
+                    } finally { c.disconnect() }
+                    if (target.length() < 100_000) throw IOException("incomplete download")
+                    target
+                }
+                UpdateState.Ready(info, file)
+            } catch (e: Exception) {
+                UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Hands the downloaded APK to the system installer (Android asks for "install unknown apps" the first time). */
+    fun installUpdate() {
+        val file = (_update.value as? UpdateState.Ready)?.file ?: return
+        runCatching {
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+            app.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { _update.value = UpdateState.Failed(it.message ?: "cannot open the installer") }
+    }
+
+    private fun httpGet(url: String): String {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 8_000; c.readTimeout = 10_000
+            c.setRequestProperty("User-Agent", TILE_USER_AGENT)
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally { c.disconnect() }
     }
 
     // ---- Backup ----

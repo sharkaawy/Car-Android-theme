@@ -1091,6 +1091,7 @@ fun main() {
     fitHeightTests()
     loopTests()
     monthlyReportTests()
+    updaterTests()
     lastPlayedTests()
     fuelTests()
     prefsTests()
@@ -1120,6 +1121,29 @@ fun lastPlayedTests() {
     eq("corrupt file", store.load(), null)
     java.io.File(dir, "last_played.json").writeText("{\"paths\":[],\"index\":0,\"position\":5}")
     eq("empty list", store.load(), null)
+}
+
+fun updaterTests() {
+    check("1.11.3 is newer than 1.11.2", Updater.isNewer("1.11.2", "v1.11.3"))
+    check("1.12.0 is newer than 1.11.9", Updater.isNewer("1.11.9", "1.12.0"))
+    check("1.10.0 is newer than 1.9.0 (numbers, not text)", Updater.isNewer("1.9.0", "1.10.0"))
+    check("same version is not newer", !Updater.isNewer("1.11.2", "v1.11.2"))
+    check("older is not newer", !Updater.isNewer("1.11.2", "1.11.1"))
+    check("a missing part counts as 0", !Updater.isNewer("1.11", "1.11.0") && Updater.isNewer("1.11", "1.11.1"))
+    eq("version parts", Updater.versionParts("v1.11.3-beta"), listOf(1, 11, 3))
+    eq("junk version", Updater.versionParts("?"), listOf(0))
+    val body = "# Car Launcher 1.9.0\n\n## التثبيت\n1. x\n\n## الجديد في 1.9.0\n- a\n- b\n\n## الجديد في 1.8.0\n- old\n\n## ملاحظات\n- n"
+    eq("newest notes only", Updater.newestNotes(body), "- a\n- b")
+    eq("no sections", Updater.newestNotes("nothing here"), "")
+    val json = "{\"tag_name\":\"v1.9.0\",\"body\":" + org.json.JSONObject.quote(body) + ",\"assets\":[{\"name\":\"notes.txt\",\"browser_download_url\":\"https://x/n\",\"size\":3},{\"name\":\"CarLauncher-v1.9.0.apk\",\"browser_download_url\":\"https://x/a.apk\",\"size\":2190459}]}"
+    val info = Updater.parseRelease(json)!!
+    eq("release tag", info.tag, "v1.9.0")
+    eq("release version", info.version, "1.9.0")
+    eq("release apk is the .apk asset", info.apkUrl, "https://x/a.apk")
+    eq("release size", info.apkBytes, 2190459L)
+    eq("release notes", info.notes, "- a\n- b")
+    eq("release without an apk", Updater.parseRelease("{\"tag_name\":\"v2\",\"assets\":[]}")!!.apkUrl, null)
+    eq("garbage answer", Updater.parseRelease("<html>"), null)
 }
 
 fun monthlyReportTests() {

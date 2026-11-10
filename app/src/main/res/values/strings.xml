@@ -159,6 +159,18 @@
 
     <string name="radio_open_vendor">Open the car\'s radio app</string>
     <string name="settings_bt_unavailable">Bluetooth is not available to apps on this device (some head units keep it inside the car\'s MCU). Use a Wi-Fi OBD adapter instead.</string>
+    <string name="settings_update">App update</string>
+    <string name="settings_update_current">Installed version: %1$s</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_latest">You have the latest version.</string>
+    <string name="settings_update_available">New version available: %1$s</string>
+    <string name="settings_update_download">Download</string>
+    <string name="settings_update_downloading">Downloading… %1$d%%</string>
+    <string name="settings_update_ready">Version %1$s is downloaded.</string>
+    <string name="settings_update_install">Install</string>
+    <string name="settings_update_failed">Could not update: %1$s</string>
+    <string name="settings_update_hint">Needs internet (a phone hotspot is fine). It looks at the app\'s page on GitHub, downloads the new file and opens the system installer; your trips and settings stay. The first time, Android may ask you to allow installing from this app.</string>
     <string name="settings_backup">Backup</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_restore">Restore a backup</string>
