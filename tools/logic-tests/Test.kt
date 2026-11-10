@@ -1086,6 +1086,7 @@ fun main() {
     standInTests()
     appRulesTests()
     autoCleanTests()
+    mapDownloadTests()
     textOverrideTests()
     pngTests()
     fitTests()
@@ -1267,6 +1268,21 @@ fun textOverrideTests() {
     check("empty means no file", !java.io.File(dir, StringOverrides.FILE_NAME).exists())
     java.io.File(dir, StringOverrides.FILE_NAME).writeText("garbage")
     eq("corrupt file", StringOverrides(Context(dir)).load(), emptyMap<String, Map<String, String>>())
+}
+
+fun mapDownloadTests() {
+    eq("plain link", MapDownload.fileName("https://example.com/maps/cairo.mbtiles"), "cairo.mbtiles")
+    eq("query and fragment are dropped", MapDownload.fileName("https://example.com/dl/cairo.mbtiles?token=abc#x"), "cairo.mbtiles")
+    eq("encoded name", MapDownload.fileName("https://example.com/Cairo%20North.mbtiles"), "Cairo_North.mbtiles")
+    eq("upper case extension", MapDownload.fileName("https://e.com/A.MBTILES"), "A.MBTILES")
+    eq("path tricks are neutralised", MapDownload.fileName("https://e.com/..%2F..%2Fevil.mbtiles"), "evil.mbtiles")
+    eq("not a map file", MapDownload.fileName("https://example.com/maps/cairo.zip"), null)
+    eq("no scheme", MapDownload.fileName("example.com/cairo.mbtiles"), null)
+    eq("file scheme is refused", MapDownload.fileName("file:///sdcard/cairo.mbtiles"), null)
+    eq("just the extension", MapDownload.fileName("https://e.com/.mbtiles"), null)
+    check("space: enough", MapDownload.enoughSpace(500L * 1024 * 1024, 200L * 1024 * 1024))
+    check("space: not enough", !MapDownload.enoughSpace(220L * 1024 * 1024, 200L * 1024 * 1024))
+    check("space: unknown size is allowed", MapDownload.enoughSpace(1L, -1L))
 }
 
 fun autoCleanTests() {

@@ -451,6 +451,20 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                     }
                 }
                 if (unreadable) Text(stringResource(R.string.settings_map_unreadable), color = Warn, fontSize = 14.sp)
+                val download by vm.mapDownload.collectAsStateWithLifecycle()
+                var link by remember { mutableStateOf("") }
+                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.map_download_link)) })
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (download is CarCore.MapDownloadState.Running) Chip(stringResource(R.string.texts_cancel), false) { vm.cancelMapDownload() }
+                    else Chip(stringResource(R.string.map_download_start), true) { vm.downloadMap(link) }
+                    when (val d = download) {
+                        is CarCore.MapDownloadState.Running -> Text(stringResource(R.string.map_download_running, d.name, d.doneMb, d.totalMb), fontSize = 15.sp)
+                        is CarCore.MapDownloadState.Done -> Text(stringResource(R.string.map_download_done, d.name), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                        is CarCore.MapDownloadState.Failed -> Text(d.message, fontSize = 15.sp, color = Warn)
+                        CarCore.MapDownloadState.Idle -> {}
+                    }
+                }
+                Text(stringResource(R.string.map_download_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
         }
 

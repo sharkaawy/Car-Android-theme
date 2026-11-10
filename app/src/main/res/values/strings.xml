@@ -384,6 +384,14 @@
     <string name="settings_map_credit">Map data © OpenStreetMap contributors. Tiles load only for the part of the map on screen: downloading whole areas in advance is not allowed by OpenStreetMap, so use an offline file for that.</string>
     <string name="settings_map_no_files">No .mbtiles file found. Copy a raster map (made on a computer, e.g. with QGIS or MOBAC) to the unit or a USB stick.</string>
     <string name="settings_map_unreadable">This file cannot be used. It must be a raster .mbtiles (png/jpg), not vector tiles.</string>
+    <string name="map_download_link">Link to a .mbtiles map file</string>
+    <string name="map_download_start">Download</string>
+    <string name="map_download_running">Downloading %1$s: %2$d of %3$d MB</string>
+    <string name="map_download_done">%1$s downloaded and in use.</string>
+    <string name="map_download_bad_link">The link must start with http(s):// and end with the name of a .mbtiles file.</string>
+    <string name="map_download_no_space">Not enough free space for that file.</string>
+    <string name="map_download_unusable">That file cannot be used (it is not a map of pictures, or it is damaged).</string>
+    <string name="map_download_hint">Paste a direct link to a raster .mbtiles file (one you made yourself, or from a source that allows offline use). The file is kept inside the app and used at once. Make sure the source\'s terms allow it: OpenStreetMap\'s own tile servers do not allow bulk downloads.</string>
     <string name="nav_youtube">YouTube</string>
     <string name="yt_search_hint">Search YouTube</string>
     <string name="yt_search">Search</string>

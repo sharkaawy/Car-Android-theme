@@ -24,6 +24,7 @@ import com.sharkaawy.carlauncher.data.MemoryState
 import com.sharkaawy.carlauncher.data.PngCheck
 import com.sharkaawy.carlauncher.data.ReleaseInfo
 import com.sharkaawy.carlauncher.data.SavedScan
+import com.sharkaawy.carlauncher.map.MapDownload
 import com.sharkaawy.carlauncher.data.Updater
 import com.sharkaawy.carlauncher.data.StringOverrides
 import com.sharkaawy.carlauncher.data.TextRules
@@ -77,6 +78,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -231,8 +233,79 @@ class CarCore(private val app: Application) {
     fun setTileCacheMb(mb: Int) { prefs.tileCacheMb = mb; _tileCacheMb.value = mb; rebuildTiles() }
     fun tileCacheBytes(): Long = OnlineTileSource.cacheSizeBytes(tileDir)
     fun clearTileCache() { OnlineTileSource.clear(tileDir); rebuildTiles() }
+    private val mapDownloadDir: java.io.File get() = (app.getExternalFilesDir("maps") ?: java.io.File(app.filesDir, "maps")).apply { mkdirs() }
+
     fun findMapFiles(): List<java.io.File> =
-        MbtilesSource.find(Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()))
+        (MbtilesSource.find(Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory())) +
+            (mapDownloadDir.listFiles { f -> f.extension.equals("mbtiles", true) }?.toList().orEmpty())).distinctBy { it.absolutePath }
+
+    sealed interface MapDownloadState {
+        data object Idle : MapDownloadState
+        data class Running(val name: String, val doneMb: Long, val totalMb: Long) : MapDownloadState
+        data class Done(val name: String) : MapDownloadState
+        data class Failed(val message: String) : MapDownloadState
+    }
+
+    private val _mapDownload = MutableStateFlow<MapDownloadState>(MapDownloadState.Idle)
+    val mapDownload: StateFlow<MapDownloadState> = _mapDownload.asStateFlow()
+    private var mapDownloadJob: kotlinx.coroutines.Job? = null
+
+    /** Downloads an offline map (.mbtiles) from a link the user gives, and switches the map to it when it is a usable raster map. */
+    fun downloadMap(url: String) {
+        val name = MapDownload.fileName(url)
+        if (name == null) { _mapDownload.value = MapDownloadState.Failed(app.getString(R.string.map_download_bad_link)); return }
+        if (_mapDownload.value is MapDownloadState.Running) return
+        _mapDownload.value = MapDownloadState.Running(name, 0, 0)
+        mapDownloadJob = scope.launch {
+            _mapDownload.value = try {
+                val file = withContext(Dispatchers.IO) {
+                    val dir = mapDownloadDir
+                    val part = java.io.File(dir, "$name.part")
+                    val target = java.io.File(dir, name)
+                    val c = java.net.URL(url.trim()).openConnection() as java.net.HttpURLConnection
+                    try {
+                        c.connectTimeout = 10_000; c.readTimeout = 30_000
+                        c.setRequestProperty("User-Agent", TILE_USER_AGENT)
+                        if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+                        val total = c.contentLengthLong
+                        if (!MapDownload.enoughSpace(dir.usableSpace, total)) throw IOException(app.getString(R.string.map_download_no_space))
+                        var done = 0L
+                        var lastMb = -1L
+                        c.inputStream.use { input ->
+                            part.outputStream().use { out ->
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    done += n
+                                    val mb = done / 1_048_576
+                                    if (mb != lastMb) { lastMb = mb; _mapDownload.value = MapDownloadState.Running(name, mb, if (total > 0) total / 1_048_576 else 0) }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        part.delete(); throw e
+                    } finally { c.disconnect() }
+                    target.delete()
+                    if (!part.renameTo(target)) throw IOException("cannot save the file")
+                    if (MbtilesSource.open(target)?.also { it.close() } == null) {
+                        target.delete(); throw IOException(app.getString(R.string.map_download_unusable))
+                    }
+                    target
+                }
+                setMapFile(file.absolutePath)
+                MapDownloadState.Done(name)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                MapDownloadState.Idle
+            } catch (e: Exception) {
+                MapDownloadState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun cancelMapDownload() { mapDownloadJob?.cancel() }
 
     // ---- YouTube ----
     private val _youtubeKey = MutableStateFlow(prefs.youtubeKey)

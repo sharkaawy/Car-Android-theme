@@ -384,6 +384,14 @@
     <string name="settings_map_credit">بيانات الخريطة © مساهمو OpenStreetMap. الخرائط بتتحمّل بس للجزء اللي على الشاشة: OpenStreetMap مابتسمحش بتحميل مناطق كاملة مقدماً، فاستخدم ملف أوفلاين لده.</string>
     <string name="settings_map_no_files">مفيش ملف .mbtiles. انسخ خريطة (Raster) اتعملت على الكمبيوتر (مثلاً بـ QGIS أو MOBAC) للشاشة أو لفلاشة.</string>
     <string name="settings_map_unreadable">الملف ده مش مناسب. لازم يكون .mbtiles من نوع صور (png/jpg) مش خرائط vector.</string>
+    <string name="map_download_link">رابط ملف خريطة .mbtiles</string>
+    <string name="map_download_start">تنزيل</string>
+    <string name="map_download_running">بنزّل %1$s: %2$d من %3$d ميجا</string>
+    <string name="map_download_done">%1$s اتنزّل وشغّال.</string>
+    <string name="map_download_bad_link">الرابط لازم يبدأ بـ http(s):// وينتهي باسم ملف .mbtiles.</string>
+    <string name="map_download_no_space">مفيش مساحة فاضية كفاية للملف ده.</string>
+    <string name="map_download_unusable">الملف ده مش صالح (مش خريطة صور أو تالف).</string>
+    <string name="map_download_hint">حط رابط مباشر لملف خريطة صور .mbtiles (عملته بنفسك أو من مصدر بيسمح بالاستخدام أوفلاين). الملف بيتحفظ جوه التطبيق ويشتغل فورًا. اتأكد إن شروط المصدر بتسمح: سيرفرات OpenStreetMap نفسها ما بتسمحش بتنزيل جماعي.</string>
     <string name="nav_youtube">يوتيوب</string>
     <string name="yt_search_hint">ابحث في يوتيوب</string>
     <string name="yt_search">بحث</string>
