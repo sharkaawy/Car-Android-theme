@@ -12,8 +12,8 @@ android {
         applicationId = "com.sharkaawy.carlauncher"
         minSdk = 23
         targetSdk = 34
-        versionCode = 26
-        versionName = "1.11.3"
+        versionCode = 27
+        versionName = "1.12.0"
     }
 
     // One fixed key for every build. A fresh CI runner otherwise invents a new debug key each time, and Android

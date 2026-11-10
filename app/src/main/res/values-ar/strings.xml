@@ -294,6 +294,14 @@
     <string name="trips_tab_trips">الرحلات</string>
     <string name="trips_tab_fuel">البنزين</string>
     <string name="trips_tab_report">التقرير</string>
+    <string name="route_loading">بحمّل المسار…</string>
+    <string name="route_none">الرحلة دي مالهاش مسار. المسارات بتتسجّل للرحلات من النسخة دي وطالع، وبس لما يكون فيه GPS.</string>
+    <string name="route_slow">بطيء</string>
+    <string name="route_medium">متوسط</string>
+    <string name="route_fast">سريع (130 كم/س وأكتر)</string>
+    <string name="route_brakes">فرملة قوية: %1$d</string>
+    <string name="route_thirsty">استهلاك عالي: %1$d</string>
+    <string name="route_hint">النقطة الخضرا: البداية. الزرقا: النهاية. الفرملة القوية هي نزول سرعة حوالي 0.3 جي من 20 كم/س أو أكتر. الاستهلاك العالي هو أكتر من 18 لتر/100 كم في اللحظة دي (محتاج بيانات تدفق الوقود من السيارة).</string>
     <string name="report_export">تصدير التقرير</string>
     <string name="report_empty">مفيش رحلات ولا تعبئات في الشهر ده.</string>
     <string name="report_vs_before">%1$s%% عن الشهر اللي فات</string>

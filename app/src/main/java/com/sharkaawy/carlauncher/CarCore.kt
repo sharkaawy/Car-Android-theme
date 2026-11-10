@@ -24,6 +24,8 @@ import com.sharkaawy.carlauncher.data.MemoryState
 import com.sharkaawy.carlauncher.data.PngCheck
 import com.sharkaawy.carlauncher.data.ReleaseInfo
 import com.sharkaawy.carlauncher.data.SavedScan
+import com.sharkaawy.carlauncher.data.TrackPoint
+import com.sharkaawy.carlauncher.data.TrackStore
 import com.sharkaawy.carlauncher.map.MapDownload
 import com.sharkaawy.carlauncher.data.Updater
 import com.sharkaawy.carlauncher.data.StringOverrides
@@ -515,7 +517,14 @@ class CarCore(private val app: Application) {
     }
 
     // ---- Trips ----
-    private val recorder = TripRecorder(TripStore(app), speedKmh, obd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) }).also { it.start(scope) }
+    private val trackStore = TrackStore(app)
+    private val recorder = TripRecorder(
+        TripStore(app), speedKmh, obd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
+        position = { gps.lastFix.value }, tracks = trackStore,
+    ).also { it.start(scope) }
+
+    /** The route of a trip (empty for trips recorded before routes existed). Reads a file: call it off the main thread. */
+    fun loadTrack(tripId: Long): List<TrackPoint> = trackStore.load(tripId)
     val trips = recorder.trips
 
     private val _autoParking = MutableStateFlow(prefs.autoParking)

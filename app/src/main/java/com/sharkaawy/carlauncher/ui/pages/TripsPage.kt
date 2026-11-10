@@ -66,6 +66,7 @@ private fun TripsTab(vm: CarCore) {
     val live by vm.liveTrip.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
+    var openTrip by remember { mutableStateOf<Long?>(null) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     // Saves through the system file picker, so it works with a USB stick without any storage permission.
@@ -80,6 +81,15 @@ private fun TripsTab(vm: CarCore) {
     }
 
     val all = listOfNotNull(live) + saved.filter { it.id != live?.id }
+    // A tapped trip shows its route instead of the list.
+    val shownTrip = all.firstOrNull { it.id == openTrip }
+    if (shownTrip != null) {
+        val points by androidx.compose.runtime.produceState<List<com.sharkaawy.carlauncher.data.TrackPoint>?>(null, shownTrip.id) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.loadTrack(shownTrip.id) }
+        }
+        TripRoute(shownTrip, points) { openTrip = null }
+        return
+    }
     val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat()
     val totalSeconds = all.sumOf { it.movingSeconds }
 
@@ -103,7 +113,7 @@ private fun TripsTab(vm: CarCore) {
             }
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) }
+                items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) { openTrip = it.id } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassChip(false, {
@@ -137,9 +147,9 @@ private fun ImportChip(onClick: () -> Unit) {
 }
 
 @Composable
-private fun TripCard(t: Trip, isLive: Boolean, tank: Int) {
+private fun TripCard(t: Trip, isLive: Boolean, tank: Int, onClick: () -> Unit) {
     val minutes = (t.durationMs / 60_000).toInt()
-    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), onClick = onClick) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -28,6 +28,9 @@ class TripRecorder(
     /** Litres per hour the engine is burning right now, or null when the car gives nothing to work it out from. */
     private val fuelFlowLph: (ObdData) -> Float? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Where the car is now (latitude, longitude), or null without a GPS fix; with [tracks] it gives each trip a route. */
+    private val position: () -> Pair<Double, Double>? = { null },
+    private val tracks: TrackStore? = null,
 ) {
     private val _trips = MutableStateFlow(store.load())
     val trips: StateFlow<List<Trip>> = _trips.asStateFlow()
@@ -41,8 +44,12 @@ class TripRecorder(
     private var idleSeconds = 0
     private var sinceSave = 0
     private var lastTickMs = 0L
+    private var lastSpeed = 0f
+    private var lastPoint: GeoPoint? = null
+    private val pendingPoints = ArrayList<TrackPoint>()
 
     fun start(scope: CoroutineScope) {
+        tracks?.keepOnly(_trips.value.map { it.id }.toSet())
         scope.launch(Dispatchers.Default) {
             while (isActive) {
                 tick()
@@ -70,6 +77,7 @@ class TripRecorder(
         }
 
         if (moving) {
+            recordPoint(t.id, v, o)
             idleSeconds = 0
             t = t.copy(
                 endMs = now,
@@ -86,6 +94,7 @@ class TripRecorder(
             fuelEnd = o.fuel ?: t.fuelEnd,
             usedLiters = t.usedLiters + (fuelFlowLph(o) ?: 0f) / 3600f,
         )
+        lastSpeed = v
         _live.value = t
 
         when {
@@ -94,10 +103,33 @@ class TripRecorder(
         }
     }
 
+    /** Notes where the car is, but only after it moved a few tens of metres or when something happened (hard braking, heavy fuel use). */
+    private fun recordPoint(tripId: Long, v: Float, o: ObdData) {
+        if (tracks == null) return
+        val here = position()?.let { GeoPoint(it.first, it.second) } ?: return
+        val flag = (if (TrackRules.hardBrake(lastSpeed, v, 1f)) TrackPoint.FLAG_BRAKE else 0) or
+            (if (TrackRules.thirsty(fuelFlowLph(o), v)) TrackPoint.FLAG_THIRSTY else 0)
+        val last = lastPoint
+        val moved = if (last == null) Double.MAX_VALUE else distanceMeters(last, here)
+        if (moved >= TrackRules.STEP_METERS || (flag != 0 && moved >= 5.0)) {
+            pendingPoints += TrackPoint(here.lat, here.lon, v, flag)
+            lastPoint = here
+            if (pendingPoints.size >= WRITE_EVERY_POINTS) writePoints(tripId)
+        }
+    }
+
+    private fun writePoints(tripId: Long) {
+        if (pendingPoints.isEmpty()) return
+        tracks?.append(tripId, pendingPoints.toList())
+        pendingPoints.clear()
+    }
+
     private fun finish(t: Trip) {
         _live.value = null
         idleSeconds = 0
         sinceSave = 0
+        writePoints(t.id)
+        lastPoint = null
         if (t.distanceKm >= MIN_TRIP_KM) {
             persist(t)
             onTripEnded?.invoke(t)
@@ -108,6 +140,7 @@ class TripRecorder(
 
     /** Save the trip in progress (called when the app goes to the background / is destroyed). */
     fun flush() {
+        _live.value?.let { writePoints(it.id) }
         _live.value?.takeIf { it.distanceKm >= MIN_TRIP_KM }?.let(::persist)
     }
 
@@ -125,6 +158,7 @@ class TripRecorder(
     fun clear() {
         _trips.value = emptyList()
         store.save(emptyList())
+        tracks?.keepOnly(emptySet())
     }
 
     private fun persist(t: Trip) {
@@ -138,6 +172,7 @@ class TripRecorder(
         val list = _trips.value.filter { it.id != id }
         _trips.value = list
         store.save(list)
+        tracks?.delete(id)
     }
 
     private companion object {
@@ -147,5 +182,6 @@ class TripRecorder(
         const val SAVE_EVERY_SECONDS = 15
         const val MIN_TRIP_KM = 0.3f
         const val MAX_TRIPS = 200
+        const val WRITE_EVERY_POINTS = 10
     }
 }

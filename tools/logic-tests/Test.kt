@@ -1087,6 +1087,7 @@ fun main() {
     appRulesTests()
     autoCleanTests()
     mapDownloadTests()
+    tripTrackTests()
     textOverrideTests()
     pngTests()
     fitTests()
@@ -1268,6 +1269,58 @@ fun textOverrideTests() {
     check("empty means no file", !java.io.File(dir, StringOverrides.FILE_NAME).exists())
     java.io.File(dir, StringOverrides.FILE_NAME).writeText("garbage")
     eq("corrupt file", StringOverrides(Context(dir)).load(), emptyMap<String, Map<String, String>>())
+}
+
+fun tripTrackTests() {
+    check("hard braking: 60 to 40 in one second", TrackRules.hardBrake(60f, 40f, 1f))      // 5.6 m/s²
+    check("not hard: 60 to 55 in one second", !TrackRules.hardBrake(60f, 55f, 1f))          // 1.4 m/s²
+    check("not judged below 20 km/h", !TrackRules.hardBrake(15f, 0f, 1f))
+    check("speeding up is not braking", !TrackRules.hardBrake(40f, 60f, 1f))
+    check("a longer interval softens it", !TrackRules.hardBrake(60f, 40f, 3f))
+    check("thirsty: 12 L/h at 40 km/h is 30 L/100", TrackRules.thirsty(12f, 40f))
+    check("not thirsty: 6 L/h at 80 km/h is 7.5 L/100", !TrackRules.thirsty(6f, 80f))
+    check("not judged without fuel data or when slow", !TrackRules.thirsty(null, 80f) && !TrackRules.thirsty(30f, 10f))
+    val p = TrackPoint(30.044420, 31.235712, 63.4f, TrackPoint.FLAG_BRAKE or TrackPoint.FLAG_THIRSTY)
+    eq("a point round trips", TrackRules.decode(TrackRules.encode(p)), TrackPoint(30.044420, 31.235712, 63f, 3))
+    check("flags read back", p.hardBrake && p.thirsty && !TrackPoint(1.0, 2.0, 3f).hardBrake)
+    eq("a line without a flag", TrackRules.decode("30.1,31.2,50"), TrackPoint(30.1, 31.2, 50f, 0))
+    eq("junk line", TrackRules.decode("hello"), null)
+
+    val dir = java.nio.file.Files.createTempDirectory("tracks").toFile()
+    val store = TrackStore(Context(dir))
+    eq("no route yet", store.load(7), emptyList<TrackPoint>())
+    store.append(7, listOf(TrackPoint(30.0, 31.0, 40f), TrackPoint(30.001, 31.0, 55f, 1)))
+    store.append(7, listOf(TrackPoint(30.002, 31.0, 20f)))
+    eq("points are appended in order", store.load(7).map { it.speedKmh }, listOf(40f, 55f, 20f))
+    store.append(8, listOf(TrackPoint(1.0, 1.0, 1f)))
+    store.keepOnly(setOf(8))
+    eq("old routes are removed", store.load(7), emptyList<TrackPoint>())
+    eq("kept routes stay", store.load(8).size, 1)
+    store.delete(8)
+    eq("a deleted route is gone", store.load(8), emptyList<TrackPoint>())
+
+    // the recorder writes a route while driving: a point every 25 m, and one at the hard brake
+    val tdir = java.nio.file.Files.createTempDirectory("rec").toFile()
+    val ctx = Context(tdir)
+    val speed = MutableStateFlow<Float?>(0f)
+    val obd = MutableStateFlow(ObdData())
+    var lat = 30.0
+    var now = 1_000_000L
+    val rec = TripRecorder(TripStore(ctx), speed, obd, clock = { now }, position = { lat to 31.0 }, tracks = TrackStore(ctx))
+    fun tick(kmh: Float) { speed.value = kmh; lat += kmh / 3.6 / 110_540.0; now += 1000; rec.tick() }
+    repeat(30) { tick(50f) }          // 30 s at 50 km/h: ~416 m
+    tick(25f)                          // 50 -> 25 km/h in a second: hard braking
+    repeat(5) { tick(25f) }
+    rec.flush()
+    val id = rec.live.value!!.id
+    val route = TrackStore(ctx).load(id)
+    check("a route was recorded", route.size in 15..25)
+    check("the hard brake is marked", route.count { it.hardBrake } == 1)
+    check("points are spaced out", route.zipWithNext().all { (a, b) -> distanceMeters(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)) >= 4.0 })
+    // a recorder without a track store or without GPS records nothing
+    val quiet = TripRecorder(TripStore(Context(java.nio.file.Files.createTempDirectory("q").toFile())), speed, obd, clock = { now })
+    repeat(5) { tick(50f); quiet.tick() }
+    check("no route store, no problem", quiet.live.value != null)
 }
 
 fun mapDownloadTests() {

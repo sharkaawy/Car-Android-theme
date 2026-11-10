@@ -294,6 +294,14 @@
     <string name="trips_tab_trips">Trips</string>
     <string name="trips_tab_fuel">Fuel</string>
     <string name="trips_tab_report">Report</string>
+    <string name="route_loading">Loading the route…</string>
+    <string name="route_none">This trip has no route. Routes are recorded for trips made from this version on, and only with a GPS fix.</string>
+    <string name="route_slow">Slow</string>
+    <string name="route_medium">Medium</string>
+    <string name="route_fast">Fast (130 km/h and over)</string>
+    <string name="route_brakes">Hard braking: %1$d</string>
+    <string name="route_thirsty">Heavy fuel use: %1$d</string>
+    <string name="route_hint">Green dot: start. Blue dot: end. Hard braking is a drop of about 0.3 g from 20 km/h or more. Heavy fuel use is over 18 L/100 km at that moment (needs fuel-flow data from the car).</string>
     <string name="report_export">Export report</string>
     <string name="report_empty">No trips or fill-ups in this month.</string>
     <string name="report_vs_before">%1$s%% vs last month</string>
