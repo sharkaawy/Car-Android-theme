@@ -32,9 +32,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +76,9 @@ import com.sharkaawy.carlauncher.data.SearchProblem
 import com.sharkaawy.carlauncher.data.SearchResult
 import com.sharkaawy.carlauncher.data.Video
 import com.sharkaawy.carlauncher.data.YouTubeApi
+import com.sharkaawy.carlauncher.media.LocalVideos
+import com.sharkaawy.carlauncher.media.Storage
+import java.io.File
 import com.sharkaawy.carlauncher.ui.Warn
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
@@ -129,15 +135,58 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     }
 
     val blocked = block && (speed ?: 0f) >= BLOCK_KMH
+    // The page has two sources: YouTube (needs internet and a key) and the videos stored on the unit or a USB stick (need nothing).
+    var source by rememberSaveable { mutableIntStateOf(0) }
+    var local by remember { mutableStateOf<File?>(null) }
+    var localList by remember { mutableStateOf<List<File>>(emptyList()) }
+    var scanning by remember { mutableStateOf(false) }
+    fun rescan() {
+        scanning = true
+        scope.launch {
+            localList = withContext(Dispatchers.IO) {
+                LocalVideos.scan(Storage.roots(File("/storage"), android.os.Environment.getExternalStorageDirectory()))
+            }
+            scanning = false
+        }
+    }
+    LaunchedEffect(source) { if (source == 1 && localList.isEmpty()) rescan() }
+    fun playLocal(f: File) {
+        hideKeyboard()
+        vm.pauseForVideo()
+        playing = null
+        local = f
+    }
+    fun playLocalStep(by: Int) {
+        val i = localList.indexOf(local)
+        if (localList.isNotEmpty()) playLocal(localList[(if (i < 0) 0 else (i + by + localList.size) % localList.size)])
+    }
     // No video, no full screen: otherwise the side rail would stay hidden with nothing to exit from.
-    LaunchedEffect(video == null) { if (video == null) onFullscreen(false) }
+    val nothingPlaying = video == null && local == null
+    LaunchedEffect(nothingPlaying) { if (nothingPlaying) onFullscreen(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    // Where the small player sits: exactly over the 16:9 slot of the right-hand column (weights 1 and 1.35).
-    val rightW = (maxWidth - 48.dp - 20.dp) * (1.35f / 2.35f)
-    val leftW = maxWidth - 48.dp - 20.dp - rightW
-    if (!fullscreen) Row(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    val padH = 24.dp
+    val padV = 8.dp
+    val gap = 20.dp
+    // Where the small player sits: over the 16:9 slot at the top of the right-hand column (weights 1 and 1.35).
+    val rightW = (maxWidth - padH * 2 - gap) * (1.35f / 2.35f)
+    val leftW = maxWidth - padH * 2 - gap - rightW
+    // As wide as the column allows, but never so tall that the title and the buttons under it are pushed off the screen.
+    val slotW = minOf(rightW, (maxHeight - padV * 2 - 150.dp).coerceAtLeast(160.dp) * (16f / 9f))
+    if (!fullscreen) Row(Modifier.fillMaxSize().padding(horizontal = padH, vertical = padV), horizontalArrangement = Arrangement.spacedBy(gap)) {
         Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassChip(source == 0, { source = 0 }) {
+                    Text(stringResource(R.string.yt_tab_youtube), fontSize = 18.sp, color = if (source == 0) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                }
+                GlassChip(source == 1, { source = 1 }) {
+                    Text(stringResource(R.string.yt_tab_device), fontSize = 18.sp, color = if (source == 1) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                }
+            }
+            if (source == 1) {
+                DeviceVideos(localList, scanning, local, ::playLocal) { rescan() }
+                return@Column
+            }
             if (key == null) {
                 KeySetup(vm)
                 return@Column
@@ -161,6 +210,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                             history.forEach { h -> GlassChip(false, { run(h) }) { Text(h, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), maxLines = 1) } }
                         }
                     }
+                    Text(stringResource(R.string.yt_offline_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                 }
                 Search.Loading -> Text(stringResource(R.string.yt_searching), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
                 is Search.Failed -> Text(
@@ -185,6 +235,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                             VideoRow(v, selected = v.id == playing?.id) {
                                 hideKeyboard()
                                 vm.pauseForVideo()
+                                local = null
                                 playing = v
                             }
                         }
@@ -195,42 +246,50 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
 
         Column(Modifier.weight(1.35f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The empty 16:9 slot; the player itself is drawn over it below, so it never has to move between parents.
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-                if (video == null) Text(stringResource(R.string.yt_pick), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
+            Box(Modifier.width(slotW).aspectRatio(16f / 9f).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                if (nothingPlaying) Text(stringResource(R.string.yt_pick), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
             }
-            if (video != null) {
-                Text(video.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(video.channel, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (playerStatus.isNotEmpty()) Text(playerStatus, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            // Title and buttons scroll if the screen is too short for them, so nothing is ever cut off.
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val context = LocalContext.current
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (video != null) {
+                    Text(video.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(video.channel, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    if (playerStatus.isNotEmpty()) Text(playerStatus, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                } else if (local != null) {
+                    Text(LocalVideos.titleOf(local!!.name), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(local!!.parentFile?.name.orEmpty(), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                if (!nothingPlaying) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassChip(true, { onFullscreen(true) }) {
                         Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.Fullscreen, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                            Text(stringResource(R.string.yt_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+                            Text(stringResource(R.string.yt_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
                         }
                     }
-                    GlassChip(false, { playing = null }) { Text(stringResource(R.string.yt_close), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+                    GlassChip(false, { playing = null; local = null }) { Text(stringResource(R.string.yt_close), fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
                     // If the embedded player refuses a video (the owner blocked embedding), it can still be opened in YouTube.
-                    GlassChip(false, {
+                    if (video != null) GlassChip(false, {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${video.id}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
-                    }) { Text(stringResource(R.string.yt_open_youtube), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+                    }) { Text(stringResource(R.string.yt_open_youtube), fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
                 }
             }
         }
     }
 
-    if (video != null) {
+    if (!nothingPlaying) {
         // The same node is used small and full screen (only its size changes), so the video keeps playing across the switch.
         // Plain black background, no Glass: a clipped or blurred layer under a WebView can turn its video black.
-        val frame = if (fullscreen) Modifier.fillMaxSize() else Modifier.offset(x = 24.dp + leftW + 20.dp, y = 8.dp).width(rightW).aspectRatio(16f / 9f)
+        val frame = if (fullscreen) Modifier.fillMaxSize() else Modifier.offset(x = padH + leftW + gap, y = padV).width(slotW).aspectRatio(16f / 9f)
         Box(frame.background(Color.Black)) {
             if (blocked) {
                 Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
-            } else {
+            } else if (video != null) {
                 YouTubePlayer(video.id, variant, Modifier.fillMaxSize()) { playerStatus = it }
+            } else local?.let { f ->
+                LocalVideoPlayer(f, Modifier.fillMaxSize(), onPrevious = { playLocalStep(-1) }, onNext = { playLocalStep(1) }, onEnded = { playLocalStep(1) })
             }
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!fullscreen) {
@@ -239,7 +298,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                     }
                 }
                 // Some units/WebViews are picky about how the player is loaded: a tap tries the next way.
-                GlassChip(false, { variant = (variant + 1) % PLAYER_MODES }) {
+                if (video != null) GlassChip(false, { variant = (variant + 1) % PLAYER_MODES }) {
                     Text(stringResource(R.string.yt_retry) + " ${variant + 1}/$PLAYER_MODES", fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
@@ -253,6 +312,38 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
             }
         }
     }
+    }
+}
+
+/** The videos found on the unit's storage and USB sticks, to pick one from. */
+@Composable
+private fun DeviceVideos(videos: List<File>, scanning: Boolean, selected: File?, onPick: (File) -> Unit, onRescan: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.yt_local_hint), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        GlassChip(false, onRescan) { Text(stringResource(R.string.yt_local_refresh), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1) }
+    }
+    when {
+        scanning -> Text(stringResource(R.string.yt_local_scanning), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+        videos.isEmpty() -> Text(stringResource(R.string.yt_local_none), color = Warn, fontSize = 17.sp)
+        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(videos, key = { it.absolutePath }) { f ->
+                Glass(Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), onClick = { onPick(f) }) {
+                    Row(
+                        Modifier.fillMaxWidth().background(if (f == selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.PlayCircle, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(LocalVideos.titleOf(f.name), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                (f.parentFile?.name.orEmpty()) + " · " + "%.0f MB".format(f.length() / 1_048_576.0),
+                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

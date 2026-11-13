@@ -385,6 +385,16 @@
     <string name="settings_music_use_folder">Use this folder</string>
     <string name="cancel">Cancel</string>
     <string name="nav_youtube">YouTube</string>
+    <string name="yt_tab_youtube">YouTube</string>
+    <string name="yt_tab_device">My videos</string>
+    <string name="yt_local_hint">Plays videos stored on the unit or a USB stick (mp4, mkv, avi…). No internet needed.</string>
+    <string name="yt_local_refresh">Refresh</string>
+    <string name="yt_local_scanning">Looking for videos…</string>
+    <string name="yt_local_none">No videos found on the unit or a USB stick. Copy some there (mp4 works best) and press Refresh.</string>
+    <string name="yt_local_error">This video cannot be played (the unit does not support its format).</string>
+    <string name="yt_local_previous">Previous video</string>
+    <string name="yt_local_next">Next video</string>
+    <string name="yt_offline_note">YouTube videos need internet: they cannot be saved or replayed offline here. Put your own video files on the unit or a USB stick and use the My videos tab.</string>
     <string name="yt_search_hint">Search YouTube</string>
     <string name="yt_search">Search</string>
     <string name="yt_recent">Recent searches</string>

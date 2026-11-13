@@ -385,6 +385,16 @@
     <string name="settings_music_use_folder">استخدم المجلد ده</string>
     <string name="cancel">إلغاء</string>
     <string name="nav_youtube">يوتيوب</string>
+    <string name="yt_tab_youtube">يوتيوب</string>
+    <string name="yt_tab_device">فيديوهاتي</string>
+    <string name="yt_local_hint">بيشغّل الفيديوهات المخزّنة في الشاشة أو فلاشة USB (mp4 و mkv و avi…). من غير إنترنت.</string>
+    <string name="yt_local_refresh">تحديث</string>
+    <string name="yt_local_scanning">بدوّر على الفيديوهات…</string>
+    <string name="yt_local_none">مفيش فيديوهات في الشاشة أو الفلاشة. انسخ فيديوهات هناك (mp4 أفضل صيغة) واضغط تحديث.</string>
+    <string name="yt_local_error">الفيديو ده مش بيشتغل (الشاشة مش بتدعم صيغته).</string>
+    <string name="yt_local_previous">الفيديو السابق</string>
+    <string name="yt_local_next">الفيديو التالي</string>
+    <string name="yt_offline_note">فيديوهات يوتيوب محتاجة إنترنت: ما ينفعش تتحفظ أو تتعاد من غير نت هنا. حط ملفات الفيديو بتاعتك على الشاشة أو فلاشة واستخدم تبويب «فيديوهاتي».</string>
     <string name="yt_search_hint">ابحث في يوتيوب</string>
     <string name="yt_search">بحث</string>
     <string name="yt_recent">عمليات البحث الأخيرة</string>

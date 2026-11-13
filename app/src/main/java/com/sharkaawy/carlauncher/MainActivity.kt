@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         val wanted = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(storagePermission())
+            if (Build.VERSION.SDK_INT >= 33) add("android.permission.READ_MEDIA_VIDEO")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 add(Manifest.permission.BLUETOOTH_CONNECT)
                 add(Manifest.permission.BLUETOOTH_SCAN)

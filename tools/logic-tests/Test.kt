@@ -1064,6 +1064,7 @@ fun main() {
     connectTests()
     dtcTests()
     diagnosticsTests()
+    localVideoTests()
     uiScaleTests()
     backupTests()
     appRulesTests()
@@ -1334,6 +1335,26 @@ fun appRulesTests() {
     eq("encode round trip", AppRules.decode(AppRules.encode(setOf("b.app", "a.app"))), setOf("a.app", "b.app"))
     eq("decode nothing", AppRules.decode(null), emptySet<String>())
     eq("decode blank lines", AppRules.decode("\n a \n\nb\n"), setOf("a", "b"))
+}
+
+fun localVideoTests() {
+    check("mp4 is a video", LocalVideos.isVideo("a.MP4"))
+    check("mkv is a video", LocalVideos.isVideo("clip.mkv"))
+    check("mp3 is not a video", !LocalVideos.isVideo("a.mp3"))
+    check("no extension is not a video", !LocalVideos.isVideo("video"))
+    eq("title drops extension and underscores", LocalVideos.titleOf("VID_2024_01.mp4"), "VID 2024 01")
+    val root = java.nio.file.Files.createTempDirectory("vids").toFile()
+    java.io.File(root, "DCIM/front").mkdirs(); java.io.File(root, "Android/data").mkdirs(); java.io.File(root, ".hidden").mkdirs()
+    java.io.File(root, "DCIM/front/clip10.mp4").writeText("x")
+    java.io.File(root, "DCIM/front/clip2.mp4").writeText("x")
+    java.io.File(root, "DCIM/notes.txt").writeText("x")
+    java.io.File(root, "Android/data/secret.mp4").writeText("x")
+    java.io.File(root, ".hidden/h.mp4").writeText("x")
+    java.io.File(root, "movie.mkv").writeText("x")
+    eq("found, natural order, skipping system and hidden folders", LocalVideos.scan(listOf(root)).map { it.name }, listOf("clip2.mp4", "clip10.mp4", "movie.mkv"))
+    eq("the limit is respected", LocalVideos.scan(listOf(root), limit = 2).size, 2)
+    eq("depth is respected", LocalVideos.scan(listOf(root), maxDepth = 0).map { it.name }, listOf("movie.mkv"))
+    eq("a missing root is fine", LocalVideos.scan(listOf(java.io.File(root, "nope"))), emptyList<java.io.File>())
 }
 
 fun uiScaleTests() {
