@@ -1,5 +1,6 @@
 import android.content.Context
 import com.sharkaawy.carlauncher.data.*
+import com.sharkaawy.carlauncher.shared.*
 import com.sharkaawy.carlauncher.media.*
 import com.sharkaawy.carlauncher.obd.*
 import com.sharkaawy.carlauncher.ui.components.*
@@ -1065,6 +1066,7 @@ fun main() {
     dtcTests()
     diagnosticsTests()
     receiveTests()
+    transferLogTests()
     localVideoTests()
     uiScaleTests()
     backupTests()
@@ -1362,8 +1364,8 @@ fun receiveTests() {
     val out = java.nio.file.Files.createTempDirectory("recvout").toFile()
     val server = HttpReceiver("4321", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
         override fun onProgress(name: String, done: Long, total: Long) {}
-        override fun onSaved(file: java.io.File, kind: ReceiveKind) { saved += kind.name + ":" + file.name }
-        override fun onFailed(name: String, reason: String) { failed += "$name:$reason" }
+        override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) { saved += kind.name + ":" + file.name }
+        override fun onFailed(name: String, reason: String, device: String) { failed += "$name:$reason" }
     })
     val port = server.start(18765)
     fun post(path: String, body: ByteArray): Int {
@@ -1390,6 +1392,83 @@ fun receiveTests() {
     repeat(HttpReceiver.MAX_WRONG_PINS) { post("/upload?pin=9999&name=a.mp4", "x".toByteArray()) }
     eq("locked after many wrong pins, even with the right one", post("/upload?pin=4321&name=late.mp4", "x".toByteArray()), 429)
     server.stop()
+    phoneLinkTests()
+}
+
+fun phoneLinkTests() {
+    val out = java.nio.file.Files.createTempDirectory("link").toFile()
+    val tokenMap = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val tokens = object : HttpReceiver.Tokens {
+        override fun issue(device: String): String = "tok" + (tokenMap.size + 1).also { n -> tokenMap["tok$n"] = device }
+        override fun nameOf(token: String): String? = tokenMap[token]
+    }
+    val shareDir = java.nio.file.Files.createTempDirectory("share").toFile()
+    val trips = java.io.File(shareDir, "trips.csv").also { it.writeText("a,b\n1,2\n") }
+    val outside = java.io.File(shareDir, "secret.txt").also { it.writeText("no") }
+    val provider = object : HttpReceiver.Provider {
+        override fun items() = listOf(UnitItem("i1", "trips.csv", trips.length(), Protocol.GROUP_EXPORT))
+        override fun fileFor(id: String): java.io.File? = if (id == "i1") trips else null
+    }
+    val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val server = HttpReceiver("2468", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
+        override fun onProgress(name: String, done: Long, total: Long) {}
+        override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) { events += "saved:${file.name}:$device" }
+        override fun onFailed(name: String, reason: String, device: String) { events += "failed:$name:$reason" }
+        override fun onServed(name: String, bytes: Long, device: String, ok: Boolean) { events += "served:$name:$bytes:$device:$ok" }
+    }, tokens, provider, "Test Unit")
+    val port = server.start(19765)
+
+    val info = UnitClient.info("127.0.0.1", port)
+    eq("the unit says who it is", info?.unitName, "Test Unit")
+    eq("nothing listening is not a unit", UnitClient.info("127.0.0.1", 1), null)
+    val badPair = runCatching { UnitClient.pair("127.0.0.1", port, "0000", "Phone") }.exceptionOrNull() as? UnitException
+    eq("wrong pin cannot pair", badPair?.status, 403)
+    val token = UnitClient.pair("127.0.0.1", port, "2468", "My Phone")
+    eq("a token comes back", token, "tok1")
+
+    val bytes = ByteArray(200_000) { (it % 199).toByte() }
+    UnitClient.upload("127.0.0.1", port, token, "clip.mp4", bytes.inputStream(), bytes.size.toLong())
+    check("uploaded with the token, every byte", java.io.File(out, "VIDEO/clip.mp4").readBytes().contentEquals(bytes))
+    check("the unit knows which phone sent it", "saved:clip.mp4:My Phone" in events)
+
+    val items = UnitClient.list("127.0.0.1", port, token)
+    eq("the list the unit offers", items.map { it.name }, listOf("trips.csv"))
+    val got = java.io.ByteArrayOutputStream()
+    val n = UnitClient.download("127.0.0.1", port, token, "i1", got)
+    eq("downloaded size", n, trips.length())
+    eq("downloaded content", got.toString(), "a,b\n1,2\n")
+    check("the unit logged the download", events.any { it.startsWith("served:trips.csv:") && it.endsWith(":My Phone:true") })
+
+    val gone = runCatching { UnitClient.download("127.0.0.1", port, token, "../secret.txt", java.io.ByteArrayOutputStream()) }.exceptionOrNull() as? UnitException
+    eq("an id the unit never offered gives nothing", gone?.status, 404)
+    val noToken = runCatching { UnitClient.list("127.0.0.1", port, "nope") }.exceptionOrNull() as? UnitException
+    eq("an unknown token is refused", noToken?.status, 403)
+    check("the outside file is untouched", outside.readText() == "no")
+    server.stop()
+}
+
+fun transferLogTests() {
+    val f = java.io.File(java.nio.file.Files.createTempDirectory("log").toFile(), "transfers.json")
+    val log = TransferLog(f, limit = 3)
+    eq("starts empty", log.entries().size, 0)
+    log.add(TransferEntry(1_000, Direction.SENT, "a.mp4", 5_000_000, "Unit", true))
+    log.add(TransferEntry(2_000, Direction.RECEIVED, "trips.csv", 1_200, "Unit", true))
+    log.add(TransferEntry(3_000, Direction.SENT, "b.mp3", 0, "Unit", false, "space"))
+    eq("newest first", log.entries().map { it.name }, listOf("b.mp3", "trips.csv", "a.mp4"))
+    log.add(TransferEntry(4_000, Direction.SENT, "c.mp4", 1, "Unit", true))
+    eq("only the newest are kept", log.entries().map { it.name }, listOf("c.mp4", "b.mp3", "trips.csv"))
+    val again = TransferLog(f, limit = 3).entries()
+    eq("survives a restart", again.map { it.name }, listOf("c.mp4", "b.mp3", "trips.csv"))
+    eq("failure and note are kept", again[1].ok to again[1].note, false to "space")
+    val text = TransferLog.toText(again, arabic = false, zone = java.util.TimeZone.getTimeZone("UTC"))
+    check("text shows a failure", text.contains("b.mp3") && text.contains("[failed: space]"))
+    check("text shows direction", text.contains("received") && text.contains("sent"))
+    eq("sizes", listOf(TransferLog.size(512), TransferLog.size(1536), TransferLog.size(5_242_880)), listOf("512 B", "1.5 KB", "5.0 MB"))
+    check("a broken file is an empty log", run { f.writeText("not json"); TransferLog(f).entries().isEmpty() })
+    log.clear()
+    check("clear empties it", log.entries().isEmpty() && !f.exists())
+    val items = listOf(UnitItem("a", "x.mp4", 10, Protocol.GROUP_VIDEOS), UnitItem("b", "انت.csv", -1, Protocol.GROUP_EXPORT))
+    eq("items survive json", Protocol.itemsFromJson(Protocol.itemsToJson(items)), items)
 }
 
 fun localVideoTests() {

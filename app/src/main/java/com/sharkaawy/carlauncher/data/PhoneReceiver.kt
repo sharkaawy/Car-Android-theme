@@ -1,35 +1,121 @@
 package com.sharkaawy.carlauncher.data
 
 import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Environment
+import com.sharkaawy.carlauncher.media.LocalVideos
+import com.sharkaawy.carlauncher.shared.Direction
+import com.sharkaawy.carlauncher.shared.Protocol
+import com.sharkaawy.carlauncher.shared.TransferEntry
+import com.sharkaawy.carlauncher.shared.TransferLog
+import com.sharkaawy.carlauncher.shared.UnitItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONObject
 import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Receive files from the phone: starts a small web server (see [HttpReceiver]); the phone opens the address shown here,
- * types the PIN and sends files. It runs only while the receive panel is open.
+ * Exchange files with the phone: starts a small web server (see [HttpReceiver]) and announces it on the network, so the phone
+ * app finds the unit by itself (a phone browser can use the address and PIN instead). Phones that enter the PIN once are
+ * remembered with a token. Everything that goes either way is written to the transfer log.
+ *
+ * [exports] gives the reports the unit offers (file name -> text), [videoRoots] where video clips (a dash-cam's, for one) are looked for,
+ * [unitName] what the phone shows for this unit.
  */
-class PhoneReceiver(private val app: Context) {
-    data class Received(val name: String, val kind: ReceiveKind, val folder: String)
+class PhoneReceiver(
+    private val app: Context,
+    private val exports: () -> Map<String, String>,
+    private val videoRoots: () -> List<File>,
+    private val unitName: () -> String,
+) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
         val running: Boolean = false,
         val urls: List<String> = emptyList(),
         val pin: String = "",
-        val received: List<Received> = emptyList(),
         val current: Current? = null,
         val failed: String? = null,
         val error: String? = null,
+        val paired: List<String> = emptyList(),
     )
 
-    private val _state = MutableStateFlow(State())
+    private val log = TransferLog(File(app.filesDir, "transfers.json"))
+    private val _log = MutableStateFlow(log.entries())
+    /** Every file that went between the unit and a phone, newest first. */
+    val history: StateFlow<List<TransferEntry>> = _log.asStateFlow()
+
+    private val pairedFile = File(app.filesDir, "paired_phones.json")
+    private val paired = ConcurrentHashMap<String, String>().also { map ->
+        runCatching {
+            val o = JSONObject(pairedFile.readText())
+            o.keys().forEach { map[it] = o.getString(it) }
+        }
+    }
+
+    private val _state = MutableStateFlow(State(paired = paired.values.sorted()))
     val state: StateFlow<State> = _state.asStateFlow()
     private var server: HttpReceiver? = null
+    private var registration: NsdManager.RegistrationListener? = null
+
+    private val tokens = object : HttpReceiver.Tokens {
+        override fun issue(device: String): String {
+            val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val token = bytes.joinToString("") { "%02x".format(it) }
+            paired[token] = device
+            savePaired()
+            return token
+        }
+        override fun nameOf(token: String): String? = paired[token]
+    }
+
+    private fun savePaired() {
+        runCatching { pairedFile.writeText(JSONObject(paired.toMap()).toString()) }
+        _state.update { it.copy(paired = paired.values.sorted()) }
+    }
+
+    /** Forgets every phone: they have to enter the PIN again. */
+    fun forgetPhones() { paired.clear(); savePaired() }
+
+    fun clearHistory() { log.clear(); _log.value = emptyList() }
+
+    private fun record(e: TransferEntry) { _log.value = log.add(e) }
+
+    // What the unit offers to the phone. The ids are only valid until the next listing; the server never serves a path it did not name here.
+    private val offered = ConcurrentHashMap<String, File>()
+    private val provider = object : HttpReceiver.Provider {
+        override fun items(): List<UnitItem> {
+            val items = ArrayList<UnitItem>()
+            val map = HashMap<String, File>()
+            val dir = File(app.cacheDir, "share").apply { mkdirs() }
+            exports().forEach { (name, text) ->
+                runCatching {
+                    val f = File(dir, name).apply { writeText(text) }
+                    val id = "e${map.size}"
+                    map[id] = f; items += UnitItem(id, name, f.length(), Protocol.GROUP_EXPORT)
+                }
+            }
+            val shown = HashSet<String>()
+            for (kind in ReceiveKind.entries) {
+                val folder = folderFor(kind)
+                folder.listFiles { f -> f.isFile && !f.name.startsWith(".") }?.sortedBy { it.name.lowercase() }?.forEach { f ->
+                    if (shown.add(f.absolutePath)) { val id = "f${map.size}"; map[id] = f; items += UnitItem(id, f.name, f.length(), Protocol.GROUP_FILES) }
+                }
+            }
+            LocalVideos.scan(videoRoots()).forEach { f ->
+                if (shown.add(f.absolutePath)) { val id = "v${map.size}"; map[id] = f; items += UnitItem(id, f.name, f.length(), Protocol.GROUP_VIDEOS) }
+            }
+            offered.clear(); offered.putAll(map)
+            return items
+        }
+        override fun fileFor(id: String): File? = offered[id]
+    }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */
     fun folderFor(kind: ReceiveKind): File {
@@ -54,24 +140,60 @@ class PhoneReceiver(private val app: Context) {
         val pin = ReceiveRules.newPin()
         val r = HttpReceiver(pin, ::folderFor, object : HttpReceiver.Listener {
             override fun onProgress(name: String, done: Long, total: Long) = _state.update { it.copy(current = Current(name, done, total)) }
-            override fun onSaved(file: File, kind: ReceiveKind) = _state.update {
-                it.copy(received = (listOf(Received(file.name, kind, file.parentFile?.absolutePath.orEmpty())) + it.received).take(20), current = null, failed = null)
+            override fun onSaved(file: File, kind: ReceiveKind, device: String) {
+                record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, file.name, file.length(), device, true))
+                _state.update { it.copy(current = null, failed = null) }
             }
-            override fun onFailed(name: String, reason: String) = _state.update { it.copy(current = null, failed = "$name: $reason") }
-        })
+            override fun onFailed(name: String, reason: String, device: String) {
+                record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, name, 0, device, false, reason))
+                _state.update { it.copy(current = null, failed = "$name: $reason") }
+            }
+            override fun onServed(name: String, bytes: Long, device: String, ok: Boolean) {
+                record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, bytes, device, ok, if (ok) "" else "interrupted"))
+                _state.update { it.copy(current = null) }
+            }
+        }, tokens, provider, unitName())
         try {
             val port = r.start()
             server = r
-            _state.value = State(running = true, urls = localAddresses().map { "http://$it:$port" }, pin = pin)
+            announce(port)
+            _state.update { State(running = true, urls = localAddresses().map { "http://$it:$port" }, pin = pin, paired = paired.values.sorted()) }
         } catch (e: Exception) {
-            _state.value = State(error = e.message ?: e.javaClass.simpleName)
+            _state.update { State(error = e.message ?: e.javaClass.simpleName, paired = paired.values.sorted()) }
         }
     }
 
     fun stop() {
+        unannounce()
         server?.stop()
         server = null
         _state.update { it.copy(running = false, current = null) }
+    }
+
+    /** Lets phones on the same network find the unit by name (no address to type). */
+    private fun announce(port: Int) {
+        runCatching {
+            val nsd = app.getSystemService(Context.NSD_SERVICE) as NsdManager
+            val info = NsdServiceInfo().apply {
+                serviceName = "CarLauncher-" + ReceiveRules.safeName(unitName()).take(30)
+                serviceType = Protocol.SERVICE_TYPE
+                setPort(port)
+            }
+            val l = object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(i: NsdServiceInfo) {}
+                override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) {}
+                override fun onServiceUnregistered(i: NsdServiceInfo) {}
+                override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) {}
+            }
+            registration = l
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, l)
+        }
+    }
+
+    private fun unannounce() {
+        val l = registration ?: return
+        registration = null
+        runCatching { (app.getSystemService(Context.NSD_SERVICE) as NsdManager).unregisterService(l) }
     }
 
     /** The unit's addresses on the local network (Wi-Fi first), such as 192.168.43.20. */

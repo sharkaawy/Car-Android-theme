@@ -2,6 +2,7 @@ package com.sharkaawy.carlauncher.ui.pages
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
@@ -18,20 +19,27 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.CarCore
 import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.shared.Direction
+import com.sharkaawy.carlauncher.shared.TransferLog
 import com.sharkaawy.carlauncher.ui.Warn
 import com.sharkaawy.carlauncher.ui.components.GlassChip
+import java.text.DateFormat
+import java.util.Date
 
 /**
- * "Send files from your phone": while this is open the unit runs a small web page; the phone opens its address in a browser,
- * types the PIN shown here and sends files (videos, music, anything). It stops by itself when this panel is closed.
+ * Link with the phone: while this is open (or always, if chosen in Settings) the unit can be reached by the phone app, which finds it by
+ * itself and asks for the PIN shown here once. A browser works too (address + PIN). Everything exchanged is listed in the log below.
+ * It stops when this panel is closed unless "always on" is chosen.
  */
 @Composable
 fun ReceivePanel(vm: CarCore, onFinished: () -> Unit = {}) {
     val receiver = vm.phoneReceiver
     val state by receiver.state.collectAsStateWithLifecycle()
+    val history by receiver.history.collectAsStateWithLifecycle()
+    val always by vm.receiverAlways.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         receiver.start()
-        onDispose { receiver.stop(); onFinished() }
+        onDispose { if (!vm.receiverAlways.value) receiver.stop(); onFinished() }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.recv_steps), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -51,13 +59,35 @@ fun ReceivePanel(vm: CarCore, onFinished: () -> Unit = {}) {
                 Text("%.0f / %.0f MB".format(c.done / 1_048_576.0, c.total / 1_048_576.0), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.failed?.let { Text(stringResource(R.string.recv_failed, it), color = Warn, fontSize = 15.sp) }
-            if (state.received.isNotEmpty()) {
-                Text(stringResource(R.string.recv_received), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.received.take(6).forEach {
-                    Text("✓ ${it.name}", fontSize = 16.sp, maxLines = 1)
-                    Text(it.folder, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
-                }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassChip(always, { vm.setReceiverAlways(!always) }) {
+                Text(stringResource(R.string.recv_always), fontSize = 16.sp, color = if (always) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1)
             }
+            if (state.paired.isNotEmpty()) GlassChip(false, { receiver.forgetPhones() }) {
+                Text(stringResource(R.string.recv_forget, state.paired.size), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1)
+            }
+        }
+        if (state.paired.isNotEmpty()) Text(stringResource(R.string.recv_paired, state.paired.joinToString(", ")), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.recv_log), Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (history.isNotEmpty()) GlassChip(false, { receiver.clearHistory() }) {
+                Text(stringResource(R.string.recv_log_clear), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), maxLines = 1)
+            }
+        }
+        if (history.isEmpty()) Text(stringResource(R.string.recv_log_empty), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        history.take(30).forEach {
+            val arrow = if (it.direction == Direction.RECEIVED) "⬇" else "⬆"
+            Text(
+                "$arrow ${it.name}" + if (it.ok) "" else "  ✗ ${it.note}",
+                fontSize = 16.sp, maxLines = 1, color = if (it.ok) androidx.compose.ui.graphics.Color.Unspecified else Warn,
+            )
+            Text(
+                "${format.format(Date(it.timeMs))} · ${TransferLog.size(it.bytes)} · ${it.peer}",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp),
+            )
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.sharkaawy.carlauncher.data
 
+import com.sharkaawy.carlauncher.shared.Protocol
+import com.sharkaawy.carlauncher.shared.UnitItem
+import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
@@ -13,31 +16,62 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * A tiny web server on the unit: open its address in the phone's browser, type the PIN, pick files, and they are saved on the unit.
- * It speaks just enough HTTP for one page (GET /) and one upload call (POST /upload?name=…&pin=…, the file as the raw body).
- * Plain Java only, so it is tested on a normal JVM.
+ * A tiny web server on the unit. A phone browser opens its page (GET /, PIN, upload), and the phone app uses the /api calls:
+ * /api/info (who is this), /api/pair (PIN -> token), /upload (phone -> unit), /api/files and /api/download (unit -> phone).
+ * It speaks just enough HTTP for that. Plain Java only, so it is tested on a normal JVM.
  */
 class HttpReceiver(
     private val pin: String,
     private val dirFor: (ReceiveKind) -> File,
     private val listener: Listener,
+    private val tokens: Tokens = Tokens.NONE,
+    private val provider: Provider = Provider.NONE,
+    private val unitName: String = "Car Launcher",
     private val maxFileBytes: Long = 8L * 1024 * 1024 * 1024,
     private val pageHtml: String = RECEIVE_PAGE,
 ) {
     interface Listener {
         fun onProgress(name: String, done: Long, total: Long)
-        fun onSaved(file: File, kind: ReceiveKind)
-        fun onFailed(name: String, reason: String)
+        fun onSaved(file: File, kind: ReceiveKind, device: String)
+        fun onFailed(name: String, reason: String, device: String)
+        /** A file went from the unit to a phone ([ok] false if the transfer broke off). */
+        fun onServed(name: String, bytes: Long, device: String, ok: Boolean) {}
+    }
+
+    /** Phones that entered the PIN once get a token, so they can come back without it. */
+    interface Tokens {
+        fun issue(device: String): String
+        fun nameOf(token: String): String?
+
+        companion object {
+            val NONE = object : Tokens {
+                override fun issue(device: String) = ""
+                override fun nameOf(token: String): String? = null
+            }
+        }
+    }
+
+    /** What the unit offers to the phone: a list, and the file behind each id. Only files the provider names can ever be fetched. */
+    interface Provider {
+        fun items(): List<UnitItem>
+        fun fileFor(id: String): File?
+
+        companion object {
+            val NONE = object : Provider {
+                override fun items(): List<UnitItem> = emptyList()
+                override fun fileFor(id: String): File? = null
+            }
+        }
     }
 
     var port: Int = 0
         private set
     private var server: ServerSocket? = null
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "receive").apply { isDaemon = true } }
-    @Volatile private var wrongPins = 0
+    @Volatile private var wrongAttempts = 0
 
     /** Starts listening on [preferredPort] or the next free one; returns the port. */
-    fun start(preferredPort: Int = 8765): Int {
+    fun start(preferredPort: Int = Protocol.DEFAULT_PORT): Int {
         var last: IOException? = null
         for (p in preferredPort..preferredPort + 20) {
             try {
@@ -97,28 +131,82 @@ class HttpReceiver(
         val req = readRequest(input) ?: return
         when {
             req.method == "GET" && (req.path == "/" || req.path == "/index.html") -> reply(out, 200, "text/html; charset=utf-8", pageHtml)
+            req.method == "GET" && req.path == "/api/info" ->
+                reply(out, 200, JSON, JSONObject().put("app", "CarLauncher").put("unit", unitName).put("v", Protocol.VERSION).toString())
+            req.method == "POST" && req.path == "/api/pair" -> pair(req, out)
             req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
+            req.method == "GET" && req.path == "/api/files" -> files(req, out)
+            req.method == "GET" && req.path == "/api/download" -> download(req, out)
             else -> reply(out, 404, "text/plain; charset=utf-8", "Not found")
         }
     }
 
-    private fun pinOk(given: String): Boolean {
-        if (wrongPins >= MAX_WRONG_PINS) return false
-        val ok = MessageDigest.isEqual(given.toByteArray(), pin.toByteArray())
-        if (!ok) wrongPins++
-        return ok
+    private fun pinOk(given: String): Boolean = MessageDigest.isEqual(given.toByteArray(), pin.toByteArray())
+
+    /** Who is asking: the phone's name, or null (and the reply already sent) when neither a token nor the PIN is right. */
+    private fun authorize(req: Request, out: OutputStream): String? {
+        if (wrongAttempts >= MAX_WRONG_PINS) { reply(out, 429, JSON, """{"error":"locked"}"""); return null }
+        val token = req.query["token"]
+        if (token != null) tokens.nameOf(token)?.let { return it }
+        val given = req.query["pin"]
+        if (given != null && pinOk(given)) return req.query["device"]?.let { ReceiveRules.safeName(it) } ?: "browser"
+        if (token != null || given != null) wrongAttempts++
+        reply(out, 403, JSON, """{"error":"pin"}""")
+        return null
+    }
+
+    private fun pair(req: Request, out: OutputStream) {
+        if (wrongAttempts >= MAX_WRONG_PINS) return reply(out, 429, JSON, """{"error":"locked"}""")
+        if (!pinOk(req.query["pin"].orEmpty())) { wrongAttempts++; return reply(out, 403, JSON, """{"error":"pin"}""") }
+        val device = ReceiveRules.safeName(req.query["device"].orEmpty().ifEmpty { "phone" })
+        val token = tokens.issue(device)
+        if (token.isEmpty()) return reply(out, 500, JSON, """{"error":"pairing"}""")
+        reply(out, 200, JSON, JSONObject().put("token", token).put("unit", unitName).toString())
+    }
+
+    private fun files(req: Request, out: OutputStream) {
+        authorize(req, out) ?: return
+        reply(out, 200, JSON, Protocol.itemsToJson(provider.items()))
+    }
+
+    private fun download(req: Request, out: OutputStream) {
+        val device = authorize(req, out) ?: return
+        val file = provider.fileFor(req.query["id"].orEmpty())?.takeIf { it.isFile }
+            ?: return reply(out, 404, JSON, """{"error":"gone"}""")
+        val length = file.length()
+        var sent = 0L
+        var ok = false
+        try {
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: $length\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
+            file.inputStream().use { input ->
+                val buf = ByteArray(64 * 1024)
+                var lastReport = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    sent += n
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 250) { lastReport = now; listener.onProgress(file.name, sent, length) }
+                }
+            }
+            out.flush()
+            ok = sent == length
+        } catch (_: Exception) {
+        } finally {
+            listener.onServed(file.name, sent, device, ok)
+        }
     }
 
     private fun upload(req: Request, input: InputStream, out: OutputStream) {
-        if (wrongPins >= MAX_WRONG_PINS) return reply(out, 429, "application/json", """{"error":"locked"}""")
-        if (!pinOk(req.query["pin"].orEmpty())) return reply(out, 403, "application/json", """{"error":"pin"}""")
-        val length = req.headers["content-length"]?.toLongOrNull() ?: return reply(out, 411, "application/json", """{"error":"length"}""")
+        val device = authorize(req, out) ?: return
+        val length = req.headers["content-length"]?.toLongOrNull() ?: return reply(out, 411, JSON, """{"error":"length"}""")
         val name = ReceiveRules.safeName(req.query["name"].orEmpty())
-        if (length < 0 || length > maxFileBytes) return reply(out, 413, "application/json", """{"error":"size"}""")
+        if (length < 0 || length > maxFileBytes) return reply(out, 413, JSON, """{"error":"size"}""")
         val kind = ReceiveRules.kindOf(name)
         val dir = dirFor(kind).also { it.mkdirs() }
-        if (!dir.isDirectory) return fail(out, name, 500, "folder")
-        if (dir.usableSpace < length + MIN_FREE_BYTES) return fail(out, name, 507, "space")
+        if (!dir.isDirectory) return fail(out, name, 500, "folder", device)
+        if (dir.usableSpace < length + MIN_FREE_BYTES) return fail(out, name, 507, "space", device)
         val finalName = ReceiveRules.uniqueName(dir, name)
         val part = File(dir, ".$finalName.part")
         try {
@@ -139,18 +227,18 @@ class HttpReceiver(
             val target = File(dir, finalName)
             if (!part.renameTo(target)) throw IOException("cannot save")
             listener.onProgress(finalName, length, length)
-            listener.onSaved(target, kind)
+            listener.onSaved(target, kind, device)
             reply(out, 200, "application/json; charset=utf-8", """{"ok":true,"kind":"${kind.name}"}""")
         } catch (e: Exception) {
             part.delete()
-            listener.onFailed(finalName, e.message ?: e.javaClass.simpleName)
-            runCatching { reply(out, 500, "application/json", """{"error":"write"}""") }
+            listener.onFailed(finalName, e.message ?: e.javaClass.simpleName, device)
+            runCatching { reply(out, 500, JSON, """{"error":"write"}""") }
         }
     }
 
-    private fun fail(out: OutputStream, name: String, status: Int, why: String) {
-        listener.onFailed(name, why)
-        reply(out, status, "application/json", """{"error":"$why"}""")
+    private fun fail(out: OutputStream, name: String, status: Int, why: String, device: String) {
+        listener.onFailed(name, why, device)
+        reply(out, status, JSON, """{"error":"$why"}""")
     }
 
     private fun reply(out: OutputStream, status: Int, type: String, body: String) {
@@ -164,6 +252,7 @@ class HttpReceiver(
     companion object {
         const val MAX_WRONG_PINS = 8
         const val MIN_FREE_BYTES = 50L * 1024 * 1024
+        private const val JSON = "application/json; charset=utf-8"
     }
 }
 

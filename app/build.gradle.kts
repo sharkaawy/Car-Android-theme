@@ -48,6 +48,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // The protocol and the transfer log are shared with the phone app (../shared).
+    sourceSets.getByName("main").java.srcDir("../shared/src/main/kotlin")
 }
 
 dependencies {

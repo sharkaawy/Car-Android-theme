@@ -170,6 +170,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("ui_scale_pct", 0)
         set(v) = sp.edit().putInt("ui_scale_pct", v).apply()
 
+    /** Keep the phone-link server running while the launcher runs, not only while its settings panel is open. */
+    var receiverAlways: Boolean
+        get() = sp.getBoolean("receiver_always", false)
+        set(v) = sp.edit().putBoolean("receiver_always", v).apply()
+
     var fontScalePct: Int
         get() = sp.getInt("font_scale_pct", 100)
         set(v) = sp.edit().putInt("font_scale_pct", v).apply()

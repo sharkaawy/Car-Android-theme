@@ -32,6 +32,8 @@ import com.sharkaawy.carlauncher.data.TextRules
 import com.sharkaawy.carlauncher.data.ScanStore
 import com.sharkaawy.carlauncher.data.csvToTrips
 import com.sharkaawy.carlauncher.data.tripsToCsv
+import com.sharkaawy.carlauncher.data.monthlyReport
+import com.sharkaawy.carlauncher.data.reportToText
 import com.sharkaawy.carlauncher.data.Maintenance
 import com.sharkaawy.carlauncher.data.MaintenanceItem
 import com.sharkaawy.carlauncher.data.MaintenanceRepository
@@ -214,7 +216,33 @@ class CarCore(private val app: Application) {
     }
 
     /** Receives files sent from the phone's browser over the local network (see [PhoneReceiver]). */
-    val phoneReceiver = com.sharkaawy.carlauncher.data.PhoneReceiver(app)
+    val phoneReceiver = com.sharkaawy.carlauncher.data.PhoneReceiver(
+        app,
+        exports = {
+            val arabic = Locale.getDefault().language == "ar"
+            val now = com.sharkaawy.carlauncher.data.MonthKey.of(System.currentTimeMillis())
+            buildMap {
+                put("trips.csv", tripsToCsv(trips.value, tankLiters.value))
+                put("backup.json", Backup.create(app, prefs, System.currentTimeMillis()))
+                put("monthly-report.txt", reportToText(monthlyReport(trips.value, fuelEntries.value, now), monthlyReport(trips.value, fuelEntries.value, now.previous()), arabic))
+                scanHistory.value.firstOrNull()?.let { put("last-scan.txt", scanToText(it.data, it.id, arabic)) }
+            }
+        },
+        videoRoots = {
+            Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()) +
+                listOfNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES))
+        },
+        unitName = { carName.value.trim().ifEmpty { android.os.Build.MODEL ?: "Car Launcher" } },
+    )
+
+    private val _receiverAlways = MutableStateFlow(prefs.receiverAlways)
+    /** Keep listening for the phone app for as long as the launcher runs (it still needs a Wi-Fi network). */
+    val receiverAlways: StateFlow<Boolean> = _receiverAlways.asStateFlow()
+    fun setReceiverAlways(on: Boolean) {
+        prefs.receiverAlways = on; _receiverAlways.value = on
+        if (on) phoneReceiver.start() else phoneReceiver.stop()
+    }
+    init { if (prefs.receiverAlways) phoneReceiver.start() }
 
     /** Package name and signing-certificate SHA-1 of this app, as Google's "Android apps" key restriction wants them. */
     val appIdentity: Pair<String, String> by lazy {

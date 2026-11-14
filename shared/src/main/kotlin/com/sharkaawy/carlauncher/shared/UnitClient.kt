@@ -1,0 +1,112 @@
+package com.sharkaawy.carlauncher.shared
+
+import org.json.JSONObject
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** The server said no (or something else went wrong): [code] is its short reason ("pin", "locked", "space", "size", "folder", "write"…). */
+class UnitException(val status: Int, val code: String) : IOException("HTTP $status $code")
+
+/** The phone's side of the conversation with the unit; plain Java networking so it is tested against the real server on a normal JVM. */
+object UnitClient {
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private fun open(host: String, port: Int, path: String, method: String, timeoutMs: Int = 8_000): HttpURLConnection =
+        (URL("http://$host:$port$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = timeoutMs
+            readTimeout = 30_000
+            useCaches = false
+        }
+
+    private fun fail(c: HttpURLConnection): Nothing {
+        val body = runCatching { (c.errorStream ?: c.inputStream).readBytes().toString(Charsets.UTF_8) }.getOrDefault("")
+        val code = runCatching { JSONObject(body).optString("error") }.getOrDefault("").ifEmpty { "http" }
+        throw UnitException(c.responseCode, code)
+    }
+
+    private fun json(c: HttpURLConnection): String {
+        if (c.responseCode != 200) fail(c)
+        return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    /** Is there a Car Launcher unit at this address? Null if not (or it does not answer in time). */
+    fun info(host: String, port: Int, timeoutMs: Int = 3_000): UnitInfo? = runCatching {
+        val c = open(host, port, "/api/info", "GET", timeoutMs)
+        try {
+            val o = JSONObject(json(c))
+            if (o.optString("app") != "CarLauncher") null else UnitInfo(o.optString("unit"), o.optInt("v", 1))
+        } finally { c.disconnect() }
+    }.getOrNull()
+
+    /** Trades the PIN shown on the unit for a token that lets this phone in later without the PIN. */
+    fun pair(host: String, port: Int, pin: String, device: String): String {
+        val c = open(host, port, "/api/pair?pin=${enc(pin)}&device=${enc(device)}", "POST")
+        try {
+            c.doOutput = true; c.setFixedLengthStreamingMode(0); c.outputStream.close()
+            return JSONObject(json(c)).getString("token")
+        } finally { c.disconnect() }
+    }
+
+    /** Sends one file ([size] bytes read from [input]) to the unit; [onProgress] gets the bytes sent so far. */
+    fun upload(host: String, port: Int, token: String, name: String, input: InputStream, size: Long, cancelled: () -> Boolean = { false }, onProgress: (Long) -> Unit = {}) {
+        val c = open(host, port, "/upload?token=${enc(token)}&name=${enc(name)}", "POST")
+        try {
+            c.doOutput = true
+            c.setFixedLengthStreamingMode(size)
+            c.connectTimeout = 8_000
+            c.outputStream.use { out ->
+                val buf = ByteArray(64 * 1024)
+                var sent = 0L
+                var lastReport = 0L
+                while (sent < size) {
+                    if (cancelled()) throw IOException("cancelled")
+                    val n = input.read(buf, 0, minOf(buf.size.toLong(), size - sent).toInt())
+                    if (n < 0) throw IOException("file ended early")
+                    out.write(buf, 0, n)
+                    sent += n
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 200) { lastReport = now; onProgress(sent) }
+                }
+            }
+            if (c.responseCode != 200) fail(c)
+            onProgress(size)
+        } finally { c.disconnect() }
+    }
+
+    fun list(host: String, port: Int, token: String): List<UnitItem> {
+        val c = open(host, port, "/api/files?token=${enc(token)}", "GET")
+        c.readTimeout = 60_000
+        try { return Protocol.itemsFromJson(json(c)) } finally { c.disconnect() }
+    }
+
+    /** Fetches item [id] into [out]; returns the byte count. */
+    fun download(host: String, port: Int, token: String, id: String, out: OutputStream, cancelled: () -> Boolean = { false }, onProgress: (done: Long, total: Long) -> Unit = { _, _ -> }): Long {
+        val c = open(host, port, "/api/download?token=${enc(token)}&id=${enc(id)}", "GET")
+        try {
+            if (c.responseCode != 200) fail(c)
+            val total = c.contentLengthLong
+            var done = 0L
+            var lastReport = 0L
+            c.inputStream.use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    if (cancelled()) throw IOException("cancelled")
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    done += n
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 200) { lastReport = now; onProgress(done, total) }
+                }
+            }
+            if (total >= 0 && done != total) throw IOException("connection closed early")
+            onProgress(done, total)
+            return done
+        } finally { c.disconnect() }
+    }
+}
