@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Car Launcher Link</string>
+    <string name="tab_unit">Unit</string>
+    <string name="tab_files">Files</string>
+    <string name="tab_log">Log</string>
+    <string name="unit_title">Your car unit</string>
+    <string name="unit_connected">Paired with %1$s</string>
+    <string name="unit_reachable">Reachable now</string>
+    <string name="unit_unreachable">Not reachable: open Settings → Receive files from phone on the unit and join the same Wi-Fi.</string>
+    <string name="unit_checking">Checking…</string>
+    <string name="unit_forget">Forget this unit</string>
+    <string name="unit_search">Looking for units on this Wi-Fi…</string>
+    <string name="unit_found">Units found</string>
+    <string name="unit_none">None found yet. On the unit: Settings → Receive files from phone → Start receiving. Both must be on the same Wi-Fi (the phone\'s hotspot works).</string>
+    <string name="unit_manual">Or type its address (as shown on the unit)</string>
+    <string name="unit_address">Address, e.g. 192.168.43.20:8765</string>
+    <string name="unit_pin">PIN shown on the unit</string>
+    <string name="unit_pair">Pair</string>
+    <string name="files_send">Send files to the unit</string>
+    <string name="files_active">Now</string>
+    <string name="files_on_unit">On the unit</string>
+    <string name="files_refresh">Refresh</string>
+    <string name="files_empty">Nothing offered by the unit yet.</string>
+    <string name="files_loading">Loading…</string>
+    <string name="files_download">Download</string>
+    <string name="group_export">Reports and backup</string>
+    <string name="group_videos">Videos on the unit and USB</string>
+    <string name="group_files">Received files</string>
+    <string name="files_not_paired">Pair with the unit first (Unit tab).</string>
+    <string name="log_title">Everything exchanged</string>
+    <string name="log_empty">Nothing exchanged yet.</string>
+    <string name="log_share">Share log</string>
+    <string name="log_clear">Clear</string>
+    <string name="dir_sent">Sent</string>
+    <string name="dir_received">Received</string>
+    <string name="msg_bad_pin">Wrong PIN.</string>
+    <string name="msg_locked">Too many wrong tries. On the unit close the receiver and open it again.</string>
+    <string name="msg_space">Not enough space on the unit.</string>
+    <string name="msg_unreachable">Cannot reach the unit. Same Wi-Fi? Receiver open on the unit?</string>
+    <string name="msg_failed">Failed: %1$s</string>
+    <string name="msg_paired">Paired with %1$s.</string>
+    <string name="msg_not_a_unit">That address is not a Car Launcher unit.</string>
+    <string name="msg_done">Done: %1$s</string>
+</resources>

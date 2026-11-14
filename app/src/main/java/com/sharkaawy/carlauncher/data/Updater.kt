@@ -17,7 +17,9 @@ object Updater {
         var size = 0L
         if (assets != null) for (i in 0 until assets.length()) {
             val a = assets.getJSONObject(i)
-            if (a.optString("name").endsWith(".apk", ignoreCase = true)) {
+            // The release also carries the phone app's APK (CarLauncherPhone-…): the unit must never install that one on itself.
+            val assetName = a.optString("name")
+            if (assetName.endsWith(".apk", ignoreCase = true) && !assetName.contains("phone", ignoreCase = true)) {
                 url = a.optString("browser_download_url").ifEmpty { null }
                 size = a.optLong("size", 0)
                 break

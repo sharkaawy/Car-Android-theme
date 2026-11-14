@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Car Launcher Link</string>
+    <string name="tab_unit">الشاشة</string>
+    <string name="tab_files">الملفات</string>
+    <string name="tab_log">السجل</string>
+    <string name="unit_title">شاشة السيارة</string>
+    <string name="unit_connected">مقترن مع %1$s</string>
+    <string name="unit_reachable">متصلة دلوقتي</string>
+    <string name="unit_unreachable">مش متصلة: افتح على الشاشة الإعدادات ← استقبال ملفات من التليفون، وخلّي الاتنين على نفس الواي فاي.</string>
+    <string name="unit_checking">بتحقق…</string>
+    <string name="unit_forget">انسى الشاشة دي</string>
+    <string name="unit_search">بدوّر على الشاشات على الواي فاي ده…</string>
+    <string name="unit_found">الشاشات اللي لقيتها</string>
+    <string name="unit_none">لسه ما لقيتش. على الشاشة: الإعدادات ← استقبال ملفات من التليفون ← ابدأ الاستقبال. لازم الاتنين على نفس الواي فاي (هوت سبوت التليفون يمشي).</string>
+    <string name="unit_manual">أو اكتب عنوانها (زي ما ظاهر على الشاشة)</string>
+    <string name="unit_address">العنوان، مثلًا 192.168.43.20:8765</string>
+    <string name="unit_pin">الرقم السري الظاهر على الشاشة</string>
+    <string name="unit_pair">اقتران</string>
+    <string name="files_send">ابعت ملفات للشاشة</string>
+    <string name="files_active">دلوقتي</string>
+    <string name="files_on_unit">على الشاشة</string>
+    <string name="files_refresh">تحديث</string>
+    <string name="files_empty">الشاشة مش بتعرض أي حاجة لسه.</string>
+    <string name="files_loading">بحمّل…</string>
+    <string name="files_download">تنزيل</string>
+    <string name="group_export">تقارير ونسخة احتياطية</string>
+    <string name="group_videos">فيديوهات الشاشة والفلاشة</string>
+    <string name="group_files">الملفات المستلمة</string>
+    <string name="files_not_paired">اقترن بالشاشة الأول (تبويب الشاشة).</string>
+    <string name="log_title">كل اللي اتبادل</string>
+    <string name="log_empty">لسه ما اتبادلش حاجة.</string>
+    <string name="log_share">مشاركة السجل</string>
+    <string name="log_clear">مسح</string>
+    <string name="dir_sent">اتبعت</string>
+    <string name="dir_received">اتستلم</string>
+    <string name="msg_bad_pin">الرقم السري غلط.</string>
+    <string name="msg_locked">محاولات غلط كتير. على الشاشة اقفل الاستقبال وافتحه تاني.</string>
+    <string name="msg_space">مفيش مساحة كفاية على الشاشة.</string>
+    <string name="msg_unreachable">مش قادر أوصل للشاشة. نفس الواي فاي؟ الاستقبال مفتوح على الشاشة؟</string>
+    <string name="msg_failed">فشل: %1$s</string>
+    <string name="msg_paired">اتقرنت مع %1$s.</string>
+    <string name="msg_not_a_unit">العنوان ده مش شاشة Car Launcher.</string>
+    <string name="msg_done">تم: %1$s</string>
+</resources>

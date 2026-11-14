@@ -42,7 +42,9 @@ jobs:
         continue-on-error: true
         with:
           name: car-launcher
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            companion/build/outputs/apk/release/*.apk
       # Publishes the APK as a GitHub Release (direct download link) when a v* tag is pushed,
       # or when this workflow is run manually with a tag name (GitHub creates the tag itself).
       - name: Publish release
@@ -53,4 +55,6 @@ jobs:
         run: |
           apk="CarLauncher-${TAG}.apk"
           cp app/build/outputs/apk/release/*.apk "$apk"
-          gh release create "$TAG" "$apk" --title "Car Launcher ${TAG}" --target "${{ github.sha }}" --notes-file .github/release-notes.md
+          phone="CarLauncherPhone-${TAG}.apk"
+          cp companion/build/outputs/apk/release/*.apk "$phone"
+          gh release create "$TAG" "$apk" "$phone" --title "Car Launcher ${TAG}" --target "${{ github.sha }}" --notes-file .github/release-notes.md

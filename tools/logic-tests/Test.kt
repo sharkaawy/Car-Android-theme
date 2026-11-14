@@ -1130,6 +1130,8 @@ fun updaterTests() {
     eq("release apk is the .apk asset", info.apkUrl, "https://x/a.apk")
     eq("release size", info.apkBytes, 2190459L)
     eq("release notes", info.notes, "- a\n- b")
+    val both = """{"tag_name":"v3","assets":[{"name":"CarLauncherPhone-v3.apk","browser_download_url":"https://x/phone.apk","size":5},{"name":"CarLauncher-v3.apk","browser_download_url":"https://x/unit.apk","size":9}]}"""
+    eq("the unit never takes the phone app's apk", Updater.parseRelease(both)!!.apkUrl, "https://x/unit.apk")
     eq("release without an apk", Updater.parseRelease("{\"tag_name\":\"v2\",\"assets\":[]}")!!.apkUrl, null)
     eq("garbage answer", Updater.parseRelease("<html>"), null)
 }

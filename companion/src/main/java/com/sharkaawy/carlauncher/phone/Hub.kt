@@ -1,0 +1,242 @@
+package com.sharkaawy.carlauncher.phone
+
+import android.app.Application
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import com.sharkaawy.carlauncher.shared.Direction
+import com.sharkaawy.carlauncher.shared.TransferEntry
+import com.sharkaawy.carlauncher.shared.TransferLog
+import com.sharkaawy.carlauncher.shared.UnitClient
+import com.sharkaawy.carlauncher.shared.UnitException
+import com.sharkaawy.carlauncher.shared.UnitItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
+
+/** The unit this phone is paired with. [token] is what the unit gave when the PIN was typed. */
+data class SavedUnit(val name: String, val host: String, val port: Int, val token: String)
+
+/** One transfer going on right now. */
+data class Active(val id: Long, val name: String, val up: Boolean, val done: Long, val total: Long)
+
+/** A message for the screen: a string resource and its arguments. */
+data class Msg(val res: Int, val args: List<Any> = emptyList())
+
+/** Everything the phone app does, in one place: pairing, finding the unit, sending, downloading, the log. */
+object Hub {
+    private lateinit var app: Application
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var log: TransferLog
+    private lateinit var discovery: Discovery
+    private var nextId = 1L
+
+    private val _unit = MutableStateFlow<SavedUnit?>(null)
+    val unit: StateFlow<SavedUnit?> = _unit.asStateFlow()
+    /** Null = being checked, true/false = the unit answered / did not. */
+    private val _reachable = MutableStateFlow<Boolean?>(null)
+    val reachable: StateFlow<Boolean?> = _reachable.asStateFlow()
+    val found: StateFlow<List<FoundUnit>> get() = discovery.found
+
+    private val _items = MutableStateFlow<List<UnitItem>>(emptyList())
+    val items: StateFlow<List<UnitItem>> = _items.asStateFlow()
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    private val _active = MutableStateFlow<List<Active>>(emptyList())
+    val active: StateFlow<List<Active>> = _active.asStateFlow()
+    private val _message = MutableStateFlow<Msg?>(null)
+    val message: StateFlow<Msg?> = _message.asStateFlow()
+    private val _history = MutableStateFlow<List<TransferEntry>>(emptyList())
+    val history: StateFlow<List<TransferEntry>> = _history.asStateFlow()
+
+    private val deviceName: String get() = (Build.MODEL ?: "phone").trim().ifEmpty { "phone" }
+
+    fun init(a: Application) {
+        if (this::app.isInitialized) return
+        app = a
+        log = TransferLog(File(a.filesDir, "transfers.json"))
+        discovery = Discovery(a)
+        _history.value = log.entries()
+        val sp = a.getSharedPreferences("unit", 0)
+        val token = sp.getString("token", null)
+        if (token != null) _unit.value = SavedUnit(sp.getString("name", "") ?: "", sp.getString("host", "") ?: "", sp.getInt("port", 8765), token)
+    }
+
+    fun clearMessage() { _message.value = null }
+
+    // ---- finding the unit ----
+    fun startDiscovery() {
+        discovery.start()
+        // The unit's address changes between networks (a hotspot hands out new ones): follow it by name when it shows up.
+        scope.launch {
+            repeat(20) {
+                delay(1500)
+                val saved = _unit.value ?: return@repeat
+                for (f in discovery.found.value) {
+                    val info = UnitClient.info(f.host, f.port) ?: continue
+                    if (info.unitName == saved.name && (f.host != saved.host || f.port != saved.port)) save(saved.copy(host = f.host, port = f.port))
+                }
+            }
+        }
+        ping()
+    }
+
+    fun stopDiscovery() = discovery.stop()
+
+    fun ping() {
+        val u = _unit.value ?: run { _reachable.value = null; return }
+        _reachable.value = null
+        scope.launch { _reachable.value = UnitClient.info(u.host, u.port) != null }
+    }
+
+    private fun save(u: SavedUnit?) {
+        _unit.value = u
+        app.getSharedPreferences("unit", 0).edit().apply {
+            if (u == null) clear() else putString("name", u.name).putString("host", u.host).putInt("port", u.port).putString("token", u.token)
+        }.apply()
+    }
+
+    fun forget() { save(null); _items.value = emptyList(); _reachable.value = null }
+
+    /** [address] is "host" or "host:port". Pairs with the unit there using the PIN it shows. */
+    fun pair(address: String, pin: String) {
+        val host = address.substringBefore(':').trim()
+        val port = address.substringAfter(':', "").trim().toIntOrNull() ?: 8765
+        if (host.isEmpty()) return
+        scope.launch {
+            try {
+                val info = UnitClient.info(host, port) ?: run { _message.value = Msg(R.string.msg_not_a_unit); return@launch }
+                val token = UnitClient.pair(host, port, pin.trim(), deviceName)
+                save(SavedUnit(info.unitName, host, port, token))
+                _reachable.value = true
+                _message.value = Msg(R.string.msg_paired, listOf(info.unitName))
+                refreshItems()
+            } catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    private fun explain(e: Exception): Msg = when {
+        e is UnitException && e.code == "pin" -> Msg(R.string.msg_bad_pin)
+        e is UnitException && e.code == "locked" -> Msg(R.string.msg_locked)
+        e is UnitException && e.code == "space" -> Msg(R.string.msg_space)
+        e is UnitException -> Msg(R.string.msg_failed, listOf(e.code))
+        e is IOException -> Msg(R.string.msg_unreachable)
+        else -> Msg(R.string.msg_failed, listOf(e.message ?: e.javaClass.simpleName))
+    }
+
+    private fun record(e: TransferEntry) { _history.value = log.add(e) }
+    fun clearHistory() { log.clear(); _history.value = emptyList() }
+
+    private fun track(a: Active) = _active.update { list -> list.filter { it.id != a.id } + a }
+    private fun untrack(id: Long) = _active.update { list -> list.filter { it.id != id } }
+
+    // ---- phone -> unit ----
+    fun send(uris: List<Uri>) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        scope.launch {
+            for (uri in uris) sendOne(u, uri)
+            refreshItems()
+        }
+    }
+
+    private fun nameAndSize(uri: Uri): Pair<String, Long> {
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+        var size = -1L
+        runCatching {
+            app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getString(0)?.let { name = it }
+                    if (!c.isNull(1)) size = c.getLong(1)
+                }
+            }
+        }
+        return name to size
+    }
+
+    private fun sendOne(u: SavedUnit, uri: Uri) {
+        val id = nextId++
+        val (name, knownSize) = nameAndSize(uri)
+        try {
+            // The size has to be known before sending; if the other app did not say, the file is first copied here to measure it.
+            var temp: File? = null
+            var size = knownSize
+            var open: () -> java.io.InputStream = { app.contentResolver.openInputStream(uri) ?: throw IOException("cannot open") }
+            if (size < 0) {
+                val t = File(app.cacheDir, "send-$id.tmp")
+                open().use { i -> t.outputStream().use { o -> i.copyTo(o) } }
+                temp = t; size = t.length(); open = { t.inputStream() }
+            }
+            track(Active(id, name, true, 0, size))
+            try {
+                open().use { input -> UnitClient.upload(u.host, u.port, u.token, name, input, size, onProgress = { track(Active(id, name, true, it, size)) }) }
+                record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, size, u.name, true))
+                _message.value = Msg(R.string.msg_done, listOf(name))
+            } finally { temp?.delete() }
+        } catch (e: Exception) {
+            record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, 0, u.name, false, (e as? UnitException)?.code ?: (e.message ?: "error")))
+            _message.value = explain(e)
+        } finally { untrack(id) }
+    }
+
+    // ---- unit -> phone ----
+    fun refreshItems() {
+        val u = _unit.value ?: return
+        _loading.value = true
+        scope.launch {
+            try { _items.value = UnitClient.list(u.host, u.port, u.token); _reachable.value = true }
+            catch (e: Exception) { _message.value = explain(e); if (e is IOException && e !is UnitException) _reachable.value = false }
+            finally { _loading.value = false }
+        }
+    }
+
+    fun download(item: UnitItem) {
+        val u = _unit.value ?: return
+        scope.launch {
+            val id = nextId++
+            track(Active(id, item.name, false, 0, item.size))
+            try {
+                val bytes = saveToDownloads(item.name) { out ->
+                    UnitClient.download(u.host, u.port, u.token, item.id, out, onProgress = { done, total -> track(Active(id, item.name, false, done, if (total >= 0) total else item.size)) })
+                }
+                record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, item.name, bytes, u.name, true))
+                _message.value = Msg(R.string.msg_done, listOf(item.name))
+            } catch (e: Exception) {
+                record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, item.name, 0, u.name, false, (e as? UnitException)?.code ?: (e.message ?: "error")))
+                _message.value = explain(e)
+            } finally { untrack(id) }
+        }
+    }
+
+    /** Writes into Download/CarLauncher (media store on Android 10+, the app's own folder before that). Returns the bytes written. */
+    private fun saveToDownloads(name: String, write: (java.io.OutputStream) -> Long): Long {
+        val safe = name.substringAfterLast('/').ifEmpty { "file" }
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, safe)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CarLauncher")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = app.contentResolver
+            val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("cannot create file")
+            try {
+                val n = resolver.openOutputStream(target)?.use { write(it) } ?: throw IOException("cannot write")
+                resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                return n
+            } catch (e: Exception) { runCatching { resolver.delete(target, null, null) }; throw e }
+        }
+        val dir = File(app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "CarLauncher").apply { mkdirs() }
+        val file = File(dir, safe)
+        return try { file.outputStream().use { write(it) } } catch (e: Exception) { file.delete(); throw e }
+    }
+}

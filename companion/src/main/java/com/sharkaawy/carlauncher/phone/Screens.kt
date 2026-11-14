@@ -1,0 +1,238 @@
+package com.sharkaawy.carlauncher.phone
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sharkaawy.carlauncher.shared.Direction
+import com.sharkaawy.carlauncher.shared.Protocol
+import com.sharkaawy.carlauncher.shared.TransferLog
+import com.sharkaawy.carlauncher.shared.UnitItem
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun PhoneTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFFFF9230), onPrimary = Color(0xFF1A0E00),
+            background = Color(0xFF0A0E14), onBackground = Color.White,
+            surface = Color(0xFF141B27), onSurface = Color.White,
+            surfaceVariant = Color(0xFF1E2838), onSurfaceVariant = Color(0xFFD3D9EE),
+        ),
+        content = content,
+    )
+}
+
+@Composable
+fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
+    val message by Hub.message.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // A short message (done, failed, paired…) is shown under the tabs until it is read: it clears itself after a moment.
+    LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(5000); Hub.clearMessage() } }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, label = { Text(stringResource(R.string.tab_unit)) })
+                NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, label = { Text(stringResource(R.string.tab_files)) })
+                NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log)) })
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).statusBarsPadding().fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            message?.let {
+                Card(Modifier.fillMaxWidth()) { Text(stringResource(it.res, *it.args.toTypedArray()), Modifier.padding(12.dp), fontSize = 16.sp) }
+            }
+            when (tab) {
+                0 -> UnitTab()
+                1 -> FilesTab()
+                else -> LogTab(context)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnitTab() {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val reachable by Hub.reachable.collectAsStateWithLifecycle()
+    val found by Hub.found.collectAsStateWithLifecycle()
+    var address by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    val u = unit
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        if (u != null) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.unit_connected, u.name), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${u.host}:${u.port}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(when (reachable) { true -> R.string.unit_reachable; false -> R.string.unit_unreachable; null -> R.string.unit_checking }),
+                            color = if (reachable == false) Color(0xFFFFD740) else Color(0xFF69F0AE), fontSize = 15.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
+                            TextButton({ Hub.forget() }) { Text(stringResource(R.string.unit_forget)) }
+                        }
+                    }
+                }
+            }
+        } else {
+            item { Text(stringResource(R.string.unit_search), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.unit_found), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+            if (found.isEmpty()) item { Text(stringResource(R.string.unit_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(found, key = { it.serviceName }) { f ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text(f.serviceName.removePrefix("CarLauncher-"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${f.host}:${f.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        OutlinedButton({ address = "${f.host}:${f.port}" }) { Text(stringResource(R.string.unit_pair)) }
+                    }
+                }
+            }
+            item { Text(stringResource(R.string.unit_manual), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.unit_address)) }) }
+            item {
+                OutlinedTextField(
+                    pin, { if (it.length <= 4) pin = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(stringResource(R.string.unit_pin)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                )
+            }
+            item { Button({ Hub.pair(address, pin) }, enabled = address.isNotBlank() && pin.length == 4) { Text(stringResource(R.string.unit_pair)) } }
+        }
+    }
+}
+
+@Composable
+private fun FilesTab() {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val items by Hub.items.collectAsStateWithLifecycle()
+    val loading by Hub.loading.collectAsStateWithLifecycle()
+    val active by Hub.active.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) Hub.send(uris) }
+    LaunchedEffect(unit?.host) { if (unit != null) Hub.refreshItems() }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Button({ if (unit == null) Hub.send(emptyList()) else pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.files_send), fontSize = 18.sp)
+            }
+        }
+        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        if (active.isNotEmpty()) {
+            item { Text(stringResource(R.string.files_active), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+            items(active, key = { it.id }) { a ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text((if (a.up) "⬆ " else "⬇ ") + a.name, maxLines = 1)
+                        LinearProgressIndicator(progress = { if (a.total > 0) (a.done.toFloat() / a.total).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
+                        Text(TransferLog.size(a.done) + if (a.total > 0) " / " + TransferLog.size(a.total) else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.files_on_unit), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                TextButton({ Hub.refreshItems() }, enabled = unit != null) { Text(stringResource(R.string.files_refresh)) }
+            }
+        }
+        if (loading) item { Text(stringResource(R.string.files_loading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        else if (items.isEmpty() && unit != null) item { Text(stringResource(R.string.files_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        for ((group, label) in listOf(Protocol.GROUP_EXPORT to R.string.group_export, Protocol.GROUP_VIDEOS to R.string.group_videos, Protocol.GROUP_FILES to R.string.group_files)) {
+            val inGroup = items.filter { it.group == group }
+            if (inGroup.isEmpty()) continue
+            item { Text(stringResource(label), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp)) }
+            items(inGroup, key = { it.id }) { ItemRow(it) }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+private fun ItemRow(item: UnitItem) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(item.name, fontSize = 16.sp, maxLines = 2)
+            if (item.size >= 0) Text(TransferLog.size(item.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton({ Hub.download(item) }) { Text(stringResource(R.string.files_download)) }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun LogTab(context: android.content.Context) {
+    val history by Hub.history.collectAsStateWithLifecycle()
+    val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    val arabic = java.util.Locale.getDefault().language == "ar"
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item { Text(stringResource(R.string.log_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, TransferLog.toText(history, arabic))
+                    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }, enabled = history.isNotEmpty()) { Text(stringResource(R.string.log_share)) }
+                TextButton({ Hub.clearHistory() }, enabled = history.isNotEmpty()) { Text(stringResource(R.string.log_clear)) }
+            }
+        }
+        if (history.isEmpty()) item { Text(stringResource(R.string.log_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(history, key = { "${it.timeMs}-${it.name}-${it.direction}" }) { e ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                val dir = stringResource(if (e.direction == Direction.SENT) R.string.dir_sent else R.string.dir_received)
+                Text((if (e.direction == Direction.SENT) "⬆ " else "⬇ ") + e.name + if (e.ok) "" else "  ✗ ${e.note}", fontSize = 16.sp, maxLines = 2, color = if (e.ok) Color.Unspecified else Color(0xFFFFD740))
+                Text("$dir · ${format.format(Date(e.timeMs))} · ${TransferLog.size(e.bytes)} · ${e.peer}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider()
+        }
+    }
+}
