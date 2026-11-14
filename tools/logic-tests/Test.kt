@@ -1064,6 +1064,7 @@ fun main() {
     connectTests()
     dtcTests()
     diagnosticsTests()
+    receiveTests()
     localVideoTests()
     uiScaleTests()
     backupTests()
@@ -1335,6 +1336,60 @@ fun appRulesTests() {
     eq("encode round trip", AppRules.decode(AppRules.encode(setOf("b.app", "a.app"))), setOf("a.app", "b.app"))
     eq("decode nothing", AppRules.decode(null), emptySet<String>())
     eq("decode blank lines", AppRules.decode("\n a \n\nb\n"), setOf("a", "b"))
+}
+
+fun receiveTests() {
+    eq("video kind", ReceiveRules.kindOf("a.MP4"), ReceiveKind.VIDEO)
+    eq("audio kind", ReceiveRules.kindOf("a.mp3"), ReceiveKind.AUDIO)
+    eq("other kind", ReceiveRules.kindOf("a.pdf"), ReceiveKind.OTHER)
+    eq("path is dropped", ReceiveRules.safeName("../../etc/passwd"), "passwd")
+    eq("windows path is dropped", ReceiveRules.safeName("C:\\x\\clip.mp4"), "clip.mp4")
+    eq("odd characters go", ReceiveRules.safeName("a<b>:c?.mp4"), "abc.mp4")
+    eq("dots only is not a name", ReceiveRules.safeName("..."), "file")
+    eq("empty is not a name", ReceiveRules.safeName(""), "file")
+    eq("arabic names stay", ReceiveRules.safeName("انت عمري.mp3"), "انت عمري.mp3")
+    val long = ReceiveRules.safeName("x".repeat(300) + ".mp4")
+    check("long name is cut, extension kept", long.length <= 120 && long.endsWith(".mp4"))
+    val dir = java.nio.file.Files.createTempDirectory("recv").toFile()
+    eq("free name is kept", ReceiveRules.uniqueName(dir, "a.mp4"), "a.mp4")
+    java.io.File(dir, "a.mp4").writeText("x"); java.io.File(dir, "a (1).mp4").writeText("x")
+    eq("taken names get a number", ReceiveRules.uniqueName(dir, "a.mp4"), "a (2).mp4")
+    check("pin is four digits", Regex("\\d{4}").matches(ReceiveRules.newPin()))
+
+    // the real server, on this machine
+    val saved = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val failed = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val out = java.nio.file.Files.createTempDirectory("recvout").toFile()
+    val server = HttpReceiver("4321", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
+        override fun onProgress(name: String, done: Long, total: Long) {}
+        override fun onSaved(file: java.io.File, kind: ReceiveKind) { saved += kind.name + ":" + file.name }
+        override fun onFailed(name: String, reason: String) { failed += "$name:$reason" }
+    })
+    val port = server.start(18765)
+    fun post(path: String, body: ByteArray): Int {
+        val c = java.net.URL("http://127.0.0.1:$port$path").openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.setFixedLengthStreamingMode(body.size)
+        c.outputStream.use { it.write(body) }
+        return c.responseCode
+    }
+    val page = java.net.URL("http://127.0.0.1:$port/").openStream().readBytes().toString(Charsets.UTF_8)
+    check("the page is served", page.contains("<input id=\"pin\""))
+    eq("unknown path", (java.net.URL("http://127.0.0.1:$port/nope").openConnection() as java.net.HttpURLConnection).responseCode, 404)
+    val data = ByteArray(300_000) { (it % 251).toByte() }
+    eq("upload accepted", post("/upload?pin=4321&name=clip.mp4", data), 200)
+    check("video saved with every byte", java.io.File(out, "VIDEO/clip.mp4").readBytes().contentEquals(data))
+    eq("same name again gets a number", post("/upload?pin=4321&name=clip.mp4", data), 200)
+    check("second copy exists", java.io.File(out, "VIDEO/clip (1).mp4").exists())
+    eq("music goes to its folder", post("/upload?pin=4321&name=%D8%A7%D9%86%D8%AA.mp3", "abc".toByteArray()), 200)
+    check("arabic name decoded", java.io.File(out, "AUDIO/انت.mp3").exists())
+    eq("path tricks are neutralised", post("/upload?pin=4321&name=..%2F..%2Fevil.txt", "x".toByteArray()), 200)
+    check("saved inside its folder", java.io.File(out, "OTHER/evil.txt").exists() && !java.io.File(out.parentFile, "evil.txt").exists())
+    eq("wrong pin", post("/upload?pin=0000&name=a.mp4", "x".toByteArray()), 403)
+    check("nothing half-written is left", out.walkTopDown().none { it.name.endsWith(".part") })
+    check("listener heard the saves", saved.size == 4)
+    repeat(HttpReceiver.MAX_WRONG_PINS) { post("/upload?pin=9999&name=a.mp4", "x".toByteArray()) }
+    eq("locked after many wrong pins, even with the right one", post("/upload?pin=4321&name=late.mp4", "x".toByteArray()), 429)
+    server.stop()
 }
 
 fun localVideoTests() {

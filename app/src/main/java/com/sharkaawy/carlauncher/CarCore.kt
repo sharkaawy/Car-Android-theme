@@ -213,6 +213,9 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    /** Receives files sent from the phone's browser over the local network (see [PhoneReceiver]). */
+    val phoneReceiver = com.sharkaawy.carlauncher.data.PhoneReceiver(app)
+
     /** Package name and signing-certificate SHA-1 of this app, as Google's "Android apps" key restriction wants them. */
     val appIdentity: Pair<String, String> by lazy {
         val sha1 = runCatching {

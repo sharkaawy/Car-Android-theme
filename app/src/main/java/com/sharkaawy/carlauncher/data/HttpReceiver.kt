@@ -1,0 +1,214 @@
+package com.sharkaawy.carlauncher.data
+
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URLDecoder
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+
+/**
+ * A tiny web server on the unit: open its address in the phone's browser, type the PIN, pick files, and they are saved on the unit.
+ * It speaks just enough HTTP for one page (GET /) and one upload call (POST /upload?name=…&pin=…, the file as the raw body).
+ * Plain Java only, so it is tested on a normal JVM.
+ */
+class HttpReceiver(
+    private val pin: String,
+    private val dirFor: (ReceiveKind) -> File,
+    private val listener: Listener,
+    private val maxFileBytes: Long = 8L * 1024 * 1024 * 1024,
+    private val pageHtml: String = RECEIVE_PAGE,
+) {
+    interface Listener {
+        fun onProgress(name: String, done: Long, total: Long)
+        fun onSaved(file: File, kind: ReceiveKind)
+        fun onFailed(name: String, reason: String)
+    }
+
+    var port: Int = 0
+        private set
+    private var server: ServerSocket? = null
+    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "receive").apply { isDaemon = true } }
+    @Volatile private var wrongPins = 0
+
+    /** Starts listening on [preferredPort] or the next free one; returns the port. */
+    fun start(preferredPort: Int = 8765): Int {
+        var last: IOException? = null
+        for (p in preferredPort..preferredPort + 20) {
+            try {
+                val s = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(p)) }
+                server = s
+                port = s.localPort
+                pool.execute { acceptLoop(s) }
+                return port
+            } catch (e: IOException) { last = e }
+        }
+        throw last ?: IOException("no free port")
+    }
+
+    fun stop() {
+        runCatching { server?.close() }
+        server = null
+        pool.shutdownNow()
+    }
+
+    private fun acceptLoop(s: ServerSocket) {
+        while (!s.isClosed) {
+            val c = try { s.accept() } catch (_: IOException) { return }
+            runCatching { pool.execute { runCatching { handle(c) }; runCatching { c.close() } } }.onFailure { runCatching { c.close() } }
+        }
+    }
+
+    private class Request(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>)
+
+    private fun readRequest(input: InputStream): Request? {
+        val head = StringBuilder()
+        while (head.length < 16 * 1024) {
+            val b = input.read()
+            if (b < 0) return null
+            head.append(b.toChar())
+            if (head.endsWith("\r\n\r\n")) break
+        }
+        val lines = head.toString().split("\r\n")
+        val parts = lines.firstOrNull()?.split(' ') ?: return null
+        if (parts.size < 2) return null
+        val target = parts[1]
+        val path = target.substringBefore('?')
+        val query = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
+            val k = it.substringBefore('=')
+            val v = it.substringAfter('=', "")
+            decode(k) to decode(v)
+        }
+        val headers = lines.drop(1).filter { ':' in it }.associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
+        return Request(parts[0].uppercase(), path, query, headers)
+    }
+
+    private fun decode(s: String): String = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
+
+    private fun handle(socket: Socket) {
+        socket.soTimeout = 30_000
+        val input = BufferedInputStream(socket.getInputStream(), 64 * 1024)
+        val out = socket.getOutputStream()
+        val req = readRequest(input) ?: return
+        when {
+            req.method == "GET" && (req.path == "/" || req.path == "/index.html") -> reply(out, 200, "text/html; charset=utf-8", pageHtml)
+            req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
+            else -> reply(out, 404, "text/plain; charset=utf-8", "Not found")
+        }
+    }
+
+    private fun pinOk(given: String): Boolean {
+        if (wrongPins >= MAX_WRONG_PINS) return false
+        val ok = MessageDigest.isEqual(given.toByteArray(), pin.toByteArray())
+        if (!ok) wrongPins++
+        return ok
+    }
+
+    private fun upload(req: Request, input: InputStream, out: OutputStream) {
+        if (wrongPins >= MAX_WRONG_PINS) return reply(out, 429, "application/json", """{"error":"locked"}""")
+        if (!pinOk(req.query["pin"].orEmpty())) return reply(out, 403, "application/json", """{"error":"pin"}""")
+        val length = req.headers["content-length"]?.toLongOrNull() ?: return reply(out, 411, "application/json", """{"error":"length"}""")
+        val name = ReceiveRules.safeName(req.query["name"].orEmpty())
+        if (length < 0 || length > maxFileBytes) return reply(out, 413, "application/json", """{"error":"size"}""")
+        val kind = ReceiveRules.kindOf(name)
+        val dir = dirFor(kind).also { it.mkdirs() }
+        if (!dir.isDirectory) return fail(out, name, 500, "folder")
+        if (dir.usableSpace < length + MIN_FREE_BYTES) return fail(out, name, 507, "space")
+        val finalName = ReceiveRules.uniqueName(dir, name)
+        val part = File(dir, ".$finalName.part")
+        try {
+            part.outputStream().use { file ->
+                val buf = ByteArray(64 * 1024)
+                var left = length
+                var done = 0L
+                var lastReport = 0L
+                while (left > 0) {
+                    val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                    if (n < 0) throw IOException("connection closed")
+                    file.write(buf, 0, n)
+                    left -= n; done += n
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 250) { lastReport = now; listener.onProgress(finalName, done, length) }
+                }
+            }
+            val target = File(dir, finalName)
+            if (!part.renameTo(target)) throw IOException("cannot save")
+            listener.onProgress(finalName, length, length)
+            listener.onSaved(target, kind)
+            reply(out, 200, "application/json; charset=utf-8", """{"ok":true,"kind":"${kind.name}"}""")
+        } catch (e: Exception) {
+            part.delete()
+            listener.onFailed(finalName, e.message ?: e.javaClass.simpleName)
+            runCatching { reply(out, 500, "application/json", """{"error":"write"}""") }
+        }
+    }
+
+    private fun fail(out: OutputStream, name: String, status: Int, why: String) {
+        listener.onFailed(name, why)
+        reply(out, status, "application/json", """{"error":"$why"}""")
+    }
+
+    private fun reply(out: OutputStream, status: Int, type: String, body: String) {
+        val bytes = body.toByteArray(Charsets.UTF_8)
+        val text = when (status) { 200 -> "OK"; 403 -> "Forbidden"; 404 -> "Not Found"; 411 -> "Length Required"; 413 -> "Payload Too Large"; 429 -> "Too Many Requests"; 507 -> "Insufficient Storage"; else -> "Error" }
+        out.write("HTTP/1.1 $status $text\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
+        out.write(bytes)
+        out.flush()
+    }
+
+    companion object {
+        const val MAX_WRONG_PINS = 8
+        const val MIN_FREE_BYTES = 50L * 1024 * 1024
+    }
+}
+
+/** The page the phone opens. Arabic when the phone's language is Arabic, English otherwise. */
+const val RECEIVE_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Car Launcher</title>
+<style>
+body{font-family:sans-serif;background:#0a0e14;color:#fff;margin:0;padding:18px;max-width:560px;margin-inline:auto}
+h2{margin:0 0 6px}p{color:#cfd6ee;margin:6px 0 14px}
+input[type=text]{font-size:28px;letter-spacing:8px;text-align:center;width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid #4a6;background:#111826;color:#fff}
+input[type=file]{width:100%;margin:14px 0;color:#fff}
+button{width:100%;font-size:20px;padding:14px;border:0;border-radius:14px;background:#ff9230;color:#1a0e00;font-weight:bold}
+.row{background:#111826;border-radius:12px;padding:10px;margin-top:10px;word-break:break-all}
+.bar{height:8px;background:#26304a;border-radius:4px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#69f0ae}
+.err{color:#ffd740}.ok{color:#69f0ae}
+</style></head><body>
+<h2 id="t"></h2><p id="h"></p>
+<input id="pin" type="text" inputmode="numeric" maxlength="4" autocomplete="off">
+<input id="f" type="file" multiple>
+<button id="go"></button>
+<div id="list"></div>
+<script>
+var ar=(navigator.language||'').toLowerCase().indexOf('ar')==0;
+var T=ar?{t:'ارسال ملفات للشاشة',h:'اكتب الرقم السري الظاهر على الشاشة، واختار الملفات.',go:'ارسال',pick:'اختار ملفات اولا',pin:'اكتب الرقم السري (4 ارقام)',bad:'الرقم السري غلط',lock:'محاولات كتير غلط. اقفل الصفحة على الشاشة وافتحها تاني.',space:'مفيش مساحة كفاية على الشاشة',done:'تم',fail:'فشل'}
+:{t:'Send files to the unit',h:'Type the PIN shown on the unit, then choose files.',go:'Send',pick:'Choose files first',pin:'Type the 4-digit PIN',bad:'Wrong PIN',lock:'Too many wrong tries. Close and reopen the receiver on the unit.',space:'Not enough space on the unit',done:'Done',fail:'Failed'};
+if(ar){document.body.dir='rtl'}
+document.getElementById('t').textContent=T.t;document.getElementById('h').textContent=T.h;document.getElementById('go').textContent=T.go;
+var busy=false;
+function row(name){var d=document.createElement('div');d.className='row';d.innerHTML='<div></div><div class="bar"><i></i></div><div class="s"></div>';d.firstChild.textContent=name;document.getElementById('list').appendChild(d);return d}
+function send(file,pin,next){
+ var d=row(file.name),bar=d.querySelector('i'),s=d.querySelector('.s');
+ var x=new XMLHttpRequest();
+ x.open('POST','/upload?pin='+encodeURIComponent(pin)+'&name='+encodeURIComponent(file.name));
+ x.upload.onprogress=function(e){if(e.lengthComputable){var p=Math.round(e.loaded*100/e.total);bar.style.width=p+'%';s.textContent=p+'%'}};
+ x.onload=function(){
+  if(x.status==200){bar.style.width='100%';s.className='s ok';s.textContent=T.done;next(true)}
+  else{var m=T.fail;if(x.status==403)m=T.bad;if(x.status==429)m=T.lock;if(x.status==507)m=T.space;s.className='s err';s.textContent=m;next(x.status!=403&&x.status!=429)}
+ };
+ x.onerror=function(){s.className='s err';s.textContent=T.fail;next(true)};
+ x.send(file);
+}
+document.getElementById('go').onclick=function(){
+ if(busy)return;var fs=document.getElementById('f').files,pin=document.getElementById('pin').value.trim();
+ if(!fs.length){alert(T.pick);return}
+ if(pin.length!=4){alert(T.pin);return}
+ busy=true;var i=0;
+ (function loop(){ if(i>=fs.length){busy=false;return} send(fs[i++],pin,function(cont){ if(cont)loop(); else busy=false }) })();
+};
+</script></body></html>"""

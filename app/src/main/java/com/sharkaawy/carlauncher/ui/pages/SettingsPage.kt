@@ -491,6 +491,17 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             if (picking) FolderPicker(defaultFolder ?: vm.lastMusicFolder, onPick = { vm.setDefaultMusicFolder(it); picking = false }, onDismiss = { picking = false })
         }
 
+        Section(stringResource(R.string.recv_title)) {
+            var open by remember { mutableStateOf(false) }
+            if (open) {
+                ReceivePanel(vm) { open = false }
+                Chip(stringResource(R.string.recv_stop), false) { open = false }
+            } else {
+                Text(stringResource(R.string.recv_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Chip(stringResource(R.string.recv_start), true) { open = true }
+            }
+        }
+
         Section(stringResource(R.string.settings_update)) {
             val update by vm.update.collectAsStateWithLifecycle()
             Text(stringResource(R.string.settings_update_current, vm.installedVersion), fontSize = 18.sp)

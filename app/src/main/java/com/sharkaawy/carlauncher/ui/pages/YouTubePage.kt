@@ -104,6 +104,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     val block by vm.blockVideoMoving.collectAsStateWithLifecycle()
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current.applicationContext
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     // Searching or picking a video is the end of typing: put the keyboard away so the results and the video can be seen.
@@ -144,7 +145,10 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
         scanning = true
         scope.launch {
             localList = withContext(Dispatchers.IO) {
-                LocalVideos.scan(Storage.roots(File("/storage"), android.os.Environment.getExternalStorageDirectory()))
+                LocalVideos.scan(
+                    Storage.roots(File("/storage"), android.os.Environment.getExternalStorageDirectory()) +
+                        listOfNotNull(appContext.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)),
+                )
             }
             scanning = false
         }
@@ -184,7 +188,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                 }
             }
             if (source == 1) {
-                DeviceVideos(localList, scanning, local, ::playLocal) { rescan() }
+                DeviceVideos(vm, localList, scanning, local, ::playLocal) { rescan() }
                 return@Column
             }
             if (key == null) {
@@ -317,10 +321,19 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
 
 /** The videos found on the unit's storage and USB sticks, to pick one from. */
 @Composable
-private fun DeviceVideos(videos: List<File>, scanning: Boolean, selected: File?, onPick: (File) -> Unit, onRescan: () -> Unit) {
+private fun DeviceVideos(vm: CarCore, videos: List<File>, scanning: Boolean, selected: File?, onPick: (File) -> Unit, onRescan: () -> Unit) {
+    var receiving by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.yt_local_hint), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        GlassChip(receiving, { receiving = !receiving }) {
+            Text(stringResource(R.string.recv_from_phone), fontSize = 16.sp, color = if (receiving) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1)
+        }
         GlassChip(false, onRescan) { Text(stringResource(R.string.yt_local_refresh), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1) }
+    }
+    if (receiving) {
+        // Closing the panel stops the receiver; the list is refreshed so what arrived shows up at once.
+        Column(Modifier.verticalScroll(rememberScrollState())) { ReceivePanel(vm) { onRescan() } }
+        return
     }
     when {
         scanning -> Text(stringResource(R.string.yt_local_scanning), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
