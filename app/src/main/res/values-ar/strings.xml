@@ -415,6 +415,13 @@
     <string name="theme_lic_bad">الرخصة دي مش صالحة.</string>
     <string name="theme_lic_device">الرخصة دي معمولة لشاشة تانية.</string>
     <string name="theme_lic_nokey">النسخة دي من غير مفتاح رخصة، فمش محتاجة رخصة.</string>
+    <string name="settings_cat_car">السيارة والـ OBD</string>
+    <string name="settings_cat_alerts">التنبيهات</string>
+    <string name="settings_cat_display">المظهر والشاشة</string>
+    <string name="settings_cat_media">الميديا</string>
+    <string name="settings_cat_phone">التليفون والبيانات</string>
+    <string name="settings_cat_system">التشغيل والتحديث</string>
+    <string name="settings_cat_about">عن الجهاز والرخصة</string>
     <string name="recv_title">استقبال ملفات من التليفون</string>
     <string name="recv_hint">ابعت فيديوهات أو موسيقى أو أي ملف من تليفونك للشاشة عن طريق الواي فاي (مثلًا هوت سبوت التليفون). من غير كابل ومن غير إنترنت.</string>
     <string name="recv_start">ابدأ الاستقبال</string>

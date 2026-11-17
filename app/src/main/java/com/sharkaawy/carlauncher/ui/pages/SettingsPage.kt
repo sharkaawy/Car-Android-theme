@@ -2,6 +2,18 @@ package com.sharkaawy.carlauncher.ui.pages
 
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -65,8 +77,22 @@ import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.ui.components.Stepper
 
+/** The settings are split into groups; the list on the side picks one and only its sections are shown. */
+private enum class Group(val labelRes: Int, val icon: ImageVector) {
+    Car(R.string.settings_cat_car, Icons.Rounded.DirectionsCar),
+    Alerts(R.string.settings_cat_alerts, Icons.Rounded.NotificationsActive),
+    Display(R.string.settings_cat_display, Icons.Rounded.Palette),
+    Media(R.string.settings_cat_media, Icons.Rounded.MusicNote),
+    Phone(R.string.settings_cat_phone, Icons.Rounded.Smartphone),
+    System(R.string.settings_cat_system, Icons.Rounded.PowerSettingsNew),
+    About(R.string.settings_cat_about, Icons.Rounded.Info),
+}
+
+private val LocalGroup = compositionLocalOf { Group.Car }
+
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(title: String, group: Group, content: @Composable () -> Unit) {
+    if (LocalGroup.current != group) return
     Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -120,11 +146,33 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
     var scanned by remember { mutableStateOf(false) }
     val apps by vm.apps.collectAsStateWithLifecycle()
 
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    val group = Group.entries[picked.coerceIn(0, Group.entries.size - 1)]
+    Row(Modifier.fillMaxSize()) {
+    // The list of groups: always on the screen, scrolls on a short one.
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.width(230.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Group.entries.forEachIndexed { i, g ->
+            val on = g == group
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
+                    .clickable { picked = i }.padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(g.icon, null, Modifier.size(28.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(g.labelRes), fontSize = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalGroup provides group) {
+    Column(
+        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Section(stringResource(R.string.settings_obd)) {
+        Section(stringResource(R.string.settings_obd), Group.Car) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip(stringResource(R.string.settings_mode_bt), mode == ObdMode.BLUETOOTH) { vm.setObdMode(ObdMode.BLUETOOTH) }
                 Chip(stringResource(R.string.settings_mode_ble), mode == ObdMode.BLE) { vm.setObdMode(ObdMode.BLE) }
@@ -237,7 +285,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
         }
 
-        Section(stringResource(R.string.settings_alerts)) {
+        Section(stringResource(R.string.settings_alerts), Group.Alerts) {
             val th by vm.thresholds.collectAsStateWithLifecycle()
             val soundOn by vm.alertSound.collectAsStateWithLifecycle()
             var showLimits by remember { mutableStateOf(false) }
@@ -335,7 +383,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
         }
 
-        Section(stringResource(R.string.settings_trips)) {
+        Section(stringResource(R.string.settings_trips), Group.Car) {
             val tank by vm.tankLiters.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
             val engine by vm.engineTenths.collectAsStateWithLifecycle()
@@ -343,7 +391,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_engine_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
 
-        Section(stringResource(R.string.settings_maps)) {
+        Section(stringResource(R.string.settings_maps), Group.Car) {
             val gpsContext = LocalContext.current
             GlassChip(false, {
                 runCatching { gpsContext.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -356,13 +404,13 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
         }
 
-        Section(stringResource(R.string.settings_media)) {
+        Section(stringResource(R.string.settings_media), Group.Media) {
             Button({
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(stringResource(R.string.settings_notification_access), fontSize = 18.sp) }
         }
 
-        Section(stringResource(R.string.settings_screen)) {
+        Section(stringResource(R.string.settings_screen), Group.Display) {
             val fullScreen by vm.fullScreen.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(fullScreen, { vm.setFullScreen(it) })
@@ -377,7 +425,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_lite_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
-        Section(stringResource(R.string.settings_startup)) {
+        Section(stringResource(R.string.settings_startup), Group.System) {
             val autoStart by vm.autoStart.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(autoStart, { vm.setAutoStart(it) })
@@ -396,7 +444,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_home_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
-        Section(stringResource(R.string.settings_welcome)) {
+        Section(stringResource(R.string.settings_welcome), Group.Media) {
             val welcomeMode by vm.welcomeMode.collectAsStateWithLifecycle()
             val welcomeVolume by vm.welcomeVolume.collectAsStateWithLifecycle()
             Text(stringResource(R.string.settings_welcome_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
@@ -419,7 +467,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
         }
 
-        Section(stringResource(R.string.settings_car)) {
+        Section(stringResource(R.string.settings_car), Group.Car) {
             val carImage by vm.carImage.collectAsStateWithLifecycle()
             val carName by vm.carName.collectAsStateWithLifecycle()
             val carPlate by vm.carPlate.collectAsStateWithLifecycle()
@@ -447,7 +495,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             OutlinedTextField(carPlate, { vm.setCarPlate(it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.car_plate_label)) })
         }
 
-        Section(stringResource(R.string.settings_youtube)) {
+        Section(stringResource(R.string.settings_youtube), Group.Media) {
             val ytKey by vm.youtubeKey.collectAsStateWithLifecycle()
             val block by vm.blockVideoMoving.collectAsStateWithLifecycle()
             var editing by remember { mutableStateOf("") }
@@ -470,7 +518,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
         }
 
-        Section(stringResource(R.string.settings_music)) {
+        Section(stringResource(R.string.settings_music), Group.Media) {
             val defaultFolder by vm.defaultMusicFolder.collectAsStateWithLifecycle()
             var picking by remember { mutableStateOf(false) }
             Text(stringResource(R.string.settings_music_default), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -491,7 +539,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             if (picking) FolderPicker(defaultFolder ?: vm.lastMusicFolder, onPick = { vm.setDefaultMusicFolder(it); picking = false }, onDismiss = { picking = false })
         }
 
-        Section(stringResource(R.string.recv_title)) {
+        Section(stringResource(R.string.recv_title), Group.Phone) {
             var open by remember { mutableStateOf(false) }
             if (open) {
                 ReceivePanel(vm) { open = false }
@@ -502,7 +550,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
         }
 
-        Section(stringResource(R.string.settings_update)) {
+        Section(stringResource(R.string.settings_update), Group.System) {
             val update by vm.update.collectAsStateWithLifecycle()
             Text(stringResource(R.string.settings_update_current, vm.installedVersion), fontSize = 18.sp)
             when (val u = update) {
@@ -525,7 +573,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_update_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
-        Section(stringResource(R.string.settings_backup)) {
+        Section(stringResource(R.string.settings_backup), Group.Phone) {
             val backupContext = androidx.compose.ui.platform.LocalContext.current
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var confirmRestore by remember { mutableStateOf(false) }
@@ -556,7 +604,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.backup_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
 
-        Section(stringResource(R.string.settings_device_info)) {
+        Section(stringResource(R.string.settings_device_info), Group.About) {
             LaunchedEffect(Unit) { vm.refreshApps() }
             val info = remember(apps) { vm.deviceInfo() }
             info.forEach { (k, v) ->
@@ -568,7 +616,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_device_info_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
 
-        Section(stringResource(R.string.theme_lic_title)) {
+        Section(stringResource(R.string.theme_lic_title), Group.About) {
             val theme by vm.themeStatus.collectAsStateWithLifecycle()
             var licMessage by remember { mutableStateOf<Int?>(null) }
             val dateFormat = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
@@ -600,7 +648,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             licMessage?.let { Text(stringResource(it), color = if (it == R.string.theme_lic_ok) MaterialTheme.colorScheme.primary else Warn, fontSize = 15.sp) }
         }
 
-        Section(stringResource(R.string.settings_appearance)) {
+        Section(stringResource(R.string.settings_appearance), Group.Display) {
             val useCairo by vm.useCairo.collectAsStateWithLifecycle()
             val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()
             val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
@@ -650,5 +698,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 }
             }
         }
+    }
+    }
     }
 }

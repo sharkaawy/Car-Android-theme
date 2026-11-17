@@ -415,6 +415,13 @@
     <string name="theme_lic_bad">This licence is not valid.</string>
     <string name="theme_lic_device">This licence was made for another unit.</string>
     <string name="theme_lic_nokey">This build has no licence key, so it needs none.</string>
+    <string name="settings_cat_car">Car and OBD</string>
+    <string name="settings_cat_alerts">Alerts</string>
+    <string name="settings_cat_display">Look and screen</string>
+    <string name="settings_cat_media">Media</string>
+    <string name="settings_cat_phone">Phone and data</string>
+    <string name="settings_cat_system">Startup and updates</string>
+    <string name="settings_cat_about">About and licence</string>
     <string name="recv_title">Receive files from phone</string>
     <string name="recv_hint">Send videos, music or any file from your phone to the unit over Wi-Fi (for example the phone\'s hotspot). No cable, no internet needed.</string>
     <string name="recv_start">Start receiving</string>
