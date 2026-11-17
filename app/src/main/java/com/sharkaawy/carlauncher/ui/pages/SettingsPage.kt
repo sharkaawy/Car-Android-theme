@@ -568,6 +568,38 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_device_info_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
 
+        Section(stringResource(R.string.theme_lic_title)) {
+            val theme by vm.themeStatus.collectAsStateWithLifecycle()
+            var licMessage by remember { mutableStateOf<Int?>(null) }
+            val dateFormat = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
+            Text(
+                when (val t = theme) {
+                    is com.sharkaawy.carlauncher.data.ThemeStatus.Open -> stringResource(R.string.theme_lic_open)
+                    is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed -> stringResource(R.string.theme_lic_licensed, t.name.ifEmpty { "-" }, dateFormat.format(java.util.Date(t.sinceMs)))
+                    is com.sharkaawy.carlauncher.data.ThemeStatus.Trial -> stringResource(R.string.theme_lic_trial, t.daysLeft)
+                    is com.sharkaawy.carlauncher.data.ThemeStatus.Locked -> stringResource(R.string.theme_lic_locked)
+                },
+                fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                color = if (theme is com.sharkaawy.carlauncher.data.ThemeStatus.Locked) Warn else MaterialTheme.colorScheme.primary,
+            )
+            Text(stringResource(R.string.theme_lic_id), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(vm.deviceId, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(stringResource(R.string.theme_lic_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.theme_lic_import), false) {
+                    licMessage = when (vm.importLicenseFile()) {
+                        null -> R.string.theme_lic_ok
+                        "missing" -> R.string.theme_lic_missing
+                        "device" -> R.string.theme_lic_device
+                        "nokey" -> R.string.theme_lic_nokey
+                        else -> R.string.theme_lic_bad
+                    }
+                }
+                if (theme is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed) Chip(stringResource(R.string.theme_lic_remove), false) { vm.removeLicense(); licMessage = null }
+            }
+            licMessage?.let { Text(stringResource(it), color = if (it == R.string.theme_lic_ok) MaterialTheme.colorScheme.primary else Warn, fontSize = 15.sp) }
+        }
+
         Section(stringResource(R.string.settings_appearance)) {
             val useCairo by vm.useCairo.collectAsStateWithLifecycle()
             val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()

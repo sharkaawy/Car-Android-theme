@@ -26,6 +26,10 @@ val Accents = listOf(
     Color(0xFFFFD740), // amber
 )
 
+/** The plain look used when the unit has no theme licence. */
+val PlainAccent = Color(0xFF90A4C8)
+val PlainBackground = Color(0xFF10151D)
+
 val Warn = Color(0xFFFFD740)
 val Danger = Color(0xFFFF5252)
 

@@ -1,5 +1,6 @@
 package com.sharkaawy.carlauncher.data
 
+import com.sharkaawy.carlauncher.shared.DeviceStatus
 import com.sharkaawy.carlauncher.shared.Protocol
 import com.sharkaawy.carlauncher.shared.UnitItem
 import org.json.JSONObject
@@ -26,6 +27,7 @@ class HttpReceiver(
     private val listener: Listener,
     private val tokens: Tokens = Tokens.NONE,
     private val provider: Provider = Provider.NONE,
+    private val licensing: Licensing = Licensing.NONE,
     private val unitName: String = "Car Launcher",
     private val maxFileBytes: Long = 8L * 1024 * 1024 * 1024,
     private val pageHtml: String = RECEIVE_PAGE,
@@ -60,6 +62,22 @@ class HttpReceiver(
             val NONE = object : Provider {
                 override fun items(): List<UnitItem> = emptyList()
                 override fun fileFor(id: String): File? = null
+            }
+        }
+    }
+
+    /** The theme licence side: the unit's id and state, and taking or removing a licence the owner's phone sends. */
+    interface Licensing {
+        fun status(): DeviceStatus
+        /** Null when installed; otherwise why not: "bad", "device" or "nokey". */
+        fun install(license: String, from: String): String?
+        fun remove(from: String)
+
+        companion object {
+            val NONE = object : Licensing {
+                override fun status() = DeviceStatus("", DeviceStatus.OPEN, 0, "")
+                override fun install(license: String, from: String): String? = "nokey"
+                override fun remove(from: String) {}
             }
         }
     }
@@ -137,6 +155,9 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
             req.method == "GET" && req.path == "/api/files" -> files(req, out)
             req.method == "GET" && req.path == "/api/download" -> download(req, out)
+            req.method == "GET" && req.path == "/api/device" -> { authorize(req, out)?.let { reply(out, 200, JSON, DeviceStatus.toJson(licensing.status())) } }
+            req.method == "POST" && req.path == "/api/license" -> license(req, input, out)
+            req.method == "POST" && req.path == "/api/license/remove" -> { authorize(req, out)?.let { licensing.remove(it); reply(out, 200, JSON, """{"ok":true}""") } }
             else -> reply(out, 404, "text/plain; charset=utf-8", "Not found")
         }
     }
@@ -162,6 +183,17 @@ class HttpReceiver(
         val token = tokens.issue(device)
         if (token.isEmpty()) return reply(out, 500, JSON, """{"error":"pairing"}""")
         reply(out, 200, JSON, JSONObject().put("token", token).put("unit", unitName).toString())
+    }
+
+    private fun license(req: Request, input: InputStream, out: OutputStream) {
+        val device = authorize(req, out) ?: return
+        val length = req.headers["content-length"]?.toIntOrNull() ?: return reply(out, 411, JSON, """{"error":"length"}""")
+        if (length !in 1..MAX_LICENSE_BYTES) return reply(out, 413, JSON, """{"error":"size"}""")
+        val body = ByteArray(length)
+        var read = 0
+        while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
+        val why = licensing.install(String(body, Charsets.UTF_8).trim(), device)
+        if (why == null) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"$why"}""")
     }
 
     private fun files(req: Request, out: OutputStream) {
@@ -243,7 +275,7 @@ class HttpReceiver(
 
     private fun reply(out: OutputStream, status: Int, type: String, body: String) {
         val bytes = body.toByteArray(Charsets.UTF_8)
-        val text = when (status) { 200 -> "OK"; 403 -> "Forbidden"; 404 -> "Not Found"; 411 -> "Length Required"; 413 -> "Payload Too Large"; 429 -> "Too Many Requests"; 507 -> "Insufficient Storage"; else -> "Error" }
+        val text = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; 411 -> "Length Required"; 413 -> "Payload Too Large"; 429 -> "Too Many Requests"; 507 -> "Insufficient Storage"; else -> "Error" }
         out.write("HTTP/1.1 $status $text\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
         out.write(bytes)
         out.flush()
@@ -251,6 +283,7 @@ class HttpReceiver(
 
     companion object {
         const val MAX_WRONG_PINS = 8
+        const val MAX_LICENSE_BYTES = 8 * 1024
         const val MIN_FREE_BYTES = 50L * 1024 * 1024
         private const val JSON = "application/json; charset=utf-8"
     }

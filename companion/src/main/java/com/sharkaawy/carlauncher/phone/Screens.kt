@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -81,6 +83,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, label = { Text(stringResource(R.string.tab_unit)) })
                 NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, label = { Text(stringResource(R.string.tab_files)) })
                 NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log)) })
+                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses)) })
             }
         },
     ) { padding ->
@@ -91,7 +94,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
             when (tab) {
                 0 -> UnitTab()
                 1 -> FilesTab()
-                else -> LogTab(context)
+                2 -> LogTab(context)
+                else -> LicensesTab(context)
             }
         }
     }
@@ -234,5 +238,167 @@ private fun LogTab(context: android.content.Context) {
             }
             HorizontalDivider()
         }
+    }
+}
+
+private sealed interface KeyDialog {
+    data object Backup : KeyDialog
+    data object Restore : KeyDialog
+}
+
+/**
+ * Theme licences. The owner key is made here once; the unit app has its public half built in and only accepts licences signed by it,
+ * each one for a single unit. The private half stays on this phone (and in a password-protected backup).
+ */
+@Composable
+private fun LicensesTab(context: android.content.Context) {
+    val owner by Hub.owner.collectAsStateWithLifecycle()
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val device by Hub.device.collectAsStateWithLifecycle()
+    val screens by Hub.screens.collectAsStateWithLifecycle()
+    var dialog by remember { mutableStateOf<KeyDialog?>(null) }
+    var typedId by remember { mutableStateOf("") }
+    var typedName by remember { mutableStateOf("") }
+    val format = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    LaunchedEffect(unit?.host) { Hub.refreshDevice() }
+    val mine = owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text(stringResource(R.string.lic_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { Text(stringResource(R.string.lic_intro), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+        // 1. the owner key
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.lic_key), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    if (owner == null) {
+                        Text(stringResource(R.string.lic_key_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button({ Hub.createOwnerKey() }) { Text(stringResource(R.string.lic_key_create)) }
+                            OutlinedButton({ dialog = KeyDialog.Restore }) { Text(stringResource(R.string.lic_key_restore)) }
+                        }
+                    } else {
+                        Text(mine.orEmpty(), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.lic_key_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({
+                                val text = "CarLauncher owner public key ($mine)\n" + owner!!.publicHex
+                                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                                context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }) { Text(stringResource(R.string.lic_key_share)) }
+                            OutlinedButton({ dialog = KeyDialog.Backup }) { Text(stringResource(R.string.lic_key_backup)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. the paired unit
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.lic_unit), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    val d = device
+                    if (unit == null) {
+                        Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740))
+                    } else if (d == null) {
+                        Text(stringResource(R.string.unit_unreachable), color = Color(0xFFFFD740), fontSize = 14.sp)
+                        OutlinedButton({ Hub.refreshDevice() }) { Text(stringResource(R.string.files_refresh)) }
+                    } else {
+                        Text(d.deviceId, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            when (d.status) {
+                                com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> stringResource(R.string.lic_state_licensed)
+                                com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> stringResource(R.string.lic_state_trial, d.daysLeft)
+                                com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN -> stringResource(R.string.lic_state_open)
+                                else -> stringResource(R.string.lic_state_locked)
+                            },
+                            fontSize = 15.sp, color = if (d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LOCKED) Color(0xFFFFD740) else Color(0xFF69F0AE),
+                        )
+                        if (d.keyFingerprint.isNotEmpty() && mine != null && d.keyFingerprint != mine) {
+                            Text(stringResource(R.string.lic_other_key, d.keyFingerprint), fontSize = 14.sp, color = Color(0xFFFFD740))
+                        }
+                        if (d.status != com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button({ Hub.activateUnit() }, enabled = owner != null && d.status != com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED) { Text(stringResource(R.string.lic_activate)) }
+                            if (d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED) OutlinedButton({ Hub.removeUnitLicense() }) { Text(stringResource(R.string.lic_remove)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. a unit that is not on the Wi-Fi
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.lic_file), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.lic_file_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(typedId, { typedId = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_id)) })
+                    OutlinedTextField(typedName, { typedName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_name)) })
+                    OutlinedButton({ Hub.saveLicenseFile(typedId, typedName) }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_make)) }
+                }
+            }
+        }
+
+        // 4. the screens activated so far
+        item { Text(stringResource(R.string.lic_screens), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp)) }
+        if (screens.isEmpty()) item { Text(stringResource(R.string.lic_screens_none), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(screens, key = { it.deviceId }) { sc ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(sc.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${sc.deviceId} · ${format.format(Date(sc.issuedMs))}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton({ Hub.forgetScreen(sc.deviceId) }) { Text(stringResource(R.string.lic_forget)) }
+            }
+            HorizontalDivider()
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+
+    when (dialog) {
+        KeyDialog.Backup -> {
+            var pw by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.lic_key_backup)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.lic_backup_hint), fontSize = 14.sp)
+                        OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text(stringResource(R.string.lic_password)) })
+                    }
+                },
+                confirmButton = {
+                    TextButton({
+                        Hub.exportKeyBackup(pw)?.let { text ->
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "CarLauncher owner key backup\n$text")
+                            context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        dialog = null
+                    }, enabled = pw.length >= 6) { Text(stringResource(R.string.lic_share)) }
+                },
+                dismissButton = { TextButton({ dialog = null }) { Text(stringResource(R.string.lic_cancel)) } },
+            )
+        }
+        KeyDialog.Restore -> {
+            var text by remember { mutableStateOf("") }
+            var pw by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.lic_key_restore)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.lic_backup_text)) })
+                        OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text(stringResource(R.string.lic_password)) })
+                    }
+                },
+                confirmButton = {
+                    TextButton({ Hub.restoreOwnerKey(text.lines().last { it.isNotBlank() }.trim(), pw); dialog = null }, enabled = text.isNotBlank() && pw.isNotEmpty()) { Text(stringResource(R.string.lic_key_restore)) }
+                },
+                dismissButton = { TextButton({ dialog = null }) { Text(stringResource(R.string.lic_cancel)) } },
+            )
+        }
+        null -> {}
     }
 }

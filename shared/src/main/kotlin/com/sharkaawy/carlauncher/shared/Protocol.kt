@@ -34,3 +34,20 @@ object Protocol {
 data class UnitItem(val id: String, val name: String, val size: Long, val group: String)
 
 data class UnitInfo(val unitName: String, val version: Int)
+
+/** What a unit tells the phone about its theme: its id, whether it is licensed, and the fingerprint of the owner key it was built for. */
+data class DeviceStatus(val deviceId: String, val status: String, val daysLeft: Int, val keyFingerprint: String) {
+    companion object {
+        const val LICENSED = "licensed"
+        const val TRIAL = "trial"
+        const val LOCKED = "locked"
+        /** The unit was built without an owner key, so nothing is locked. */
+        const val OPEN = "open"
+
+        fun toJson(d: DeviceStatus): String = org.json.JSONObject().put("deviceId", d.deviceId).put("status", d.status).put("daysLeft", d.daysLeft).put("key", d.keyFingerprint).toString()
+        fun fromJson(json: String): DeviceStatus {
+            val o = org.json.JSONObject(json)
+            return DeviceStatus(o.getString("deviceId"), o.getString("status"), o.optInt("daysLeft", 0), o.optString("key"))
+        }
+    }
+}

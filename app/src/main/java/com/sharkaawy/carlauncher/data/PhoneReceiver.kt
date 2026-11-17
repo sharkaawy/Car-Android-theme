@@ -34,6 +34,7 @@ class PhoneReceiver(
     private val exports: () -> Map<String, String>,
     private val videoRoots: () -> List<File>,
     private val unitName: () -> String,
+    private val licensing: (record: (name: String, ok: Boolean, note: String, from: String) -> Unit) -> HttpReceiver.Licensing,
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -84,6 +85,10 @@ class PhoneReceiver(
     fun forgetPhones() { paired.clear(); savePaired() }
 
     fun clearHistory() { log.clear(); _log.value = emptyList() }
+
+    /** Theme licence traffic goes in the log too, so everything the phone did to the unit is listed. */
+    private fun recordLicense(name: String, ok: Boolean, note: String, from: String) =
+        record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, name, 0, from, ok, note))
 
     private fun record(e: TransferEntry) { _log.value = log.add(e) }
 
@@ -152,7 +157,7 @@ class PhoneReceiver(
                 record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, bytes, device, ok, if (ok) "" else "interrupted"))
                 _state.update { it.copy(current = null) }
             }
-        }, tokens, provider, unitName())
+        }, tokens, provider, licensing(::recordLicense), unitName())
         try {
             val port = r.start()
             server = r

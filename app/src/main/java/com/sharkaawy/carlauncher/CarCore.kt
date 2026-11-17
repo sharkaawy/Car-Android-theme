@@ -233,7 +233,71 @@ class CarCore(private val app: Application) {
                 listOfNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES))
         },
         unitName = { carName.value.trim().ifEmpty { android.os.Build.MODEL ?: "Car Launcher" } },
+        licensing = { record ->
+            object : com.sharkaawy.carlauncher.data.HttpReceiver.Licensing {
+                override fun status() = deviceStatus()
+                override fun install(license: String, from: String): String? =
+                    installLicense(license).also { record("theme license", it == null, it.orEmpty(), from) }
+                override fun remove(from: String) { removeLicense(); record("theme license removed", true, "", from) }
+            }
+        },
     )
+
+    // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
+    private val licenseFile = java.io.File(app.filesDir, "theme.license")
+
+    /** This unit's id, worked out from its Android id: what the owner's phone signs to activate it. */
+    val deviceId: String by lazy {
+        val raw = android.provider.Settings.Secure.getString(app.contentResolver, "android_id")
+        // Some units report no id or the well-known broken one; then a random id kept in the app's settings stands in.
+        val seed = if (raw.isNullOrBlank() || raw == "9774d56d682e549c") prefs.fallbackDeviceId.ifEmpty { java.util.UUID.randomUUID().toString().also { prefs.fallbackDeviceId = it } } else raw
+        com.sharkaawy.carlauncher.shared.License.deviceId(seed)
+    }
+
+    private fun computeTheme(): com.sharkaawy.carlauncher.data.ThemeStatus {
+        val now = System.currentTimeMillis()
+        if (com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY.isNotBlank() && prefs.trialStartMs == 0L) prefs.trialStartMs = now
+        return com.sharkaawy.carlauncher.data.ThemeAccess.status(
+            com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull(), deviceId, prefs.trialStartMs, now,
+        )
+    }
+
+    private val _themeStatus = MutableStateFlow(computeTheme())
+    val themeStatus: StateFlow<com.sharkaawy.carlauncher.data.ThemeStatus> = _themeStatus.asStateFlow()
+    fun refreshTheme() { _themeStatus.value = computeTheme() }
+
+    /** Null when the licence was installed; otherwise "bad", "device" (made for another unit) or "nokey". */
+    fun installLicense(text: String): String? {
+        val key = com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY
+        val why = when {
+            key.isBlank() -> "nokey"
+            com.sharkaawy.carlauncher.shared.License.verify(key, text, deviceId) == null -> com.sharkaawy.carlauncher.data.ThemeAccess.refusal(key, text, deviceId)
+            else -> null
+        }
+        if (why == null) { licenseFile.writeText(text.trim()); refreshTheme() }
+        return why
+    }
+
+    fun removeLicense() { runCatching { licenseFile.delete() }; refreshTheme() }
+
+    /** Looks for carlauncher.license on the unit's storage or a USB stick (the way youtube_key.txt is found); null when installed. */
+    fun importLicenseFile(): String? {
+        val roots = Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory())
+        val text = roots.firstNotNullOfOrNull { r -> runCatching { java.io.File(r, "carlauncher.license").takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() } }
+            ?: return "missing"
+        return installLicense(text)
+    }
+
+    private fun deviceStatus(): com.sharkaawy.carlauncher.shared.DeviceStatus {
+        val st = themeStatus.value
+        val (name, days) = when (st) {
+            is com.sharkaawy.carlauncher.data.ThemeStatus.Open -> com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN to 0
+            is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed -> com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED to 0
+            is com.sharkaawy.carlauncher.data.ThemeStatus.Trial -> com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL to st.daysLeft
+            is com.sharkaawy.carlauncher.data.ThemeStatus.Locked -> com.sharkaawy.carlauncher.shared.DeviceStatus.LOCKED to 0
+        }
+        return com.sharkaawy.carlauncher.shared.DeviceStatus(deviceId, name, days, com.sharkaawy.carlauncher.shared.License.fingerprint(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY))
+    }
 
     private val _receiverAlways = MutableStateFlow(prefs.receiverAlways)
     /** Keep listening for the phone app for as long as the launcher runs (it still needs a Wi-Fi network). */
@@ -1054,7 +1118,7 @@ class CarCore(private val app: Application) {
     /** Whether our own UI is on screen. The over-other-apps banner is only for when it is not. */
     private val _inForeground = MutableStateFlow(false)
     val inForeground: StateFlow<Boolean> = _inForeground.asStateFlow()
-    fun setInForeground(value: Boolean) { _inForeground.value = value }
+    fun setInForeground(value: Boolean) { _inForeground.value = value; if (value) refreshTheme() }
 
     private companion object {
         const val SNOOZE_MS = 120_000L

@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import com.sharkaawy.carlauncher.shared.DeviceStatus
 import com.sharkaawy.carlauncher.shared.Direction
+import com.sharkaawy.carlauncher.shared.License
 import com.sharkaawy.carlauncher.shared.TransferEntry
 import com.sharkaawy.carlauncher.shared.TransferLog
 import com.sharkaawy.carlauncher.shared.UnitClient
@@ -27,6 +29,12 @@ import java.io.IOException
 
 /** The unit this phone is paired with. [token] is what the unit gave when the PIN was typed. */
 data class SavedUnit(val name: String, val host: String, val port: Int, val token: String)
+
+/** The owner's signing key pair, as hex. The private half never leaves this phone except as a password-protected backup. */
+data class OwnerKeys(val privateHex: String, val publicHex: String)
+
+/** A unit this phone has activated (kept in the owner's own list). */
+data class ActivatedScreen(val deviceId: String, val name: String, val issuedMs: Long)
 
 /** One transfer going on right now. */
 data class Active(val id: Long, val name: String, val up: Boolean, val done: Long, val total: Long)
@@ -60,6 +68,119 @@ object Hub {
     private val _history = MutableStateFlow<List<TransferEntry>>(emptyList())
     val history: StateFlow<List<TransferEntry>> = _history.asStateFlow()
 
+    // ---- theme licences ----
+    private val _owner = MutableStateFlow<OwnerKeys?>(null)
+    val owner: StateFlow<OwnerKeys?> = _owner.asStateFlow()
+    private val _device = MutableStateFlow<DeviceStatus?>(null)
+    /** The paired unit's id and theme state, as it last said. */
+    val device: StateFlow<DeviceStatus?> = _device.asStateFlow()
+    private val _screens = MutableStateFlow<List<ActivatedScreen>>(emptyList())
+    val screens: StateFlow<List<ActivatedScreen>> = _screens.asStateFlow()
+
+    private fun loadLicenseState() {
+        val sp = app.getSharedPreferences("owner", 0)
+        val priv = sp.getString("private", null)
+        val pub = sp.getString("public", null)
+        if (priv != null && pub != null) _owner.value = OwnerKeys(priv, pub)
+        runCatching {
+            val arr = org.json.JSONArray(sp.getString("screens", "[]"))
+            _screens.value = (0 until arr.length()).map { arr.getJSONObject(it).let { o -> ActivatedScreen(o.getString("id"), o.optString("name"), o.optLong("t")) } }
+        }
+    }
+
+    private fun saveOwner(k: OwnerKeys) {
+        _owner.value = k
+        app.getSharedPreferences("owner", 0).edit().putString("private", k.privateHex).putString("public", k.publicHex).apply()
+    }
+
+    private fun saveScreens(list: List<ActivatedScreen>) {
+        _screens.value = list
+        val arr = org.json.JSONArray(list.map { org.json.JSONObject().put("id", it.deviceId).put("name", it.name).put("t", it.issuedMs) })
+        app.getSharedPreferences("owner", 0).edit().putString("screens", arr.toString()).apply()
+    }
+
+    /** Makes the owner key once. Keep the backup safe: a lost key means a new key and a new version of the unit app. */
+    fun createOwnerKey() {
+        if (_owner.value != null) return
+        scope.launch {
+            val pair = License.generateKeyPair()
+            saveOwner(OwnerKeys(License.privateHex(pair), License.publicHex(pair)))
+            _message.value = Msg(R.string.msg_key_created)
+        }
+    }
+
+    /** The key pair locked with [password], as text to save somewhere safe. Null when there is no key. */
+    fun exportKeyBackup(password: String): String? = _owner.value?.let { License.encryptKeys(it.privateHex, it.publicHex, password) }
+
+    fun restoreOwnerKey(backup: String, password: String) {
+        scope.launch {
+            val keys = License.decryptKeys(backup, password)
+            if (keys == null) { _message.value = Msg(R.string.msg_key_wrong_password); return@launch }
+            saveOwner(OwnerKeys(keys.first, keys.second))
+            _message.value = Msg(R.string.msg_key_restored)
+        }
+    }
+
+    fun refreshDevice() {
+        val u = _unit.value ?: run { _device.value = null; return }
+        scope.launch {
+            try { _device.value = UnitClient.device(u.host, u.port, u.token) } catch (e: Exception) { _device.value = null }
+        }
+    }
+
+    /** Signs the paired unit's id with the owner key and sends the licence over Wi-Fi. */
+    fun activateUnit() {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        scope.launch {
+            try {
+                val dev = UnitClient.device(u.host, u.port, u.token)
+                val license = License.sign(keys.privateHex, dev.deviceId, System.currentTimeMillis(), u.name)
+                UnitClient.installLicense(u.host, u.port, u.token, license)
+                saveScreens(_screens.value.filter { it.deviceId != dev.deviceId } + ActivatedScreen(dev.deviceId, u.name, System.currentTimeMillis()))
+                _message.value = Msg(R.string.msg_license_sent, listOf(u.name))
+                refreshDevice()
+            } catch (e: Exception) { _message.value = explainLicense(e) }
+        }
+    }
+
+    fun removeUnitLicense() {
+        val u = _unit.value ?: return
+        scope.launch {
+            try {
+                val dev = UnitClient.device(u.host, u.port, u.token)
+                UnitClient.removeLicense(u.host, u.port, u.token)
+                saveScreens(_screens.value.filter { it.deviceId != dev.deviceId })
+                _message.value = Msg(R.string.msg_license_removed, listOf(u.name))
+                refreshDevice()
+            } catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    fun forgetScreen(deviceId: String) = saveScreens(_screens.value.filter { it.deviceId != deviceId })
+
+    /** For a unit that is not on the Wi-Fi: a carlauncher.license file for the id typed in, saved in Download/CarLauncher to copy to a USB stick. */
+    fun saveLicenseFile(typedId: String, name: String) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        val id = License.normalizeId(typedId)
+        if (!Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id)) { _message.value = Msg(R.string.msg_bad_id); return }
+        scope.launch {
+            try {
+                val text = License.sign(keys.privateHex, id, System.currentTimeMillis(), name.ifBlank { id })
+                saveToDownloads("carlauncher.license") { out -> out.write(text.toByteArray()); text.length.toLong() }
+                saveScreens(_screens.value.filter { it.deviceId != id } + ActivatedScreen(id, name.ifBlank { id }, System.currentTimeMillis()))
+                _message.value = Msg(R.string.msg_license_saved)
+            } catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    private fun explainLicense(e: Exception): Msg = when {
+        e is UnitException && e.code == "nokey" -> Msg(R.string.msg_license_nokey)
+        e is UnitException && e.code == "device" -> Msg(R.string.msg_license_device)
+        e is UnitException && e.code == "bad" -> Msg(R.string.msg_license_bad)
+        else -> explain(e)
+    }
+
     private val deviceName: String get() = (Build.MODEL ?: "phone").trim().ifEmpty { "phone" }
 
     fun init(a: Application) {
@@ -68,6 +189,7 @@ object Hub {
         log = TransferLog(File(a.filesDir, "transfers.json"))
         discovery = Discovery(a)
         _history.value = log.entries()
+        loadLicenseState()
         val sp = a.getSharedPreferences("unit", 0)
         val token = sp.getString("token", null)
         if (token != null) _unit.value = SavedUnit(sp.getString("name", "") ?: "", sp.getString("host", "") ?: "", sp.getInt("port", 8765), token)
@@ -107,7 +229,7 @@ object Hub {
         }.apply()
     }
 
-    fun forget() { save(null); _items.value = emptyList(); _reachable.value = null }
+    fun forget() { save(null); _items.value = emptyList(); _reachable.value = null; _device.value = null }
 
     /** [address] is "host" or "host:port". Pairs with the unit there using the PIN it shows. */
     fun pair(address: String, pin: String) {

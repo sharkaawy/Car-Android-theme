@@ -175,6 +175,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("receiver_always", false)
         set(v) = sp.edit().putBoolean("receiver_always", v).apply()
 
+    /** When the trial of the theme started (0 = not yet), and a random id for units that report no usable Android id. */
+    var trialStartMs: Long
+        get() = sp.getLong("theme_trial_start", 0L)
+        set(v) = sp.edit().putLong("theme_trial_start", v).apply()
+
+    var fallbackDeviceId: String
+        get() = sp.getString("fallback_device_id", "") ?: ""
+        set(v) = sp.edit().putString("fallback_device_id", v).apply()
+
     var fontScalePct: Int
         get() = sp.getInt("font_scale_pct", 100)
         set(v) = sp.edit().putInt("font_scale_pct", v).apply()

@@ -109,4 +109,29 @@ object UnitClient {
             return done
         } finally { c.disconnect() }
     }
+
+    /** The unit's device id and theme state. */
+    fun device(host: String, port: Int, token: String): DeviceStatus {
+        val c = open(host, port, "/api/device?token=${enc(token)}", "GET")
+        try { return DeviceStatus.fromJson(json(c)) } finally { c.disconnect() }
+    }
+
+    /** Gives the unit a licence; throws [UnitException] with "bad", "device" (made for another unit) or "nokey". */
+    fun installLicense(host: String, port: Int, token: String, license: String) {
+        val body = license.toByteArray()
+        val c = open(host, port, "/api/license?token=${enc(token)}", "POST")
+        try {
+            c.doOutput = true; c.setFixedLengthStreamingMode(body.size)
+            c.outputStream.use { it.write(body) }
+            if (c.responseCode != 200) fail(c)
+        } finally { c.disconnect() }
+    }
+
+    fun removeLicense(host: String, port: Int, token: String) {
+        val c = open(host, port, "/api/license/remove?token=${enc(token)}", "POST")
+        try {
+            c.doOutput = true; c.setFixedLengthStreamingMode(0); c.outputStream.close()
+            if (c.responseCode != 200) fail(c)
+        } finally { c.disconnect() }
+    }
 }

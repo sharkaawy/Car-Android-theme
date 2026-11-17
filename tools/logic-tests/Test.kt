@@ -1067,6 +1067,9 @@ fun main() {
     diagnosticsTests()
     receiveTests()
     transferLogTests()
+    licenseTests()
+    themeAccessTests()
+    licenseOverWifiTests()
     localVideoTests()
     uiScaleTests()
     backupTests()
@@ -1417,7 +1420,7 @@ fun phoneLinkTests() {
         override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) { events += "saved:${file.name}:$device" }
         override fun onFailed(name: String, reason: String, device: String) { events += "failed:$name:$reason" }
         override fun onServed(name: String, bytes: Long, device: String, ok: Boolean) { events += "served:$name:$bytes:$device:$ok" }
-    }, tokens, provider, "Test Unit")
+    }, tokens, provider, unitName = "Test Unit")
     val port = server.start(19765)
 
     val info = UnitClient.info("127.0.0.1", port)
@@ -1446,6 +1449,107 @@ fun phoneLinkTests() {
     val noToken = runCatching { UnitClient.list("127.0.0.1", port, "nope") }.exceptionOrNull() as? UnitException
     eq("an unknown token is refused", noToken?.status, 403)
     check("the outside file is untouched", outside.readText() == "no")
+    server.stop()
+}
+
+fun licenseTests() {
+    val owner = License.generateKeyPair()
+    val pub = License.publicHex(owner)
+    val priv = License.privateHex(owner)
+    val id = License.deviceId("android-id-123")
+    check("device id looks like ABCD-EFGH-IJKL", Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id))
+    eq("device id is stable", License.deviceId("android-id-123"), id)
+    check("another unit has another id", License.deviceId("android-id-456") != id)
+    eq("typed ids are tolerated", License.normalizeId(id.lowercase().replace("-", " ")), id)
+
+    val lic = License.sign(priv, id, 1_700_000_000_000, "My car")
+    val info = License.verify(pub, lic, id)
+    eq("a real licence verifies", info, LicenseInfo(id, 1_700_000_000_000, "My car"))
+    eq("typed id also verifies", License.verify(pub, lic, id.lowercase())?.deviceId, id)
+    eq("another unit's id does not", License.verify(pub, lic, License.deviceId("other")), null)
+    val other = License.generateKeyPair()
+    eq("another owner's key does not", License.verify(License.publicHex(other), lic, id), null)
+    val parts = lic.split('.')
+    val tampered = parts[0] + "." + License.hex(String(License.unhex(parts[1])!!).replace("My car", "Hacked").toByteArray()) + "." + parts[2]
+    eq("a changed payload does not", License.verify(pub, tampered, id), null)
+    eq("garbage does not", License.verify(pub, "hello", id), null)
+    eq("empty key does not", License.verify("", lic, id), null)
+    eq("peek reads the unit id", License.peekDevice(lic), id)
+    eq("fingerprint is stable and short", License.fingerprint(pub), License.fingerprint(pub))
+    check("fingerprint shape", Regex("[0-9A-F]{4}-[0-9A-F]{4}").matches(License.fingerprint(pub)))
+    eq("no key, no fingerprint", License.fingerprint(""), "")
+
+    val backup = License.encryptKeys(priv, pub, "correct horse")
+    eq("backup opens with the password", License.decryptKeys(backup, "correct horse"), priv to pub)
+    eq("wrong password does not open it", License.decryptKeys(backup, "wrong"), null)
+    eq("damaged backup does not open", License.decryptKeys(backup.dropLast(4), "correct horse"), null)
+    check("the backup does not show the key", !backup.contains(priv.take(20)))
+    val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
+    check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun themeAccessTests() {
+    val owner = License.generateKeyPair()
+    val pub = License.publicHex(owner)
+    val id = License.deviceId("unit-A")
+    val day = 24L * 60 * 60 * 1000
+    val t0 = 1_700_000_000_000L
+    eq("no owner key: nothing is locked", ThemeAccess.status("", null, id, 0, t0), ThemeStatus.Open)
+    eq("first run: a full trial", ThemeAccess.status(pub, null, id, 0, t0), ThemeStatus.Trial(7))
+    eq("day 2: six days left", ThemeAccess.status(pub, null, id, t0, t0 + day + 1), ThemeStatus.Trial(6))
+    eq("just before the end: one day left", ThemeAccess.status(pub, null, id, t0, t0 + 7 * day - 1000), ThemeStatus.Trial(1))
+    eq("after 7 days: plain look", ThemeAccess.status(pub, null, id, t0, t0 + 7 * day), ThemeStatus.Locked)
+    eq("a clock set back gives nothing back", ThemeAccess.status(pub, null, id, t0, t0 - 30 * day), ThemeStatus.Trial(7))
+    val lic = License.sign(License.privateHex(owner), id, t0, "Car")
+    eq("licensed even after the trial", ThemeAccess.status(pub, lic, id, t0, t0 + 400 * day), ThemeStatus.Licensed("Car", t0))
+    val forOther = License.sign(License.privateHex(owner), License.deviceId("unit-B"), t0, "Other")
+    eq("a licence for another unit does not unlock this one", ThemeAccess.status(pub, forOther, id, t0, t0 + 400 * day), ThemeStatus.Locked)
+    eq("and the reason is given", ThemeAccess.refusal(pub, forOther, id), "device")
+    eq("garbage is just bad", ThemeAccess.refusal(pub, "nonsense", id), "bad")
+    eq("no key built in", ThemeAccess.refusal("", lic, id), "nokey")
+    check("locked means not themed", !ThemeStatus.Locked.themed && ThemeStatus.Open.themed && ThemeStatus.Trial(3).themed)
+}
+
+fun licenseOverWifiTests() {
+    val owner = License.generateKeyPair()
+    val pub = License.publicHex(owner)
+    val unitId = License.deviceId("the-unit")
+    var installed: String? = null
+    val licensing = object : HttpReceiver.Licensing {
+        override fun status() = DeviceStatus(unitId, if (installed == null) DeviceStatus.TRIAL else DeviceStatus.LICENSED, if (installed == null) 5 else 0, License.fingerprint(pub))
+        override fun install(license: String, from: String): String? =
+            if (License.verify(pub, license, unitId) != null) { installed = license; null } else ThemeAccess.refusal(pub, license, unitId)
+        override fun remove(from: String) { installed = null }
+    }
+    val tokens = object : HttpReceiver.Tokens {
+        override fun issue(device: String) = "t1"
+        override fun nameOf(token: String) = if (token == "t1") "Phone" else null
+    }
+    val out = java.nio.file.Files.createTempDirectory("lic").toFile()
+    val server = HttpReceiver("1357", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
+        override fun onProgress(name: String, done: Long, total: Long) {}
+        override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) {}
+        override fun onFailed(name: String, reason: String, device: String) {}
+    }, tokens, licensing = licensing)
+    val port = server.start(19865)
+    val token = UnitClient.pair("127.0.0.1", port, "1357", "Phone")
+    val status = UnitClient.device("127.0.0.1", port, token)
+    eq("the phone reads the unit id and state", status, DeviceStatus(unitId, DeviceStatus.TRIAL, 5, License.fingerprint(pub)))
+    val noToken = runCatching { UnitClient.device("127.0.0.1", port, "nope") }.exceptionOrNull() as? UnitException
+    eq("an unknown token cannot read it", noToken?.status, 403)
+
+    val wrong = License.sign(License.privateHex(License.generateKeyPair()), unitId, 1, "Thief")
+    eq("a licence from a stranger is refused", (runCatching { UnitClient.installLicense("127.0.0.1", port, token, wrong) }.exceptionOrNull() as? UnitException)?.code, "bad")
+    val forOtherUnit = License.sign(License.privateHex(owner), License.deviceId("elsewhere"), 1, "Elsewhere")
+    eq("a licence for another unit is refused", (runCatching { UnitClient.installLicense("127.0.0.1", port, token, forOtherUnit) }.exceptionOrNull() as? UnitException)?.code, "device")
+    check("nothing was installed", installed == null)
+
+    val good = License.sign(License.privateHex(owner), unitId, 2, "Mine")
+    UnitClient.installLicense("127.0.0.1", port, token, good)
+    eq("the right licence is installed", installed, good)
+    eq("and the unit reports it", UnitClient.device("127.0.0.1", port, token).status, DeviceStatus.LICENSED)
+    UnitClient.removeLicense("127.0.0.1", port, token)
+    check("a licence can be taken back", installed == null)
     server.stop()
 }
 

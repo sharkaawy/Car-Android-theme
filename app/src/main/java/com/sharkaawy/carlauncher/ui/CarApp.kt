@@ -93,6 +93,7 @@ import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.LocalBackdropSize
 import com.sharkaawy.carlauncher.ui.components.LocalLite
 import com.sharkaawy.carlauncher.ui.components.StepBackground
+import com.sharkaawy.carlauncher.data.themed
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -159,6 +160,9 @@ fun CarApp(vm: CarCore) {
     val serviceBanner by vm.maintenanceBanner.collectAsStateWithLifecycle()
     val fullScreen by vm.fullScreen.collectAsStateWithLifecycle()
     val lite by vm.liteMode.collectAsStateWithLifecycle()
+    // Without a licence for this unit (after the trial) the look falls back to the plain one: no glass, no colour steps, no Cairo.
+    val themeStatus by vm.themeStatus.collectAsStateWithLifecycle()
+    val themed = themeStatus.themed
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
     val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     val useCairo by vm.useCairo.collectAsStateWithLifecycle()
@@ -166,7 +170,7 @@ fun CarApp(vm: CarCore) {
     val uiScale by vm.uiScalePct.collectAsStateWithLifecycle()
     val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
     val railSide by vm.railSide.collectAsStateWithLifecycle()
-    CarTheme(Accents[accentIndex.coerceIn(Accents.indices)], if (useCairo) CairoFamily else null, fontScale, uiScale) {
+    CarTheme(if (themed) Accents[accentIndex.coerceIn(Accents.indices)] else PlainAccent, if (useCairo && themed) CairoFamily else null, fontScale, uiScale) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         // The Radio button opens the unit's own radio app, which needs the app list.
         LaunchedEffect(Unit) { vm.refreshApps() }
@@ -176,9 +180,9 @@ fun CarApp(vm: CarCore) {
         LaunchedEffect(page) { if (page != Page.YouTube.ordinal) fullscreen = false }
         BackHandler { if (fullscreen) fullscreen = false else page = Page.Dashboard.ordinal }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
-        CompositionLocalProvider(LocalBackdropSize provides backdrop, LocalLite provides lite) {
+        CompositionLocalProvider(LocalBackdropSize provides backdrop, LocalLite provides (lite || !themed)) {
         Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
-        StepBackground()
+        if (themed) StepBackground() else Box(Modifier.fillMaxSize().background(PlainBackground))
         // The side bar sits on the left by default, also in Arabic (Settings ← Appearance can move it to the right, or make it follow
         // the language). Only the bar's edge changes: the pages keep reading in the language's own direction.
         val textDir = androidx.compose.ui.platform.LocalLayoutDirection.current
