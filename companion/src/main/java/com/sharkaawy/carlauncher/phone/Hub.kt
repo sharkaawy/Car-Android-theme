@@ -196,6 +196,7 @@ object Hub {
     }
 
     fun clearMessage() { _message.value = null }
+    fun say(m: Msg) { _message.value = m }
 
     // ---- finding the unit ----
     fun startDiscovery() {

@@ -84,4 +84,11 @@
     <string name="msg_license_device">The unit refused: the license was made for another unit.</string>
     <string name="msg_license_bad">The unit refused the license: it was built for a different owner key.</string>
     <string name="msg_bad_id">That is not a unit ID (12 letters and digits, like 1A2B-3C4D-5E6F).</string>
+    <string name="lic_copy">Copy</string>
+    <string name="lic_copy_code">Copy code</string>
+    <string name="lic_share_code">Share code</string>
+    <string name="lic_key_copy">Copy public key</string>
+    <string name="lic_copy_id">Copy ID</string>
+    <string name="lic_share_id">Share ID</string>
+    <string name="msg_copied">Copied.</string>
 </resources>

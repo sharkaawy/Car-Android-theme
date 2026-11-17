@@ -632,6 +632,20 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             )
             Text(stringResource(R.string.theme_lic_id), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Text(vm.deviceId, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Chip(stringResource(R.string.theme_lic_copy), false) {
+                    val clip = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    clip?.setPrimaryClip(android.content.ClipData.newPlainText("Car Launcher unit ID", vm.deviceId))
+                    licMessage = R.string.theme_lic_copied
+                }
+                Chip(stringResource(R.string.theme_lic_share), false) {
+                    // Some head units have nothing to share with; then this does nothing and Copy is the way.
+                    runCatching {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Car Launcher unit ID: ${vm.deviceId}")
+                        context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
             Text(stringResource(R.string.theme_lic_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip(stringResource(R.string.theme_lic_import), false) {
@@ -645,7 +659,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 }
                 if (theme is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed) Chip(stringResource(R.string.theme_lic_remove), false) { vm.removeLicense(); licMessage = null }
             }
-            licMessage?.let { Text(stringResource(it), color = if (it == R.string.theme_lic_ok) MaterialTheme.colorScheme.primary else Warn, fontSize = 15.sp) }
+            licMessage?.let { Text(stringResource(it), color = if (it == R.string.theme_lic_ok || it == R.string.theme_lic_copied) MaterialTheme.colorScheme.primary else Warn, fontSize = 15.sp) }
         }
 
         Section(stringResource(R.string.settings_appearance), Group.Display) {

@@ -84,4 +84,11 @@
     <string name="msg_license_device">الشاشة رفضت: الرخصة معمولة لشاشة تانية.</string>
     <string name="msg_license_bad">الشاشة رفضت الرخصة: معمولة لمفتاح مالك مختلف.</string>
     <string name="msg_bad_id">ده مش رقم شاشة (12 حرف ورقم، زي 1A2B-3C4D-5E6F).</string>
+    <string name="lic_copy">نسخ</string>
+    <string name="lic_copy_code">نسخ الكود</string>
+    <string name="lic_share_code">مشاركة الكود</string>
+    <string name="lic_key_copy">نسخ المفتاح العام</string>
+    <string name="lic_copy_id">نسخ الرقم</string>
+    <string name="lic_share_id">مشاركة الرقم</string>
+    <string name="msg_copied">اتنسخ.</string>
 </resources>

@@ -401,6 +401,9 @@
     <string name="recv_log">سجل الملفات المتبادلة</string>
     <string name="recv_log_clear">امسح السجل</string>
     <string name="recv_log_empty">لسه ما اتبادلش أي ملف.</string>
+    <string name="theme_lic_copy">نسخ الرقم</string>
+    <string name="theme_lic_share">مشاركة الرقم</string>
+    <string name="theme_lic_copied">اتنسخ الرقم.</string>
     <string name="theme_lic_title">رخصة الثيم</string>
     <string name="theme_lic_open">الثيم شغّال دايمًا (النسخة دي من غير مفتاح رخصة).</string>
     <string name="theme_lic_licensed">الثيم مفعّل للشاشة دي (%1$s، %2$s).</string>

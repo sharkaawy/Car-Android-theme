@@ -246,6 +246,18 @@ private sealed interface KeyDialog {
     data object Restore : KeyDialog
 }
 
+/** Puts [text] on the clipboard. */
+private fun copyText(context: android.content.Context, label: String, text: String) {
+    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
+        ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    Hub.say(Msg(R.string.msg_copied))
+}
+
+private fun shareText(context: android.content.Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
 /**
  * Theme licences. The owner key is made here once; the unit app has its public half built in and only accepts licences signed by it,
  * each one for a single unit. The private half stays on this phone (and in a password-protected backup).
@@ -280,13 +292,14 @@ private fun LicensesTab(context: android.content.Context) {
                         }
                     } else {
                         Text(mine.orEmpty(), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ copyText(context, "Key code", mine.orEmpty()) }) { Text(stringResource(R.string.lic_copy_code)) }
+                            OutlinedButton({ shareText(context, "CarLauncher key code: $mine") }) { Text(stringResource(R.string.lic_share_code)) }
+                        }
                         Text(stringResource(R.string.lic_key_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({
-                                val text = "CarLauncher owner public key ($mine)\n" + owner!!.publicHex
-                                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                                context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }) { Text(stringResource(R.string.lic_key_share)) }
+                            OutlinedButton({ shareText(context, "CarLauncher owner public key ($mine)\n" + owner!!.publicHex) }) { Text(stringResource(R.string.lic_key_share)) }
+                            OutlinedButton({ copyText(context, "Public key", owner!!.publicHex) }) { Text(stringResource(R.string.lic_key_copy)) }
                             OutlinedButton({ dialog = KeyDialog.Backup }) { Text(stringResource(R.string.lic_key_backup)) }
                         }
                     }
@@ -307,6 +320,10 @@ private fun LicensesTab(context: android.content.Context) {
                         OutlinedButton({ Hub.refreshDevice() }) { Text(stringResource(R.string.files_refresh)) }
                     } else {
                         Text(d.deviceId, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ copyText(context, "Unit ID", d.deviceId) }) { Text(stringResource(R.string.lic_copy_id)) }
+                            OutlinedButton({ shareText(context, "Car Launcher unit ID: ${d.deviceId}") }) { Text(stringResource(R.string.lic_share_id)) }
+                        }
                         Text(
                             when (d.status) {
                                 com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> stringResource(R.string.lic_state_licensed)
@@ -370,13 +387,16 @@ private fun LicensesTab(context: android.content.Context) {
                     }
                 },
                 confirmButton = {
-                    TextButton({
-                        Hub.exportKeyBackup(pw)?.let { text ->
-                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "CarLauncher owner key backup\n$text")
-                            context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                        dialog = null
-                    }, enabled = pw.length >= 6) { Text(stringResource(R.string.lic_share)) }
+                    Row {
+                        TextButton({
+                            Hub.exportKeyBackup(pw)?.let { copyText(context, "Key backup", "CarLauncher owner key backup\n$it") }
+                            dialog = null
+                        }, enabled = pw.length >= 6) { Text(stringResource(R.string.lic_copy)) }
+                        TextButton({
+                            Hub.exportKeyBackup(pw)?.let { shareText(context, "CarLauncher owner key backup\n$it") }
+                            dialog = null
+                        }, enabled = pw.length >= 6) { Text(stringResource(R.string.lic_share)) }
+                    }
                 },
                 dismissButton = { TextButton({ dialog = null }) { Text(stringResource(R.string.lic_cancel)) } },
             )
