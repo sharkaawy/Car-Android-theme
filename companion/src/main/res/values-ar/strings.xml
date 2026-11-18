@@ -95,8 +95,8 @@
     <string name="lic_adapter_on">قطعة الـ OBD: %1$s (متوصّلة دلوقتي)</string>
     <string name="lic_adapter_off">قطعة الـ OBD: %1$s (مش متوصّلة دلوقتي)</string>
     <string name="lic_adapter_none">مفيش قطعة OBD بلوتوث بعنوان خاص بيها مختارة على الشاشة دي (قطع الواي فاي والمقلّدة بعنوان مشترك ما تتربطش).</string>
-    <string name="lic_tie_adapter">اربطها بقطعة الـ OBD دي كمان: لازم تكون متوصّلة دلوقتي، والثيم يشتغل للشاشة دي مع القطعة دي بس (وبعد كده بيشتغل سواء القطعة متوصّلة أو لأ)</string>
-    <string name="lic_state_adapter">الرخصة سليمة، لكن قطعة الـ OBD المربوطة ما اتوصّلتش بالشاشة لسه: وصّلها مرة واحدة.</string>
+    <string name="lic_tie_adapter">اربطها بقطعة الـ OBD دي كمان: الثيم يشتغل بيها بس (لازم تكون متوصّلة دلوقتي)</string>
+    <string name="lic_state_adapter">الرخصة سليمة، لكن قطعة الـ OBD المربوطة ما اتوصّلتش بالشاشة من 30 يوم.</string>
     <string name="lic_state_adapter_short">مستني قطعة الـ OBD المربوطة.</string>
     <string name="lic_file_adapter">عنوان قطعة الـ OBD (اختياري)، مثلًا AA:BB:CC:11:22:33</string>
     <string name="msg_adapter_not_connected">وصّل قطعة الـ OBD بالشاشة الأول (لازم تكون متوصّلة دلوقتي عشان تتربط).</string>

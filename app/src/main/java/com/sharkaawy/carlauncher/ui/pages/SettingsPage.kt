@@ -632,7 +632,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                     is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed -> stringResource(R.string.theme_lic_licensed, t.name.ifEmpty { "-" }, dateFormat.format(java.util.Date(t.sinceMs)))
                     is com.sharkaawy.carlauncher.data.ThemeStatus.Trial -> stringResource(R.string.theme_lic_trial, t.daysLeft)
                     is com.sharkaawy.carlauncher.data.ThemeStatus.Locked -> stringResource(R.string.theme_lic_locked)
-                    is com.sharkaawy.carlauncher.data.ThemeStatus.NeedsAdapter -> stringResource(R.string.theme_lic_needs_adapter, t.address)
+                    is com.sharkaawy.carlauncher.data.ThemeStatus.NeedsAdapter -> stringResource(R.string.theme_lic_needs_adapter, t.address, com.sharkaawy.carlauncher.data.ThemeAccess.ADAPTER_GRACE_DAYS)
                 },
                 fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 color = if (!theme.themed) Warn else MaterialTheme.colorScheme.primary,

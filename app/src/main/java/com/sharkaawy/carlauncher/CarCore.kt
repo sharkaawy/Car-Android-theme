@@ -294,7 +294,7 @@ class CarCore(private val app: Application) {
         return com.sharkaawy.carlauncher.shared.License.verify(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, text, deviceId)?.adapter
     }
 
-    /** Notes that the OBD adapter the licence is tied to has been connected to this unit: from then on the theme stays on, connected or not. */
+    /** Notes the time when the OBD adapter the licence is tied to is the one connected now: that keeps the theme on for 30 days more. */
     private fun noteAdapterSeen() {
         val wanted = licensedAdapter() ?: return
         val connected = obdStatus.value is com.sharkaawy.carlauncher.obd.ObdStatus.Connected
@@ -306,6 +306,8 @@ class CarCore(private val app: Application) {
 
     init {
         scope.launch { obdStatus.collect { if (it is com.sharkaawy.carlauncher.obd.ObdStatus.Connected) noteAdapterSeen() } }
+        // A car that stays connected for weeks never reports a change, so the time is also noted now and then.
+        scope.launch { while (true) { delay(6 * 60 * 60 * 1000L); noteAdapterSeen(); refreshTheme() } }
     }
 
     private val _themeStatus = MutableStateFlow(computeTheme())
@@ -323,7 +325,7 @@ class CarCore(private val app: Application) {
         if (why == null) {
             prefs.deviceSeed = deviceSeed
             licenseFile.writeText(text.trim())
-            prefs.adapterSeenMs = 0 // a new licence has to see its adapter once
+            prefs.adapterSeenMs = 0 // the grace period starts again with the new licence
             noteAdapterSeen()
             refreshTheme()
         }
