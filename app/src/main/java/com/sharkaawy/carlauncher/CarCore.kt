@@ -284,30 +284,8 @@ class CarCore(private val app: Application) {
         val now = System.currentTimeMillis()
         if (com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY.isNotBlank() && prefs.trialStartMs == 0L) prefs.trialStartMs = now
         return com.sharkaawy.carlauncher.data.ThemeAccess.status(
-            com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull(), deviceId, prefs.trialStartMs, now, prefs.adapterSeenMs,
+            com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull(), deviceId, prefs.trialStartMs, now,
         )
-    }
-
-    /** The adapter the installed licence is tied to, or null (no licence, or tied to the screen only). */
-    private fun licensedAdapter(): String? {
-        val text = runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull() ?: return null
-        return com.sharkaawy.carlauncher.shared.License.verify(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, text, deviceId)?.adapter
-    }
-
-    /** Notes the time when the OBD adapter the licence is tied to is the one connected now: that keeps the theme on for 30 days more. */
-    private fun noteAdapterSeen() {
-        val wanted = licensedAdapter() ?: return
-        val connected = obdStatus.value is com.sharkaawy.carlauncher.obd.ObdStatus.Connected
-        if (connected && com.sharkaawy.carlauncher.shared.License.normalizeAdapter(btAddress.value.orEmpty()) == wanted) {
-            prefs.adapterSeenMs = System.currentTimeMillis()
-            refreshTheme()
-        }
-    }
-
-    init {
-        scope.launch { obdStatus.collect { if (it is com.sharkaawy.carlauncher.obd.ObdStatus.Connected) noteAdapterSeen() } }
-        // A car that stays connected for weeks never reports a change, so the time is also noted now and then.
-        scope.launch { while (true) { delay(6 * 60 * 60 * 1000L); noteAdapterSeen(); refreshTheme() } }
     }
 
     private val _themeStatus = MutableStateFlow(computeTheme())
@@ -322,13 +300,7 @@ class CarCore(private val app: Application) {
             com.sharkaawy.carlauncher.shared.License.verify(key, text, deviceId) == null -> com.sharkaawy.carlauncher.data.ThemeAccess.refusal(key, text, deviceId)
             else -> null
         }
-        if (why == null) {
-            prefs.deviceSeed = deviceSeed
-            licenseFile.writeText(text.trim())
-            prefs.adapterSeenMs = 0 // the grace period starts again with the new licence
-            noteAdapterSeen()
-            refreshTheme()
-        }
+        if (why == null) { prefs.deviceSeed = deviceSeed; licenseFile.writeText(text.trim()); refreshTheme() }
         return why
     }
 
@@ -361,14 +333,8 @@ class CarCore(private val app: Application) {
             is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed -> com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED to 0
             is com.sharkaawy.carlauncher.data.ThemeStatus.Trial -> com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL to st.daysLeft
             is com.sharkaawy.carlauncher.data.ThemeStatus.Locked -> com.sharkaawy.carlauncher.shared.DeviceStatus.LOCKED to 0
-            is com.sharkaawy.carlauncher.data.ThemeStatus.NeedsAdapter -> com.sharkaawy.carlauncher.shared.DeviceStatus.NEEDS_ADAPTER to 0
         }
-        // The adapter is only offered for tying a licence to when it is a Bluetooth one with an address that identifies it.
-        val adapter = if (obdMode.value == com.sharkaawy.carlauncher.data.ObdMode.WIFI) null else com.sharkaawy.carlauncher.shared.License.usableAdapter(btAddress.value)
-        return com.sharkaawy.carlauncher.shared.DeviceStatus(
-            deviceId, name, days, com.sharkaawy.carlauncher.shared.License.fingerprint(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY),
-            adapter.orEmpty(), adapter != null && obdStatus.value is com.sharkaawy.carlauncher.obd.ObdStatus.Connected,
-        )
+        return com.sharkaawy.carlauncher.shared.DeviceStatus(deviceId, name, days, com.sharkaawy.carlauncher.shared.License.fingerprint(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY))
     }
 
     private val _receiverAlways = MutableStateFlow(prefs.receiverAlways)
@@ -1198,7 +1164,7 @@ class CarCore(private val app: Application) {
     /** Whether our own UI is on screen. The over-other-apps banner is only for when it is not. */
     private val _inForeground = MutableStateFlow(false)
     val inForeground: StateFlow<Boolean> = _inForeground.asStateFlow()
-    fun setInForeground(value: Boolean) { _inForeground.value = value; if (value) { noteAdapterSeen(); refreshTheme() } }
+    fun setInForeground(value: Boolean) { _inForeground.value = value; if (value) refreshTheme() }
 
     private companion object {
         const val SNOOZE_MS = 120_000L

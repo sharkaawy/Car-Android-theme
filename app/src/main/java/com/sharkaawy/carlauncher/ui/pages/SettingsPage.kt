@@ -71,7 +71,6 @@ import com.sharkaawy.carlauncher.data.WelcomeMode
 import com.sharkaawy.carlauncher.obd.BtKind
 import com.sharkaawy.carlauncher.obd.ObdStatus
 import com.sharkaawy.carlauncher.obd.btKind
-import com.sharkaawy.carlauncher.data.themed
 import com.sharkaawy.carlauncher.ui.Accents
 import com.sharkaawy.carlauncher.ui.Warn
 import com.sharkaawy.carlauncher.ui.components.Glass
@@ -632,29 +631,23 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                     is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed -> stringResource(R.string.theme_lic_licensed, t.name.ifEmpty { "-" }, dateFormat.format(java.util.Date(t.sinceMs)))
                     is com.sharkaawy.carlauncher.data.ThemeStatus.Trial -> stringResource(R.string.theme_lic_trial, t.daysLeft)
                     is com.sharkaawy.carlauncher.data.ThemeStatus.Locked -> stringResource(R.string.theme_lic_locked)
-                    is com.sharkaawy.carlauncher.data.ThemeStatus.NeedsAdapter -> stringResource(R.string.theme_lic_needs_adapter, t.address, com.sharkaawy.carlauncher.data.ThemeAccess.ADAPTER_GRACE_DAYS)
                 },
                 fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                color = if (!theme.themed) Warn else MaterialTheme.colorScheme.primary,
+                color = if (theme is com.sharkaawy.carlauncher.data.ThemeStatus.Locked) Warn else MaterialTheme.colorScheme.primary,
             )
             Text(stringResource(R.string.theme_lic_id), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Text(vm.deviceId, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Text(stringResource(R.string.theme_lic_source, vm.deviceIdSource), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            val adapterAddress = com.sharkaawy.carlauncher.shared.License.usableAdapter(vm.btAddress.collectAsStateWithLifecycle().value)
-            Text(
-                stringResource(R.string.theme_lic_adapter, adapterAddress ?: stringResource(R.string.theme_lic_adapter_none)),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chip(stringResource(R.string.theme_lic_copy), false) {
                     val clip = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                    clip?.setPrimaryClip(android.content.ClipData.newPlainText("Car Launcher unit ID", vm.deviceId + (adapterAddress?.let { "\nAdapter: $it" } ?: "")))
+                    clip?.setPrimaryClip(android.content.ClipData.newPlainText("Car Launcher unit ID", vm.deviceId))
                     licMessage = R.string.theme_lic_copied
                 }
                 Chip(stringResource(R.string.theme_lic_share), false) {
                     // Some head units have nothing to share with; then this does nothing and Copy is the way.
                     runCatching {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Car Launcher unit ID: ${vm.deviceId}" + (adapterAddress?.let { "\nOBD adapter: $it" } ?: ""))
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Car Launcher unit ID: ${vm.deviceId}")
                         context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }

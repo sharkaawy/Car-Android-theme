@@ -194,11 +194,6 @@ class Prefs(context: Context) {
         get() = sp.getString("device_seed", "") ?: ""
         set(v) = sp.edit().putString("device_seed", v).apply()
 
-    /** When the OBD adapter that the installed licence is tied to was last connected (0 = never). */
-    var adapterSeenMs: Long
-        get() = sp.getLong("adapter_seen_ms", 0L)
-        set(v) = sp.edit().putLong("adapter_seen_ms", v).apply()
-
     var fallbackDeviceId: String
         get() = sp.getString("fallback_device_id", "") ?: ""
         set(v) = sp.edit().putString("fallback_device_id", v).apply()

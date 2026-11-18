@@ -17,8 +17,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /** What a valid license says. */
-/** [adapter] is the OBD adapter's Bluetooth address the licence is also tied to, or null when it is tied to the screen only. */
-data class LicenseInfo(val deviceId: String, val issuedMs: Long, val name: String, val adapter: String? = null)
+data class LicenseInfo(val deviceId: String, val issuedMs: Long, val name: String)
 
 /**
  * The theme licence: a signature, made on the owner's phone with a private key that never leaves it, over one unit's device id.
@@ -61,30 +60,10 @@ object License {
         return if (c.length == 12) c.chunked(4).joinToString("-") else typed.trim().uppercase()
     }
 
-    // ---- the OBD adapter ----
-    /** Many cheap ELM327 clones all come with this very address, so it says nothing about one adapter. */
-    private val SHARED_ADAPTERS = setOf("00:1D:A5:68:98:8B", "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF", "01:23:45:67:89:AB", "AA:BB:CC:11:22:33")
-
-    /** "aa-bb-cc-11-22-33" and "AA:BB:CC:11:22:33" are the same address; this writes it one way. */
-    fun normalizeAdapter(typed: String): String {
-        val hex = typed.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }
-        return if (hex.length == 12) hex.chunked(2).joinToString(":") else typed.trim().uppercase()
-    }
-
-    /** The adapter address in one form when it can identify one adapter; null when it is blank, malformed or one of the shared clone addresses. */
-    fun usableAdapter(typed: String?): String? {
-        val a = normalizeAdapter(typed.orEmpty())
-        if (!Regex("([0-9A-F]{2}:){5}[0-9A-F]{2}").matches(a) || a in SHARED_ADAPTERS) return null
-        return a
-    }
-
     // ---- sign / verify ----
     /** The licence text for [deviceId], signed with the owner's private key. [name] is only a label for the owner's own list. */
-    fun sign(privateKeyHex: String, deviceId: String, issuedMs: Long, name: String, adapter: String? = null): String {
-        val json = JSONObject().put("v", 1).put("dev", normalizeId(deviceId)).put("iat", issuedMs).put("name", name)
-        // A licence tied to an OBD adapter says so inside the signed part, so it cannot be taken off afterwards.
-        adapter?.let { json.put("obd", normalizeAdapter(it)) }
-        val payload = json.toString().toByteArray()
+    fun sign(privateKeyHex: String, deviceId: String, issuedMs: Long, name: String): String {
+        val payload = JSONObject().put("v", 1).put("dev", normalizeId(deviceId)).put("iat", issuedMs).put("name", name).toString().toByteArray()
         val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(unhex(privateKeyHex)!!))
         val sig = Signature.getInstance("SHA256withECDSA").apply { initSign(key); update(payload) }.sign()
         return "$PREFIX.${hex(payload)}.${hex(sig)}"
@@ -102,7 +81,7 @@ object License {
         val o = JSONObject(String(payload))
         val dev = o.getString("dev")
         if (dev != normalizeId(deviceId)) return null
-        LicenseInfo(dev, o.optLong("iat", 0), o.optString("name"), o.optString("obd").takeIf { it.isNotEmpty() })
+        LicenseInfo(dev, o.optLong("iat", 0), o.optString("name"))
     }.getOrNull()
 
     /** Reads the device id out of a licence without checking it (to tell "made for another unit" from "forged"). */

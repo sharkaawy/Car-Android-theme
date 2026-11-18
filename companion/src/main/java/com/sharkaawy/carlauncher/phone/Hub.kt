@@ -129,15 +129,13 @@ object Hub {
     }
 
     /** Signs the paired unit's id with the owner key and sends the licence over Wi-Fi. */
-    fun activateUnit(tieAdapter: Boolean = false) {
+    fun activateUnit() {
         val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
         val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
         scope.launch {
             try {
                 val dev = UnitClient.device(u.host, u.port, u.token)
-                // Tied to the adapter too: only when it is connected right now, so the unit has really seen it.
-                if (tieAdapter && !(dev.adapter.isNotEmpty() && dev.adapterConnected)) { _message.value = Msg(R.string.msg_adapter_not_connected); return@launch }
-                val license = License.sign(keys.privateHex, dev.deviceId, System.currentTimeMillis(), u.name, if (tieAdapter) dev.adapter else null)
+                val license = License.sign(keys.privateHex, dev.deviceId, System.currentTimeMillis(), u.name)
                 UnitClient.installLicense(u.host, u.port, u.token, license)
                 saveScreens(_screens.value.filter { it.deviceId != dev.deviceId } + ActivatedScreen(dev.deviceId, u.name, System.currentTimeMillis()))
                 _message.value = Msg(R.string.msg_license_sent, listOf(u.name))
@@ -162,14 +160,13 @@ object Hub {
     fun forgetScreen(deviceId: String) = saveScreens(_screens.value.filter { it.deviceId != deviceId })
 
     /** For a unit that is not on the Wi-Fi: a carlauncher.license file for the id typed in, saved in Download/CarLauncher to copy to a USB stick. */
-    fun saveLicenseFile(typedId: String, name: String, typedAdapter: String = "") {
+    fun saveLicenseFile(typedId: String, name: String) {
         val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
         val id = License.normalizeId(typedId)
         if (!Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id)) { _message.value = Msg(R.string.msg_bad_id); return }
-        val adapter = typedAdapter.trim().takeIf { it.isNotEmpty() }?.let { License.usableAdapter(it) ?: run { _message.value = Msg(R.string.msg_bad_adapter); return } }
         scope.launch {
             try {
-                val text = License.sign(keys.privateHex, id, System.currentTimeMillis(), name.ifBlank { id }, adapter)
+                val text = License.sign(keys.privateHex, id, System.currentTimeMillis(), name.ifBlank { id })
                 saveToDownloads("carlauncher.license") { out -> out.write(text.toByteArray()); text.length.toLong() }
                 saveScreens(_screens.value.filter { it.deviceId != id } + ActivatedScreen(id, name.ifBlank { id }, System.currentTimeMillis()))
                 _message.value = Msg(R.string.msg_license_saved)
@@ -181,14 +178,12 @@ object Hub {
      * Makes carlauncher.license for the unit id typed in and returns a link to it that a chat app can send as a file (null, with a message, when
      * there is no key or the id is wrong). The customer puts the file on a USB stick and presses Import on the unit.
      */
-    fun licenseFileToShare(typedId: String, name: String, typedAdapter: String = ""): Uri? {
+    fun licenseFileToShare(typedId: String, name: String): Uri? {
         val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return null }
         val id = License.normalizeId(typedId)
         if (!Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id)) { _message.value = Msg(R.string.msg_bad_id); return null }
-        // An adapter address, when typed, ties the licence to it; clone addresses that many adapters share are refused.
-        val adapter = typedAdapter.trim().takeIf { it.isNotEmpty() }?.let { License.usableAdapter(it) ?: run { _message.value = Msg(R.string.msg_bad_adapter); return null } }
         return try {
-            val text = License.sign(keys.privateHex, id, System.currentTimeMillis(), name.ifBlank { id }, adapter)
+            val text = License.sign(keys.privateHex, id, System.currentTimeMillis(), name.ifBlank { id })
             val dir = File(app.cacheDir, "share").apply { mkdirs() }
             val file = File(dir, "carlauncher.license").apply { writeText(text) }
             saveScreens(_screens.value.filter { it.deviceId != id } + ActivatedScreen(id, name.ifBlank { id }, System.currentTimeMillis()))

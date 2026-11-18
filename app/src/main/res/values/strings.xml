@@ -410,9 +410,6 @@
     <string name="theme_lic_trial">Trial: the theme is on for %1$d more day(s), then the plain look.</string>
     <string name="theme_lic_locked">Plain look: this unit is not activated. Everything else works as usual.</string>
     <string name="theme_lic_source">Made from: %1$s (serial and mac survive a factory reset; androidid does not)</string>
-    <string name="theme_lic_needs_adapter">The licence is valid, but the OBD adapter it is tied to (%1$s) has not been connected to this unit for %2$d days. Connect it to bring the theme back.</string>
-    <string name="theme_lic_adapter">OBD adapter: %1$s</string>
-    <string name="theme_lic_adapter_none">none selected, or a Wi-Fi adapter, or a clone with a shared address</string>
     <string name="theme_lic_id">This unit\'s ID:</string>
     <string name="theme_lic_hint">The owner activates this unit from the phone app (Licenses tab) over Wi-Fi, or gives you a carlauncher.license file: put it on a USB stick or the unit\'s storage and press Import.</string>
     <string name="theme_lic_import">Import carlauncher.license</string>
