@@ -1068,6 +1068,7 @@ fun main() {
     receiveTests()
     transferLogTests()
     licenseTests()
+    ownerKeyTests()
     themeAccessTests()
     licenseOverWifiTests()
     localVideoTests()
@@ -1486,6 +1487,15 @@ fun licenseTests() {
     check("the backup does not show the key", !backup.contains(priv.take(20)))
     val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
     check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun ownerKeyTests() {
+    // The key built into the unit app must be a real EC public key, or every unit would lock after the trial with no way to activate.
+    check("the built-in owner key is a valid public key", OWNER_PUBLIC_KEY.isEmpty() || runCatching {
+        java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(License.unhex(OWNER_PUBLIC_KEY)!!)); true
+    }.getOrDefault(false))
+    check("its fingerprint has the expected shape", OWNER_PUBLIC_KEY.isEmpty() || Regex("[0-9A-F]{4}-[0-9A-F]{4}").matches(License.fingerprint(OWNER_PUBLIC_KEY)))
+    println("owner key fingerprint: " + License.fingerprint(OWNER_PUBLIC_KEY))
 }
 
 fun themeAccessTests() {
