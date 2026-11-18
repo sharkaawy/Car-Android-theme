@@ -410,7 +410,7 @@
     <string name="theme_lic_trial">فترة تجربة: الثيم شغّال %1$d يوم كمان، وبعدها الشكل البسيط.</string>
     <string name="theme_lic_locked">الشكل البسيط: الشاشة دي مش مفعّلة. باقي الوظايف شغّالة زي ما هي.</string>
     <string name="theme_lic_source">متعمل من: %1$s (serial و mac بيفضلوا بعد فورمات المصنع، androidid لأ)</string>
-    <string name="theme_lic_needs_adapter">الرخصة سليمة، لكن قطعة الـ OBD المربوطة بيها (%1$s) ما اتوصّلتش بالشاشة من %2$d يوم. وصّلها عشان الثيم يرجع.</string>
+    <string name="theme_lic_needs_adapter">الرخصة سليمة، لكن قطعة الـ OBD المربوطة بيها (%1$s) ما اتوصّلتش بالشاشة لسه. وصّلها مرة واحدة والثيم يشتغل.</string>
     <string name="theme_lic_adapter">قطعة الـ OBD: %1$s</string>
     <string name="theme_lic_adapter_none">مفيش واحدة مختارة، أو قطعة واي فاي، أو قطعة مقلّدة بعنوان مشترك</string>
     <string name="theme_lic_id">رقم الشاشة دي:</string>

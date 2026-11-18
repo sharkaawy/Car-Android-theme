@@ -95,8 +95,8 @@
     <string name="lic_adapter_on">OBD adapter: %1$s (connected now)</string>
     <string name="lic_adapter_off">OBD adapter: %1$s (not connected now)</string>
     <string name="lic_adapter_none">No Bluetooth OBD adapter with its own address is selected on this unit (Wi-Fi adapters and clones with a shared address cannot be tied).</string>
-    <string name="lic_tie_adapter">Also tie to this OBD adapter: the theme then works only with it (it must be connected now)</string>
-    <string name="lic_state_adapter">The license is fine, but the tied OBD adapter has not been connected to this unit for 30 days.</string>
+    <string name="lic_tie_adapter">Also tie to this OBD adapter: it must be connected now, and the theme turns on only for this screen together with this adapter (afterwards it works whether the adapter is connected or not)</string>
+    <string name="lic_state_adapter">The license is fine, but the tied OBD adapter has not been connected to this unit yet: connect it once.</string>
     <string name="lic_state_adapter_short">Waiting for the tied OBD adapter.</string>
     <string name="lic_file_adapter">OBD adapter address (optional), e.g. AA:BB:CC:11:22:33</string>
     <string name="msg_adapter_not_connected">Connect the OBD adapter to the unit first (it must be connected now to be tied).</string>
