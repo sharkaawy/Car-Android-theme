@@ -159,6 +159,8 @@ fun CarApp(vm: CarCore) {
     val alert by vm.alert.collectAsStateWithLifecycle()
     val serviceBanner by vm.maintenanceBanner.collectAsStateWithLifecycle()
     val fullScreen by vm.fullScreen.collectAsStateWithLifecycle()
+    val marginTop by vm.marginTopDp.collectAsStateWithLifecycle()
+    val marginBottom by vm.marginBottomDp.collectAsStateWithLifecycle()
     val lite by vm.liteMode.collectAsStateWithLifecycle()
     // Without a licence for this unit (after the trial) the look falls back to the plain one: no glass, no colour steps, no Cairo.
     val themeStatus by vm.themeStatus.collectAsStateWithLifecycle()
@@ -196,7 +198,9 @@ fun CarApp(vm: CarCore) {
                 .windowInsetsPadding(
                     if (fullScreen) androidx.compose.foundation.layout.WindowInsets.ime
                     else androidx.compose.foundation.layout.WindowInsets.safeDrawing,
-                ),
+                )
+                // Space the owner chose to keep free for keys or bars the unit draws over the app (Settings → Look and screen).
+                .padding(top = marginTop.dp, bottom = marginBottom.dp),
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.

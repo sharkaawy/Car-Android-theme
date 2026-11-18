@@ -979,6 +979,14 @@ class CarCore(private val app: Application) {
     fun setAlertSound(on: Boolean) { prefs.alertSound = on; _alertSound.value = on }
 
     // ---- Screen area ----
+    private val _marginTop = MutableStateFlow(prefs.marginTopDp)
+    private val _marginBottom = MutableStateFlow(prefs.marginBottomDp)
+    /** Space kept free at the top and bottom, in dp (0–120). */
+    val marginTopDp: StateFlow<Int> = _marginTop.asStateFlow()
+    val marginBottomDp: StateFlow<Int> = _marginBottom.asStateFlow()
+    fun setMarginTopDp(v: Int) { val c = v.coerceIn(0, 120); prefs.marginTopDp = c; _marginTop.value = c }
+    fun setMarginBottomDp(v: Int) { val c = v.coerceIn(0, 120); prefs.marginBottomDp = c; _marginBottom.value = c }
+
     private val _fullScreen = MutableStateFlow(prefs.useFullScreen)
     /** True: use the space the unit reserves for its (hidden) status bar. */
     val fullScreen: StateFlow<Boolean> = _fullScreen.asStateFlow()

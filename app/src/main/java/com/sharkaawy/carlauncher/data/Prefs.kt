@@ -139,6 +139,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_start", true)
         set(v) = sp.edit().putBoolean("auto_start", v).apply()
 
+    /** Extra space kept free at the top / bottom of the screen, in dp, for keys or bars the unit draws over the app. */
+    var marginTopDp: Int
+        get() = sp.getInt("margin_top_dp", 0)
+        set(v) = sp.edit().putInt("margin_top_dp", v).apply()
+
+    var marginBottomDp: Int
+        get() = sp.getInt("margin_bottom_dp", 0)
+        set(v) = sp.edit().putInt("margin_bottom_dp", v).apply()
+
     /** Draw under the unit's status-bar space instead of leaving it empty. */
     var useFullScreen: Boolean
         get() = sp.getBoolean("use_full_screen", true)

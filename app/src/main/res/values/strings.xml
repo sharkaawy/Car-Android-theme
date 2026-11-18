@@ -503,6 +503,9 @@
     <string name="settings_home_failed">This unit has no home-app picker. Look for it in the factory settings.</string>
     <string name="settings_screen">Screen</string>
     <string name="settings_full_screen">Use the whole screen, including the strip at the top</string>
+    <string name="settings_margin_top">Free space at the top</string>
+    <string name="settings_margin_bottom">Free space at the bottom</string>
+    <string name="settings_margin_hint">If the unit\'s own keys or bar (back, home, clock) cover the top of the launcher, or the bottom cards are cut off, raise these until everything shows.</string>
     <string name="settings_full_screen_hint">Many head units reserve room for a status bar that is hidden, which leaves an empty strip at the top. Turn this off if the unit\'s own bar shows over the clock.</string>
     <string name="settings_lite">Lite mode (for a slow unit)</string>
     <string name="settings_lite_hint">Plain panels instead of the frosted glass, no gauge animation or blinking, no map pictures on the dashboard, and the numbers refresh about once a second. Turn it on if the screen feels sluggish.</string>

@@ -417,6 +417,11 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 Text(stringResource(R.string.settings_full_screen))
             }
             Text(stringResource(R.string.settings_full_screen_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            val marginTop by vm.marginTopDp.collectAsStateWithLifecycle()
+            val marginBottom by vm.marginBottomDp.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.settings_margin_top), marginTop, " dp", step = 4) { vm.setMarginTopDp(it) }
+            Stepper(stringResource(R.string.settings_margin_bottom), marginBottom, " dp", step = 4) { vm.setMarginBottomDp(it) }
+            Text(stringResource(R.string.settings_margin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             val lite by vm.liteMode.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(lite, { vm.setLiteMode(it) })

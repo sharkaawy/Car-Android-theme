@@ -503,6 +503,9 @@
     <string name="settings_home_failed">الجهاز ده ملوش قائمة اختيار الشاشة الرئيسية. دوّر عليها في إعدادات المصنع.</string>
     <string name="settings_screen">الشاشة</string>
     <string name="settings_full_screen">استخدم الشاشة كلها بما فيها الشريط اللي فوق</string>
+    <string name="settings_margin_top">مساحة فاضية فوق</string>
+    <string name="settings_margin_bottom">مساحة فاضية تحت</string>
+    <string name="settings_margin_hint">لو مفاتيح الشاشة أو شريطها (رجوع، الرئيسية، الساعة) بتغطي أعلى اللانشر، أو البطاقات اللي تحت بتتقطع، زوّد الأرقام دي لحد ما كل حاجة تظهر.</string>
     <string name="settings_full_screen_hint">كتير من شاشات السيارات بتسيب مكان لشريط حالة مخفي، فبيفضل شريط فاضي فوق. اقفل الخيار ده لو شريط الشاشة الأصلي ظهر فوق الساعة.</string>
     <string name="settings_lite">الوضع الخفيف (للجهاز البطيء)</string>
     <string name="settings_lite_hint">لوحات عادية بدل الزجاج المصنفر، من غير حركة في العدادات ولا وميض، ومن غير صور الخريطة في الشاشة الرئيسية، والأرقام بتتحدّث تقريبًا مرة كل ثانية. فعّله لو الشاشة تقيلة.</string>

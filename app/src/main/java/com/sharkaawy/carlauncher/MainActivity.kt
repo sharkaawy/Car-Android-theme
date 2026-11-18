@@ -76,5 +76,27 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        // Many head units draw their own back / home / recents keys and clock in a bar of their own and ignore the call above;
+        // the older flags are the ones those bars listen to.
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+    }
+
+    private val rehide = Runnable { hideSystemBars() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemBars()
+            // The bar comes back whenever it is touched or the unit shows it again: hide it again a moment later.
+            @Suppress("DEPRECATION")
+            window.decorView.setOnSystemUiVisibilityChangeListener {
+                window.decorView.removeCallbacks(rehide)
+                window.decorView.postDelayed(rehide, 1200)
+            }
+        }
     }
 }
