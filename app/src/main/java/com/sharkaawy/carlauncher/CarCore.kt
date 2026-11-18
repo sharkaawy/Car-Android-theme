@@ -306,12 +306,24 @@ class CarCore(private val app: Application) {
 
     fun removeLicense() { runCatching { licenseFile.delete() }; refreshTheme() }
 
-    /** Looks for carlauncher.license on the unit's storage or a USB stick (the way youtube_key.txt is found); null when installed. */
+    /**
+     * Looks on the unit's storage and USB sticks for the licence file: carlauncher.license, or any *.license (chat apps rename a file they
+     * receive, e.g. "carlauncher(1).license"). The first one that is valid for this unit is installed. Null when installed;
+     * otherwise "missing" (no file) or why the last one was refused.
+     */
     fun importLicenseFile(): String? {
         val roots = Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory())
-        val text = roots.firstNotNullOfOrNull { r -> runCatching { java.io.File(r, "carlauncher.license").takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() } }
-            ?: return "missing"
-        return installLicense(text)
+        val files = roots.flatMap { r ->
+            runCatching { r.listFiles { f -> f.isFile && f.name.endsWith(".license", ignoreCase = true) }?.toList().orEmpty() }.getOrDefault(emptyList())
+        }.sortedBy { if (it.name.equals("carlauncher.license", ignoreCase = true)) 0 else 1 }
+        if (files.isEmpty()) return "missing"
+        var last = "bad"
+        for (f in files) {
+            val text = runCatching { f.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() && it.length <= 8192 } ?: continue
+            val why = installLicense(text) ?: return null
+            last = why
+        }
+        return last
     }
 
     private fun deviceStatus(): com.sharkaawy.carlauncher.shared.DeviceStatus {

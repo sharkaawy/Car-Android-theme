@@ -174,6 +174,23 @@ object Hub {
         }
     }
 
+    /**
+     * Makes carlauncher.license for the unit id typed in and returns a link to it that a chat app can send as a file (null, with a message, when
+     * there is no key or the id is wrong). The customer puts the file on a USB stick and presses Import on the unit.
+     */
+    fun licenseFileToShare(typedId: String, name: String): Uri? {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return null }
+        val id = License.normalizeId(typedId)
+        if (!Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id)) { _message.value = Msg(R.string.msg_bad_id); return null }
+        return try {
+            val text = License.sign(keys.privateHex, id, System.currentTimeMillis(), name.ifBlank { id })
+            val dir = File(app.cacheDir, "share").apply { mkdirs() }
+            val file = File(dir, "carlauncher.license").apply { writeText(text) }
+            saveScreens(_screens.value.filter { it.deviceId != id } + ActivatedScreen(id, name.ifBlank { id }, System.currentTimeMillis()))
+            androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+        } catch (e: Exception) { _message.value = explain(e); null }
+    }
+
     private fun explainLicense(e: Exception): Msg = when {
         e is UnitException && e.code == "nokey" -> Msg(R.string.msg_license_nokey)
         e is UnitException && e.code == "device" -> Msg(R.string.msg_license_device)

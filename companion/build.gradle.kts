@@ -17,12 +17,15 @@ android {
     }
 
     // The same fixed key as the launcher app (see app/build.gradle.kts), so updates install over older builds.
+    // The release key. A private key kept in the build server's secrets (CL_KEYSTORE_FILE and friends, see docs/DISTRIBUTION.md) is used
+    // when it is there; otherwise the key kept in the repository, so a build without the secrets still works.
     signingConfigs {
         create("shared") {
-            storeFile = file("../app/carlauncher.keystore")
-            storePassword = "carlauncher"
-            keyAlias = "carlauncher"
-            keyPassword = "carlauncher"
+            val secretStore = System.getenv("CL_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+            storeFile = if (secretStore != null) file(secretStore) else file("../app/carlauncher.keystore")
+            storePassword = if (secretStore != null) System.getenv("CL_KEYSTORE_PASSWORD") else "carlauncher"
+            keyAlias = if (secretStore != null) System.getenv("CL_KEY_ALIAS") else "carlauncher"
+            keyPassword = if (secretStore != null) System.getenv("CL_KEY_PASSWORD") else "carlauncher"
         }
     }
 

@@ -7,7 +7,12 @@ data class ReleaseInfo(val tag: String, val version: String, val apkUrl: String?
 
 /** Reading GitHub's "latest release" answer and comparing version numbers. Pure, so it can be tested without a network. */
 object Updater {
-    const val LATEST_URL = "https://api.github.com/repos/sharkaawy/Car-Android-theme/releases/latest"
+    /**
+     * Where new versions are looked for: the repository whose releases carry the APKs. It can be a repository other than the one the code
+     * lives in (so the code can stay private while the APKs stay downloadable): change it here, see docs/DISTRIBUTION.md.
+     */
+    const val UPDATE_REPO = "sharkaawy/Car-Android-theme"
+    const val LATEST_URL = "https://api.github.com/repos/$UPDATE_REPO/releases/latest"
 
     fun parseRelease(json: String): ReleaseInfo? = runCatching {
         val o = JSONObject(json)

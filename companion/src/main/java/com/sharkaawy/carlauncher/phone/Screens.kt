@@ -353,7 +353,16 @@ private fun LicensesTab(context: android.content.Context) {
                     Text(stringResource(R.string.lic_file_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(typedId, { typedId = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_id)) })
                     OutlinedTextField(typedName, { typedName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_name)) })
-                    OutlinedButton({ Hub.saveLicenseFile(typedId, typedName) }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_make)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button({
+                            Hub.licenseFileToShare(typedId, typedName)?.let { uri ->
+                                val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream")
+                                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_share)) }
+                        OutlinedButton({ Hub.saveLicenseFile(typedId, typedName) }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_make)) }
+                    }
                 }
             }
         }

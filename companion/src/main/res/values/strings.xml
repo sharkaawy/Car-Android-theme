@@ -66,7 +66,7 @@
     <string name="lic_activate">Activate theme on this unit</string>
     <string name="lic_remove">Remove license</string>
     <string name="lic_file">Unit not on the Wi-Fi</string>
-    <string name="lic_file_hint">Type the ID shown on the unit (Settings → Theme licence) and make a carlauncher.license file. It is saved in Download/CarLauncher: copy it to a USB stick, plug it into the unit and press Import there.</string>
+    <string name="lic_file_hint">Type the ID shown on the unit (Settings → Theme licence) and make a carlauncher.license file. "Make and send the file" shares it by WhatsApp, Telegram or e-mail (the customer puts it on a USB stick and presses Import on the unit); the other button only saves it in Download/CarLauncher.</string>
     <string name="lic_file_id">Unit ID, e.g. 1A2B-3C4D-5E6F</string>
     <string name="lic_file_name">Name (optional)</string>
     <string name="lic_file_make">Make license file</string>
@@ -91,4 +91,5 @@
     <string name="lic_copy_id">Copy ID</string>
     <string name="lic_share_id">Share ID</string>
     <string name="msg_copied">Copied.</string>
+    <string name="lic_file_share">Make and send the file</string>
 </resources>

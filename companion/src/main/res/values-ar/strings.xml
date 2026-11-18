@@ -66,7 +66,7 @@
     <string name="lic_activate">فعّل الثيم على الشاشة دي</string>
     <string name="lic_remove">إلغاء الرخصة</string>
     <string name="lic_file">شاشة مش على الواي فاي</string>
-    <string name="lic_file_hint">اكتب الرقم الظاهر على الشاشة (الإعدادات ← رخصة الثيم) واعمل ملف carlauncher.license. بيتحفظ في Download/CarLauncher: انسخه لفلاشة، وصّلها بالشاشة واضغط استيراد هناك.</string>
+    <string name="lic_file_hint">اكتب الرقم الظاهر على الشاشة (الإعدادات ← رخصة الثيم) واعمل ملف carlauncher.license. «اعمل الملف وابعته» بيبعته واتساب أو تيليجرام أو إيميل (العميل بينسخه على فلاشة ويضغط استيراد في الشاشة)، والزرار التاني بيحفظه في Download/CarLauncher بس.</string>
     <string name="lic_file_id">رقم الشاشة، مثلًا 1A2B-3C4D-5E6F</string>
     <string name="lic_file_name">الاسم (اختياري)</string>
     <string name="lic_file_make">اعمل ملف الرخصة</string>
@@ -91,4 +91,5 @@
     <string name="lic_copy_id">نسخ الرقم</string>
     <string name="lic_share_id">مشاركة الرقم</string>
     <string name="msg_copied">اتنسخ.</string>
+    <string name="lic_file_share">اعمل الملف وابعته</string>
 </resources>

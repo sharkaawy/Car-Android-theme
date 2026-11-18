@@ -16,15 +16,17 @@ android {
         versionName = "1.15.0"
     }
 
-    // One fixed key for every build. A fresh CI runner otherwise invents a new debug key each time, and Android
-    // refuses to update an app signed with a different key: you would have to uninstall first and lose all data.
-    // This is a personal sideloaded app, so the key lives in the repo instead of in a secret store.
+    // One fixed key for every build: a fresh CI runner would otherwise invent a new one each time, and Android refuses to update an app
+    // signed with a different key (you would have to uninstall first and lose all data).
+    // The release key. A private key kept in the build server's secrets (CL_KEYSTORE_FILE and friends, see docs/DISTRIBUTION.md) is used
+    // when it is there; otherwise the key kept in the repository, so a build without the secrets still works.
     signingConfigs {
         create("shared") {
-            storeFile = file("carlauncher.keystore")
-            storePassword = "carlauncher"
-            keyAlias = "carlauncher"
-            keyPassword = "carlauncher"
+            val secretStore = System.getenv("CL_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+            storeFile = if (secretStore != null) file(secretStore) else file("carlauncher.keystore")
+            storePassword = if (secretStore != null) System.getenv("CL_KEYSTORE_PASSWORD") else "carlauncher"
+            keyAlias = if (secretStore != null) System.getenv("CL_KEY_ALIAS") else "carlauncher"
+            keyPassword = if (secretStore != null) System.getenv("CL_KEY_PASSWORD") else "carlauncher"
         }
     }
 
