@@ -1068,6 +1068,7 @@ fun main() {
     receiveTests()
     transferLogTests()
     licenseTests()
+    hardwareIdTests()
     ownerKeyTests()
     themeAccessTests()
     licenseOverWifiTests()
@@ -1487,6 +1488,23 @@ fun licenseTests() {
     check("the backup does not show the key", !backup.contains(priv.take(20)))
     val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
     check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun hardwareIdTests() {
+    eq("a real serial is kept (lower case)", HardwareId.usableSerial(" ABC123XYZ "), "abc123xyz")
+    for (bad in listOf(null, "", "unknown", "UNKNOWN", "0123456789ABCDEF", "12345678", "aaaaaaaa", "010101", "abc", "null", "N/A"))
+        eq("placeholder serial is refused: $bad", HardwareId.usableSerial(bad), null)
+    eq("a real mac", HardwareId.usableMac("AA:BB:CC:11:22:33"), "aa:bb:cc:11:22:33")
+    eq("the made-up mac is refused", HardwareId.usableMac("02:00:00:00:00:00"), null)
+    eq("a blank mac is refused", HardwareId.usableMac("00:00:00:00:00:00"), null)
+    eq("junk is refused", HardwareId.usableMac("hello"), null)
+    eq("serial wins over mac", HardwareId.pickStrong("SN123456", "aa:bb:cc:11:22:33"), "serial:sn123456")
+    eq("mac when the serial is a placeholder", HardwareId.pickStrong("unknown", "aa:bb:cc:11:22:33"), "mac:aa:bb:cc:11:22:33")
+    eq("nothing strong", HardwareId.pickStrong("unknown", null), null)
+    eq("android id", HardwareId.pickAndroidId("abcdef0123456789"), "androidid:abcdef0123456789")
+    eq("the broken android id is refused", HardwareId.pickAndroidId("9774d56d682e549c"), null)
+    eq("source of a seed", listOf("serial:x", "mac:aa", "androidid:z", "random:q", "weird").map(HardwareId::sourceOf), listOf("serial", "mac", "androidid", "random", "random"))
+    check("different seeds give different ids", License.deviceId("serial:aaa111") != License.deviceId("serial:aaa112"))
 }
 
 fun ownerKeyTests() {

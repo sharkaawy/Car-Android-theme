@@ -189,6 +189,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("theme_trial_start", 0L)
         set(v) = sp.edit().putLong("theme_trial_start", v).apply()
 
+    /** What the unit's id was made from (see [HardwareId]); kept so the id never changes once chosen. */
+    var deviceSeed: String
+        get() = sp.getString("device_seed", "") ?: ""
+        set(v) = sp.edit().putString("device_seed", v).apply()
+
     var fallbackDeviceId: String
         get() = sp.getString("fallback_device_id", "") ?: ""
         set(v) = sp.edit().putString("fallback_device_id", v).apply()

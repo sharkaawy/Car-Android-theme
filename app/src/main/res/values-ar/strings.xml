@@ -409,6 +409,7 @@
     <string name="theme_lic_licensed">الثيم مفعّل للشاشة دي (%1$s، %2$s).</string>
     <string name="theme_lic_trial">فترة تجربة: الثيم شغّال %1$d يوم كمان، وبعدها الشكل البسيط.</string>
     <string name="theme_lic_locked">الشكل البسيط: الشاشة دي مش مفعّلة. باقي الوظايف شغّالة زي ما هي.</string>
+    <string name="theme_lic_source">متعمل من: %1$s (serial و mac بيفضلوا بعد فورمات المصنع، androidid لأ)</string>
     <string name="theme_lic_id">رقم الشاشة دي:</string>
     <string name="theme_lic_hint">المالك بيفعّل الشاشة من تطبيق التليفون (تبويب الرخص) على الواي فاي، أو يديك ملف carlauncher.license: حطه على فلاشة أو تخزين الشاشة واضغط استيراد.</string>
     <string name="theme_lic_import">استيراد carlauncher.license</string>

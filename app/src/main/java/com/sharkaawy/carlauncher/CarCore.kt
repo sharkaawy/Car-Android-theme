@@ -246,12 +246,38 @@ class CarCore(private val app: Application) {
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
     private val licenseFile = java.io.File(app.filesDir, "theme.license")
 
-    /** This unit's id, worked out from its Android id: what the owner's phone signs to activate it. */
-    val deviceId: String by lazy {
-        val raw = android.provider.Settings.Secure.getString(app.contentResolver, "android_id")
-        // Some units report no id or the well-known broken one; then a random id kept in the app's settings stands in.
-        val seed = if (raw.isNullOrBlank() || raw == "9774d56d682e549c") prefs.fallbackDeviceId.ifEmpty { java.util.UUID.randomUUID().toString().also { prefs.fallbackDeviceId = it } } else raw
-        com.sharkaawy.carlauncher.shared.License.deviceId(seed)
+    /**
+     * What this unit's id is made from (see [HardwareId]): the serial number or the Wi-Fi hardware address when the unit gives a real one,
+     * otherwise the Android id. It is stored once chosen, and again when a licence is installed, so the id (and the licence for it) never
+     * changes later, even if Wi-Fi was off the first time or a better source shows up afterwards.
+     */
+    private val deviceSeed: String by lazy {
+        prefs.deviceSeed.ifEmpty {
+            val strong = com.sharkaawy.carlauncher.data.HardwareId.pickStrong(readSerial(), readMac())
+            if (strong != null) { prefs.deviceSeed = strong; strong }
+            else com.sharkaawy.carlauncher.data.HardwareId.pickAndroidId(android.provider.Settings.Secure.getString(app.contentResolver, "android_id"))
+                // Some units report no id at all; then a random one kept in the app's settings stands in.
+                ?: ("random:" + prefs.fallbackDeviceId.ifEmpty { java.util.UUID.randomUUID().toString().also { prefs.fallbackDeviceId = it } })
+        }
+    }
+
+    /** This unit's id: what the owner's phone signs to activate it. */
+    val deviceId: String by lazy { com.sharkaawy.carlauncher.shared.License.deviceId(deviceSeed) }
+
+    /** "serial", "mac", "androidid" or "random": shown next to the id. */
+    val deviceIdSource: String get() = com.sharkaawy.carlauncher.data.HardwareId.sourceOf(deviceSeed)
+
+    private fun readSerial(): String? {
+        fun prop(key: String): String? = runCatching {
+            val p = Runtime.getRuntime().exec(arrayOf("getprop", key))
+            p.inputStream.bufferedReader().use { it.readLine() }?.trim()
+        }.getOrNull()
+        return listOf(prop("ro.serialno"), prop("ro.boot.serialno"), prop("persist.sys.serialno"), runCatching { android.os.Build.SERIAL }.getOrNull())
+            .firstOrNull { com.sharkaawy.carlauncher.data.HardwareId.usableSerial(it) != null }
+    }
+
+    private fun readMac(): String? = listOf("wlan0", "eth0").firstNotNullOfOrNull { n ->
+        runCatching { java.io.File("/sys/class/net/$n/address").readText().trim() }.getOrNull()?.takeIf { com.sharkaawy.carlauncher.data.HardwareId.usableMac(it) != null }
     }
 
     private fun computeTheme(): com.sharkaawy.carlauncher.data.ThemeStatus {
@@ -274,7 +300,7 @@ class CarCore(private val app: Application) {
             com.sharkaawy.carlauncher.shared.License.verify(key, text, deviceId) == null -> com.sharkaawy.carlauncher.data.ThemeAccess.refusal(key, text, deviceId)
             else -> null
         }
-        if (why == null) { licenseFile.writeText(text.trim()); refreshTheme() }
+        if (why == null) { prefs.deviceSeed = deviceSeed; licenseFile.writeText(text.trim()); refreshTheme() }
         return why
     }
 
