@@ -271,6 +271,8 @@ private fun LicensesTab(context: android.content.Context) {
     var dialog by remember { mutableStateOf<KeyDialog?>(null) }
     var typedId by remember { mutableStateOf("") }
     var typedName by remember { mutableStateOf("") }
+    var typedAdapter by remember { mutableStateOf("") }
+    var tieAdapter by remember { mutableStateOf(false) }
     val format = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
     LaunchedEffect(unit?.host) { Hub.refreshDevice() }
     val mine = owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) }
@@ -329,6 +331,7 @@ private fun LicensesTab(context: android.content.Context) {
                                 com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> stringResource(R.string.lic_state_licensed)
                                 com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> stringResource(R.string.lic_state_trial, d.daysLeft)
                                 com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN -> stringResource(R.string.lic_state_open)
+                                com.sharkaawy.carlauncher.shared.DeviceStatus.NEEDS_ADAPTER -> stringResource(R.string.lic_state_adapter_short)
                                 else -> stringResource(R.string.lic_state_locked)
                             },
                             fontSize = 15.sp, color = if (d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LOCKED) Color(0xFFFFD740) else Color(0xFF69F0AE),
@@ -336,8 +339,17 @@ private fun LicensesTab(context: android.content.Context) {
                         if (d.keyFingerprint.isNotEmpty() && mine != null && d.keyFingerprint != mine) {
                             Text(stringResource(R.string.lic_other_key, d.keyFingerprint), fontSize = 14.sp, color = Color(0xFFFFD740))
                         }
+                        if (d.adapter.isNotEmpty()) Text(
+                            stringResource(if (d.adapterConnected) R.string.lic_adapter_on else R.string.lic_adapter_off, d.adapter),
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ) else Text(stringResource(R.string.lic_adapter_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.NEEDS_ADAPTER) Text(stringResource(R.string.lic_state_adapter), fontSize = 15.sp, color = Color(0xFFFFD740))
+                        if (d.adapter.isNotEmpty() && d.status != com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.Switch(tieAdapter, { tieAdapter = it })
+                            Text(stringResource(R.string.lic_tie_adapter), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        }
                         if (d.status != com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button({ Hub.activateUnit() }, enabled = owner != null && d.status != com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED) { Text(stringResource(R.string.lic_activate)) }
+                            Button({ Hub.activateUnit(tieAdapter && d.adapter.isNotEmpty()) }, enabled = owner != null && (d.status != com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED || tieAdapter)) { Text(stringResource(R.string.lic_activate)) }
                             if (d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED) OutlinedButton({ Hub.removeUnitLicense() }) { Text(stringResource(R.string.lic_remove)) }
                         }
                     }
@@ -353,15 +365,16 @@ private fun LicensesTab(context: android.content.Context) {
                     Text(stringResource(R.string.lic_file_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(typedId, { typedId = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_id)) })
                     OutlinedTextField(typedName, { typedName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_name)) })
+                    OutlinedTextField(typedAdapter, { typedAdapter = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_adapter)) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({
-                            Hub.licenseFileToShare(typedId, typedName)?.let { uri ->
+                            Hub.licenseFileToShare(typedId, typedName, typedAdapter)?.let { uri ->
                                 val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream")
                                     .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
                         }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_share)) }
-                        OutlinedButton({ Hub.saveLicenseFile(typedId, typedName) }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_make)) }
+                        OutlinedButton({ Hub.saveLicenseFile(typedId, typedName, typedAdapter) }, enabled = owner != null && typedId.isNotBlank()) { Text(stringResource(R.string.lic_file_make)) }
                     }
                 }
             }

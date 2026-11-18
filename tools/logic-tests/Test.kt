@@ -1072,6 +1072,7 @@ fun main() {
     ownerKeyTests()
     themeAccessTests()
     licenseOverWifiTests()
+    adapterBindingTests()
     localVideoTests()
     uiScaleTests()
     backupTests()
@@ -1536,6 +1537,40 @@ fun themeAccessTests() {
     eq("garbage is just bad", ThemeAccess.refusal(pub, "nonsense", id), "bad")
     eq("no key built in", ThemeAccess.refusal("", lic, id), "nokey")
     check("locked means not themed", !ThemeStatus.Locked.themed && ThemeStatus.Open.themed && ThemeStatus.Trial(3).themed)
+}
+
+fun adapterBindingTests() {
+    val owner = License.generateKeyPair()
+    val pub = License.publicHex(owner)
+    val priv = License.privateHex(owner)
+    val screen = License.deviceId("unit-A")
+    val dongle = "AA:BB:CC:11:22:33"
+    val day = 24L * 60 * 60 * 1000
+    val t0 = 1_700_000_000_000L
+
+    eq("adapter addresses are written one way", License.normalizeAdapter("aa-bb-cc-11-22-33"), dongle)
+    eq("a real adapter address", License.usableAdapter("aa:bb:cc:11:22:34"), "AA:BB:CC:11:22:34")
+    eq("the well-known clone address is refused", License.usableAdapter("00:1d:a5:68:98:8b"), null)
+    eq("garbage is refused", License.usableAdapter("hello"), null)
+    eq("blank is refused", License.usableAdapter(""), null)
+
+    val tied = License.sign(priv, screen, t0, "Car", dongle)
+    eq("the licence carries the adapter", License.verify(pub, tied, screen)?.adapter, dongle)
+    eq("a screen-only licence carries none", License.verify(pub, License.sign(priv, screen, t0, "Car"), screen)?.adapter, null)
+    eq("the adapter cannot be changed afterwards", License.verify(pub, tied.replace(License.hex("AA:BB:CC:11:22:33".toByteArray()), License.hex("AA:BB:CC:11:22:34".toByteArray())), screen), null)
+    eq("tied licences still check the screen", License.verify(pub, tied, License.deviceId("unit-B")), null)
+
+    eq("tied, adapter seen today: licensed", ThemeAccess.status(pub, tied, screen, t0, t0 + 400 * day, t0 + 399 * day), ThemeStatus.Licensed("Car", t0))
+    eq("tied, adapter seen 30 days ago: still licensed", ThemeAccess.status(pub, tied, screen, t0, t0 + 400 * day, t0 + 370 * day), ThemeStatus.Licensed("Car", t0))
+    eq("tied, adapter not seen for 31 days: the adapter is needed", ThemeAccess.status(pub, tied, screen, t0, t0 + 400 * day, t0 + 369 * day), ThemeStatus.NeedsAdapter(dongle))
+    eq("tied, adapter never seen: the adapter is needed", ThemeAccess.status(pub, tied, screen, t0, t0 + 400 * day, 0), ThemeStatus.NeedsAdapter(dongle))
+    eq("while the trial runs, the trial shows", ThemeAccess.status(pub, tied, screen, t0, t0 + 2 * day, 0), ThemeStatus.Trial(5))
+    eq("a clock set back does not stretch the grace", ThemeAccess.status(pub, tied, screen, t0, t0 + 400 * day, t0 + 500 * day), ThemeStatus.Licensed("Car", t0))
+    check("the adapter wait is not themed", !ThemeStatus.NeedsAdapter(dongle).themed)
+    eq("screen-only licence ignores adapters", ThemeAccess.status(pub, License.sign(priv, screen, t0, "Car"), screen, t0, t0 + 400 * day, 0), ThemeStatus.Licensed("Car", t0))
+    val status = DeviceStatus(screen, DeviceStatus.NEEDS_ADAPTER, 0, "AB12-CD34", dongle, true)
+    eq("the status survives json with the adapter", DeviceStatus.fromJson(DeviceStatus.toJson(status)), status)
+    eq("an old status without the adapter still reads", DeviceStatus.fromJson("""{"deviceId":"X","status":"trial","daysLeft":3,"key":"K"}"""), DeviceStatus("X", "trial", 3, "K", "", false))
 }
 
 fun licenseOverWifiTests() {
