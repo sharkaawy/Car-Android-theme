@@ -59,14 +59,14 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
      */
     fun restore(autoPlay: Boolean) {
         val last = lastStore.load() ?: return
-        if (!File(last.paths[last.index]).isFile) return
+        if (isUrl(last.paths[last.index]) || !File(last.paths[last.index]).isFile) return
         queue = PlayQueue(last.paths, last.index)
         startCurrent(autoStart = autoPlay, startAtMs = last.positionMs.toInt(), restore = true)
     }
 
     /** Writes down where we are, every few seconds and when something changes. */
     private fun remember() {
-        if (queue.size == 0) return
+        if (queue.size == 0 || queue.items.any { isUrl(it) }) return // a stream is not worth coming back to
         val p = player
         val position = if (p != null && prepared) seekTarget ?: runCatching { p.currentPosition }.getOrDefault(0) else 0
         lastStore.save(LastPlayed(queue.items, queue.index, position.toLong()))
@@ -88,6 +88,23 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         failures = 0
         startCurrent()
     }
+
+    /** Streams [url] (an audio link or an internet radio) instead of a file. It is not remembered for the next start. */
+    fun playUrl(url: String, title: String) {
+        streamTitle = title
+        queue = PlayQueue(listOf(url), 0)
+        failures = 0
+        startCurrent()
+    }
+
+    /** Adds a file to the end of what is playing (starts it when nothing is). */
+    fun enqueue(path: String) {
+        if (queue.size == 0 || queue.current?.let { isUrl(it) } == true) { play(listOf(path), 0); return }
+        queue = PlayQueue(queue.items + path, queue.index)
+    }
+
+    private var streamTitle: String? = null
+    private fun isUrl(path: String) = path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)
 
     fun toggle() {
         val p = player ?: return
@@ -174,8 +191,9 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         tagsJob?.cancel()
         release()
         val file = File(path)
+        val stream = isUrl(path)
         // Show something immediately; the real tags (and cover art) are read in the background.
-        tags = Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
+        tags = if (stream) Tags(streamTitle ?: path, "Stream", null, 0) else Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
         if (autoStart) requestFocus()
 
         val mp = MediaPlayer()
@@ -221,6 +239,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         }
         publish()
 
+        if (stream) return
         tagsJob = scope.launch {
             val read = withContext(Dispatchers.IO) { readTags(file) }
             if (player === mp) {

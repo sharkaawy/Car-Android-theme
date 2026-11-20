@@ -53,8 +53,9 @@ object UnitClient {
     }
 
     /** Sends one file ([size] bytes read from [input]) to the unit; [onProgress] gets the bytes sent so far. */
-    fun upload(host: String, port: Int, token: String, name: String, input: InputStream, size: Long, cancelled: () -> Boolean = { false }, onProgress: (Long) -> Unit = {}) {
-        val c = open(host, port, "/upload?token=${enc(token)}&name=${enc(name)}", "POST")
+    /** [play] = "1" starts it on the unit's player as soon as it has arrived, "queue" adds it to what is playing, "" only saves it. */
+    fun upload(host: String, port: Int, token: String, name: String, input: InputStream, size: Long, cancelled: () -> Boolean = { false }, play: String = "", onProgress: (Long) -> Unit = {}) {
+        val c = open(host, port, "/upload?token=${enc(token)}&name=${enc(name)}" + (if (play.isNotEmpty()) "&play=${enc(play)}" else ""), "POST")
         try {
             c.doOutput = true
             c.setFixedLengthStreamingMode(size)
@@ -134,4 +135,28 @@ object UnitClient {
             if (c.responseCode != 200) fail(c)
         } finally { c.disconnect() }
     }
+
+    private fun post(host: String, port: Int, path: String) {
+        val c = open(host, port, path, "POST")
+        try {
+            c.doOutput = true; c.setFixedLengthStreamingMode(0); c.outputStream.close()
+            if (c.responseCode != 200) fail(c)
+        } finally { c.disconnect() }
+    }
+
+    fun nowPlaying(host: String, port: Int, token: String): NowPlaying {
+        val c = open(host, port, "/api/nowplaying?token=${enc(token)}", "GET")
+        try { return NowPlaying.fromJson(json(c)) } finally { c.disconnect() }
+    }
+
+    /** cmd: "toggle", "play", "pause", "next", "prev" or "seek" (with [positionMs]). */
+    fun control(host: String, port: Int, token: String, cmd: String, positionMs: Long = 0) =
+        post(host, port, "/api/control?token=${enc(token)}&cmd=${enc(cmd)}&pos=$positionMs")
+
+    /** Streams [url] (a direct audio link or a radio) on the unit's player. */
+    fun playUrl(host: String, port: Int, token: String, url: String, title: String = "") =
+        post(host, port, "/api/playurl?token=${enc(token)}&url=${enc(url)}&title=${enc(title)}")
+
+    /** Plays one of the audio files the unit listed (see [list]). */
+    fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }

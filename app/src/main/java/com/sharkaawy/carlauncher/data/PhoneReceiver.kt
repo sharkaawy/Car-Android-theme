@@ -34,6 +34,7 @@ class PhoneReceiver(
     private val exports: () -> Map<String, String>,
     private val videoRoots: () -> List<File>,
     private val unitName: () -> String,
+    private val player: HttpReceiver.Player,
     private val licensing: (record: (name: String, ok: Boolean, note: String, from: String) -> Unit) -> HttpReceiver.Licensing,
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
@@ -157,7 +158,7 @@ class PhoneReceiver(
                 record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, bytes, device, ok, if (ok) "" else "interrupted"))
                 _state.update { it.copy(current = null) }
             }
-        }, tokens, provider, licensing(::recordLicense), unitName())
+        }, tokens, provider, licensing(::recordLicense), player, unitName())
         try {
             val port = r.start()
             server = r

@@ -51,3 +51,50 @@ data class DeviceStatus(val deviceId: String, val status: String, val daysLeft: 
         }
     }
 }
+
+/** What the unit's audio player is doing, for the phone's remote-control tab. */
+data class NowPlaying(
+    val active: Boolean,
+    val title: String = "",
+    val artist: String = "",
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+) {
+    companion object {
+        fun toJson(n: NowPlaying): String = org.json.JSONObject().put("active", n.active).put("title", n.title).put("artist", n.artist)
+            .put("playing", n.playing).put("pos", n.positionMs).put("dur", n.durationMs).toString()
+
+        fun fromJson(json: String): NowPlaying {
+            val o = org.json.JSONObject(json)
+            return NowPlaying(o.optBoolean("active"), o.optString("title"), o.optString("artist"), o.optBoolean("playing"), o.optLong("pos"), o.optLong("dur"))
+        }
+    }
+}
+
+/** Links the unit's player can stream: plain http(s) addresses of an audio file or an internet radio. */
+object StreamLinks {
+    private val MAX = 2000
+
+    fun isStreamUrl(text: String): Boolean {
+        val t = text.trim()
+        return t.length <= MAX && (t.startsWith("http://", ignoreCase = true) || t.startsWith("https://", ignoreCase = true)) && !t.any { it.isWhitespace() }
+    }
+
+    /** YouTube and similar pages are not audio streams: the unit's player cannot play them. */
+    fun isUnsupportedPage(text: String): Boolean {
+        val host = runCatching { java.net.URI(text.trim()).host.orEmpty().lowercase() }.getOrDefault("")
+        return listOf("youtube.com", "youtu.be", "music.youtube.com", "spotify.com", "open.spotify.com", "anghami.com", "music.apple.com", "deezer.com", "soundcloud.com")
+            .any { host == it || host.endsWith(".$it") }
+    }
+
+    /** The first link in a shared text ("Listen to this https://…"), or null. */
+    fun firstUrl(text: String): String? = Regex("https?://\\S+").find(text)?.value?.trimEnd('.', ',', ')', ']')
+
+    /** A title for a stream: the file name in the link, or the host (a radio's address says little more). */
+    fun titleOf(url: String): String {
+        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return url
+        val last = uri.path.orEmpty().substringAfterLast('/').substringBeforeLast('.').replace('_', ' ').replace('-', ' ').trim()
+        return last.ifEmpty { uri.host ?: url }
+    }
+}

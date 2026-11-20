@@ -10,6 +10,8 @@ import android.provider.OpenableColumns
 import com.sharkaawy.carlauncher.shared.DeviceStatus
 import com.sharkaawy.carlauncher.shared.Direction
 import com.sharkaawy.carlauncher.shared.License
+import com.sharkaawy.carlauncher.shared.NowPlaying
+import com.sharkaawy.carlauncher.shared.StreamLinks
 import com.sharkaawy.carlauncher.shared.TransferEntry
 import com.sharkaawy.carlauncher.shared.TransferLog
 import com.sharkaawy.carlauncher.shared.UnitClient
@@ -281,12 +283,53 @@ object Hub {
     private fun track(a: Active) = _active.update { list -> list.filter { it.id != a.id } + a }
     private fun untrack(id: Long) = _active.update { list -> list.filter { it.id != id } }
 
-    // ---- phone -> unit ----
-    fun send(uris: List<Uri>) {
+    // ---- the unit's audio player (remote) ----
+    private val _now = MutableStateFlow<NowPlaying?>(null)
+    /** What the unit's player is doing, as of the last refresh (null = not reachable). */
+    val now: StateFlow<NowPlaying?> = _now.asStateFlow()
+
+    fun refreshNow() {
+        val u = _unit.value ?: run { _now.value = null; return }
+        scope.launch { _now.value = try { UnitClient.nowPlaying(u.host, u.port, u.token) } catch (e: Exception) { null } }
+    }
+
+    fun control(cmd: String, positionMs: Long = 0) {
         val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
         scope.launch {
-            for (uri in uris) sendOne(u, uri)
+            try { UnitClient.control(u.host, u.port, u.token, cmd, positionMs); delay(300); refreshNow() } catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    /** Plays a link on the unit: a direct audio address or an internet radio. [text] may be a whole shared message with the link inside. */
+    fun playLink(text: String) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        val url = StreamLinks.firstUrl(text) ?: text.trim()
+        when {
+            StreamLinks.isUnsupportedPage(url) -> { _message.value = Msg(R.string.msg_page_unsupported); return }
+            !StreamLinks.isStreamUrl(url) -> { _message.value = Msg(R.string.msg_bad_link); return }
+        }
+        scope.launch {
+            try { UnitClient.playUrl(u.host, u.port, u.token, url, StreamLinks.titleOf(url)); _message.value = Msg(R.string.msg_playing_link); delay(1500); refreshNow() }
+            catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    /** Plays one of the audio files the unit listed. */
+    fun playOnUnit(item: UnitItem) {
+        val u = _unit.value ?: return
+        scope.launch {
+            try { UnitClient.playItem(u.host, u.port, u.token, item.id); delay(800); refreshNow() } catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    // ---- phone -> unit ----
+    /** Sends the files to the unit; with [play] the first one starts playing there as soon as it arrives and the rest join the queue. */
+    fun send(uris: List<Uri>, play: Boolean = false) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        scope.launch {
+            uris.forEachIndexed { i, uri -> sendOne(u, uri, if (!play) "" else if (i == 0) "1" else "queue") }
             refreshItems()
+            if (play) { delay(800); refreshNow() }
         }
     }
 
@@ -304,7 +347,7 @@ object Hub {
         return name to size
     }
 
-    private fun sendOne(u: SavedUnit, uri: Uri) {
+    private fun sendOne(u: SavedUnit, uri: Uri, play: String = "") {
         val id = nextId++
         val (name, knownSize) = nameAndSize(uri)
         try {
@@ -319,7 +362,7 @@ object Hub {
             }
             track(Active(id, name, true, 0, size))
             try {
-                open().use { input -> UnitClient.upload(u.host, u.port, u.token, name, input, size, onProgress = { track(Active(id, name, true, it, size)) }) }
+                open().use { input -> UnitClient.upload(u.host, u.port, u.token, name, input, size, play = play, onProgress = { track(Active(id, name, true, it, size)) }) }
                 record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, size, u.name, true))
                 _message.value = Msg(R.string.msg_done, listOf(name))
             } finally { temp?.delete() }

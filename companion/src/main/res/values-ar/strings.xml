@@ -104,4 +104,22 @@
     <string name="lic_public_hint">النص العام مش سري. بيتحط جوه تطبيق الشاشة عشان الشاشة تتحقق من رخصك. ابعته بس لما نسخة جديدة من تطبيق الشاشة تتعمل على مفتاحك.</string>
     <string name="lic_backup_warn">اعمل نسخة احتياطية دلوقتي. لو التليفون ضاع من غيرها، مش هتقدر تفعّل أي شاشة جديدة.</string>
     <string name="lic_backup_make">اعمل نسخة احتياطية مشفّرة</string>
+    <string name="tab_player">المشغّل</string>
+    <string name="player_title">شغّل على الشاشة</string>
+    <string name="player_unreachable">الشاشة مش بترد. افتح الاستقبال عليها وخلّي الاتنين على نفس الواي فاي.</string>
+    <string name="player_idle">مفيش حاجة شغّالة على الشاشة.</string>
+    <string name="player_prev">السابق</string>
+    <string name="player_next">التالي</string>
+    <string name="player_toggle">تشغيل / إيقاف</string>
+    <string name="player_link">شغّل رابط</string>
+    <string name="player_link_hint">عنوان مباشر لأغنية (mp3 أو aac…) أو راديو إنترنت. الشاشة بتبثّه بنفسها فمحتاجة نت (هوت سبوت التليفون يكفي). روابط يوتيوب وسبوتيفاي وأنغامي وأمثالها مينفعش تتشغّل كده.</string>
+    <string name="player_link_label">الرابط، مثلًا https://…/radio.mp3</string>
+    <string name="player_link_play">شغّل على الشاشة</string>
+    <string name="player_phone">أغاني من التليفون</string>
+    <string name="player_phone_hint">الأغاني بتتبعت للشاشة وأول واحدة بتشتغل فورًا والباقي بعدها. بتتحفظ في Music/CarLauncher على الشاشة.</string>
+    <string name="player_phone_pick">اختار أغاني وشغّل</string>
+    <string name="player_play_here">تشغيل</string>
+    <string name="msg_page_unsupported">الرابط ده (يوتيوب، سبوتيفاي، أنغامي…) مينفعش يتشغّل على مشغّل الشاشة: محتاج رابط صوت مباشر أو راديو.</string>
+    <string name="msg_bad_link">ده مش رابط تقدر الشاشة تشغّله (لازم يبدأ بـ http:// أو https://).</string>
+    <string name="msg_playing_link">اتبعت للشاشة. هيشتغل بعد لحظة.</string>
 </resources>

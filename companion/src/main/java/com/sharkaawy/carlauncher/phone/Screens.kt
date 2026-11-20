@@ -18,6 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -82,8 +87,9 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
             NavigationBar {
                 NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, label = { Text(stringResource(R.string.tab_unit)) })
                 NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, label = { Text(stringResource(R.string.tab_files)) })
-                NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log)) })
-                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses)) })
+                NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.MusicNote, null) }, label = { Text(stringResource(R.string.tab_player)) })
+                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log)) })
+                NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses)) })
             }
         },
     ) { padding ->
@@ -94,7 +100,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
             when (tab) {
                 0 -> UnitTab()
                 1 -> FilesTab()
-                2 -> LogTab(context)
+                2 -> PlayerTab()
+                3 -> LogTab(context)
                 else -> LicensesTab(context)
             }
         }
@@ -208,6 +215,7 @@ private fun ItemRow(item: UnitItem) {
             Text(item.name, fontSize = 16.sp, maxLines = 2)
             if (item.size >= 0) Text(TransferLog.size(item.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (isAudioName(item.name)) TextButton({ Hub.playOnUnit(item) }) { Text(stringResource(R.string.player_play_here)) }
         OutlinedButton({ Hub.download(item) }) { Text(stringResource(R.string.files_download)) }
     }
     HorizontalDivider()
@@ -239,4 +247,83 @@ private fun LogTab(context: android.content.Context) {
             HorizontalDivider()
         }
     }
+}
+
+private val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus", "amr", "3gp")
+
+/** Audio files the unit's player can play (the same list the unit uses). */
+internal fun isAudioName(name: String) = name.substringAfterLast('.', "").lowercase() in AUDIO_EXTENSIONS
+
+/**
+ * The unit's audio player as a remote: what is playing and its controls, a link to play there (a direct audio address or a radio),
+ * and songs from this phone that are sent and start playing at once.
+ */
+@Composable
+private fun PlayerTab() {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val now by Hub.now.collectAsStateWithLifecycle()
+    var link by remember { mutableStateOf("") }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) Hub.send(uris, play = true) }
+    // The unit is asked what is playing every couple of seconds while this page is open.
+    LaunchedEffect(unit?.host) { while (unit != null) { Hub.refreshNow(); kotlinx.coroutines.delay(2000) } }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text(stringResource(R.string.player_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val n = now
+                    if (n == null || !n.active) {
+                        Text(stringResource(if (unit == null || n == null) R.string.player_unreachable else R.string.player_idle), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(n.title.ifEmpty { "-" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        if (n.artist.isNotEmpty()) Text(n.artist, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        if (n.durationMs > 0) {
+                            androidx.compose.material3.Slider(
+                                value = dragging ?: (n.positionMs.toFloat() / n.durationMs).coerceIn(0f, 1f),
+                                onValueChange = { dragging = it },
+                                onValueChangeFinished = { dragging?.let { Hub.control("seek", (it * n.durationMs).toLong()) }; dragging = null },
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(clock(dragging?.let { (it * n.durationMs).toLong() } ?: n.positionMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(clock(n.durationMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedButton({ Hub.control("prev") }, enabled = unit != null) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev)) }
+                        Button({ Hub.control("toggle") }, enabled = unit != null) {
+                            Icon(if (now?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle))
+                        }
+                        OutlinedButton({ Hub.control("next") }, enabled = unit != null) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next)) }
+                    }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.player_link), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.player_link_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.player_link_label)) })
+                    Button({ Hub.playLink(link) }, enabled = unit != null && link.isNotBlank()) { Text(stringResource(R.string.player_link_play)) }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.player_phone), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.player_phone_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button({ pick.launch(arrayOf("audio/*")) }, enabled = unit != null) { Text(stringResource(R.string.player_phone_pick)) }
+                }
+            }
+        }
+    }
+}
+
+private fun clock(ms: Long): String {
+    val s = (ms.coerceAtLeast(0) / 1000).toInt()
+    return "%d:%02d".format(s / 60, s % 60)
 }

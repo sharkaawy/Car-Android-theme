@@ -1,6 +1,9 @@
 package com.sharkaawy.carlauncher.data
 
+import com.sharkaawy.carlauncher.media.Audio
 import com.sharkaawy.carlauncher.shared.DeviceStatus
+import com.sharkaawy.carlauncher.shared.NowPlaying
+import com.sharkaawy.carlauncher.shared.StreamLinks
 import com.sharkaawy.carlauncher.shared.Protocol
 import com.sharkaawy.carlauncher.shared.UnitItem
 import org.json.JSONObject
@@ -28,6 +31,7 @@ class HttpReceiver(
     private val tokens: Tokens = Tokens.NONE,
     private val provider: Provider = Provider.NONE,
     private val licensing: Licensing = Licensing.NONE,
+    private val player: Player = Player.NONE,
     private val unitName: String = "Car Launcher",
     private val maxFileBytes: Long = 8L * 1024 * 1024 * 1024,
     private val pageHtml: String = RECEIVE_PAGE,
@@ -62,6 +66,25 @@ class HttpReceiver(
             val NONE = object : Provider {
                 override fun items(): List<UnitItem> = emptyList()
                 override fun fileFor(id: String): File? = null
+            }
+        }
+    }
+
+    /** The unit's audio player, for the phone's remote: what is playing, and playing / controlling it. Called from the server's threads. */
+    interface Player {
+        fun nowPlaying(): NowPlaying
+        /** Plays the audio file at [path]; with [enqueue] adds it to the queue instead. */
+        fun playPath(path: String, enqueue: Boolean)
+        /** Null when the link is being played; otherwise why not ("link"). */
+        fun playUrl(url: String, title: String): String?
+        fun control(cmd: String, positionMs: Long)
+
+        companion object {
+            val NONE = object : Player {
+                override fun nowPlaying() = NowPlaying(false)
+                override fun playPath(path: String, enqueue: Boolean) {}
+                override fun playUrl(url: String, title: String): String? = "link"
+                override fun control(cmd: String, positionMs: Long) {}
             }
         }
     }
@@ -155,6 +178,10 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
             req.method == "GET" && req.path == "/api/files" -> files(req, out)
             req.method == "GET" && req.path == "/api/download" -> download(req, out)
+            req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
+            req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
+            req.method == "POST" && req.path == "/api/playurl" -> playUrl(req, out)
+            req.method == "POST" && req.path == "/api/play" -> playItem(req, out)
             req.method == "GET" && req.path == "/api/device" -> { authorize(req, out)?.let { reply(out, 200, JSON, DeviceStatus.toJson(licensing.status())) } }
             req.method == "POST" && req.path == "/api/license" -> license(req, input, out)
             req.method == "POST" && req.path == "/api/license/remove" -> { authorize(req, out)?.let { licensing.remove(it); reply(out, 200, JSON, """{"ok":true}""") } }
@@ -194,6 +221,23 @@ class HttpReceiver(
         while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
         val why = licensing.install(String(body, Charsets.UTF_8).trim(), device)
         if (why == null) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"$why"}""")
+    }
+
+    private fun playUrl(req: Request, out: OutputStream) {
+        authorize(req, out) ?: return
+        val url = req.query["url"].orEmpty().trim()
+        if (!StreamLinks.isStreamUrl(url)) return reply(out, 400, JSON, """{"error":"link"}""")
+        val why = player.playUrl(url, req.query["title"].orEmpty().ifBlank { StreamLinks.titleOf(url) })
+        if (why == null) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"$why"}""")
+    }
+
+    /** Plays one of the files the provider offered, if it is audio: nothing else the provider lists (a backup, a video) is ever played or opened here. */
+    private fun playItem(req: Request, out: OutputStream) {
+        authorize(req, out) ?: return
+        val file = provider.fileFor(req.query["id"].orEmpty())?.takeIf { it.isFile && Audio.isAudio(it.name) }
+            ?: return reply(out, 404, JSON, """{"error":"gone"}""")
+        player.playPath(file.absolutePath, enqueue = false)
+        reply(out, 200, JSON, """{"ok":true}""")
     }
 
     private fun files(req: Request, out: OutputStream) {
@@ -260,6 +304,9 @@ class HttpReceiver(
             if (!part.renameTo(target)) throw IOException("cannot save")
             listener.onProgress(finalName, length, length)
             listener.onSaved(target, kind, device)
+            // "play=1" starts it on the unit's player, "play=queue" adds it to what is playing (a phone sending several songs).
+            val mode = req.query["play"]
+            if (kind == ReceiveKind.AUDIO && (mode == "1" || mode == "queue")) player.playPath(target.absolutePath, enqueue = mode == "queue")
             reply(out, 200, "application/json; charset=utf-8", """{"ok":true,"kind":"${kind.name}"}""")
         } catch (e: Exception) {
             part.delete()

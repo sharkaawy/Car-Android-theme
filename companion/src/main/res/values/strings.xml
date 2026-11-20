@@ -104,4 +104,22 @@
     <string name="lic_public_hint">The public half is not secret. It is built into the unit app so a screen can check your licenses. Share it only when a new version of the unit app has to be built for your key.</string>
     <string name="lic_backup_warn">Make a backup now. If this phone is lost without it, no new screen can be activated.</string>
     <string name="lic_backup_make">Make encrypted backup</string>
+    <string name="tab_player">Player</string>
+    <string name="player_title">Play on the screen</string>
+    <string name="player_unreachable">The screen does not answer. Open the receiver on the unit and join the same Wi-Fi.</string>
+    <string name="player_idle">Nothing is playing on the screen.</string>
+    <string name="player_prev">Previous</string>
+    <string name="player_next">Next</string>
+    <string name="player_toggle">Play / pause</string>
+    <string name="player_link">Play a link</string>
+    <string name="player_link_hint">A direct address of a song (mp3, aac…) or an internet radio. The screen streams it, so it needs internet (the phone\'s hotspot is enough). YouTube, Spotify, Anghami and similar links cannot be played this way.</string>
+    <string name="player_link_label">Link, e.g. https://…/radio.mp3</string>
+    <string name="player_link_play">Play on the screen</string>
+    <string name="player_phone">Songs from this phone</string>
+    <string name="player_phone_hint">The songs are sent to the screen and the first one starts playing at once; the rest follow. They are kept in Music/CarLauncher on the screen.</string>
+    <string name="player_phone_pick">Choose songs and play</string>
+    <string name="player_play_here">Play</string>
+    <string name="msg_page_unsupported">This link (YouTube, Spotify, Anghami…) cannot be played on the screen\'s player: it needs a direct audio link or a radio.</string>
+    <string name="msg_bad_link">That is not a link the screen can play (it must start with http:// or https://).</string>
+    <string name="msg_playing_link">Sent to the screen. It starts in a moment.</string>
 </resources>

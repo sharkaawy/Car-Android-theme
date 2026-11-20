@@ -39,14 +39,26 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun handleShare(intent: Intent?) {
         intent ?: return
+        // A link shared from a browser or a radio app (text, no file): it is played on the unit.
+        if ((intent.action == Intent.ACTION_SEND) && intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) == null) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!text.isNullOrBlank()) {
+                tab = 2
+                Hub.playLink(text)
+                intent.action = Intent.ACTION_MAIN
+                return
+            }
+        }
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
             Intent.ACTION_SEND_MULTIPLE -> (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)).orEmpty()
             else -> return
         }
         if (uris.isEmpty()) return
-        tab = 1
-        Hub.send(uris)
+        // A song shared from another app starts playing on the unit; anything else is only sent.
+        val song = intent.type?.startsWith("audio/") == true
+        tab = if (song) 2 else 1
+        Hub.send(uris, play = song)
         // The same intent must not send the files again when the screen is rotated or the app comes back.
         intent.action = Intent.ACTION_MAIN
     }

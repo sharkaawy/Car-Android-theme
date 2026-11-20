@@ -1072,6 +1072,7 @@ fun main() {
     ownerKeyTests()
     themeAccessTests()
     licenseOverWifiTests()
+    phonePlayerTests()
     localVideoTests()
     uiScaleTests()
     backupTests()
@@ -1536,6 +1537,71 @@ fun themeAccessTests() {
     eq("garbage is just bad", ThemeAccess.refusal(pub, "nonsense", id), "bad")
     eq("no key built in", ThemeAccess.refusal("", lic, id), "nokey")
     check("locked means not themed", !ThemeStatus.Locked.themed && ThemeStatus.Open.themed && ThemeStatus.Trial(3).themed)
+}
+
+fun phonePlayerTests() {
+    eq("a plain link", StreamLinks.isStreamUrl("https://radio.example.com/stream.mp3"), true)
+    eq("http works too", StreamLinks.isStreamUrl("http://a.b/c"), true)
+    eq("a file path is not a link", StreamLinks.isStreamUrl("/sdcard/a.mp3"), false)
+    eq("other schemes are refused", StreamLinks.isStreamUrl("file:///etc/passwd"), false)
+    eq("spaces are refused", StreamLinks.isStreamUrl("https://a.b/c d"), false)
+    eq("youtube is not a stream", StreamLinks.isUnsupportedPage("https://www.youtube.com/watch?v=abc"), true)
+    eq("short youtube link", StreamLinks.isUnsupportedPage("https://youtu.be/abc"), true)
+    eq("spotify is not a stream", StreamLinks.isUnsupportedPage("https://open.spotify.com/track/1"), true)
+    eq("a radio is fine", StreamLinks.isUnsupportedPage("https://radio.example.com/live"), false)
+    eq("link found in a shared text", StreamLinks.firstUrl("Listen: https://a.b/c.mp3, enjoy"), "https://a.b/c.mp3")
+    eq("no link in a text", StreamLinks.firstUrl("hello"), null)
+    eq("title from the file name", StreamLinks.titleOf("https://a.b/music/my_song-one.mp3"), "my song one")
+    eq("title from the host when there is no file name", StreamLinks.titleOf("https://radio.example.com/"), "radio.example.com")
+    val np = NowPlaying(true, "Song", "Artist", true, 12_000, 200_000)
+    eq("now playing survives json", NowPlaying.fromJson(NowPlaying.toJson(np)), np)
+
+    val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val player = object : HttpReceiver.Player {
+        override fun nowPlaying() = NowPlaying(true, "Now", "Me", false, 5, 10)
+        override fun playPath(path: String, enqueue: Boolean) { calls += (if (enqueue) "queue:" else "play:") + java.io.File(path).name }
+        override fun playUrl(url: String, title: String): String? { calls += "url:$url:$title"; return null }
+        override fun control(cmd: String, positionMs: Long) { calls += "ctl:$cmd:$positionMs" }
+    }
+    val out = java.nio.file.Files.createTempDirectory("pp").toFile()
+    val music = java.io.File(out, "m").apply { mkdirs() }
+    val song = java.io.File(music, "song.mp3").also { it.writeText("abc") }
+    val doc = java.io.File(music, "report.txt").also { it.writeText("abc") }
+    val tokens = object : HttpReceiver.Tokens { override fun issue(device: String) = "t1"; override fun nameOf(token: String) = if (token == "t1") "Phone" else null }
+    val provider = object : HttpReceiver.Provider {
+        override fun items() = listOf(UnitItem("a1", "song.mp3", 3, Protocol.GROUP_FILES), UnitItem("d1", "report.txt", 3, Protocol.GROUP_EXPORT))
+        override fun fileFor(id: String) = when (id) { "a1" -> song; "d1" -> doc; else -> null }
+    }
+    val server = HttpReceiver("1111", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
+        override fun onProgress(name: String, done: Long, total: Long) {}
+        override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) {}
+        override fun onFailed(name: String, reason: String, device: String) {}
+    }, tokens, provider, player = player)
+    val port = server.start(19965)
+    val token = UnitClient.pair("127.0.0.1", port, "1111", "Phone")
+
+    eq("the phone sees what plays", UnitClient.nowPlaying("127.0.0.1", port, token), NowPlaying(true, "Now", "Me", false, 5, 10))
+    UnitClient.control("127.0.0.1", port, token, "toggle")
+    UnitClient.control("127.0.0.1", port, token, "seek", 42_000)
+    check("controls reach the player", calls.containsAll(listOf("ctl:toggle:0", "ctl:seek:42000")))
+    UnitClient.playUrl("127.0.0.1", port, token, "https://radio.example.com/live.mp3", "Radio One")
+    check("a link is played with its title", "url:https://radio.example.com/live.mp3:Radio One" in calls)
+    eq("a non-link is refused", (runCatching { UnitClient.playUrl("127.0.0.1", port, token, "file:///etc/passwd", "x") }.exceptionOrNull() as? UnitException)?.status, 400)
+    UnitClient.playItem("127.0.0.1", port, token, "a1")
+    check("an offered song is played", "play:song.mp3" in calls)
+    eq("an offered document is not played", (runCatching { UnitClient.playItem("127.0.0.1", port, token, "d1") }.exceptionOrNull() as? UnitException)?.status, 404)
+    eq("an id that was never offered is not played", (runCatching { UnitClient.playItem("127.0.0.1", port, token, "../x") }.exceptionOrNull() as? UnitException)?.status, 404)
+    val noToken = runCatching { UnitClient.nowPlaying("127.0.0.1", port, "bad") }.exceptionOrNull() as? UnitException
+    eq("the player needs the token", noToken?.status, 403)
+
+    calls.clear()
+    val bytes = "x".repeat(5000).toByteArray()
+    UnitClient.upload("127.0.0.1", port, token, "one.mp3", bytes.inputStream(), bytes.size.toLong(), play = "1")
+    UnitClient.upload("127.0.0.1", port, token, "two.mp3", bytes.inputStream(), bytes.size.toLong(), play = "queue")
+    UnitClient.upload("127.0.0.1", port, token, "three.mp3", bytes.inputStream(), bytes.size.toLong())
+    UnitClient.upload("127.0.0.1", port, token, "clip.mp4", bytes.inputStream(), bytes.size.toLong(), play = "1")
+    eq("first plays, next ones queue, plain upload and video do not play", calls.toList(), listOf("play:one.mp3", "queue:two.mp3"))
+    server.stop()
 }
 
 fun licenseOverWifiTests() {

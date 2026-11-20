@@ -148,6 +148,36 @@ class CarCore(private val app: Application) {
 
     /** Plays the given files (a folder) starting at [startIndex]. */
     fun playFiles(paths: List<String>, startIndex: Int) = localPlayer.play(paths, startIndex)
+
+    /** The phone app's remote: it sees what plays on the unit and drives it. The player lives on the main thread, so commands are handed over. */
+    private val phonePlayer = object : com.sharkaawy.carlauncher.data.HttpReceiver.Player {
+        override fun nowPlaying(): com.sharkaawy.carlauncher.shared.NowPlaying {
+            val m = media.value
+            val position = if (m.playing) m.positionMs + (android.os.SystemClock.elapsedRealtime() - m.updatedAt) else m.positionMs
+            return com.sharkaawy.carlauncher.shared.NowPlaying(m.active, m.title.orEmpty(), m.artist.orEmpty(), m.playing, position.coerceAtLeast(0), m.durationMs)
+        }
+        override fun playPath(path: String, enqueue: Boolean) {
+            scope.launch { if (enqueue) localPlayer.enqueue(path) else localPlayer.play(listOf(path), 0) }
+        }
+        override fun playUrl(url: String, title: String): String? {
+            if (!com.sharkaawy.carlauncher.shared.StreamLinks.isStreamUrl(url)) return "link"
+            scope.launch { localPlayer.playUrl(url, title) }
+            return null
+        }
+        override fun control(cmd: String, positionMs: Long) {
+            scope.launch {
+                when (cmd) {
+                    "toggle" -> mediaToggle()
+                    "play" -> if (!media.value.playing) mediaToggle()
+                    "pause" -> if (media.value.playing) mediaToggle()
+                    "next" -> mediaNext()
+                    "prev" -> mediaPrevious()
+                    "seek" -> mediaSeekTo(positionMs)
+                }
+            }
+        }
+    }
+
     fun stopLocalPlayer() = localPlayer.stop()
 
     /** Where the file browser was last, so it opens in the same folder next time. */
@@ -233,6 +263,7 @@ class CarCore(private val app: Application) {
                 listOfNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES))
         },
         unitName = { carName.value.trim().ifEmpty { android.os.Build.MODEL ?: "Car Launcher" } },
+        player = phonePlayer,
         licensing = { record ->
             object : com.sharkaawy.carlauncher.data.HttpReceiver.Licensing {
                 override fun status() = deviceStatus()
