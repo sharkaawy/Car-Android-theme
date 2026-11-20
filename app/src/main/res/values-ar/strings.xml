@@ -404,6 +404,12 @@
     <string name="theme_lic_copy">نسخ الرقم</string>
     <string name="theme_lic_share">مشاركة الرقم</string>
     <string name="theme_lic_copied">اتنسخ الرقم.</string>
+    <string name="settings_crash_title">آخر توقف مفاجئ</string>
+    <string name="settings_crash_none">التطبيق ما وقفش من ساعة ما الخاصية دي اتضافت.</string>
+    <string name="settings_crash_hint">التطبيق وقف فجأة. ابعت التقرير ده (نسخ أو مشاركة) عشان السبب يتصلّح.</string>
+    <string name="settings_crash_copy">نسخ</string>
+    <string name="settings_crash_share">مشاركة</string>
+    <string name="settings_crash_clear">مسح</string>
     <string name="theme_lic_title">رخصة الثيم</string>
     <string name="theme_lic_open">الثيم شغّال دايمًا (النسخة دي من غير مفتاح رخصة).</string>
     <string name="theme_lic_licensed">الثيم مفعّل للشاشة دي (%1$s، %2$s).</string>

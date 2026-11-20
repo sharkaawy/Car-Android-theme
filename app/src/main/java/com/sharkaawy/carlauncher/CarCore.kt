@@ -262,7 +262,7 @@ class CarCore(private val app: Application) {
             Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()) +
                 listOfNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES))
         },
-        unitName = { carName.value.trim().ifEmpty { android.os.Build.MODEL ?: "Car Launcher" } },
+        unitName = { runCatching { carName.value.trim() }.getOrDefault("").ifEmpty { android.os.Build.MODEL ?: "Car Launcher" } },
         player = phonePlayer,
         licensing = { record ->
             object : com.sharkaawy.carlauncher.data.HttpReceiver.Licensing {
@@ -321,6 +321,10 @@ class CarCore(private val app: Application) {
 
     private val _themeStatus = MutableStateFlow(computeTheme())
     val themeStatus: StateFlow<com.sharkaawy.carlauncher.data.ThemeStatus> = _themeStatus.asStateFlow()
+    /** The last crash report (see [CrashLog]), or null. */
+    fun lastCrash(): String? = com.sharkaawy.carlauncher.data.CrashLog.read(java.io.File(app.filesDir, "crash.txt"))
+    fun clearCrash() = com.sharkaawy.carlauncher.data.CrashLog.clear(java.io.File(app.filesDir, "crash.txt"))
+
     fun refreshTheme() { _themeStatus.value = computeTheme() }
 
     /** Null when the licence was installed; otherwise "bad", "device" (made for another unit) or "nokey". */
@@ -375,7 +379,6 @@ class CarCore(private val app: Application) {
         prefs.receiverAlways = on; _receiverAlways.value = on
         if (on) phoneReceiver.start() else phoneReceiver.stop()
     }
-    init { if (prefs.receiverAlways) phoneReceiver.start() }
 
     /** Package name and signing-certificate SHA-1 of this app, as Google's "Android apps" key restriction wants them. */
     val appIdentity: Pair<String, String> by lazy {
@@ -1196,6 +1199,10 @@ class CarCore(private val app: Application) {
     private val _inForeground = MutableStateFlow(false)
     val inForeground: StateFlow<Boolean> = _inForeground.asStateFlow()
     fun setInForeground(value: Boolean) { _inForeground.value = value; if (value) refreshTheme() }
+
+    // Last of all: everything above is built by now. Starting the receiver earlier (while the properties below it were still empty) crashed the
+    // app on launch whenever "always on" was chosen: it asks for the car's name, which did not exist yet.
+    init { if (prefs.receiverAlways) phoneReceiver.start() }
 
     private companion object {
         const val SNOOZE_MS = 120_000L

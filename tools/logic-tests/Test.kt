@@ -1068,6 +1068,7 @@ fun main() {
     receiveTests()
     transferLogTests()
     licenseTests()
+    crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
     themeAccessTests()
@@ -1489,6 +1490,19 @@ fun licenseTests() {
     check("the backup does not show the key", !backup.contains(priv.take(20)))
     val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
     check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun crashLogTests() {
+    val f = java.io.File(java.nio.file.Files.createTempDirectory("crash").toFile(), "crash.txt")
+    eq("no crash yet", CrashLog.read(f), null)
+    CrashLog.record(f, IllegalStateException("boom", RuntimeException("root cause")), "1.2.3", "main", 1_700_000_000_000)
+    val text = CrashLog.read(f)!!
+    check("the report names the error, its cause, the version and the thread", text.contains("IllegalStateException: boom") && text.contains("root cause") && text.contains("v1.2.3") && text.contains("thread main"))
+    CrashLog.record(f, NullPointerException("again"), "1.2.4", "worker", 1_700_000_001_000)
+    check("a new report replaces the old one", CrashLog.read(f)!!.contains("again") && !CrashLog.read(f)!!.contains("boom"))
+    CrashLog.record(java.io.File("/nonexistent-dir/x"), RuntimeException("x"), "1", "t", 0) // must not throw
+    CrashLog.clear(f)
+    eq("cleared", CrashLog.read(f), null)
 }
 
 fun hardwareIdTests() {

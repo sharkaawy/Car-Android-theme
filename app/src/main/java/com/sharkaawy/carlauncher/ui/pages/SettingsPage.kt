@@ -621,6 +621,29 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Text(stringResource(R.string.settings_device_info_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
 
+        Section(stringResource(R.string.settings_crash_title), Group.About) {
+            var crash by remember { mutableStateOf(vm.lastCrash()) }
+            if (crash == null) {
+                Text(stringResource(R.string.settings_crash_none), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            } else {
+                Text(stringResource(R.string.settings_crash_hint), color = Warn, fontSize = 14.sp)
+                Text(crash!!.lines().take(8).joinToString("\n"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Chip(stringResource(R.string.settings_crash_copy), false) {
+                        (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Car Launcher crash", crash.orEmpty()))
+                    }
+                    Chip(stringResource(R.string.settings_crash_share), false) {
+                        runCatching {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, crash!!)
+                            context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
+                    Chip(stringResource(R.string.settings_crash_clear), false) { vm.clearCrash(); crash = null }
+                }
+            }
+        }
+
         Section(stringResource(R.string.theme_lic_title), Group.About) {
             val theme by vm.themeStatus.collectAsStateWithLifecycle()
             var licMessage by remember { mutableStateOf<Int?>(null) }

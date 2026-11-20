@@ -404,6 +404,12 @@
     <string name="theme_lic_copy">Copy ID</string>
     <string name="theme_lic_share">Share ID</string>
     <string name="theme_lic_copied">ID copied.</string>
+    <string name="settings_crash_title">Last crash</string>
+    <string name="settings_crash_none">The app has not crashed since this was added.</string>
+    <string name="settings_crash_hint">The app crashed. Send this report (Copy or Share) so the cause can be fixed.</string>
+    <string name="settings_crash_copy">Copy</string>
+    <string name="settings_crash_share">Share</string>
+    <string name="settings_crash_clear">Clear</string>
     <string name="theme_lic_title">Theme licence</string>
     <string name="theme_lic_open">The theme is always on (this build has no licence key).</string>
     <string name="theme_lic_licensed">Theme activated for this unit (%1$s, %2$s).</string>
