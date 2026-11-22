@@ -387,7 +387,6 @@
     <string name="nav_youtube">YouTube</string>
     <string name="yt_tab_youtube">YouTube</string>
     <string name="yt_tab_device">My videos</string>
-    <string name="yt_local_hint">Plays videos stored on the unit or a USB stick (mp4, mkv, avi…). No internet needed.</string>
     <string name="yt_local_refresh">Refresh</string>
     <string name="yt_local_scanning">Looking for videos…</string>
     <string name="yt_local_none">No videos found on the unit or a USB stick. Copy some there (mp4 works best) and press Refresh.</string>
@@ -444,6 +443,10 @@
     <string name="recv_received">Received:</string>
     <string name="recv_failed">Failed: %1$s</string>
     <string name="recv_error">Could not start: %1$s</string>
+    <string name="yt_idle_hint">Search for a video, or pick one from your recent searches.</string>
+    <string name="yt_pick_local">Pick a video from the list</string>
+    <string name="yt_clear">Clear</string>
+    <string name="yt_local_count">%1$d videos on the unit and USB sticks</string>
     <string name="yt_search_hint">Search YouTube</string>
     <string name="yt_search">Search</string>
     <string name="yt_recent">Recent searches</string>

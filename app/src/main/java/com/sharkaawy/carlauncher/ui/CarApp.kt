@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -194,10 +195,11 @@ fun CarApp(vm: CarCore) {
             Modifier
                 .fillMaxSize()
                 // Many head units keep reporting room for a status bar that is hidden, which left an empty strip at the top.
-                // Using the whole screen only still makes room for the on-screen keyboard.
+                // The keyboard is not part of this: some units never tell the app that it went away again, and the screen then stayed squeezed
+                // into the top half after a search. The keyboard simply draws over the page (the window pans when a field is hidden).
                 .windowInsetsPadding(
-                    if (fullScreen) androidx.compose.foundation.layout.WindowInsets.ime
-                    else androidx.compose.foundation.layout.WindowInsets.safeDrawing,
+                    if (fullScreen) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+                    else androidx.compose.foundation.layout.WindowInsets.safeDrawing.exclude(androidx.compose.foundation.layout.WindowInsets.ime),
                 )
                 // Space the owner chose to keep free for keys or bars the unit draws over the app (Settings → Look and screen).
                 .padding(top = marginTop.dp, bottom = marginBottom.dp),

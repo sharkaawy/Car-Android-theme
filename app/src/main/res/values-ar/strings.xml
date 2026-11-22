@@ -387,7 +387,6 @@
     <string name="nav_youtube">يوتيوب</string>
     <string name="yt_tab_youtube">يوتيوب</string>
     <string name="yt_tab_device">فيديوهاتي</string>
-    <string name="yt_local_hint">بيشغّل الفيديوهات المخزّنة في الشاشة أو فلاشة USB (mp4 و mkv و avi…). من غير إنترنت.</string>
     <string name="yt_local_refresh">تحديث</string>
     <string name="yt_local_scanning">بدوّر على الفيديوهات…</string>
     <string name="yt_local_none">مفيش فيديوهات في الشاشة أو الفلاشة. انسخ فيديوهات هناك (mp4 أفضل صيغة) واضغط تحديث.</string>
@@ -444,6 +443,10 @@
     <string name="recv_received">اتستلم:</string>
     <string name="recv_failed">فشل: %1$s</string>
     <string name="recv_error">ما قدرتش أبدأ: %1$s</string>
+    <string name="yt_idle_hint">ابحث عن فيديو، أو اختار من عمليات البحث الأخيرة.</string>
+    <string name="yt_pick_local">اختار فيديو من القايمة</string>
+    <string name="yt_clear">مسح</string>
+    <string name="yt_local_count">%1$d فيديو على الشاشة والفلاشات</string>
     <string name="yt_search_hint">ابحث في يوتيوب</string>
     <string name="yt_search">بحث</string>
     <string name="yt_recent">عمليات البحث الأخيرة</string>

@@ -34,6 +34,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import com.sharkaawy.carlauncher.ui.components.rememberVideoFrame
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -153,7 +164,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
             scanning = false
         }
     }
-    LaunchedEffect(source) { if (source == 1 && localList.isEmpty()) rescan() }
+    LaunchedEffect(source) { hideKeyboard(); if (source == 1 && localList.isEmpty()) rescan() }
     fun playLocal(f: File) {
         hideKeyboard()
         vm.pauseForVideo()
@@ -179,14 +190,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     val slotW = minOf(rightW, (maxHeight - padV * 2 - 150.dp).coerceAtLeast(160.dp) * (16f / 9f))
     if (!fullscreen) Row(Modifier.fillMaxSize().padding(horizontal = padH, vertical = padV), horizontalArrangement = Arrangement.spacedBy(gap)) {
         Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassChip(source == 0, { source = 0 }) {
-                    Text(stringResource(R.string.yt_tab_youtube), fontSize = 18.sp, color = if (source == 0) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
-                }
-                GlassChip(source == 1, { source = 1 }) {
-                    Text(stringResource(R.string.yt_tab_device), fontSize = 18.sp, color = if (source == 1) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
-                }
-            }
+            SourceTabs(source) { source = it }
             if (source == 1) {
                 DeviceVideos(vm, localList, scanning, local, ::playLocal) { rescan() }
                 return@Column
@@ -195,17 +199,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                 KeySetup(vm)
                 return@Column
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    query, { query = it }, Modifier.weight(1f), singleLine = true,
-                    label = { Text(stringResource(R.string.yt_search_hint)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { run(query) }),
-                )
-                GlassChip(true, { run(query) }) {
-                    Icon(Icons.Rounded.Search, stringResource(R.string.yt_search), Modifier.padding(horizontal = 22.dp, vertical = 14.dp).size(32.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
+            SearchBar(query, { query = it }, { run(query) })
             when (val s = search) {
                 Search.Idle -> {
                     if (history.isNotEmpty()) {
@@ -214,9 +208,10 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                             history.forEach { h -> GlassChip(false, { run(h) }) { Text(h, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), maxLines = 1) } }
                         }
                     }
-                    Text(stringResource(R.string.yt_offline_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                    EmptyHint(Icons.Rounded.SmartDisplay, stringResource(R.string.yt_idle_hint), Modifier.weight(1f).fillMaxWidth())
+                    Text(stringResource(R.string.yt_offline_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
-                Search.Loading -> Text(stringResource(R.string.yt_searching), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+                Search.Loading -> EmptyHint(Icons.Rounded.Search, stringResource(R.string.yt_searching), Modifier.weight(1f).fillMaxWidth())
                 is Search.Failed -> Text(
                     stringResource(
                         when (s.problem) {
@@ -232,7 +227,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                     color = Warn, fontSize = 17.sp,
                 )
                 is Search.Done -> if (s.videos.isEmpty()) {
-                    Text(stringResource(R.string.yt_no_results), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+                    EmptyHint(Icons.Rounded.Search, stringResource(R.string.yt_no_results), Modifier.weight(1f).fillMaxWidth())
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(s.videos, key = { it.id }) { v ->
@@ -250,8 +245,8 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
 
         Column(Modifier.weight(1.35f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The empty 16:9 slot; the player itself is drawn over it below, so it never has to move between parents.
-            Box(Modifier.width(slotW).aspectRatio(16f / 9f).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-                if (nothingPlaying) Text(stringResource(R.string.yt_pick), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
+            Box(Modifier.width(slotW).aspectRatio(16f / 9f).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                if (nothingPlaying) EmptyHint(Icons.Rounded.PlayCircle, stringResource(if (source == 1) R.string.yt_pick_local else R.string.yt_pick), Modifier.fillMaxWidth())
             }
             // Title and buttons scroll if the screen is too short for them, so nothing is ever cut off.
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -265,19 +260,14 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                     Text(local!!.parentFile?.name.orEmpty(), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 if (!nothingPlaying) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GlassChip(true, { onFullscreen(true) }) {
-                        Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Rounded.Fullscreen, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                            Text(stringResource(R.string.yt_fullscreen), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
-                        }
-                    }
-                    GlassChip(false, { playing = null; local = null }) { Text(stringResource(R.string.yt_close), fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+                    ActionChip(Icons.Rounded.Fullscreen, stringResource(R.string.yt_fullscreen), true) { onFullscreen(true) }
+                    ActionChip(Icons.Rounded.Close, stringResource(R.string.yt_close), false) { playing = null; local = null }
                     // If the embedded player refuses a video (the owner blocked embedding), it can still be opened in YouTube.
-                    if (video != null) GlassChip(false, {
+                    if (video != null) ActionChip(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.yt_open_youtube), false) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${video.id}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
-                    }) { Text(stringResource(R.string.yt_open_youtube), fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+                    }
                 }
             }
         }
@@ -321,14 +311,15 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
 
 /** The videos found on the unit's storage and USB sticks, to pick one from. */
 @Composable
-private fun DeviceVideos(vm: CarCore, videos: List<File>, scanning: Boolean, selected: File?, onPick: (File) -> Unit, onRescan: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.DeviceVideos(vm: CarCore, videos: List<File>, scanning: Boolean, selected: File?, onPick: (File) -> Unit, onRescan: () -> Unit) {
     var receiving by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.yt_local_hint), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        GlassChip(receiving, { receiving = !receiving }) {
-            Text(stringResource(R.string.recv_from_phone), fontSize = 16.sp, color = if (receiving) MaterialTheme.colorScheme.onPrimary else Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1)
-        }
-        GlassChip(false, onRescan) { Text(stringResource(R.string.yt_local_refresh), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1) }
+        Text(
+            if (scanning) stringResource(R.string.yt_local_scanning) else stringResource(R.string.yt_local_count, videos.size),
+            Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, maxLines = 1,
+        )
+        ActionChip(Icons.Rounded.Smartphone, stringResource(R.string.recv_from_phone), receiving) { receiving = !receiving }
+        ActionChip(Icons.Rounded.Refresh, stringResource(R.string.yt_local_refresh), false, onRescan)
     }
     if (receiving) {
         // Closing the panel stops the receiver; the list is refreshed so what arrived shows up at once.
@@ -336,25 +327,16 @@ private fun DeviceVideos(vm: CarCore, videos: List<File>, scanning: Boolean, sel
         return
     }
     when {
-        scanning -> Text(stringResource(R.string.yt_local_scanning), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
-        videos.isEmpty() -> Text(stringResource(R.string.yt_local_none), color = Warn, fontSize = 17.sp)
+        scanning -> EmptyHint(Icons.Rounded.VideoLibrary, stringResource(R.string.yt_local_scanning), Modifier.weight(1f).fillMaxWidth())
+        videos.isEmpty() -> EmptyHint(Icons.Rounded.VideoLibrary, stringResource(R.string.yt_local_none), Modifier.weight(1f).fillMaxWidth())
         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(videos, key = { it.absolutePath }) { f ->
-                Glass(Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), onClick = { onPick(f) }) {
-                    Row(
-                        Modifier.fillMaxWidth().background(if (f == selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent).padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.PlayCircle, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f)) {
-                            Text(LocalVideos.titleOf(f.name), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                (f.parentFile?.name.orEmpty()) + " · " + "%.0f MB".format(f.length() / 1_048_576.0),
-                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                val frame = rememberVideoFrame(f.absolutePath)
+                ResultCard(
+                    thumb = frame, title = LocalVideos.titleOf(f.name),
+                    subtitle = (f.parentFile?.name.orEmpty()) + " · " + "%.0f MB".format(f.length() / 1_048_576.0),
+                    selected = f == selected, onClick = { onPick(f) },
+                )
             }
         }
     }
@@ -363,20 +345,89 @@ private fun DeviceVideos(vm: CarCore, videos: List<File>, scanning: Boolean, sel
 private const val BLOCK_KMH = 5f
 
 @Composable
-private fun VideoRow(v: Video, selected: Boolean, onClick: () -> Unit) {
-    val thumb = rememberThumbnail(v.thumb)
-    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), onClick = onClick) {
+private fun VideoRow(v: Video, selected: Boolean, onClick: () -> Unit) =
+    ResultCard(rememberThumbnail(v.thumb), v.title, v.channel, selected, onClick)
+
+/** One result, for a YouTube video or a file on the unit: a big picture, the title (up to three lines) and a line under it. */
+@Composable
+private fun ResultCard(thumb: androidx.compose.ui.graphics.ImageBitmap?, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), onClick = onClick) {
         Row(
-            Modifier.fillMaxWidth().background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().background(if (selected) primary.copy(alpha = 0.22f) else Color.Transparent).padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(150.dp).height(84.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f))) {
+            Box(Modifier.width(176.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
                 if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Icon(Icons.Rounded.PlayCircle, null, Modifier.size(36.dp), tint = Color.White.copy(alpha = 0.45f))
+                if (selected) Box(Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(50)).background(primary).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                }
             }
-            Column(Modifier.weight(1f)) {
-                Text(v.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(v.channel, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+/** The two sources side by side: YouTube and the videos on the unit. */
+@Composable
+private fun SourceTabs(source: Int, onPick: (Int) -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(26.dp)) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(Icons.Rounded.SmartDisplay to R.string.yt_tab_youtube, Icons.Rounded.VideoLibrary to R.string.yt_tab_device).forEachIndexed { i, (icon, label) ->
+                val on = source == i
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(if (on) primary else Color.Transparent).clickable { onPick(i) }.padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, null, Modifier.size(26.dp), tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** The search box: a search icon inside it, a clear button, and the Search key of the keyboard does the same as the button. */
+@Composable
+private fun SearchBar(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit) {
+    OutlinedTextField(
+        query, onQuery, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(30.dp),
+        placeholder = { Text(stringResource(R.string.yt_search_hint)) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.yt_clear)) }
+                GlassChip(true, onSearch, Modifier.padding(end = 6.dp)) {
+                    Text(stringResource(R.string.yt_search), fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 1)
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+    )
+}
+
+/** An icon and a line of text in the middle of an empty area: what to do, or that nothing was found. */
+@Composable
+private fun EmptyHint(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+        Icon(icon, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
+        Text(text, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** A button with an icon and a short label; [primary] is the one that matters most. */
+@Composable
+private fun ActionChip(icon: ImageVector, label: String, primary: Boolean, onClick: () -> Unit) {
+    GlassChip(primary, onClick) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, null, Modifier.size(24.dp), tint = if (primary) MaterialTheme.colorScheme.onPrimary else Color.White)
+            Text(label, fontSize = 16.sp, color = if (primary) MaterialTheme.colorScheme.onPrimary else Color.White, maxLines = 1)
         }
     }
 }
