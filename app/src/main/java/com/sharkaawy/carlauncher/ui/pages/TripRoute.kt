@@ -91,7 +91,7 @@ private fun Legend(color: Color, text: String, big: Boolean = false) {
 }
 
 @Composable
-private fun RouteCanvas(points: List<TrackPoint>) {
+fun RouteCanvas(points: List<TrackPoint>) {
     Canvas(Modifier.fillMaxSize().padding(20.dp)) {
         // Metres east/north of the first point, then scaled to fit the box with north up.
         val origin = GeoPoint(points.first().lat, points.first().lon)

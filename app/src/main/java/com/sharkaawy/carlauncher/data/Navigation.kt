@@ -29,6 +29,18 @@ object Navigation {
         return start(context, maps) || start(context, generic)
     }
 
+    /** Shows a spot on the map, with a marker called [label]. */
+    fun showLocation(context: Context, p: GeoPoint, label: String): Boolean {
+        val uri = Uri.parse(MapLinks.placeUri(p, label))
+        return start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(MAPS_PACKAGE)) || start(context, Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    /** Opens a web address in Google Maps (its directions links draw a route), or in the browser when Maps is not there. */
+    fun openUrl(context: Context, url: String): Boolean {
+        val uri = Uri.parse(url)
+        return start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(MAPS_PACKAGE)) || start(context, Intent(Intent.ACTION_VIEW, uri))
+    }
+
     private fun start(context: Context, intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true

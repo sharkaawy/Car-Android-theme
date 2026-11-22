@@ -216,6 +216,16 @@ class CarCore(private val app: Application) {
     fun mapsInstalled() = Navigation.isMapsInstalled(app)
     fun openMaps() = Navigation.openMaps(app)
     fun navigate(query: String) = Navigation.navigate(app, query)
+
+    /** Where the car is now, from the live GPS track (null until there is a fix). */
+    fun currentSpot(): com.sharkaawy.carlauncher.data.GeoPoint? = track.value.points.lastOrNull()
+    fun showCurrentLocation(label: String): Boolean = currentSpot()?.let { Navigation.showLocation(app, it, label) } ?: false
+
+    /** Draws a trip's route in Google Maps (null link = there is no real route to draw). */
+    fun showRouteOnMaps(points: List<TrackPoint>): Boolean {
+        val link = com.sharkaawy.carlauncher.data.MapLinks.routeLink(points.map { com.sharkaawy.carlauncher.data.GeoPoint(it.lat, it.lon) }) ?: return false
+        return Navigation.openUrl(app, link)
+    }
     fun savePlace(name: String, query: String) = placesRepo.add(name.ifBlank { query.take(40) }, query)
     fun deletePlace(id: Long) = placesRepo.remove(id)
 

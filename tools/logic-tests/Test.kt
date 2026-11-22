@@ -1068,6 +1068,7 @@ fun main() {
     receiveTests()
     transferLogTests()
     licenseTests()
+    mapLinksTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1490,6 +1491,29 @@ fun licenseTests() {
     check("the backup does not show the key", !backup.contains(priv.take(20)))
     val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
     check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun mapLinksTests() {
+    val here = GeoPoint(22.690351, 58.549730)
+    eq("coordinates have six decimals", MapLinks.coords(here), "22.690351,58.549730")
+    eq("a marker link", MapLinks.placeUri(here, "My car"), "geo:22.690351,58.549730?q=22.690351,58.549730(My%20car)")
+    check("arabic labels are encoded", !MapLinks.placeUri(here, "سيارتي").contains("س"))
+    check("a share link", MapLinks.shareLink(here).endsWith("query=22.690351,58.549730"))
+    // a straight drive north: 41 points about 110 m apart
+    val drive = (0..40).map { GeoPoint(30.0 + it * 0.001, 31.0) }
+    val few = MapLinks.sample(drive, 10)
+    eq("ten points are kept", few.size, 10)
+    eq("first and last are kept", few.first() to few.last(), drive.first() to drive.last())
+    check("they are spread evenly", few.zipWithNext().all { (a, b) -> distanceMeters(a, b) in 400.0..600.0 })
+    eq("a short route is left alone", MapLinks.sample(drive.take(5), 10), drive.take(5))
+    val link = MapLinks.routeLink(drive)!!
+    check("directions link starts with origin and destination", link.startsWith("https://www.google.com/maps/dir/?api=1&origin=30.000000,31.000000&destination=30.040000,31.000000"))
+    eq("eight waypoints between", link.substringAfter("&waypoints=").split("%7C").size, 8)
+    check("driving mode", link.contains("travelmode=driving"))
+    eq("one point is no route", MapLinks.routeLink(listOf(here)), null)
+    eq("standing still is no route", MapLinks.routeLink(List(30) { GeoPoint(30.0, 31.0) }), null)
+    eq("a tiny hop is no route", MapLinks.routeLink(listOf(GeoPoint(30.0, 31.0), GeoPoint(30.0005, 31.0))), null)
+    eq("two far points are a route without waypoints", MapLinks.routeLink(listOf(GeoPoint(30.0, 31.0), GeoPoint(30.05, 31.0)))!!.contains("waypoints"), false)
 }
 
 fun crashLogTests() {
