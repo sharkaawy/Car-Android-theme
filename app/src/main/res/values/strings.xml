@@ -365,6 +365,11 @@
 
     <string name="media_tab_player">Player</string>
     <string name="media_tab_youtube">YouTube (audio)</string>
+    <string name="yta_save">Save on this unit to play without internet</string>
+    <string name="yta_saved">Saved on this unit</string>
+    <string name="yta_save_failed">Could not save. Press to try again.</string>
+    <string name="yta_delete">Delete this saved song</string>
+    <string name="yta_saved_title">Saved on this unit (%1$d): they play with no internet</string>
     <string name="yta_hint">Song, artist, or paste a YouTube link</string>
     <string name="yta_idle">Search and play just the sound of any YouTube video, with no web page. It keeps playing in the background.</string>
     <string name="yta_err_offline">No internet. Turn on your phone\'s hotspot and connect the unit to it.</string>

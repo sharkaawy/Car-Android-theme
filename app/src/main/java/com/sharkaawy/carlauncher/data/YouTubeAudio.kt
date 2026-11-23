@@ -13,7 +13,7 @@ import java.net.URL
  */
 data class AudioItem(val id: String, val title: String, val channel: String, val duration: String)
 
-data class AudioStream(val url: String, val title: String?, val channel: String?, val agent: String = YouTubeAudio.DEFAULT_AGENT)
+data class AudioStream(val url: String, val title: String?, val channel: String?, val agent: String = YouTubeAudio.DEFAULT_AGENT, val ext: String = "m4a")
 
 enum class YtProblem { OFFLINE, BLOCKED, UNAVAILABLE, NO_AUDIO, OTHER }
 
@@ -124,7 +124,7 @@ object YouTubeAudio {
             return YtResult.Failed(problem, reason ?: state)
         }
         val streaming = root.optJSONObject("streamingData") ?: return YtResult.Failed(YtProblem.BLOCKED, "no streams")
-        data class Candidate(val url: String, val aac: Boolean, val bitrate: Int)
+        data class Candidate(val url: String, val aac: Boolean, val bitrate: Int, val mime: String)
         val candidates = ArrayList<Candidate>()
         for (key in listOf("adaptiveFormats", "formats")) {
             val list = streaming.optJSONArray(key) ?: continue
@@ -134,7 +134,7 @@ object YouTubeAudio {
                 val url = f.optString("url")
                 // A format with only a "signatureCipher" needs YouTube's player script to decode; skip it.
                 if (url.isEmpty() || !mime.startsWith("audio/")) continue
-                candidates += Candidate(url, "mp4a" in mime || mime.startsWith("audio/mp4"), f.optInt("bitrate"))
+                candidates += Candidate(url, "mp4a" in mime || mime.startsWith("audio/mp4"), f.optInt("bitrate"), mime)
             }
         }
         val best = candidates.sortedWith(compareByDescending<Candidate> { it.aac }.thenByDescending { it.bitrate }).firstOrNull()
@@ -146,6 +146,7 @@ object YouTubeAudio {
                 details?.optString("title")?.takeIf { it.isNotEmpty() },
                 details?.optString("author")?.takeIf { it.isNotEmpty() },
                 agent,
+                if (best.mime.startsWith("audio/webm")) "webm" else "m4a",
             ),
         )
     }
@@ -200,4 +201,75 @@ object YouTubeAudio {
         val best = failures.minByOrNull { order.indexOf(it.second.problem) }?.second?.problem ?: YtProblem.OTHER
         return YtResult.Failed(best, failures.joinToString("; ") { (n, f) -> "$n: ${f.detail ?: f.problem}" })
     }
+
+    /**
+     * Blocking: saves the stream into [dest] (written as a ".part" file first, renamed when complete) in 1 MB pieces, the way the
+     * YouTube apps ask for it (one request for the whole file is throttled). [onProgress] gets bytes done and the total (or -1).
+     */
+    fun download(stream: AudioStream, dest: java.io.File, onProgress: (Long, Long) -> Unit): YtResult<java.io.File> {
+        val part = java.io.File(dest.parentFile, dest.name + ".part")
+        try {
+            dest.parentFile?.mkdirs()
+            var total = -1L
+            var done = 0L
+            part.outputStream().use { out ->
+                while (total < 0 || done < total) {
+                    val c = URL(stream.url).openConnection() as HttpURLConnection
+                    try {
+                        c.connectTimeout = 10_000
+                        c.readTimeout = 20_000
+                        c.setRequestProperty("User-Agent", stream.agent)
+                        c.setRequestProperty("Range", "bytes=$done-${done + CHUNK - 1}")
+                        val code = c.responseCode
+                        if (code != 200 && code != 206) {
+                            part.delete()
+                            return YtResult.Failed(if (code == 403 || code == 429) YtProblem.BLOCKED else YtProblem.OTHER, "download HTTP $code")
+                        }
+                        val range = c.getHeaderField("Content-Range") // "bytes 0-1048575/3456789"
+                        if (code == 206 && range != null) total = range.substringAfter('/').toLongOrNull() ?: -1L
+                        c.inputStream.use { input ->
+                            val buffer = ByteArray(32 * 1024)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                out.write(buffer, 0, n)
+                                done += n
+                                onProgress(done, total)
+                            }
+                        }
+                        if (code == 200) break // the server ignored the range and sent everything
+                        if (total < 0) break
+                    } finally {
+                        c.disconnect()
+                    }
+                }
+            }
+            if (done == 0L) { part.delete(); return YtResult.Failed(YtProblem.OTHER, "empty download") }
+            dest.delete()
+            if (!part.renameTo(dest)) { part.delete(); return YtResult.Failed(YtProblem.OTHER, "could not save the file") }
+            return YtResult.Ok(dest)
+        } catch (e: IOException) {
+            part.delete()
+            return YtResult.Failed(YtProblem.OFFLINE, e.message)
+        }
+    }
+
+    private const val CHUNK = 1_048_576L
+}
+
+/** Songs saved from YouTube: "Title [videoId].m4a" in one folder, so the id says what is already saved. */
+object YtFiles {
+    private val ID_IN_NAME = Regex("\\s*\\[([A-Za-z0-9_-]{11})]\\.[A-Za-z0-9]+$")
+
+    fun fileName(title: String, id: String, ext: String): String {
+        val clean = title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ").trim().take(80).trim().ifEmpty { "YouTube" }
+        return "$clean [$id].$ext"
+    }
+
+    /** The video id a saved file was made from, or null for any other file. */
+    fun idOf(file: java.io.File): String? = ID_IN_NAME.find(file.name)?.groupValues?.get(1)
+
+    /** The saved songs, newest first (finished ones only, not half-downloaded ".part" files). */
+    fun list(dir: java.io.File): List<java.io.File> =
+        dir.listFiles()?.filter { it.isFile && idOf(it) != null && it.length() > 0 }?.sortedByDescending { it.lastModified() } ?: emptyList()
 }

@@ -1070,6 +1070,7 @@ fun main() {
     licenseTests()
     mapLinksTests()
     youtubeAudioTests()
+    youtubeSavedTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1826,4 +1827,29 @@ fun youtubeAudioTests() {
     eq("player body names the video", org.json.JSONObject(YouTubeAudio.playerBody(id)).getString("videoId"), id)
     eq("every client is asked in its own name", YouTubeAudio.CLIENTS.map { org.json.JSONObject(YouTubeAudio.playerBody(id, it)).getJSONObject("context").getJSONObject("client").getString("clientName") }, YouTubeAudio.CLIENTS.map { it.name })
     eq("the stream remembers which agent it was issued to", (YouTubeAudio.parseStream(player, "AGENT") as? YtResult.Ok)?.value?.agent, "AGENT")
+}
+
+fun youtubeSavedTests() {
+    val id = "dQw4w9WgXcQ"
+    eq("file name keeps the title and the id", YtFiles.fileName("Umm Kulthum - Alf Leila", id, "m4a"), "Umm Kulthum - Alf Leila [$id].m4a")
+    eq("file name drops characters a file system dislikes", YtFiles.fileName("A/B:C*D?\"E<F>G|H", id, "m4a"), "A B C D E F G H [$id].m4a")
+    eq("file name of an empty title", YtFiles.fileName("  ", id, "webm"), "YouTube [$id].webm")
+    eq("long titles are cut", YtFiles.fileName("x".repeat(300), id, "m4a").length, 80 + " [$id].m4a".length)
+    eq("id from a saved file", YtFiles.idOf(File("/m/Song [$id].m4a")), id)
+    eq("a normal file has no id", YtFiles.idOf(File("/m/Song.m4a")), null)
+    eq("a half-downloaded file has no id", YtFiles.idOf(File("/m/Song [$id].m4a.part")), null)
+    eq("the title shown hides the id", Audio.titleOf("Alf Leila [$id].m4a"), "Alf Leila")
+
+    val dir = File.createTempFile("ytsaved", "").also { it.delete(); it.mkdirs() }
+    File(dir, "Old [aaaaaaaaaaa].m4a").also { it.writeText("x"); it.setLastModified(1_000_000) }
+    File(dir, "New [bbbbbbbbbbb].m4a").also { it.writeText("x"); it.setLastModified(9_000_000) }
+    File(dir, "Partial [ccccccccccc].m4a.part").writeText("x")
+    File(dir, "Other.mp3").writeText("x")
+    File(dir, "Empty [ddddddddddd].m4a").writeText("")
+    eq("saved list: finished songs only, newest first", YtFiles.list(dir).map { YtFiles.idOf(it) }, listOf("bbbbbbbbbbb", "aaaaaaaaaaa"))
+    dir.deleteRecursively()
+
+    val player = """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"mimeType":"audio/webm; codecs=\"opus\"","url":"https://a/webm","bitrate":1}]}}"""
+    eq("a webm stream is saved as .webm", (YouTubeAudio.parseStream(player) as? YtResult.Ok)?.value?.ext, "webm")
+    eq("an AAC stream is saved as .m4a", (YouTubeAudio.parseStream("""{"streamingData":{"adaptiveFormats":[{"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","url":"https://a/m","bitrate":1}]}}""") as? YtResult.Ok)?.value?.ext, "m4a")
 }

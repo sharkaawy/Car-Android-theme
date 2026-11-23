@@ -157,6 +157,8 @@ class CarCore(private val app: Application) {
     val audioSearch: StateFlow<AudioSearch> = _audioSearch.asStateFlow()
     val youtubeAudioProblem = localPlayer.problem
 
+    fun clearAudioSearch() { _audioSearch.value = AudioSearch.Idle }
+
     /** A typed search, or a pasted YouTube link (which plays at once). */
     fun searchYoutubeAudio(text: String) {
         val q = text.trim()
@@ -172,8 +174,53 @@ class CarCore(private val app: Application) {
         }
     }
 
-    /** Plays [items] from [index] on: when one ends the next result starts. */
-    fun playYoutubeAudio(items: List<com.sharkaawy.carlauncher.data.AudioItem>, index: Int) = localPlayer.playYoutube(items, index)
+    /** Plays [items] from [index] on: when one ends the next result starts. Songs already saved play from their file. */
+    fun playYoutubeAudio(items: List<com.sharkaawy.carlauncher.data.AudioItem>, index: Int) =
+        localPlayer.playYoutube(items, index, _ytSaved.value.mapNotNull { f -> com.sharkaawy.carlauncher.data.YtFiles.idOf(f)?.let { it to f.absolutePath } }.toMap())
+
+    // ---- saving YouTube songs on the unit, to play without internet ----
+    sealed interface SaveState {
+        data class Progress(val percent: Int) : SaveState
+        data class Failed(val problem: com.sharkaawy.carlauncher.data.YtProblem, val detail: String?) : SaveState
+    }
+    private val _ytSaving = MutableStateFlow<Map<String, SaveState>>(emptyMap())
+    val ytSaving: StateFlow<Map<String, SaveState>> = _ytSaving.asStateFlow()
+    private val _ytSaved = MutableStateFlow<List<java.io.File>>(emptyList())
+    /** The songs saved from YouTube (newest first); they are plain files in Music/CarLauncher/YouTube, so the Files tab lists them too. */
+    val ytSaved: StateFlow<List<java.io.File>> = _ytSaved.asStateFlow()
+    private fun ytFolder() = java.io.File(phoneReceiver.folderFor(com.sharkaawy.carlauncher.data.ReceiveKind.AUDIO), "YouTube")
+    fun refreshYoutubeSaved() {
+        scope.launch { _ytSaved.value = withContext(Dispatchers.IO) { runCatching { com.sharkaawy.carlauncher.data.YtFiles.list(ytFolder()) }.getOrDefault(emptyList()) } }
+    }
+
+    fun saveYoutubeAudio(item: com.sharkaawy.carlauncher.data.AudioItem) {
+        if (_ytSaving.value[item.id] is SaveState.Progress) return
+        if (_ytSaved.value.any { com.sharkaawy.carlauncher.data.YtFiles.idOf(it) == item.id }) return
+        _ytSaving.update { it + (item.id to SaveState.Progress(0)) }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                when (val r = com.sharkaawy.carlauncher.data.YouTubeAudio.resolve(item.id)) {
+                    is com.sharkaawy.carlauncher.data.YtResult.Failed -> r
+                    is com.sharkaawy.carlauncher.data.YtResult.Ok -> {
+                        val name = com.sharkaawy.carlauncher.data.YtFiles.fileName(r.value.title ?: item.title, item.id, r.value.ext)
+                        var last = -1
+                        com.sharkaawy.carlauncher.data.YouTubeAudio.download(r.value, java.io.File(ytFolder(), name)) { done, total ->
+                            val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                            if (pct != last) { last = pct; _ytSaving.update { m -> m + (item.id to SaveState.Progress(pct)) } }
+                        }
+                    }
+                }
+            }
+            when (result) {
+                is com.sharkaawy.carlauncher.data.YtResult.Ok -> { _ytSaving.update { it - item.id }; refreshYoutubeSaved() }
+                is com.sharkaawy.carlauncher.data.YtResult.Failed -> _ytSaving.update { it + (item.id to SaveState.Failed(result.problem, result.detail)) }
+            }
+        }
+    }
+
+    fun deleteYoutubeSaved(file: java.io.File) {
+        scope.launch { withContext(Dispatchers.IO) { runCatching { file.delete() } }; refreshYoutubeSaved() }
+    }
 
     /** Plays the given files (a folder) starting at [startIndex]. */
     fun playFiles(paths: List<String>, startIndex: Int) = localPlayer.play(paths, startIndex)

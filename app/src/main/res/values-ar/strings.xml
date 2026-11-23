@@ -365,6 +365,11 @@
 
     <string name="media_tab_player">المشغّل</string>
     <string name="media_tab_youtube">يوتيوب (صوت)</string>
+    <string name="yta_save">احفظها على الشاشة عشان تشتغل من غير نت</string>
+    <string name="yta_saved">محفوظة على الشاشة</string>
+    <string name="yta_save_failed">ما اتحفظتش. اضغط عشان تحاول تاني.</string>
+    <string name="yta_delete">امسح الأغنية المحفوظة دي</string>
+    <string name="yta_saved_title">المحفوظ على الشاشة (%1$d): بيشتغل من غير نت</string>
     <string name="yta_hint">أغنية أو فنان، أو الصق رابط يوتيوب</string>
     <string name="yta_idle">ابحث وشغّل صوت أي فيديو يوتيوب بس، من غير صفحة ويب. بيفضل شغّال في الخلفية.</string>
     <string name="yta_err_offline">مفيش إنترنت. شغّل هوت سبوت التليفون وصل الشاشة بيه.</string>

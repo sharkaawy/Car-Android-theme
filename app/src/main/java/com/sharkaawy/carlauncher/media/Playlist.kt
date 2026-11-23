@@ -10,7 +10,7 @@ object Audio {
 
     /** "03 - Habbeitak_Bisayf.mp3" -> "Habbeitak Bisayf": used when the file has no title tag. */
     fun titleOf(fileName: String): String {
-        val base = fileName.substringBeforeLast('.', fileName).replace('_', ' ').trim()
+        val base = fileName.substringBeforeLast('.', fileName).replace(Regex("\\s*\\[[A-Za-z0-9_-]{11}]$"), "").replace('_', ' ').trim()
         val withoutTrackNumber = base.replace(Regex("^\\d{1,3}\\s*[-.)]\\s+"), "").trim()
         return withoutTrackNumber.ifEmpty { base.ifEmpty { fileName } }
     }

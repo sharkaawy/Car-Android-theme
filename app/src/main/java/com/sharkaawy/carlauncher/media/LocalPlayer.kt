@@ -117,11 +117,12 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     private fun isStream(path: String) = isUrl(path) || path.startsWith(YT_PREFIX)
 
     /** Plays the sound of YouTube videos, one after the other. Each one is looked up when its turn comes (its link soon expires). */
-    fun playYoutube(items: List<com.sharkaawy.carlauncher.data.AudioItem>, startIndex: Int) {
+    fun playYoutube(items: List<com.sharkaawy.carlauncher.data.AudioItem>, startIndex: Int, saved: Map<String, String> = emptyMap()) {
         if (items.isEmpty()) return
         items.forEach { ytInfo[it.id] = it.title to it.channel }
         _problem.value = null
-        queue = PlayQueue(items.map { YT_PREFIX + it.id }, startIndex.coerceIn(0, items.size - 1))
+        // A song that was saved on the unit plays from its file (no internet needed); the others are looked up when their turn comes.
+        queue = PlayQueue(items.map { saved[it.id] ?: (YT_PREFIX + it.id) }, startIndex.coerceIn(0, items.size - 1))
         failures = 0
         startCurrent()
     }
