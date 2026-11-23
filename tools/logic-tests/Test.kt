@@ -1448,7 +1448,14 @@ fun phoneLinkTests() {
     val n = UnitClient.download("127.0.0.1", port, token, "i1", got)
     eq("downloaded size", n, trips.length())
     eq("downloaded content", got.toString(), "a,b\n1,2\n")
-    check("the unit logged the download", events.any { it.startsWith("served:trips.csv:") && it.endsWith(":My Phone:true") })
+    // The server writes its log line after the last byte is sent, so the client can get here a moment first: wait for it.
+    var logged = false
+    for (i in 0 until 40) {
+        logged = synchronized(events) { events.toList() }.any { it.startsWith("served:trips.csv:") && it.endsWith(":My Phone:true") }
+        if (logged) break
+        Thread.sleep(50)
+    }
+    check("the unit logged the download", logged)
 
     val gone = runCatching { UnitClient.download("127.0.0.1", port, token, "../secret.txt", java.io.ByteArrayOutputStream()) }.exceptionOrNull() as? UnitException
     eq("an id the unit never offered gives nothing", gone?.status, 404)
