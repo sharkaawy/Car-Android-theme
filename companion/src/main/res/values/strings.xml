@@ -68,7 +68,7 @@
     <string name="trips_no_route">This trip has no route on the unit (too short, no GPS, or it was deleted).</string>
     <string name="trips_update_unit">Update Car Launcher on the unit to the latest version to open routes from the phone.</string>
     <string name="car_find">Where is my car?</string>
-    <string name="nav_share_hint">To send a destination: in Google Maps open a place, tap Share, and choose Car Launcher Link. The unit starts navigating there.</string>
+    <string name="nav_share_hint">To send a destination: in Google Maps open a place, tap Share, and choose %1$s. The unit starts navigating there.</string>
     <string name="nav_sent">Destination sent to %1$s.</string>
     <string name="nav_unreadable">The unit could not read a place from that.</string>
     <string name="unit_update_needed">Update Car Launcher on the unit to the latest version to use this.</string>

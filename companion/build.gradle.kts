@@ -45,6 +45,23 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // Two editions of the phone app. "owner" is the original one (its applicationId is unchanged, so it updates over what is installed) and has the
+    // licence tools: the owner key and the licence files for screens. "link" is for the people the theme is sold to: everything else (pairing,
+    // files, player, trips, destinations, find my car) and none of the licensing, so no key ever reaches their phones.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("owner") {
+            dimension = "edition"
+            buildConfigField("boolean", "OWNER_TOOLS", "true")
+        }
+        create("link") {
+            dimension = "edition"
+            applicationId = "com.sharkaawy.carlauncher.link"
+            buildConfigField("boolean", "OWNER_TOOLS", "false")
+        }
     }
     // The protocol, the client and the transfer log are shared with the launcher app (../shared).
     sourceSets.getByName("main").java.srcDir("../shared/src/main/kotlin")

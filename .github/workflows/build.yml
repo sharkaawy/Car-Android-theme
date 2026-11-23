@@ -61,7 +61,8 @@ jobs:
           name: car-launcher
           path: |
             app/build/outputs/apk/release/*.apk
-            companion/build/outputs/apk/release/*.apk
+            companion/build/outputs/apk/owner/release/*.apk
+            companion/build/outputs/apk/link/release/*.apk
       # Publishes the APK as a GitHub Release (direct download link) when a v* tag is pushed,
       # or when this workflow is run manually with a tag name (GitHub creates the tag itself).
       - name: Publish release
@@ -73,8 +74,10 @@ jobs:
           apk="CarLauncher-${TAG}.apk"
           cp app/build/outputs/apk/release/*.apk "$apk"
           phone="CarLauncherPhone-${TAG}.apk"
-          cp companion/build/outputs/apk/release/*.apk "$phone"
-          gh release create "$TAG" "$apk" "$phone" --title "Car Launcher ${TAG}" --target "${{ github.sha }}" --notes-file .github/release-notes.md
+          cp companion/build/outputs/apk/owner/release/*.apk "$phone"
+          link="CarLauncherLink-${TAG}.apk"
+          cp companion/build/outputs/apk/link/release/*.apk "$link"
+          gh release create "$TAG" "$apk" "$phone" "$link" --title "Car Launcher ${TAG}" --target "${{ github.sha }}" --notes-file .github/release-notes.md
       # With a distribution repository set up, the same release is also published there: that one can stay public (the app's updater and
       # the download links point at it) while this repository, with the code, is private.
       - name: Publish to the distribution repository
@@ -84,4 +87,5 @@ jobs:
         run: |
           apk="CarLauncher-${TAG}.apk"
           phone="CarLauncherPhone-${TAG}.apk"
-          GH_TOKEN="$DIST_TOKEN" gh release create "$TAG" "$apk" "$phone" --repo "$DIST_REPO" --title "Car Launcher ${TAG}" --notes-file .github/release-notes.md
+          link="CarLauncherLink-${TAG}.apk"
+          GH_TOKEN="$DIST_TOKEN" gh release create "$TAG" "$apk" "$phone" "$link" --repo "$DIST_REPO" --title "Car Launcher ${TAG}" --notes-file .github/release-notes.md

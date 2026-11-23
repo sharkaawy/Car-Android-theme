@@ -1145,6 +1145,8 @@ fun updaterTests() {
     eq("release notes", info.notes, "- a\n- b")
     val both = """{"tag_name":"v3","assets":[{"name":"CarLauncherPhone-v3.apk","browser_download_url":"https://x/phone.apk","size":5},{"name":"CarLauncher-v3.apk","browser_download_url":"https://x/unit.apk","size":9}]}"""
     eq("the unit never takes the phone app's apk", Updater.parseRelease(both)!!.apkUrl, "https://x/unit.apk")
+    val three = """{"tag_name":"v3","assets":[{"name":"CarLauncherLink-v3.apk","browser_download_url":"https://x/link.apk","size":5},{"name":"CarLauncherPhone-v3.apk","browser_download_url":"https://x/phone.apk","size":5},{"name":"CarLauncher-v3.apk","browser_download_url":"https://x/unit.apk","size":9}]}"""
+    eq("nor the customers' phone app", Updater.parseRelease(three)!!.apkUrl, "https://x/unit.apk")
     eq("release without an apk", Updater.parseRelease("{\"tag_name\":\"v2\",\"assets\":[]}")!!.apkUrl, null)
     eq("garbage answer", Updater.parseRelease("<html>"), null)
 }

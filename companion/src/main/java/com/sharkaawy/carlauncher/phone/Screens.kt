@@ -93,7 +93,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.MusicNote, null) }, label = { Text(stringResource(R.string.tab_player)) })
                 NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.Route, null) }, label = { Text(stringResource(R.string.tab_trips), maxLines = 1) })
                 NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log), maxLines = 1) })
-                NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
+                // The licence tools are only in the owner's edition of the app.
+                if (BuildConfig.OWNER_TOOLS) NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
             }
         },
     ) { padding ->
@@ -107,7 +108,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 2 -> PlayerTab()
                 3 -> TripsTab()
                 4 -> LogTab(context)
-                else -> LicensesTab(context)
+                else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else UnitTab()
             }
         }
     }
@@ -134,7 +135,7 @@ private fun UnitTab() {
                             color = if (reachable == false) Color(0xFFFFD740) else Color(0xFF69F0AE), fontSize = 15.sp,
                         )
                         Button({ Hub.findCar() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.car_find), fontSize = 17.sp) }
-                        Text(stringResource(R.string.nav_share_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.nav_share_hint, stringResource(R.string.app_name)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
                             TextButton({ Hub.forget() }) { Text(stringResource(R.string.unit_forget)) }
