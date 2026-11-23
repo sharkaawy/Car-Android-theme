@@ -395,6 +395,9 @@ private fun SourceTabs(source: Int, onPick: (Int) -> Unit) {
 /** The search box: a search icon inside it, a clear button, and the Search key of the keyboard does the same as the button. */
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit) {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val search = { keyboard?.hide(); focus.clearFocus(); onSearch() }
     OutlinedTextField(
         query, onQuery, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(30.dp),
         placeholder = { Text(stringResource(R.string.yt_search_hint)) },
@@ -402,13 +405,13 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onSearch: () -> 
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.yt_clear)) }
-                GlassChip(true, onSearch, Modifier.padding(end = 6.dp)) {
+                GlassChip(true, search, Modifier.padding(end = 6.dp)) {
                     Text(stringResource(R.string.yt_search), fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 1)
                 }
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        keyboardActions = KeyboardActions(onSearch = { search() }),
     )
 }
 
