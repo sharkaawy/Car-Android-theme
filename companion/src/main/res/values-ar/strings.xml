@@ -63,6 +63,10 @@
     <string name="trips_row_detail">%1$d دقيقة · متوسط %2$d · أقصى %3$d كم/س</string>
     <string name="trips_row_km">%1$s كم</string>
     <string name="trips_row_l100">%1$s لتر/100</string>
+    <string name="trips_tap_hint">اضغط على رحلة لعرض مسارها في الخريطة</string>
+    <string name="trips_pair_for_route">اقترن بالشاشة الأول: هي اللي معاها مسار الـ GPS لكل رحلة.</string>
+    <string name="trips_no_route">الرحلة دي مفيهاش مسار على الشاشة (قصيرة أوي، أو من غير GPS، أو اتمسحت).</string>
+    <string name="trips_update_unit">حدّث Car Launcher على الشاشة لآخر نسخة عشان تفتح المسارات من التليفون.</string>
     <string name="tab_licenses">الرخص</string>
     <string name="lic_title">رخص الثيم</string>
     <string name="lic_key">مفتاح المالك</string>

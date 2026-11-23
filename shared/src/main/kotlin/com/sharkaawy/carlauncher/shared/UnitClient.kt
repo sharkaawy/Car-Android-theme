@@ -157,6 +157,12 @@ object UnitClient {
     fun playUrl(host: String, port: Int, token: String, url: String, title: String = "") =
         post(host, port, "/api/playurl?token=${enc(token)}&url=${enc(url)}&title=${enc(title)}")
 
+    /** The Google Maps link for the unit's trip that started at [start] ("2026-11-22 07:38"). Throws [UnitException] "noroute" when that trip has no route. */
+    fun tripRoute(host: String, port: Int, token: String, start: String): String {
+        val c = open(host, port, "/api/trip/route?token=${enc(token)}&start=${enc(start)}", "GET")
+        try { return JSONObject(json(c)).getString("url") } finally { c.disconnect() }
+    }
+
     /** Plays one of the audio files the unit listed (see [list]). */
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }

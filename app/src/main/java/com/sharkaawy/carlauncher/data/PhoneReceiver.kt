@@ -36,6 +36,7 @@ class PhoneReceiver(
     private val unitName: () -> String,
     private val player: HttpReceiver.Player,
     private val licensing: (record: (name: String, ok: Boolean, note: String, from: String) -> Unit) -> HttpReceiver.Licensing,
+    private val routeFor: (start: String) -> String? = { null },
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -121,6 +122,7 @@ class PhoneReceiver(
             return items
         }
         override fun fileFor(id: String): File? = offered[id]
+        override fun tripRoute(start: String): String? = routeFor(start)
     }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */

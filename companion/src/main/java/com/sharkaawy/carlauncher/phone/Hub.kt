@@ -422,6 +422,29 @@ object Hub {
         }
     }
 
+    /** Opens the route of [trip] in Google Maps: the unit holds the GPS track and makes the link; this phone opens it. */
+    fun openTripRoute(trip: PhoneTrip) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.trips_pair_for_route); return }
+        scope.launch {
+            try {
+                val url = UnitClient.tripRoute(u.host, u.port, u.token, trip.start)
+                _reachable.value = true
+                val view = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { app.startActivity(android.content.Intent(view).setPackage("com.google.android.apps.maps")) }
+                catch (e: Exception) { app.startActivity(view) }
+            } catch (e: UnitException) {
+                _message.value = when {
+                    e.code == "noroute" -> Msg(R.string.trips_no_route)
+                    e.status == 404 -> Msg(R.string.trips_update_unit)
+                    else -> explain(e)
+                }
+            } catch (e: Exception) {
+                _message.value = explain(e)
+                if (e is IOException) _reachable.value = false
+            }
+        }
+    }
+
     /** Opens a trips CSV the user picked (a copy of the unit's export, from Downloads, a mail attachment…). */
     fun openTripsFile(uri: Uri) {
         _tripsLoading.value = true

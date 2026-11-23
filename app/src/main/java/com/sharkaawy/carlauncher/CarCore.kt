@@ -333,6 +333,13 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    /** The Google Maps link for the trip that started at [start] ("2026-11-22 07:38", the way trips.csv writes it); null when it has no route. Runs on the receiver's thread. */
+    private fun routeLinkForStart(start: String): String? {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val trip = trips.value.firstOrNull { fmt.format(Date(it.startMs)) == start } ?: return null
+        return com.sharkaawy.carlauncher.data.MapLinks.routeLink(loadTrack(trip.id).map { com.sharkaawy.carlauncher.data.GeoPoint(it.lat, it.lon) })
+    }
+
     /** Receives files sent from the phone's browser over the local network (see [PhoneReceiver]). */
     val phoneReceiver = com.sharkaawy.carlauncher.data.PhoneReceiver(
         app,
@@ -360,6 +367,7 @@ class CarCore(private val app: Application) {
                 override fun remove(from: String) { removeLicense(); record("theme license removed", true, "", from) }
             }
         },
+        routeFor = ::routeLinkForStart,
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----

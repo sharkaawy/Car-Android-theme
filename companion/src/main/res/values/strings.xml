@@ -63,6 +63,10 @@
     <string name="trips_row_detail">%1$d min · avg %2$d · max %3$d km/h</string>
     <string name="trips_row_km">%1$s km</string>
     <string name="trips_row_l100">%1$s L/100</string>
+    <string name="trips_tap_hint">Tap a trip to see its route on the map</string>
+    <string name="trips_pair_for_route">Pair with the unit first: it holds the GPS route of each trip.</string>
+    <string name="trips_no_route">This trip has no route on the unit (too short, no GPS, or it was deleted).</string>
+    <string name="trips_update_unit">Update Car Launcher on the unit to the latest version to open routes from the phone.</string>
     <string name="tab_licenses">Licenses</string>
     <string name="lic_title">Theme licenses</string>
     <string name="lic_key">Owner key</string>

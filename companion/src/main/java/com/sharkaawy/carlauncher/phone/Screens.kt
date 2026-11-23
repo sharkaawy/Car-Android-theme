@@ -3,6 +3,7 @@ package com.sharkaawy.carlauncher.phone
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -360,7 +361,7 @@ private fun TripsTab() {
         if (d == null) {
             if (!loading) item { Text(stringResource(R.string.trips_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
-            item { Text(stringResource(R.string.trips_source, d.source.ifEmpty { "?" }), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.trips_source, d.source.ifEmpty { "?" }) + "  ·  " + stringResource(R.string.trips_tap_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(stringResource(R.string.trips_hide_tiny), Modifier.weight(1f), fontSize = 14.sp)
@@ -378,7 +379,7 @@ private fun TripsTab() {
                         )
                     }
                 }
-                items(day.trips, key = { it.start + it.end }) { TripRow(it) }
+                items(day.trips, key = { it.start + it.end }) { TripRow(it) { Hub.openTripRoute(it) } }
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
@@ -413,8 +414,8 @@ private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary) {
 }
 
 @Composable
-private fun TripRow(t: com.sharkaawy.carlauncher.shared.PhoneTrip) {
-    Card(Modifier.fillMaxWidth()) {
+private fun TripRow(t: com.sharkaawy.carlauncher.shared.PhoneTrip, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(t.times, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)

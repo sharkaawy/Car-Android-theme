@@ -1421,6 +1421,7 @@ fun phoneLinkTests() {
     val provider = object : HttpReceiver.Provider {
         override fun items() = listOf(UnitItem("i1", "trips.csv", trips.length(), Protocol.GROUP_EXPORT))
         override fun fileFor(id: String): java.io.File? = if (id == "i1") trips else null
+        override fun tripRoute(start: String): String? = if (start == "2026-11-22 07:38") "https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4" else null
     }
     val events = java.util.concurrent.CopyOnWriteArrayList<String>()
     val server = HttpReceiver("2468", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
@@ -1438,6 +1439,9 @@ fun phoneLinkTests() {
     eq("wrong pin cannot pair", badPair?.status, 403)
     val token = UnitClient.pair("127.0.0.1", port, "2468", "My Phone")
     eq("a token comes back", token, "tok1")
+    eq("the route link of a trip", UnitClient.tripRoute("127.0.0.1", port, token, "2026-11-22 07:38"), "https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4")
+    eq("a trip with no route", (runCatching { UnitClient.tripRoute("127.0.0.1", port, token, "2000-01-01 00:00") }.exceptionOrNull() as? UnitException)?.code, "noroute")
+    eq("the route needs the token", (runCatching { UnitClient.tripRoute("127.0.0.1", port, "wrong", "2026-11-22 07:38") }.exceptionOrNull() as? UnitException)?.status, 403)
 
     val bytes = ByteArray(200_000) { (it % 199).toByte() }
     UnitClient.upload("127.0.0.1", port, token, "clip.mp4", bytes.inputStream(), bytes.size.toLong())

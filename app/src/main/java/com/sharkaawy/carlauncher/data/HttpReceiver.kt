@@ -61,6 +61,8 @@ class HttpReceiver(
     interface Provider {
         fun items(): List<UnitItem>
         fun fileFor(id: String): File?
+        /** A Google Maps link that draws the route of the trip that started at [start] ("2026-11-22 07:38"), or null when there is no route. */
+        fun tripRoute(start: String): String? = null
 
         companion object {
             val NONE = object : Provider {
@@ -178,6 +180,7 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
             req.method == "GET" && req.path == "/api/files" -> files(req, out)
             req.method == "GET" && req.path == "/api/download" -> download(req, out)
+            req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
             req.method == "POST" && req.path == "/api/playurl" -> playUrl(req, out)
@@ -232,6 +235,12 @@ class HttpReceiver(
     }
 
     /** Plays one of the files the provider offered, if it is audio: nothing else the provider lists (a backup, a video) is ever played or opened here. */
+    private fun tripRoute(req: Request, out: OutputStream) {
+        val url = provider.tripRoute(req.query["start"].orEmpty())
+            ?: return reply(out, 404, JSON, """{"error":"noroute"}""")
+        reply(out, 200, JSON, JSONObject().put("url", url).toString())
+    }
+
     private fun playItem(req: Request, out: OutputStream) {
         authorize(req, out) ?: return
         val file = provider.fileFor(req.query["id"].orEmpty())?.takeIf { it.isFile && Audio.isAudio(it.name) }
