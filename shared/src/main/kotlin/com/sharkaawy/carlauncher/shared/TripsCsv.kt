@@ -1,0 +1,90 @@
+package com.sharkaawy.carlauncher.shared
+
+/** One line of the unit's trips.csv, as the phone shows it. Dates stay as text ("2026-11-22 07:38"): nothing here needs a clock. */
+data class PhoneTrip(
+    val start: String,
+    val end: String,
+    val minutes: Int,
+    val km: Float,
+    val avgKmh: Int,
+    val maxKmh: Int,
+    val maxCoolantC: Int?,
+    val maxRpm: Int?,
+    val lPer100: Float?,
+    val liters: Float?,
+) {
+    /** "2026-11-22": the day the trip started. */
+    val day: String get() = start.take(10)
+    /** "07:38" – "08:00". */
+    val times: String get() = start.drop(11).take(5) + " – " + end.drop(11).take(5)
+}
+
+data class DayTotals(val day: String, val trips: List<PhoneTrip>) {
+    val km: Float get() = trips.sumOf { it.km.toDouble() }.toFloat()
+    val liters: Float get() = trips.sumOf { (it.liters ?: 0f).toDouble() }.toFloat()
+    val minutes: Int get() = trips.sumOf { it.minutes }
+}
+
+data class TripsSummary(
+    val trips: Int,
+    val km: Float,
+    val minutes: Int,
+    val liters: Float,
+    /** Litres per 100 km over the trips that have a fuel figure; null when none do. */
+    val lPer100: Float?,
+    val maxKmh: Int,
+    val days: Int,
+)
+
+object TripsCsv {
+    /** Trips shorter than this are mostly parking-lot moves and engine start/stops; the screen can hide them. */
+    const val TINY_KM = 0.3f
+
+    /**
+     * Reads what the unit exports (header row first; columns are found by name, so a file with extra or reordered columns still reads).
+     * Lines that do not make sense are skipped. Newest trip first.
+     */
+    fun parse(text: String): List<PhoneTrip> {
+        val lines = text.removePrefix("﻿").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return emptyList()
+        val header = lines[0].split(',').map { it.trim().lowercase() }
+        fun col(name: String, fallback: Int) = header.indexOf(name).takeIf { it >= 0 } ?: fallback
+        val iStart = col("start", 0); val iEnd = col("end", 1); val iMin = col("duration_min", 2); val iKm = col("distance_km", 3)
+        val iAvg = col("avg_kmh", 4); val iMax = col("max_kmh", 5); val iCool = col("max_coolant_c", 6); val iRpm = col("max_rpm", 7)
+        val iL100 = col("l_per_100km", 9); val iLit = col("used_liters", 10)
+        val hasHeader = "start" in header
+        val out = ArrayList<PhoneTrip>()
+        for (line in lines.drop(if (hasHeader) 1 else 0)) {
+            val c = line.split(',').map { it.trim() }
+            val start = c.getOrNull(iStart)?.takeIf { DATE.matches(it) } ?: continue
+            val end = c.getOrNull(iEnd)?.takeIf { DATE.matches(it) } ?: start
+            val km = c.getOrNull(iKm)?.toFloatOrNull() ?: continue
+            fun i(idx: Int) = c.getOrNull(idx)?.toFloatOrNull()?.toInt()
+            out += PhoneTrip(
+                start, end, i(iMin) ?: 0, km, i(iAvg) ?: 0, i(iMax) ?: 0, i(iCool), i(iRpm),
+                c.getOrNull(iL100)?.toFloatOrNull(), c.getOrNull(iLit)?.toFloatOrNull(),
+            )
+        }
+        return out.sortedByDescending { it.start }
+    }
+
+    private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$")
+
+    fun withoutTiny(trips: List<PhoneTrip>): List<PhoneTrip> = trips.filter { it.km >= TINY_KM }
+
+    fun summary(trips: List<PhoneTrip>): TripsSummary {
+        val km = trips.sumOf { it.km.toDouble() }.toFloat()
+        val withFuel = trips.filter { (it.liters ?: 0f) > 0f && it.km >= 0.5f }
+        val fuelKm = withFuel.sumOf { it.km.toDouble() }
+        val fuelL = withFuel.sumOf { it.liters!!.toDouble() }
+        return TripsSummary(
+            trips.size, km, trips.sumOf { it.minutes }, trips.sumOf { (it.liters ?: 0f).toDouble() }.toFloat(),
+            if (fuelKm > 0) (fuelL / fuelKm * 100).toFloat() else null,
+            trips.maxOfOrNull { it.maxKmh } ?: 0, trips.map { it.day }.toSet().size,
+        )
+    }
+
+    /** The trips grouped by day, newest day first (trips inside a day keep newest first). */
+    fun byDay(trips: List<PhoneTrip>): List<DayTotals> =
+        trips.groupBy { it.day }.map { (d, list) -> DayTotals(d, list) }.sortedByDescending { it.day }
+}

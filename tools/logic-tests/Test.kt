@@ -1071,6 +1071,7 @@ fun main() {
     mapLinksTests()
     youtubeAudioTests()
     youtubeSavedTests()
+    tripsCsvTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1852,4 +1853,33 @@ fun youtubeSavedTests() {
     val player = """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"mimeType":"audio/webm; codecs=\"opus\"","url":"https://a/webm","bitrate":1}]}}"""
     eq("a webm stream is saved as .webm", (YouTubeAudio.parseStream(player) as? YtResult.Ok)?.value?.ext, "webm")
     eq("an AAC stream is saved as .m4a", (YouTubeAudio.parseStream("""{"streamingData":{"adaptiveFormats":[{"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","url":"https://a/m","bitrate":1}]}}""") as? YtResult.Ok)?.value?.ext, "m4a")
+}
+
+fun tripsCsvTests() {
+    val csv = "start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km,used_liters\n" +
+        "2026-11-22 07:38,2026-11-22 08:00,22,13.89,40,117,100,4030,,17.5,2.44\n" +
+        "2026-11-22 13:47,2026-11-22 14:03,15,15.74,63,121,91,2368,,12.6,1.98\n" +
+        "2026-11-22 22:34,2026-11-22 22:35,0,0.44,29,55,96,1883,,,0.08\n" +
+        "2026-11-07 12:18,2026-11-07 12:18,0,0.00,3,3,,,,,\n" +
+        "garbage line\n" +
+        "2026-11-21 10:00,2026-11-21 10:10,10,5.00,30,60,90,2000,,,\n"
+    val trips = TripsCsv.parse(csv)
+    eq("parsed trips (bad line skipped)", trips.size, 5)
+    eq("newest first", trips.map { it.start.take(10) }, listOf("2026-11-22", "2026-11-22", "2026-11-22", "2026-11-21", "2026-11-07"))
+    eq("fields", trips.last { it.start.startsWith("2026-11-22 07") }.let { listOf(it.minutes, it.km, it.avgKmh, it.maxKmh, it.maxRpm, it.lPer100, it.liters) }, listOf(22, 13.89f, 40, 117, 4030, 17.5f, 2.44f))
+    eq("empty cells are null", trips.last().let { it.maxCoolantC to it.lPer100 }, (null as Int?) to (null as Float?))
+    eq("times of a trip", trips.last { it.start.startsWith("2026-11-22 07") }.times, "07:38 – 08:00")
+    eq("tiny trips are hidden (0.00 km), a 0.44 km one stays", TripsCsv.withoutTiny(trips).size, 4)
+    val s = TripsCsv.summary(TripsCsv.withoutTiny(trips))
+    eq("summary: trips and days", s.trips to s.days, 4 to 2)
+    check("summary: km", Math.abs(s.km - (13.89f + 15.74f + 0.44f + 5.00f)) < 0.01f)
+    eq("summary: top speed", s.maxKmh, 121)
+    check("summary: l/100 km over trips with fuel", Math.abs((s.lPer100 ?: 0f) - ((2.44f + 1.98f) / (13.89f + 15.74f) * 100f)) < 0.01f)
+    val days = TripsCsv.byDay(trips)
+    eq("days newest first", days.map { it.day }, listOf("2026-11-22", "2026-11-21", "2026-11-07"))
+    eq("day: trips", days[0].trips.size, 3)
+    check("day: liters", Math.abs(days[0].liters - (2.44f + 1.98f + 0.08f)) < 0.01f)
+    eq("empty file", TripsCsv.parse("").size, 0)
+    eq("BOM and no header", TripsCsv.parse("\uFEFF2026-11-22 07:38,2026-11-22 08:00,22,13.89,40,117,100,4030,,17.5,2.44").size, 1)
+    eq("reordered columns are read by name", TripsCsv.parse("distance_km,start,end\n3.5,2026-11-22 07:38,2026-11-22 07:50").map { it.km }, listOf(3.5f))
 }

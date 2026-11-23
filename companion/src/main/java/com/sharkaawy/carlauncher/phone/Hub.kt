@@ -13,7 +13,9 @@ import com.sharkaawy.carlauncher.shared.License
 import com.sharkaawy.carlauncher.shared.NowPlaying
 import com.sharkaawy.carlauncher.shared.StreamLinks
 import com.sharkaawy.carlauncher.shared.TransferEntry
+import com.sharkaawy.carlauncher.shared.PhoneTrip
 import com.sharkaawy.carlauncher.shared.TransferLog
+import com.sharkaawy.carlauncher.shared.TripsCsv
 import com.sharkaawy.carlauncher.shared.UnitClient
 import com.sharkaawy.carlauncher.shared.UnitException
 import com.sharkaawy.carlauncher.shared.UnitItem
@@ -209,6 +211,7 @@ object Hub {
         discovery = Discovery(a)
         _history.value = log.entries()
         loadLicenseState()
+        loadSavedTrips()
         val sp = a.getSharedPreferences("unit", 0)
         val token = sp.getString("token", null)
         if (token != null) _unit.value = SavedUnit(sp.getString("name", "") ?: "", sp.getString("host", "") ?: "", sp.getInt("port", 8765), token)
@@ -370,6 +373,65 @@ object Hub {
             record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, 0, u.name, false, (e as? UnitException)?.code ?: (e.message ?: "error")))
             _message.value = explain(e)
         } finally { untrack(id) }
+    }
+
+    // ---- the unit's trips.csv, read on the phone ----
+    /** Where the trips on screen came from (the unit's name, or the file's name) and the trips, newest first. */
+    data class TripsData(val source: String, val trips: List<PhoneTrip>)
+    private val _trips = MutableStateFlow<TripsData?>(null)
+    val trips: StateFlow<TripsData?> = _trips.asStateFlow()
+    private val _tripsLoading = MutableStateFlow(false)
+    val tripsLoading: StateFlow<Boolean> = _tripsLoading.asStateFlow()
+    private val tripsFile get() = File(app.filesDir, "trips.csv")
+
+    /** The last trips that were loaded, so the tab has something to show with no unit around. */
+    private fun loadSavedTrips() {
+        runCatching {
+            val f = tripsFile
+            if (!f.isFile) return
+            val parsed = TripsCsv.parse(f.readText())
+            if (parsed.isNotEmpty()) _trips.value = TripsData(app.getSharedPreferences("unit", 0).getString("tripsSource", "") ?: "", parsed)
+        }
+    }
+
+    private fun showTrips(text: String, source: String): Boolean {
+        val parsed = TripsCsv.parse(text)
+        if (parsed.isEmpty()) { _message.value = Msg(R.string.trips_bad_file); return false }
+        _trips.value = TripsData(source, parsed)
+        runCatching { tripsFile.writeText(text); app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply() }
+        _message.value = Msg(R.string.trips_loaded, listOf(parsed.size))
+        return true
+    }
+
+    /** Downloads trips.csv from the paired unit (it is always among the files the unit offers) and shows it. */
+    fun loadTripsFromUnit() {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        _tripsLoading.value = true
+        scope.launch {
+            try {
+                val item = UnitClient.list(u.host, u.port, u.token).firstOrNull { it.name.equals("trips.csv", ignoreCase = true) }
+                    ?: run { _message.value = Msg(R.string.trips_none_on_unit); return@launch }
+                val out = java.io.ByteArrayOutputStream()
+                UnitClient.download(u.host, u.port, u.token, item.id, out)
+                _reachable.value = true
+                showTrips(out.toString("UTF-8"), u.name)
+            } catch (e: Exception) {
+                _message.value = explain(e)
+                if (e is IOException && e !is UnitException) _reachable.value = false
+            } finally { _tripsLoading.value = false }
+        }
+    }
+
+    /** Opens a trips CSV the user picked (a copy of the unit's export, from Downloads, a mail attachment…). */
+    fun openTripsFile(uri: Uri) {
+        _tripsLoading.value = true
+        scope.launch {
+            try {
+                val text = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IOException("cannot read")
+                showTrips(text, nameAndSize(uri).first)
+            } catch (e: Exception) { _message.value = Msg(R.string.trips_bad_file) }
+            finally { _tripsLoading.value = false }
+        }
     }
 
     // ---- unit -> phone ----

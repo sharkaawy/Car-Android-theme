@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VpnKey
@@ -58,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.shared.Direction
 import com.sharkaawy.carlauncher.shared.Protocol
 import com.sharkaawy.carlauncher.shared.TransferLog
+import com.sharkaawy.carlauncher.shared.TripsCsv
 import com.sharkaawy.carlauncher.shared.UnitItem
 import java.text.DateFormat
 import java.util.Date
@@ -88,8 +90,9 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, label = { Text(stringResource(R.string.tab_unit)) })
                 NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, label = { Text(stringResource(R.string.tab_files)) })
                 NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.MusicNote, null) }, label = { Text(stringResource(R.string.tab_player)) })
-                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log)) })
-                NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses)) })
+                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.Route, null) }, label = { Text(stringResource(R.string.tab_trips), maxLines = 1) })
+                NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log), maxLines = 1) })
+                NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
             }
         },
     ) { padding ->
@@ -101,7 +104,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 0 -> UnitTab()
                 1 -> FilesTab()
                 2 -> PlayerTab()
-                3 -> LogTab(context)
+                3 -> TripsTab()
+                4 -> LogTab(context)
                 else -> LicensesTab(context)
             }
         }
@@ -326,4 +330,103 @@ private fun PlayerTab() {
 private fun clock(ms: Long): String {
     val s = (ms.coerceAtLeast(0) / 1000).toInt()
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+/** The unit's trips on the phone: load trips.csv from the paired unit (or open a copy), then totals, a day-by-day list and every trip. */
+@Composable
+private fun TripsTab() {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val data by Hub.trips.collectAsStateWithLifecycle()
+    val loading by Hub.tripsLoading.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Hub.openTripsFile(uri) }
+    var hideTiny by remember { mutableStateOf(true) }
+    val all = data?.trips.orEmpty()
+    val shown = remember(all, hideTiny) { if (hideTiny) TripsCsv.withoutTiny(all) else all }
+    val summary = remember(shown) { TripsCsv.summary(shown) }
+    val days = remember(shown) { TripsCsv.byDay(shown) }
+    // Opening the tab with a unit paired loads the latest trips by itself, once.
+    LaunchedEffect(unit?.host) { if (unit != null && data == null) Hub.loadTripsFromUnit() }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text(stringResource(R.string.trips_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ Hub.loadTripsFromUnit() }, enabled = !loading) { Text(stringResource(R.string.trips_from_unit)) }
+                OutlinedButton({ runCatching { pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "*/*")) } }) { Text(stringResource(R.string.trips_open_file)) }
+            }
+        }
+        if (unit == null && data == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        if (loading) item { Text(stringResource(R.string.trips_loading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val d = data
+        if (d == null) {
+            if (!loading) item { Text(stringResource(R.string.trips_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else {
+            item { Text(stringResource(R.string.trips_source, d.source.ifEmpty { "?" }), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(R.string.trips_hide_tiny), Modifier.weight(1f), fontSize = 14.sp)
+                    androidx.compose.material3.Switch(hideTiny, { hideTiny = it })
+                }
+            }
+            item { SummaryCards(summary) }
+            for (day in days) {
+                item(key = "d" + day.day) {
+                    Column(Modifier.padding(top = 8.dp)) {
+                        Text(day.day, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            stringResource(R.string.trips_day_line, day.trips.size, fmt1(day.km), day.minutes, fmt1(day.liters)),
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(day.trips, key = { it.start + it.end }) { TripRow(it) }
+            }
+            item { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+}
+
+private fun fmt1(v: Float) = String.format(java.util.Locale.US, "%.1f", v)
+
+@Composable
+private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary) {
+    @Composable
+    fun Stat(label: Int, value: String, modifier: Modifier) {
+        Card(modifier) {
+            Column(Modifier.padding(12.dp)) {
+                Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(stringResource(label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Stat(R.string.trips_stat_trips, s.trips.toString(), Modifier.weight(1f))
+            Stat(R.string.trips_stat_km, fmt1(s.km), Modifier.weight(1f))
+            Stat(R.string.trips_stat_hours, fmt1(s.minutes / 60f), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Stat(R.string.trips_stat_liters, fmt1(s.liters), Modifier.weight(1f))
+            Stat(R.string.trips_stat_l100, s.lPer100?.let { fmt1(it) } ?: "—", Modifier.weight(1f))
+            Stat(R.string.trips_stat_top, s.maxKmh.toString(), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TripRow(t: com.sharkaawy.carlauncher.shared.PhoneTrip) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(t.times, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.trips_row_detail, t.minutes, t.avgKmh, t.maxKmh) + (t.maxCoolantC?.let { "  ·  $it°C" } ?: ""),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                Text(stringResource(R.string.trips_row_km, fmt1(t.km)), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                t.lPer100?.let { Text(stringResource(R.string.trips_row_l100, fmt1(it)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
 }
