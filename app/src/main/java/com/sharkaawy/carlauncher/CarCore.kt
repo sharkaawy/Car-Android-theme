@@ -151,7 +151,7 @@ class CarCore(private val app: Application) {
         data object Idle : AudioSearch
         data object Loading : AudioSearch
         data class Found(val items: List<com.sharkaawy.carlauncher.data.AudioItem>) : AudioSearch
-        data class Failed(val problem: com.sharkaawy.carlauncher.data.YtProblem) : AudioSearch
+        data class Failed(val problem: com.sharkaawy.carlauncher.data.YtProblem, val detail: String? = null) : AudioSearch
     }
     private val _audioSearch = MutableStateFlow<AudioSearch>(AudioSearch.Idle)
     val audioSearch: StateFlow<AudioSearch> = _audioSearch.asStateFlow()
@@ -167,7 +167,7 @@ class CarCore(private val app: Application) {
         scope.launch {
             _audioSearch.value = when (val r = withContext(Dispatchers.IO) { com.sharkaawy.carlauncher.data.YouTubeAudio.search(q) }) {
                 is com.sharkaawy.carlauncher.data.YtResult.Ok -> AudioSearch.Found(r.value)
-                is com.sharkaawy.carlauncher.data.YtResult.Failed -> AudioSearch.Failed(r.problem)
+                is com.sharkaawy.carlauncher.data.YtResult.Failed -> AudioSearch.Failed(r.problem, r.detail)
             }
         }
     }

@@ -39,10 +39,11 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     val state: StateFlow<MediaState> = _state.asStateFlow()
 
     /** Why the last YouTube track could not be played (null = nothing wrong); the player screen shows it. */
-    private val _problem = MutableStateFlow<YtProblem?>(null)
-    val problem: StateFlow<YtProblem?> = _problem.asStateFlow()
+    private val _problem = MutableStateFlow<YtResult.Failed?>(null)
+    val problem: StateFlow<YtResult.Failed?> = _problem.asStateFlow()
     private val ytInfo = HashMap<String, Pair<String, String>>()   // video id -> title, channel
     private var ytJob: Job? = null
+    private var streamAgent = YouTubeAudio.DEFAULT_AGENT
 
     private val audio = context.getSystemService(AudioManager::class.java)
     private var player: MediaPlayer? = null
@@ -143,10 +144,11 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
                 is YtResult.Ok -> {
                     result.value.title?.let { ytInfo[id] = it to (result.value.channel ?: channel) }
                     ytInfo[id]?.let { (t, c) -> tags = Tags(t, c.ifEmpty { "YouTube" }, null, 0) }
+                    streamAgent = result.value.agent
                     startCurrent(autoStart, resolved = result.value.url)
                 }
                 is YtResult.Failed -> {
-                    _problem.value = result.problem
+                    _problem.value = result
                     onFailure()
                 }
             }
@@ -277,12 +279,13 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
                 publish()
             } else next()
         }
-        mp.setOnErrorListener { _, _, _ ->
+        mp.setOnErrorListener { _, what, extra ->
+            if (player === mp && youtube) _problem.value = YtResult.Failed(YtProblem.BLOCKED, "player $what/$extra")
             if (player === mp) onFailure()
             true
         }
         try {
-            if (youtube) mp.setDataSource(context, android.net.Uri.parse(resolved), mapOf("User-Agent" to YouTubeAudio.STREAM_AGENT))
+            if (youtube) mp.setDataSource(context, android.net.Uri.parse(resolved), mapOf("User-Agent" to streamAgent))
             else mp.setDataSource(path)
             mp.prepareAsync()
         } catch (e: Exception) {

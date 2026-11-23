@@ -65,11 +65,11 @@ fun YouTubeAudioView(vm: CarCore) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { go() }),
         )
-        problem?.let { Text(stringResource(explain(it)), color = MaterialTheme.colorScheme.error, fontSize = 16.sp) }
+        problem?.let { Text(stringResource(explain(it.problem)) + (it.detail?.let { d -> " ($d)" } ?: ""), color = MaterialTheme.colorScheme.error, fontSize = 16.sp) }
         when (val s = state) {
             is CarCore.AudioSearch.Idle -> Hint(stringResource(R.string.yta_idle))
             is CarCore.AudioSearch.Loading -> Hint(stringResource(R.string.yt_searching))
-            is CarCore.AudioSearch.Failed -> Hint(stringResource(explain(s.problem)))
+            is CarCore.AudioSearch.Failed -> Hint(stringResource(explain(s.problem)) + (s.detail?.let { " ($it)" } ?: ""))
             is CarCore.AudioSearch.Found -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 itemsIndexed(s.items, key = { _, it -> it.id }) { index, item ->
                     Glass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), onClick = { vm.playYoutubeAudio(s.items, index) }) {

@@ -1824,4 +1824,6 @@ fun youtubeAudioTests() {
     eq("stream: no audio formats", (YouTubeAudio.parseStream("""{"streamingData":{"adaptiveFormats":[{"mimeType":"video/mp4","url":"https://v"}]}}""") as? YtResult.Failed)?.problem, YtProblem.NO_AUDIO)
     eq("stream: nothing streamable is blocked", (YouTubeAudio.parseStream("""{"playabilityStatus":{"status":"OK"}}""") as? YtResult.Failed)?.problem, YtProblem.BLOCKED)
     eq("player body names the video", org.json.JSONObject(YouTubeAudio.playerBody(id)).getString("videoId"), id)
+    eq("every client is asked in its own name", YouTubeAudio.CLIENTS.map { org.json.JSONObject(YouTubeAudio.playerBody(id, it)).getJSONObject("context").getJSONObject("client").getString("clientName") }, YouTubeAudio.CLIENTS.map { it.name })
+    eq("the stream remembers which agent it was issued to", (YouTubeAudio.parseStream(player, "AGENT") as? YtResult.Ok)?.value?.agent, "AGENT")
 }

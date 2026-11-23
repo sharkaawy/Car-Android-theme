@@ -13,7 +13,7 @@ import java.net.URL
  */
 data class AudioItem(val id: String, val title: String, val channel: String, val duration: String)
 
-data class AudioStream(val url: String, val title: String?, val channel: String?)
+data class AudioStream(val url: String, val title: String?, val channel: String?, val agent: String = YouTubeAudio.DEFAULT_AGENT)
 
 enum class YtProblem { OFFLINE, BLOCKED, UNAVAILABLE, NO_AUDIO, OTHER }
 
@@ -24,7 +24,7 @@ sealed interface YtResult<out T> {
 
 object YouTubeAudio {
     private const val BASE = "https://www.youtube.com/youtubei/v1"
-    private const val ANDROID_VERSION = "19.09.37"
+    const val DEFAULT_AGENT = "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip"
     private val ID = Regex("^[A-Za-z0-9_-]{11}$")
 
     /** The 11-character video id from a pasted link (watch, youtu.be, shorts, embed, music.youtube.com) or a bare id. */
@@ -58,14 +58,21 @@ object YouTubeAudio {
         .put("params", "EgIQAQ%3D%3D")
         .toString()
 
-    fun playerBody(id: String): String = JSONObject()
-        .put(
-            "context",
-            JSONObject().put(
-                "client",
-                client("ANDROID", ANDROID_VERSION) { put("androidSdkVersion", 30); put("osName", "Android"); put("osVersion", "11") },
-            ),
-        )
+    /**
+     * The "app" we pretend to be when asking for the stream. YouTube serves direct audio links to some of them and refuses
+     * others, and that changes over time, so [resolve] tries them in turn.
+     */
+    class Client(val name: String, val version: String, val agent: String, val id: Int, val extra: JSONObject.() -> Unit)
+
+    val CLIENTS = listOf(
+        Client("ANDROID_VR", "1.60.19", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", 28) {
+            put("deviceMake", "Oculus"); put("deviceModel", "Quest 3"); put("androidSdkVersion", 32); put("osName", "Android"); put("osVersion", "12L")
+        },
+        Client("ANDROID", "20.10.38", DEFAULT_AGENT, 3) { put("androidSdkVersion", 30); put("osName", "Android"); put("osVersion", "11") },
+    )
+
+    fun playerBody(id: String, c: Client = CLIENTS[0]): String = JSONObject()
+        .put("context", JSONObject().put("client", client(c.name, c.version, c.extra)))
         .put("videoId", id)
         .put("contentCheckOk", true).put("racyCheckOk", true)
         .toString()
@@ -103,7 +110,7 @@ object YouTubeAudio {
     }
 
     /** Picks the audio-only stream to play: AAC (m4a) first because every Android version decodes it, then the highest bitrate. */
-    fun parseStream(json: String): YtResult<AudioStream> {
+    fun parseStream(json: String, agent: String = DEFAULT_AGENT): YtResult<AudioStream> {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return YtResult.Failed(YtProblem.OTHER, "bad reply")
         val status = root.optJSONObject("playabilityStatus")
         val state = status?.optString("status").orEmpty()
@@ -138,11 +145,12 @@ object YouTubeAudio {
                 best.url,
                 details?.optString("title")?.takeIf { it.isNotEmpty() },
                 details?.optString("author")?.takeIf { it.isNotEmpty() },
+                agent,
             ),
         )
     }
 
-    private fun post(endpoint: String, body: String, userAgent: String): YtResult<String> {
+    private fun post(endpoint: String, body: String, userAgent: String, clientId: Int? = null, clientVersion: String? = null): YtResult<String> {
         val c = URL("$BASE/$endpoint?prettyPrint=false").openConnection() as HttpURLConnection
         return try {
             c.requestMethod = "POST"
@@ -151,6 +159,7 @@ object YouTubeAudio {
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("User-Agent", userAgent)
+            if (clientId != null) { c.setRequestProperty("X-YouTube-Client-Name", clientId.toString()); c.setRequestProperty("X-YouTube-Client-Version", clientVersion.orEmpty()) }
             c.outputStream.use { it.write(body.toByteArray()) }
             val code = c.responseCode
             if (code == 200) YtResult.Ok(c.inputStream.bufferedReader().use { it.readText() })
@@ -169,13 +178,26 @@ object YouTubeAudio {
             is YtResult.Ok -> parseSearch(r.value).let { if (it.isEmpty()) YtResult.Failed(YtProblem.OTHER, "no results") else YtResult.Ok(it) }
         }
 
-    /** Blocking: call from a background thread. The link is valid for a few hours, so resolve right before playing. */
-    fun resolve(id: String): YtResult<AudioStream> =
-        when (val r = post("player", playerBody(id), "com.google.android.youtube/$ANDROID_VERSION (Linux; U; Android 11) gzip")) {
-            is YtResult.Failed -> r
-            is YtResult.Ok -> parseStream(r.value)
+    /**
+     * Blocking: call from a background thread. The link is valid for a few hours, so resolve right before playing.
+     * Tries each [CLIENTS] entry until one gives a stream; if none does, reports the most telling failure with every attempt in the detail.
+     */
+    fun resolve(id: String): YtResult<AudioStream> {
+        val failures = ArrayList<Pair<String, YtResult.Failed>>()
+        for (c in CLIENTS) {
+            val r = post("player", playerBody(id, c), c.agent, c.id, c.version)
+            val result = when (r) {
+                is YtResult.Failed -> r
+                is YtResult.Ok -> when (val parsed = parseStream(r.value, c.agent)) {
+                    is YtResult.Ok -> return parsed
+                    is YtResult.Failed -> parsed
+                }
+            }
+            failures += c.name to result
+            if (result.problem == YtProblem.OFFLINE) break // no point trying the others
         }
-
-    /** The player must send the same agent the link was issued for, or the server answers 403. */
-    const val STREAM_AGENT = "com.google.android.youtube/$ANDROID_VERSION (Linux; U; Android 11) gzip"
+        val order = listOf(YtProblem.OFFLINE, YtProblem.UNAVAILABLE, YtProblem.NO_AUDIO, YtProblem.BLOCKED, YtProblem.OTHER)
+        val best = failures.minByOrNull { order.indexOf(it.second.problem) }?.second?.problem ?: YtProblem.OTHER
+        return YtResult.Failed(best, failures.joinToString("; ") { (n, f) -> "$n: ${f.detail ?: f.problem}" })
+    }
 }
