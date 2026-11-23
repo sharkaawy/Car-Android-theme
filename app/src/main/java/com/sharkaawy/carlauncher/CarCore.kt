@@ -146,6 +146,35 @@ class CarCore(private val app: Application) {
     fun mediaLoopStep() = localPlayer.loopStep()
     fun mediaSeekTo(ms: Long) { if (localIsCurrent()) localPlayer.seekTo(ms) else MediaHub.seekTo(ms) }
 
+    // ---- sound only from YouTube (no web page) ----
+    sealed interface AudioSearch {
+        data object Idle : AudioSearch
+        data object Loading : AudioSearch
+        data class Found(val items: List<com.sharkaawy.carlauncher.data.AudioItem>) : AudioSearch
+        data class Failed(val problem: com.sharkaawy.carlauncher.data.YtProblem) : AudioSearch
+    }
+    private val _audioSearch = MutableStateFlow<AudioSearch>(AudioSearch.Idle)
+    val audioSearch: StateFlow<AudioSearch> = _audioSearch.asStateFlow()
+    val youtubeAudioProblem = localPlayer.problem
+
+    /** A typed search, or a pasted YouTube link (which plays at once). */
+    fun searchYoutubeAudio(text: String) {
+        val q = text.trim()
+        if (q.isEmpty()) return
+        com.sharkaawy.carlauncher.data.YouTubeAudio.videoIdOf(q)?.let { localPlayer.playYoutubeId(it); return }
+        rememberSearch(q)
+        _audioSearch.value = AudioSearch.Loading
+        scope.launch {
+            _audioSearch.value = when (val r = withContext(Dispatchers.IO) { com.sharkaawy.carlauncher.data.YouTubeAudio.search(q) }) {
+                is com.sharkaawy.carlauncher.data.YtResult.Ok -> AudioSearch.Found(r.value)
+                is com.sharkaawy.carlauncher.data.YtResult.Failed -> AudioSearch.Failed(r.problem)
+            }
+        }
+    }
+
+    /** Plays [items] from [index] on: when one ends the next result starts. */
+    fun playYoutubeAudio(items: List<com.sharkaawy.carlauncher.data.AudioItem>, index: Int) = localPlayer.playYoutube(items, index)
+
     /** Plays the given files (a folder) starting at [startIndex]. */
     fun playFiles(paths: List<String>, startIndex: Int) = localPlayer.play(paths, startIndex)
 
@@ -160,6 +189,8 @@ class CarCore(private val app: Application) {
             scope.launch { if (enqueue) localPlayer.enqueue(path) else localPlayer.play(listOf(path), 0) }
         }
         override fun playUrl(url: String, title: String): String? {
+            // A YouTube link: play just its sound (no web page).
+            com.sharkaawy.carlauncher.data.YouTubeAudio.videoIdOf(url)?.let { id -> scope.launch { localPlayer.playYoutubeId(id) }; return null }
             if (!com.sharkaawy.carlauncher.shared.StreamLinks.isStreamUrl(url)) return "link"
             scope.launch { localPlayer.playUrl(url, title) }
             return null

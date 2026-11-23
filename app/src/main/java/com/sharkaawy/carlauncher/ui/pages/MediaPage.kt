@@ -109,7 +109,7 @@ fun MediaPage(vm: CarCore) {
     val shown = if (tab >= 0) tab else if (media.active) 0 else 1
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(R.string.media_tab_player, R.string.media_tab_files).forEachIndexed { i, label ->
+            listOf(R.string.media_tab_player, R.string.media_tab_files, R.string.media_tab_youtube).forEachIndexed { i, label ->
                 GlassChip(shown == i, { tab = i }) {
                     Text(
                         stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -120,7 +120,11 @@ fun MediaPage(vm: CarCore) {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (shown == 0) PlayerView(vm) { tab = 1 } else FilesView(vm) { tab = 0 }
+            when (shown) {
+                0 -> PlayerView(vm) { tab = 1 }
+                1 -> FilesView(vm) { tab = 0 }
+                else -> YouTubeAudioView(vm)
+            }
         }
     }
 }

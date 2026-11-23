@@ -1069,6 +1069,7 @@ fun main() {
     transferLogTests()
     licenseTests()
     mapLinksTests()
+    youtubeAudioTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1583,8 +1584,8 @@ fun phonePlayerTests() {
     eq("a file path is not a link", StreamLinks.isStreamUrl("/sdcard/a.mp3"), false)
     eq("other schemes are refused", StreamLinks.isStreamUrl("file:///etc/passwd"), false)
     eq("spaces are refused", StreamLinks.isStreamUrl("https://a.b/c d"), false)
-    eq("youtube is not a stream", StreamLinks.isUnsupportedPage("https://www.youtube.com/watch?v=abc"), true)
-    eq("short youtube link", StreamLinks.isUnsupportedPage("https://youtu.be/abc"), true)
+    eq("youtube is played by the unit (sound only)", StreamLinks.isUnsupportedPage("https://www.youtube.com/watch?v=abc"), false)
+    eq("short youtube link too", StreamLinks.isUnsupportedPage("https://youtu.be/abc"), false)
     eq("spotify is not a stream", StreamLinks.isUnsupportedPage("https://open.spotify.com/track/1"), true)
     eq("a radio is fine", StreamLinks.isUnsupportedPage("https://radio.example.com/live"), false)
     eq("link found in a shared text", StreamLinks.firstUrl("Listen: https://a.b/c.mp3, enjoy"), "https://a.b/c.mp3")
@@ -1773,4 +1774,47 @@ fun backupTests() {
     check("damaged data file is refused", !Backup.restore(ctx2, prefs2, text.replace("[{\\\"id\\\":1}]", "{broken")))
     eq("refused restore left files alone", java.io.File(dir2, "trips.json").readText(), "[]")
     eq("refused restore left settings alone", Prefs(ctx2).speedLimit, 110)
+}
+
+fun youtubeAudioTests() {
+    val id = "dQw4w9WgXcQ"
+    eq("bare id", YouTubeAudio.videoIdOf(id), id)
+    eq("watch link", YouTubeAudio.videoIdOf("https://www.youtube.com/watch?v=$id&t=30s"), id)
+    eq("mobile watch link", YouTubeAudio.videoIdOf("https://m.youtube.com/watch?feature=share&v=$id"), id)
+    eq("short link", YouTubeAudio.videoIdOf("https://youtu.be/$id?si=abc"), id)
+    eq("shorts link", YouTubeAudio.videoIdOf("https://www.youtube.com/shorts/$id"), id)
+    eq("music link", YouTubeAudio.videoIdOf("https://music.youtube.com/watch?v=$id&list=x"), id)
+    eq("link without scheme", YouTubeAudio.videoIdOf("youtu.be/$id"), id)
+    eq("a search is not a link", YouTubeAudio.videoIdOf("amr diab"), null)
+    eq("another site", YouTubeAudio.videoIdOf("https://example.com/watch?v=$id"), null)
+    eq("channel page", YouTubeAudio.videoIdOf("https://www.youtube.com/@someone"), null)
+
+    val search = """{"contents":{"twoColumn":{"primary":{"sections":[{"itemSection":{"contents":[
+        {"videoRenderer":{"videoId":"aaaaaaaaaaa","title":{"runs":[{"text":"Song "},{"text":"One"}]},"ownerText":{"runs":[{"text":"Singer"}]},"lengthText":{"simpleText":"3:21"}}},
+        {"shelfRenderer":{"content":{"verticalListRenderer":{"items":[{"videoRenderer":{"videoId":"bbbbbbbbbbb","title":{"runs":[{"text":"Two"}]},"longBylineText":{"runs":[{"text":"Other"}]}}}]}}}},
+        {"videoRenderer":{"videoId":"aaaaaaaaaaa","title":{"runs":[{"text":"duplicate"}]}}},
+        {"channelRenderer":{"channelId":"c"}}]}}]}}}}"""
+    val found = YouTubeAudio.parseSearch(search)
+    eq("search: two videos, duplicate and channel dropped", found.map { it.id }, listOf("aaaaaaaaaaa", "bbbbbbbbbbb"))
+    eq("search: title from runs", found[0].title, "Song One")
+    eq("search: channel and duration", found[0].channel to found[0].duration, "Singer" to "3:21")
+    eq("search: channel from byline", found[1].channel, "Other")
+    eq("search: bad json", YouTubeAudio.parseSearch("not json").size, 0)
+
+    val player = """{"playabilityStatus":{"status":"OK"},"videoDetails":{"title":"T","author":"A"},"streamingData":{"adaptiveFormats":[
+        {"mimeType":"video/mp4; codecs=\"avc1\"","url":"https://v/1","bitrate":900000},
+        {"mimeType":"audio/webm; codecs=\"opus\"","url":"https://a/webm","bitrate":160000},
+        {"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","url":"https://a/low","bitrate":48000},
+        {"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","url":"https://a/high","bitrate":128000},
+        {"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","signatureCipher":"s=x","bitrate":999999}]}}"""
+    val ok = YouTubeAudio.parseStream(player)
+    eq("stream: AAC with the best bitrate, no cipher", (ok as? YtResult.Ok)?.value?.url, "https://a/high")
+    eq("stream: title and author", (ok as? YtResult.Ok)?.value?.let { it.title to it.channel }, "T" to "A")
+    val onlyWebm = YouTubeAudio.parseStream("""{"streamingData":{"adaptiveFormats":[{"mimeType":"audio/webm; codecs=\"opus\"","url":"https://a/webm","bitrate":1}]}}""")
+    eq("stream: falls back to webm", (onlyWebm as? YtResult.Ok)?.value?.url, "https://a/webm")
+    eq("stream: login required is blocked", (YouTubeAudio.parseStream("""{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in"}}""") as? YtResult.Failed)?.problem, YtProblem.BLOCKED)
+    eq("stream: unplayable", (YouTubeAudio.parseStream("""{"playabilityStatus":{"status":"UNPLAYABLE"}}""") as? YtResult.Failed)?.problem, YtProblem.UNAVAILABLE)
+    eq("stream: no audio formats", (YouTubeAudio.parseStream("""{"streamingData":{"adaptiveFormats":[{"mimeType":"video/mp4","url":"https://v"}]}}""") as? YtResult.Failed)?.problem, YtProblem.NO_AUDIO)
+    eq("stream: nothing streamable is blocked", (YouTubeAudio.parseStream("""{"playabilityStatus":{"status":"OK"}}""") as? YtResult.Failed)?.problem, YtProblem.BLOCKED)
+    eq("player body names the video", org.json.JSONObject(YouTubeAudio.playerBody(id)).getString("videoId"), id)
 }

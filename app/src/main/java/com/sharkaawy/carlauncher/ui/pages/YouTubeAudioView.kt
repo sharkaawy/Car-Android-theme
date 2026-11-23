@@ -1,0 +1,105 @@
+package com.sharkaawy.carlauncher.ui.pages
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sharkaawy.carlauncher.CarCore
+import com.sharkaawy.carlauncher.R
+import com.sharkaawy.carlauncher.data.YtProblem
+import com.sharkaawy.carlauncher.ui.components.Glass
+import com.sharkaawy.carlauncher.ui.components.GlassChip
+
+/** Search YouTube and play only the sound, inside the player: a list of results, no web page. A pasted video link plays at once. */
+@Composable
+fun YouTubeAudioView(vm: CarCore) {
+    val state by vm.audioSearch.collectAsStateWithLifecycle()
+    val problem by vm.youtubeAudioProblem.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    val go = { vm.searchYoutubeAudio(query) }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(30.dp),
+            placeholder = { Text(stringResource(R.string.yta_hint)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.yt_clear)) }
+                    GlassChip(true, { go() }, Modifier.padding(end = 6.dp)) {
+                        Text(stringResource(R.string.yt_search), fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 1)
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { go() }),
+        )
+        problem?.let { Text(stringResource(explain(it)), color = MaterialTheme.colorScheme.error, fontSize = 16.sp) }
+        when (val s = state) {
+            is CarCore.AudioSearch.Idle -> Hint(stringResource(R.string.yta_idle))
+            is CarCore.AudioSearch.Loading -> Hint(stringResource(R.string.yt_searching))
+            is CarCore.AudioSearch.Failed -> Hint(stringResource(explain(s.problem)))
+            is CarCore.AudioSearch.Found -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(s.items, key = { _, it -> it.id }) { index, item ->
+                    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), onClick = { vm.playYoutubeAudio(s.items, index) }) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(item.channel, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (item.duration.isNotEmpty()) Text(item.duration, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun explain(p: YtProblem): Int = when (p) {
+    YtProblem.OFFLINE -> R.string.yta_err_offline
+    YtProblem.BLOCKED -> R.string.yta_err_blocked
+    YtProblem.UNAVAILABLE -> R.string.yta_err_unavailable
+    YtProblem.NO_AUDIO -> R.string.yta_err_no_audio
+    YtProblem.OTHER -> R.string.yta_err_other
+}
+
+@Composable
+private fun Hint(text: String) {
+    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+        Icon(Icons.Rounded.GraphicEq, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
+        Text(text, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}

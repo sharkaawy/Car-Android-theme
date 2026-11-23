@@ -81,10 +81,10 @@ object StreamLinks {
         return t.length <= MAX && (t.startsWith("http://", ignoreCase = true) || t.startsWith("https://", ignoreCase = true)) && !t.any { it.isWhitespace() }
     }
 
-    /** YouTube and similar pages are not audio streams: the unit's player cannot play them. */
+    /** Music-app pages are not audio streams: the unit's player cannot play them (YouTube links are fine: the unit plays just their sound). */
     fun isUnsupportedPage(text: String): Boolean {
         val host = runCatching { java.net.URI(text.trim()).host.orEmpty().lowercase() }.getOrDefault("")
-        return listOf("youtube.com", "youtu.be", "music.youtube.com", "spotify.com", "open.spotify.com", "anghami.com", "music.apple.com", "deezer.com", "soundcloud.com")
+        return listOf("spotify.com", "open.spotify.com", "anghami.com", "music.apple.com", "deezer.com", "soundcloud.com")
             .any { host == it || host.endsWith(".$it") }
     }
 

@@ -1,0 +1,181 @@
+package com.sharkaawy.carlauncher.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Sound only from YouTube, with no web page: search and "give me the audio stream" through the same internal
+ * requests the YouTube apps use (no API key). It is not an official interface, so YouTube can change or block it
+ * at any time; every failure comes back as a [YtProblem] the screen can explain instead of an exception.
+ */
+data class AudioItem(val id: String, val title: String, val channel: String, val duration: String)
+
+data class AudioStream(val url: String, val title: String?, val channel: String?)
+
+enum class YtProblem { OFFLINE, BLOCKED, UNAVAILABLE, NO_AUDIO, OTHER }
+
+sealed interface YtResult<out T> {
+    data class Ok<T>(val value: T) : YtResult<T>
+    data class Failed(val problem: YtProblem, val detail: String? = null) : YtResult<Nothing>
+}
+
+object YouTubeAudio {
+    private const val BASE = "https://www.youtube.com/youtubei/v1"
+    private const val ANDROID_VERSION = "19.09.37"
+    private val ID = Regex("^[A-Za-z0-9_-]{11}$")
+
+    /** The 11-character video id from a pasted link (watch, youtu.be, shorts, embed, music.youtube.com) or a bare id. */
+    fun videoIdOf(text: String): String? {
+        val t = text.trim()
+        if (ID.matches(t)) return t
+        val uri = runCatching { java.net.URI(if ("://" in t) t else "https://$t") }.getOrNull() ?: return null
+        val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return null
+        val candidate = when {
+            host == "youtu.be" -> uri.path?.trim('/')?.substringBefore('/')
+            host == "youtube.com" || host == "music.youtube.com" || host == "youtube-nocookie.com" -> {
+                val path = uri.path.orEmpty().trim('/')
+                when {
+                    path == "watch" -> uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("v=") }?.substringAfter("v=")
+                    path.startsWith("shorts/") || path.startsWith("embed/") || path.startsWith("live/") -> path.substringAfter('/').substringBefore('/')
+                    else -> null
+                }
+            }
+            else -> null
+        }
+        return candidate?.takeIf { ID.matches(it) }
+    }
+
+    private fun client(name: String, version: String, extra: JSONObject.() -> Unit = {}) =
+        JSONObject().put("clientName", name).put("clientVersion", version).put("hl", "en").also(extra)
+
+    fun searchBody(query: String): String = JSONObject()
+        .put("context", JSONObject().put("client", client("WEB", "2.20240304.00.00")))
+        .put("query", query)
+        // Only videos, not channels, playlists or Shorts shelves.
+        .put("params", "EgIQAQ%3D%3D")
+        .toString()
+
+    fun playerBody(id: String): String = JSONObject()
+        .put(
+            "context",
+            JSONObject().put(
+                "client",
+                client("ANDROID", ANDROID_VERSION) { put("androidSdkVersion", 30); put("osName", "Android"); put("osVersion", "11") },
+            ),
+        )
+        .put("videoId", id)
+        .put("contentCheckOk", true).put("racyCheckOk", true)
+        .toString()
+
+    private fun text(o: JSONObject?): String {
+        if (o == null) return ""
+        o.optString("simpleText").takeIf { it.isNotEmpty() }?.let { return it }
+        val runs = o.optJSONArray("runs") ?: return ""
+        return buildString { for (i in 0 until runs.length()) append(runs.getJSONObject(i).optString("text")) }
+    }
+
+    /** Walks the (deeply nested, often reshuffled) search reply and collects every videoRenderer, whatever shelf it sits in. */
+    fun parseSearch(json: String): List<AudioItem> {
+        val out = LinkedHashMap<String, AudioItem>()
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    val v = node.optJSONObject("videoRenderer")
+                    if (v != null) {
+                        val id = v.optString("videoId")
+                        val title = text(v.optJSONObject("title"))
+                        if (id.isNotEmpty() && title.isNotEmpty() && id !in out) {
+                            val channel = text(v.optJSONObject("ownerText")).ifEmpty { text(v.optJSONObject("longBylineText")) }
+                            out[id] = AudioItem(id, title, channel, text(v.optJSONObject("lengthText")))
+                        }
+                    }
+                    val keys = node.keys()
+                    while (keys.hasNext()) walk(node.opt(keys.next()))
+                }
+                is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i))
+            }
+        }
+        runCatching { walk(JSONObject(json)) }
+        return out.values.toList()
+    }
+
+    /** Picks the audio-only stream to play: AAC (m4a) first because every Android version decodes it, then the highest bitrate. */
+    fun parseStream(json: String): YtResult<AudioStream> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return YtResult.Failed(YtProblem.OTHER, "bad reply")
+        val status = root.optJSONObject("playabilityStatus")
+        val state = status?.optString("status").orEmpty()
+        if (state.isNotEmpty() && state != "OK") {
+            val reason = status?.optString("reason")?.takeIf { it.isNotEmpty() }
+            val problem = when (state) {
+                "LOGIN_REQUIRED" -> YtProblem.BLOCKED
+                "UNPLAYABLE", "ERROR", "CONTENT_CHECK_REQUIRED", "AGE_CHECK_REQUIRED" -> YtProblem.UNAVAILABLE
+                else -> YtProblem.OTHER
+            }
+            return YtResult.Failed(problem, reason ?: state)
+        }
+        val streaming = root.optJSONObject("streamingData") ?: return YtResult.Failed(YtProblem.BLOCKED, "no streams")
+        data class Candidate(val url: String, val aac: Boolean, val bitrate: Int)
+        val candidates = ArrayList<Candidate>()
+        for (key in listOf("adaptiveFormats", "formats")) {
+            val list = streaming.optJSONArray(key) ?: continue
+            for (i in 0 until list.length()) {
+                val f = list.getJSONObject(i)
+                val mime = f.optString("mimeType")
+                val url = f.optString("url")
+                // A format with only a "signatureCipher" needs YouTube's player script to decode; skip it.
+                if (url.isEmpty() || !mime.startsWith("audio/")) continue
+                candidates += Candidate(url, "mp4a" in mime || mime.startsWith("audio/mp4"), f.optInt("bitrate"))
+            }
+        }
+        val best = candidates.sortedWith(compareByDescending<Candidate> { it.aac }.thenByDescending { it.bitrate }).firstOrNull()
+            ?: return YtResult.Failed(YtProblem.NO_AUDIO)
+        val details = root.optJSONObject("videoDetails")
+        return YtResult.Ok(
+            AudioStream(
+                best.url,
+                details?.optString("title")?.takeIf { it.isNotEmpty() },
+                details?.optString("author")?.takeIf { it.isNotEmpty() },
+            ),
+        )
+    }
+
+    private fun post(endpoint: String, body: String, userAgent: String): YtResult<String> {
+        val c = URL("$BASE/$endpoint?prettyPrint=false").openConnection() as HttpURLConnection
+        return try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 8000
+            c.readTimeout = 12_000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", userAgent)
+            c.outputStream.use { it.write(body.toByteArray()) }
+            val code = c.responseCode
+            if (code == 200) YtResult.Ok(c.inputStream.bufferedReader().use { it.readText() })
+            else YtResult.Failed(if (code == 403 || code == 429) YtProblem.BLOCKED else YtProblem.OTHER, "HTTP $code")
+        } catch (e: IOException) {
+            YtResult.Failed(YtProblem.OFFLINE, e.message)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Blocking: call from a background thread. */
+    fun search(query: String): YtResult<List<AudioItem>> =
+        when (val r = post("search", searchBody(query), "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")) {
+            is YtResult.Failed -> r
+            is YtResult.Ok -> parseSearch(r.value).let { if (it.isEmpty()) YtResult.Failed(YtProblem.OTHER, "no results") else YtResult.Ok(it) }
+        }
+
+    /** Blocking: call from a background thread. The link is valid for a few hours, so resolve right before playing. */
+    fun resolve(id: String): YtResult<AudioStream> =
+        when (val r = post("player", playerBody(id), "com.google.android.youtube/$ANDROID_VERSION (Linux; U; Android 11) gzip")) {
+            is YtResult.Failed -> r
+            is YtResult.Ok -> parseStream(r.value)
+        }
+
+    /** The player must send the same agent the link was issued for, or the server answers 403. */
+    const val STREAM_AGENT = "com.google.android.youtube/$ANDROID_VERSION (Linux; U; Android 11) gzip"
+}

@@ -364,6 +364,14 @@
     <string name="alert_off">مقفول</string>
 
     <string name="media_tab_player">المشغّل</string>
+    <string name="media_tab_youtube">يوتيوب (صوت)</string>
+    <string name="yta_hint">أغنية أو فنان، أو الصق رابط يوتيوب</string>
+    <string name="yta_idle">ابحث وشغّل صوت أي فيديو يوتيوب بس، من غير صفحة ويب. بيفضل شغّال في الخلفية.</string>
+    <string name="yta_err_offline">مفيش إنترنت. شغّل هوت سبوت التليفون وصل الشاشة بيه.</string>
+    <string name="yta_err_blocked">يوتيوب رفض يدّي الصوت (غيّر الطريقة دي أو منعها). جرّب فيديو تاني أو حاول بعدين.</string>
+    <string name="yta_err_unavailable">الفيديو ده مينفعش يشتغل (خاص، أو مقيّد بالعمر، أو مش متاح في بلدك).</string>
+    <string name="yta_err_no_audio">الفيديو ده مفيهوش ستريم صوت يتشغّل.</string>
+    <string name="yta_err_other">ما قدرتش أشغّله. حاول تاني أو اختار فيديو تاني.</string>
     <string name="media_tab_files">الملفات</string>
     <string name="media_browse_files">تصفّح ملفات الموسيقى</string>
     <string name="files_need_permission">اسمح بالوصول للتخزين عشان المشغّل يقرا الموسيقى اللي على الشاشة وعلى الفلاشة.</string>

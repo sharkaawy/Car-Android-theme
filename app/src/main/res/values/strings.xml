@@ -364,6 +364,14 @@
     <string name="alert_off">Off</string>
 
     <string name="media_tab_player">Player</string>
+    <string name="media_tab_youtube">YouTube (audio)</string>
+    <string name="yta_hint">Song, artist, or paste a YouTube link</string>
+    <string name="yta_idle">Search and play just the sound of any YouTube video, with no web page. It keeps playing in the background.</string>
+    <string name="yta_err_offline">No internet. Turn on your phone\'s hotspot and connect the unit to it.</string>
+    <string name="yta_err_blocked">YouTube refused to give the sound (it changed or blocked this method). Try another video, or try again later.</string>
+    <string name="yta_err_unavailable">This video cannot be played (private, age-restricted or not available in your country).</string>
+    <string name="yta_err_no_audio">This video has no sound stream that can be played.</string>
+    <string name="yta_err_other">Could not play it. Try again, or choose another video.</string>
     <string name="media_tab_files">Files</string>
     <string name="media_browse_files">Browse music files</string>
     <string name="files_need_permission">Allow access to storage so the player can read the music on this unit and on USB sticks.</string>

@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.sharkaawy.carlauncher.data.YouTubeAudio
+import com.sharkaawy.carlauncher.data.YtProblem
+import com.sharkaawy.carlauncher.data.YtResult
 import java.io.File
 
 /**
@@ -34,6 +37,12 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
 
     private val _state = MutableStateFlow(MediaState())
     val state: StateFlow<MediaState> = _state.asStateFlow()
+
+    /** Why the last YouTube track could not be played (null = nothing wrong); the player screen shows it. */
+    private val _problem = MutableStateFlow<YtProblem?>(null)
+    val problem: StateFlow<YtProblem?> = _problem.asStateFlow()
+    private val ytInfo = HashMap<String, Pair<String, String>>()   // video id -> title, channel
+    private var ytJob: Job? = null
 
     private val audio = context.getSystemService(AudioManager::class.java)
     private var player: MediaPlayer? = null
@@ -59,14 +68,14 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
      */
     fun restore(autoPlay: Boolean) {
         val last = lastStore.load() ?: return
-        if (isUrl(last.paths[last.index]) || !File(last.paths[last.index]).isFile) return
+        if (isStream(last.paths[last.index]) || !File(last.paths[last.index]).isFile) return
         queue = PlayQueue(last.paths, last.index)
         startCurrent(autoStart = autoPlay, startAtMs = last.positionMs.toInt(), restore = true)
     }
 
     /** Writes down where we are, every few seconds and when something changes. */
     private fun remember() {
-        if (queue.size == 0 || queue.items.any { isUrl(it) }) return // a stream is not worth coming back to
+        if (queue.size == 0 || queue.items.any { isStream(it) }) return // a stream is not worth coming back to
         val p = player
         val position = if (p != null && prepared) seekTarget ?: runCatching { p.currentPosition }.getOrDefault(0) else 0
         lastStore.save(LastPlayed(queue.items, queue.index, position.toLong()))
@@ -99,11 +108,50 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
 
     /** Adds a file to the end of what is playing (starts it when nothing is). */
     fun enqueue(path: String) {
-        if (queue.size == 0 || queue.current?.let { isUrl(it) } == true) { play(listOf(path), 0); return }
+        if (queue.size == 0 || queue.current?.let { isStream(it) } == true) { play(listOf(path), 0); return }
         queue = PlayQueue(queue.items + path, queue.index)
     }
 
     private var streamTitle: String? = null
+    private fun isStream(path: String) = isUrl(path) || path.startsWith(YT_PREFIX)
+
+    /** Plays the sound of YouTube videos, one after the other. Each one is looked up when its turn comes (its link soon expires). */
+    fun playYoutube(items: List<com.sharkaawy.carlauncher.data.AudioItem>, startIndex: Int) {
+        if (items.isEmpty()) return
+        items.forEach { ytInfo[it.id] = it.title to it.channel }
+        _problem.value = null
+        queue = PlayQueue(items.map { YT_PREFIX + it.id }, startIndex.coerceIn(0, items.size - 1))
+        failures = 0
+        startCurrent()
+    }
+
+    /** One video from a pasted or shared link (its title is filled in once it is looked up). */
+    fun playYoutubeId(id: String) = playYoutube(listOf(com.sharkaawy.carlauncher.data.AudioItem(id, "YouTube", "", "")), 0)
+
+    private fun startYoutube(path: String, autoStart: Boolean) {
+        val id = path.removePrefix(YT_PREFIX)
+        ytJob?.cancel()
+        release()
+        val (title, channel) = ytInfo[id] ?: ("YouTube" to "")
+        tags = Tags(title, channel.ifEmpty { "YouTube" }, null, 0)
+        publish()
+        if (autoStart) requestFocus()
+        ytJob = scope.launch {
+            val result = withContext(Dispatchers.IO) { YouTubeAudio.resolve(id) }
+            if (queue.current != path) return@launch // the user moved on while it was loading
+            when (result) {
+                is YtResult.Ok -> {
+                    result.value.title?.let { ytInfo[id] = it to (result.value.channel ?: channel) }
+                    ytInfo[id]?.let { (t, c) -> tags = Tags(t, c.ifEmpty { "YouTube" }, null, 0) }
+                    startCurrent(autoStart, resolved = result.value.url)
+                }
+                is YtResult.Failed -> {
+                    _problem.value = result.problem
+                    onFailure()
+                }
+            }
+        }
+    }
     private fun isUrl(path: String) = path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)
 
     fun toggle() {
@@ -173,6 +221,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     }
 
     fun stop() {
+        ytJob?.cancel()
         tagsJob?.cancel()
         release()
         abandonFocus()
@@ -185,15 +234,17 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
         _state.value = MediaState()
     }
 
-    private fun startCurrent(autoStart: Boolean = true, startAtMs: Int = 0, restore: Boolean = false) {
+    private fun startCurrent(autoStart: Boolean = true, startAtMs: Int = 0, restore: Boolean = false, resolved: String? = null) {
         val path = queue.current ?: return
+        if (path.startsWith(YT_PREFIX) && resolved == null) { startYoutube(path, autoStart); return }
+        val youtube = path.startsWith(YT_PREFIX)
         restoring = restore
         tagsJob?.cancel()
         release()
         val file = File(path)
-        val stream = isUrl(path)
+        val stream = isUrl(path) || youtube
         // Show something immediately; the real tags (and cover art) are read in the background.
-        tags = if (stream) Tags(streamTitle ?: path, "Stream", null, 0) else Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
+        if (!youtube) tags = if (stream) Tags(streamTitle ?: path, "Stream", null, 0) else Tags(Audio.titleOf(file.name), file.parentFile?.name, null, 0)
         if (autoStart) requestFocus()
 
         val mp = MediaPlayer()
@@ -231,7 +282,8 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
             true
         }
         try {
-            mp.setDataSource(path)
+            if (youtube) mp.setDataSource(context, android.net.Uri.parse(resolved), mapOf("User-Agent" to YouTubeAudio.STREAM_AGENT))
+            else mp.setDataSource(path)
             mp.prepareAsync()
         } catch (e: Exception) {
             onFailure()
@@ -394,6 +446,7 @@ class LocalPlayer(private val context: Context, private val scope: CoroutineScop
     }.getOrNull()
 
     private companion object {
+        const val YT_PREFIX = "yt:"
         const val RESTART_AFTER_MS = 3_000
         const val LOOP_CHECK_MS = 200L
         const val REMEMBER_EVERY_MS = 4_000L
