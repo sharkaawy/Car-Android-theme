@@ -40,6 +40,7 @@ import com.sharkaawy.carlauncher.data.MaintenanceRepository
 import com.sharkaawy.carlauncher.data.MaintenanceStatus
 import com.sharkaawy.carlauncher.data.Odometer
 import com.sharkaawy.carlauncher.data.GeoPoint
+import com.sharkaawy.carlauncher.data.geoPoint
 import com.sharkaawy.carlauncher.data.welcomeDue
 import com.sharkaawy.carlauncher.data.speedBeepWaitMs
 import com.sharkaawy.carlauncher.data.WelcomeSound
@@ -242,6 +243,7 @@ class CarCore(private val app: Application) {
             scope.launch { localPlayer.playUrl(url, title) }
             return null
         }
+        override fun navigate(text: String): Boolean = navigateToShared(text)
         override fun control(cmd: String, positionMs: Long) {
             scope.launch {
                 when (cmd) {
@@ -333,6 +335,38 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    /**
+     * A place shared from the phone: start driving navigation to it. Coordinates or a name in the text start it at once; a short Maps link
+     * is followed first (needs internet), and if that still gives no place the link is opened in Google Maps as it is.
+     * Runs on the receiver's thread.
+     */
+    fun navigateToShared(text: String): Boolean {
+        var place = com.sharkaawy.carlauncher.shared.PlaceShare.parse(text)
+        val url = com.sharkaawy.carlauncher.shared.StreamLinks.firstUrl(text)
+        if (place == null && url != null && com.sharkaawy.carlauncher.shared.PlaceShare.needsFollowing(text)) {
+            place = com.sharkaawy.carlauncher.data.ShortLinks.follow(url)?.let { com.sharkaawy.carlauncher.shared.PlaceShare.parse(it) }
+        }
+        return when {
+            place != null && place.target.isNotEmpty() -> Navigation.navigate(app, place.target)
+            url != null && com.sharkaawy.carlauncher.shared.PlaceShare.isPlace(text) -> Navigation.openUrl(app, url)
+            else -> false
+        }
+    }
+
+    /** Where the car is for the phone's "where is my car": the live position while driving, else the parked spot, else the last fix. */
+    private fun carSpotNow(): com.sharkaawy.carlauncher.data.CarSpot? {
+        val fix = lastFix.value
+        val live = fix?.let { com.sharkaawy.carlauncher.data.GeoPoint(it.first, it.second) }
+        val parked = places.value.firstOrNull { it.auto }
+        val parkedPoint = parked?.geoPoint()
+        return when {
+            live != null && (speedKmh.value ?: 0f) > 5f -> com.sharkaawy.carlauncher.data.CarSpot(com.sharkaawy.carlauncher.data.MapLinks.shareLink(live), System.currentTimeMillis(), false)
+            parked != null && parkedPoint != null -> com.sharkaawy.carlauncher.data.CarSpot(com.sharkaawy.carlauncher.data.MapLinks.shareLink(parkedPoint), 0L, true)
+            live != null -> com.sharkaawy.carlauncher.data.CarSpot(com.sharkaawy.carlauncher.data.MapLinks.shareLink(live), System.currentTimeMillis(), false)
+            else -> null
+        }
+    }
+
     /** The Google Maps link for the trip that started at [start] ("2026-11-22 07:38", the way trips.csv writes it); null when it has no route. Runs on the receiver's thread. */
     private fun routeLinkForStart(start: String): String? {
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
@@ -368,6 +402,7 @@ class CarCore(private val app: Application) {
             }
         },
         routeFor = ::routeLinkForStart,
+        spotFor = ::carSpotNow,
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----

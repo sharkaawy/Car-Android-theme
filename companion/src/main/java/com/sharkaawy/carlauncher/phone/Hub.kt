@@ -422,6 +422,56 @@ object Hub {
         }
     }
 
+    /** Opens a link in Google Maps, or in whatever opens maps links when Maps is not installed. */
+    private fun openInMaps(url: String) {
+        val view = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { app.startActivity(android.content.Intent(view).setPackage("com.google.android.apps.maps")) }
+        catch (e: Exception) { app.startActivity(view) }
+    }
+
+    /** A place shared from a maps app: the unit starts navigating to it. */
+    fun sendDestination(text: String) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        scope.launch {
+            try {
+                UnitClient.navigate(u.host, u.port, u.token, text)
+                _reachable.value = true
+                _message.value = Msg(R.string.nav_sent, listOf(u.name))
+            } catch (e: UnitException) {
+                _message.value = when {
+                    e.code == "place" -> Msg(R.string.nav_unreadable)
+                    e.status == 404 -> Msg(R.string.unit_update_needed)
+                    else -> explain(e)
+                }
+            } catch (e: Exception) {
+                _message.value = explain(e)
+                if (e is IOException) _reachable.value = false
+            }
+        }
+    }
+
+    /** "Where is my car?": the unit says where it is (parked spot, or live while driving) and this phone opens it on the map. */
+    fun findCar() {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        scope.launch {
+            try {
+                val spot = UnitClient.carSpot(u.host, u.port, u.token)
+                _reachable.value = true
+                _message.value = Msg(if (spot.parked) R.string.car_parked else R.string.car_live)
+                openInMaps(spot.url)
+            } catch (e: UnitException) {
+                _message.value = when {
+                    e.code == "nofix" -> Msg(R.string.car_nofix)
+                    e.status == 404 -> Msg(R.string.unit_update_needed)
+                    else -> explain(e)
+                }
+            } catch (e: Exception) {
+                _message.value = explain(e)
+                if (e is IOException) _reachable.value = false
+            }
+        }
+    }
+
     /** Opens the route of [trip] in Google Maps: the unit holds the GPS track and makes the link; this phone opens it. */
     fun openTripRoute(trip: PhoneTrip) {
         val u = _unit.value ?: run { _message.value = Msg(R.string.trips_pair_for_route); return }
@@ -429,9 +479,7 @@ object Hub {
             try {
                 val url = UnitClient.tripRoute(u.host, u.port, u.token, trip.start)
                 _reachable.value = true
-                val view = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { app.startActivity(android.content.Intent(view).setPackage("com.google.android.apps.maps")) }
-                catch (e: Exception) { app.startActivity(view) }
+                openInMaps(url)
             } catch (e: UnitException) {
                 _message.value = when {
                     e.code == "noroute" -> Msg(R.string.trips_no_route)

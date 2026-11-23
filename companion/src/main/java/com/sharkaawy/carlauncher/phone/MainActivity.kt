@@ -43,8 +43,8 @@ class MainActivity : ComponentActivity() {
         if ((intent.action == Intent.ACTION_SEND) && intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) == null) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT)
             if (!text.isNullOrBlank()) {
-                tab = 2
-                Hub.playLink(text)
+                // A place from a maps app starts navigation on the unit; anything else is a link to play there.
+                if (com.sharkaawy.carlauncher.shared.PlaceShare.isPlace(text)) { tab = 0; Hub.sendDestination(text) } else { tab = 2; Hub.playLink(text) }
                 intent.action = Intent.ACTION_MAIN
                 return
             }

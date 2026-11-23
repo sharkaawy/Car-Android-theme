@@ -157,6 +157,15 @@ object UnitClient {
     fun playUrl(host: String, port: Int, token: String, url: String, title: String = "") =
         post(host, port, "/api/playurl?token=${enc(token)}&url=${enc(url)}&title=${enc(title)}")
 
+    /** Sends a place shared from a maps app ([text]) to the unit, which starts navigating. Throws [UnitException] "place" when the unit cannot read a place from it. */
+    fun navigate(host: String, port: Int, token: String, text: String) = post(host, port, "/api/navigate?token=${enc(token)}&text=${enc(text.take(1500))}")
+
+    /** Where the car is: the link to open, when it was noted (ms) and whether it is the parked spot. Throws [UnitException] "nofix" when the unit has no position yet. */
+    fun carSpot(host: String, port: Int, token: String): CarSpotInfo {
+        val c = open(host, port, "/api/car/location?token=${enc(token)}", "GET")
+        try { val o = JSONObject(json(c)); return CarSpotInfo(o.getString("url"), o.optLong("when"), o.optBoolean("parked")) } finally { c.disconnect() }
+    }
+
     /** The Google Maps link for the unit's trip that started at [start] ("2026-11-22 07:38"). Throws [UnitException] "noroute" when that trip has no route. */
     fun tripRoute(host: String, port: Int, token: String, start: String): String {
         val c = open(host, port, "/api/trip/route?token=${enc(token)}&start=${enc(start)}", "GET")
@@ -166,3 +175,5 @@ object UnitClient {
     /** Plays one of the audio files the unit listed (see [list]). */
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }
+
+data class CarSpotInfo(val url: String, val whenMs: Long, val parked: Boolean)

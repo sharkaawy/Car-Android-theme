@@ -133,6 +133,8 @@ private fun UnitTab() {
                             stringResource(when (reachable) { true -> R.string.unit_reachable; false -> R.string.unit_unreachable; null -> R.string.unit_checking }),
                             color = if (reachable == false) Color(0xFFFFD740) else Color(0xFF69F0AE), fontSize = 15.sp,
                         )
+                        Button({ Hub.findCar() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.car_find), fontSize = 17.sp) }
+                        Text(stringResource(R.string.nav_share_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
                             TextButton({ Hub.forget() }) { Text(stringResource(R.string.unit_forget)) }

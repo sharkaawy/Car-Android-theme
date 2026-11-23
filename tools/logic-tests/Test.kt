@@ -1072,6 +1072,7 @@ fun main() {
     youtubeAudioTests()
     youtubeSavedTests()
     tripsCsvTests()
+    placeShareTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1421,6 +1422,7 @@ fun phoneLinkTests() {
     val provider = object : HttpReceiver.Provider {
         override fun items() = listOf(UnitItem("i1", "trips.csv", trips.length(), Protocol.GROUP_EXPORT))
         override fun fileFor(id: String): java.io.File? = if (id == "i1") trips else null
+        override fun carSpot(): CarSpot? = CarSpot("https://www.google.com/maps/search/?api=1&query=30.1,31.2", 1234L, true)
         override fun tripRoute(start: String): String? = if (start == "2026-11-22 07:38") "https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4" else null
     }
     val events = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -1440,6 +1442,8 @@ fun phoneLinkTests() {
     val token = UnitClient.pair("127.0.0.1", port, "2468", "My Phone")
     eq("a token comes back", token, "tok1")
     eq("the route link of a trip", UnitClient.tripRoute("127.0.0.1", port, token, "2026-11-22 07:38"), "https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4")
+    UnitClient.carSpot("127.0.0.1", port, token).let { spot -> eq("where the car is", Triple(spot.url, spot.whenMs, spot.parked), Triple("https://www.google.com/maps/search/?api=1&query=30.1,31.2", 1234L, true)) }
+    eq("navigation to a place nobody can read is refused", (runCatching { UnitClient.navigate("127.0.0.1", port, token, "hello") }.exceptionOrNull() as? UnitException)?.code, "place")
     eq("a trip with no route", (runCatching { UnitClient.tripRoute("127.0.0.1", port, token, "2000-01-01 00:00") }.exceptionOrNull() as? UnitException)?.code, "noroute")
     eq("the route needs the token", (runCatching { UnitClient.tripRoute("127.0.0.1", port, "wrong", "2026-11-22 07:38") }.exceptionOrNull() as? UnitException)?.status, 403)
 
@@ -1886,4 +1890,30 @@ fun tripsCsvTests() {
     eq("empty file", TripsCsv.parse("").size, 0)
     eq("BOM and no header", TripsCsv.parse("\uFEFF2026-11-22 07:38,2026-11-22 08:00,22,13.89,40,117,100,4030,,17.5,2.44").size, 1)
     eq("reordered columns are read by name", TripsCsv.parse("distance_km,start,end\n3.5,2026-11-22 07:38,2026-11-22 07:50").map { it.km }, listOf(3.5f))
+}
+
+fun placeShareTests() {
+    fun p(text: String) = PlaceShare.parse(text)
+    eq("plain coordinates", p("30.0444, 31.2357")?.target, "30.044400,31.235700")
+    eq("negative coordinates", p("-33.8688,151.2093")?.let { it.lat to it.lon }, -33.8688 to 151.2093)
+    eq("maps link with @", p("https://www.google.com/maps/place/Cairo+Tower/@30.0459,31.2243,17z/data=!3m1")?.let { it.lat to it.lon }, 30.0459 to 31.2243)
+    eq("the pin beats the view centre", p("https://www.google.com/maps/place/X/@30.0,31.0,17z/data=!3d30.0459!4d31.2243")?.let { it.lat to it.lon }, 30.0459 to 31.2243)
+    eq("q= coordinates", p("https://maps.google.com/?q=30.1,31.2")?.target, "30.100000,31.200000")
+    eq("destination= coordinates", p("https://www.google.com/maps/dir/?api=1&destination=30.1,31.2")?.target, "30.100000,31.200000")
+    eq("waze link", p("https://waze.com/ul?ll=30.1,31.2&navigate=yes")?.target, "30.100000,31.200000")
+    eq("geo link", p("geo:30.1,31.2?q=30.1,31.2(Home)")?.target, "30.100000,31.200000")
+    eq("geo link with a name only", p("geo:0,0?q=Cairo%20Tower")?.target, "Cairo Tower")
+    eq("place name in the path", p("https://www.google.com/maps/place/Cairo+Tower/data=x")?.target, "Cairo Tower")
+    eq("shared text with name and link", p("Cairo Tower\nhttps://www.google.com/maps/place/Cairo+Tower/@30.0459,31.2243,17z")?.target, "30.045900,31.224300")
+    eq("a short link has no place until followed", p("Cairo Tower https://maps.app.goo.gl/abc123"), null)
+    check("a short link needs following", PlaceShare.needsFollowing("Cairo Tower https://maps.app.goo.gl/abc123"))
+    check("a long link does not", !PlaceShare.needsFollowing("https://www.google.com/maps/@30.0,31.0,17z"))
+    check("a maps share is a place", PlaceShare.isPlace("Home\nhttps://maps.app.goo.gl/xyz"))
+    check("coordinates are a place", PlaceShare.isPlace("30.1,31.2"))
+    check("a geo link is a place", PlaceShare.isPlace("geo:30.1,31.2"))
+    check("a radio link is not a place", !PlaceShare.isPlace("https://radio.example.com/live.mp3"))
+    check("a YouTube link is not a place", !PlaceShare.isPlace("https://youtu.be/dQw4w9WgXcQ"))
+    check("a sentence is not a place", !PlaceShare.isPlace("see you at 5, bring 2"))
+    eq("out of range is no place", p("123.0,200.0"), null)
+    eq("0,0 is no place", p("0,0"), null)
 }

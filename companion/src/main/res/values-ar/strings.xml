@@ -67,6 +67,14 @@
     <string name="trips_pair_for_route">اقترن بالشاشة الأول: هي اللي معاها مسار الـ GPS لكل رحلة.</string>
     <string name="trips_no_route">الرحلة دي مفيهاش مسار على الشاشة (قصيرة أوي، أو من غير GPS، أو اتمسحت).</string>
     <string name="trips_update_unit">حدّث Car Launcher على الشاشة لآخر نسخة عشان تفتح المسارات من التليفون.</string>
+    <string name="car_find">فين سيارتي؟</string>
+    <string name="nav_share_hint">عشان تبعت وجهة: في خرائط جوجل افتح مكان، واضغط مشاركة، واختار Car Launcher Link. الشاشة تبدأ التنقل ليه.</string>
+    <string name="nav_sent">اتبعتت الوجهة لـ %1$s.</string>
+    <string name="nav_unreadable">الشاشة ما قدرتش تقرا مكان من ده.</string>
+    <string name="unit_update_needed">حدّث Car Launcher على الشاشة لآخر نسخة عشان تستخدم ده.</string>
+    <string name="car_parked">بعرض مكان ركنة السيارة.</string>
+    <string name="car_live">السيارة ماشية: بعرض موقعها الحالي.</string>
+    <string name="car_nofix">السيارة لسه معندهاش موقع (الـ GPS ما التقطش إشارة).</string>
     <string name="tab_licenses">الرخص</string>
     <string name="lic_title">رخص الثيم</string>
     <string name="lic_key">مفتاح المالك</string>

@@ -67,6 +67,14 @@
     <string name="trips_pair_for_route">Pair with the unit first: it holds the GPS route of each trip.</string>
     <string name="trips_no_route">This trip has no route on the unit (too short, no GPS, or it was deleted).</string>
     <string name="trips_update_unit">Update Car Launcher on the unit to the latest version to open routes from the phone.</string>
+    <string name="car_find">Where is my car?</string>
+    <string name="nav_share_hint">To send a destination: in Google Maps open a place, tap Share, and choose Car Launcher Link. The unit starts navigating there.</string>
+    <string name="nav_sent">Destination sent to %1$s.</string>
+    <string name="nav_unreadable">The unit could not read a place from that.</string>
+    <string name="unit_update_needed">Update Car Launcher on the unit to the latest version to use this.</string>
+    <string name="car_parked">Showing where the car is parked.</string>
+    <string name="car_live">The car is moving: showing its live position.</string>
+    <string name="car_nofix">The car has no position yet (GPS has not got a fix).</string>
     <string name="tab_licenses">Licenses</string>
     <string name="lic_title">Theme licenses</string>
     <string name="lic_key">Owner key</string>

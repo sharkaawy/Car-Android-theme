@@ -24,6 +24,9 @@ import java.util.concurrent.Executors
  * /api/info (who is this), /api/pair (PIN -> token), /upload (phone -> unit), /api/files and /api/download (unit -> phone).
  * It speaks just enough HTTP for that. Plain Java only, so it is tested on a normal JVM.
  */
+/** The car's position as a Google Maps link, when it was noted, and whether it is the parked spot (false = live position while driving). */
+data class CarSpot(val url: String, val whenMs: Long, val parked: Boolean)
+
 class HttpReceiver(
     private val pin: String,
     private val dirFor: (ReceiveKind) -> File,
@@ -63,6 +66,8 @@ class HttpReceiver(
         fun fileFor(id: String): File?
         /** A Google Maps link that draws the route of the trip that started at [start] ("2026-11-22 07:38"), or null when there is no route. */
         fun tripRoute(start: String): String? = null
+        /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
+        fun carSpot(): CarSpot? = null
 
         companion object {
             val NONE = object : Provider {
@@ -80,6 +85,8 @@ class HttpReceiver(
         /** Null when the link is being played; otherwise why not ("link"). */
         fun playUrl(url: String, title: String): String?
         fun control(cmd: String, positionMs: Long)
+        /** Starts navigation to a place shared from the phone (a maps link, a geo: link, coordinates). False when the text is no place. */
+        fun navigate(text: String): Boolean = false
 
         companion object {
             val NONE = object : Player {
@@ -180,6 +187,8 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
             req.method == "GET" && req.path == "/api/files" -> files(req, out)
             req.method == "GET" && req.path == "/api/download" -> download(req, out)
+            req.method == "POST" && req.path == "/api/navigate" -> { authorize(req, out)?.let { if (player.navigate(req.query["text"].orEmpty().take(1500))) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"place"}""") } }
+            req.method == "GET" && req.path == "/api/car/location" -> { authorize(req, out)?.let { carLocation(out) } }
             req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
@@ -235,6 +244,11 @@ class HttpReceiver(
     }
 
     /** Plays one of the files the provider offered, if it is audio: nothing else the provider lists (a backup, a video) is ever played or opened here. */
+    private fun carLocation(out: OutputStream) {
+        val spot = provider.carSpot() ?: return reply(out, 404, JSON, """{"error":"nofix"}""")
+        reply(out, 200, JSON, JSONObject().put("url", spot.url).put("when", spot.whenMs).put("parked", spot.parked).toString())
+    }
+
     private fun tripRoute(req: Request, out: OutputStream) {
         val url = provider.tripRoute(req.query["start"].orEmpty())
             ?: return reply(out, 404, JSON, """{"error":"noroute"}""")
