@@ -83,6 +83,14 @@
     <string name="trips_months">حسب الشهر</string>
     <string name="trips_month_line">%1$d رحلة · %2$s كم · %3$s لتر</string>
     <string name="trips_eco_detail">النقاط %1$d · فرملة حادة %2$d · تسارع حاد %3$d</string>
+    <string name="tab_activation">التفعيل</string>
+    <string name="act_title">تفعيل الثيم</string>
+    <string name="act_screen">شاشتك</string>
+    <string name="act_how">إزاي تفعّل</string>
+    <string name="act_step1">1. اتأكد إن التليفون مقترن بالشاشة (تبويب الشاشة)، وبعدين انسخ رقم الشاشة اللي فوق أو شاركه وابعته للبايع.</string>
+    <string name="act_step2">2. البايع هيبعتلك ملف اسمه carlauncher.license.</string>
+    <string name="act_step3">3. اضغط الزر اللي تحت واختار الملف ده، أو افتح الملف من الشات وشاركه لهذا التطبيق. الشاشة بتتأكد منه والثيم يتفعّل.</string>
+    <string name="act_choose">اختار ملف الترخيص</string>
     <string name="tab_licenses">الرخص</string>
     <string name="lic_title">رخص الثيم</string>
     <string name="lic_key">مفتاح المالك</string>

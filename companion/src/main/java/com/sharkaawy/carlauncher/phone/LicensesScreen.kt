@@ -1,6 +1,8 @@
 package com.sharkaawy.carlauncher.phone
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,5 +315,61 @@ internal fun LicensesTab(context: android.content.Context) {
             )
         }
         null -> {}
+    }
+}
+
+/**
+ * The customer's edition: what state the paired screen is in, its id to send to the owner, and the button that takes the licence file the owner
+ * sent back (it can also be shared straight to this app from a chat). The customer cannot make a licence; the screen only accepts the owner's.
+ */
+@Composable
+internal fun ActivationTab(context: android.content.Context) {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val device by Hub.device.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Hub.installLicenseUri(uri) }
+    LaunchedEffect(unit?.host) { Hub.refreshDevice() }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text(stringResource(R.string.act_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item {
+            StepCard(null, stringResource(R.string.act_screen)) {
+                val d = device
+                if (unit == null) {
+                    Hint(stringResource(R.string.files_not_paired))
+                } else if (d == null) {
+                    Text(stringResource(R.string.unit_unreachable), color = Warning, fontSize = 14.sp)
+                    OutlinedButton({ Hub.refreshDevice() }) { Text(stringResource(R.string.files_refresh)) }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(unit!!.name, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        when (d.status) {
+                            DeviceStatus.LICENSED -> Badge(stringResource(R.string.lic_badge_on), Good)
+                            DeviceStatus.TRIAL -> Badge(stringResource(R.string.lic_badge_trial, d.daysLeft), Warning)
+                            DeviceStatus.OPEN -> Badge(stringResource(R.string.lic_badge_open), Good)
+                            else -> Badge(stringResource(R.string.lic_badge_off), Warning)
+                        }
+                    }
+                    if (d.status == DeviceStatus.OPEN) {
+                        Hint(stringResource(R.string.lic_state_open))
+                    } else {
+                        Hint(stringResource(R.string.lic_unit_id))
+                        Text(d.deviceId, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ copyText(context, "Unit ID", d.deviceId) }) { Text(stringResource(R.string.lic_copy)) }
+                            OutlinedButton({ shareText(context, "Car Launcher unit ID: ${d.deviceId}") }) { Text(stringResource(R.string.lic_share)) }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            StepCard(null, stringResource(R.string.act_how)) {
+                Hint(stringResource(R.string.act_step1))
+                Hint(stringResource(R.string.act_step2))
+                Hint(stringResource(R.string.act_step3))
+                Button({ if (unit == null) Hub.say(Msg(R.string.files_not_paired)) else runCatching { pick.launch(arrayOf("*/*")) } }, Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.act_choose), fontSize = 17.sp)
+                }
+            }
+        }
     }
 }

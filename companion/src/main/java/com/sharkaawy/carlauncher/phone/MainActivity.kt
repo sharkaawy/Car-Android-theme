@@ -55,6 +55,13 @@ class MainActivity : ComponentActivity() {
             else -> return
         }
         if (uris.isEmpty()) return
+        // The licence file the owner sent, shared to this app from a chat: it activates the paired screen instead of being sent to it as a file.
+        uris.firstOrNull { Hub.isLicenseFile(it) }?.let { lic ->
+            tab = 5
+            Hub.installLicenseUri(lic)
+            intent.action = Intent.ACTION_MAIN
+            return
+        }
         // A song shared from another app starts playing on the unit; anything else is only sent.
         val song = intent.type?.startsWith("audio/") == true
         tab = if (song) 2 else 1

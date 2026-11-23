@@ -83,6 +83,14 @@
     <string name="trips_months">By month</string>
     <string name="trips_month_line">%1$d trips · %2$s km · %3$s L</string>
     <string name="trips_eco_detail">Score %1$d · hard braking %2$d · hard acceleration %3$d</string>
+    <string name="tab_activation">Activation</string>
+    <string name="act_title">Activate the theme</string>
+    <string name="act_screen">Your screen</string>
+    <string name="act_how">How to activate</string>
+    <string name="act_step1">1. Make sure this phone is paired with the screen (Screen tab), then copy or share the screen ID above and send it to the seller.</string>
+    <string name="act_step2">2. The seller sends you a file called carlauncher.license.</string>
+    <string name="act_step3">3. Press the button below and choose that file, or open the file from the chat and share it to this app. The screen checks it, and the theme is activated.</string>
+    <string name="act_choose">Choose the licence file</string>
     <string name="tab_licenses">Licenses</string>
     <string name="lic_title">Theme licenses</string>
     <string name="lic_key">Owner key</string>

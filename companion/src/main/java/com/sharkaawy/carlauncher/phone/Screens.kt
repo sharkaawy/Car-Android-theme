@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -95,6 +96,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log), maxLines = 1) })
                 // The licence tools are only in the owner's edition of the app.
                 if (BuildConfig.OWNER_TOOLS) NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
+                else NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VerifiedUser, null) }, label = { Text(stringResource(R.string.tab_activation), maxLines = 1) })
             }
         },
     ) { padding ->
@@ -108,7 +110,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 2 -> PlayerTab()
                 3 -> TripsTab()
                 4 -> LogTab(context)
-                else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else UnitTab()
+                else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context)
             }
         }
     }

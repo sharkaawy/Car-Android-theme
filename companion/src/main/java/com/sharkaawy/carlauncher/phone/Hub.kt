@@ -195,6 +195,29 @@ object Hub {
         } catch (e: Exception) { _message.value = explain(e); null }
     }
 
+    /** The name of a shared or picked file ("carlauncher.license"). */
+    fun displayName(uri: Uri): String = nameAndSize(uri).first
+
+    /** True for a licence file, the kind the owner sends. */
+    fun isLicenseFile(uri: Uri): Boolean = displayName(uri).endsWith(".license", ignoreCase = true)
+
+    /**
+     * A customer's activation: the licence file the owner sent (picked, or shared to this app from a chat) goes to the paired screen, which checks
+     * it against the owner's key and its own id (a file made for another screen, or not by the owner, is refused there).
+     */
+    fun installLicenseUri(uri: Uri) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        scope.launch {
+            try {
+                val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("cannot read")
+                if (bytes.isEmpty() || bytes.size > 8 * 1024) { _message.value = Msg(R.string.msg_license_bad); return@launch }
+                UnitClient.installLicense(u.host, u.port, u.token, bytes.toString(Charsets.UTF_8))
+                _message.value = Msg(R.string.msg_license_sent, listOf(u.name))
+                refreshDevice()
+            } catch (e: Exception) { _message.value = explainLicense(e) }
+        }
+    }
+
     private fun explainLicense(e: Exception): Msg = when {
         e is UnitException && e.code == "nokey" -> Msg(R.string.msg_license_nokey)
         e is UnitException && e.code == "device" -> Msg(R.string.msg_license_device)
