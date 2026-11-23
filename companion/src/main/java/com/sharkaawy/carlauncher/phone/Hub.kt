@@ -212,6 +212,8 @@ object Hub {
         _history.value = log.entries()
         loadLicenseState()
         loadSavedTrips()
+        _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
+        _currency.value = tripPrefs.getString("currency", "") ?: ""
         val sp = a.getSharedPreferences("unit", 0)
         val token = sp.getString("token", null)
         if (token != null) _unit.value = SavedUnit(sp.getString("name", "") ?: "", sp.getString("host", "") ?: "", sp.getInt("port", 8765), token)
@@ -380,6 +382,20 @@ object Hub {
     data class TripsData(val source: String, val trips: List<PhoneTrip>)
     private val _trips = MutableStateFlow<TripsData?>(null)
     val trips: StateFlow<TripsData?> = _trips.asStateFlow()
+    private val _fuelPrice = MutableStateFlow<Float?>(null)
+    /** What a litre of fuel costs, typed once on this phone; the trips show their cost with it. */
+    val fuelPrice: StateFlow<Float?> = _fuelPrice.asStateFlow()
+    private val _currency = MutableStateFlow("")
+    val currency: StateFlow<String> = _currency.asStateFlow()
+    private val tripPrefs get() = app.getSharedPreferences("trips", 0)
+    fun setFuelPrice(text: String) {
+        val v = text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it > 0f }
+        _fuelPrice.value = v
+        tripPrefs.edit().putString("price", text.trim()).apply()
+    }
+    fun setCurrency(text: String) { _currency.value = text.take(6); tripPrefs.edit().putString("currency", text.take(6)).apply() }
+    /** The price as it was typed, so the box shows "2.50" again after a restart. */
+    fun fuelPriceText(): String = tripPrefs.getString("price", "") ?: ""
     private val _tripsLoading = MutableStateFlow(false)
     val tripsLoading: StateFlow<Boolean> = _tripsLoading.asStateFlow()
     private val tripsFile get() = File(app.filesDir, "trips.csv")

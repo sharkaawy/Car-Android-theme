@@ -75,6 +75,14 @@
     <string name="car_parked">بعرض مكان ركنة السيارة.</string>
     <string name="car_live">السيارة ماشية: بعرض موقعها الحالي.</string>
     <string name="car_nofix">السيارة لسه معندهاش موقع (الـ GPS ما التقطش إشارة).</string>
+    <string name="trips_price_label">سعر لتر البنزين</string>
+    <string name="trips_currency_label">العملة</string>
+    <string name="trips_stat_cost">تكلفة البنزين</string>
+    <string name="trips_stat_eco">نقاط القيادة</string>
+    <string name="trips_stat_cost_km">التكلفة للكيلومتر</string>
+    <string name="trips_months">حسب الشهر</string>
+    <string name="trips_month_line">%1$d رحلة · %2$s كم · %3$s لتر</string>
+    <string name="trips_eco_detail">النقاط %1$d · فرملة حادة %2$d · تسارع حاد %3$d</string>
     <string name="tab_licenses">الرخص</string>
     <string name="lic_title">رخص الثيم</string>
     <string name="lic_key">مفتاح المالك</string>

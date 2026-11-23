@@ -1073,6 +1073,7 @@ fun main() {
     youtubeSavedTests()
     tripsCsvTests()
     placeShareTests()
+    ecoAndCostTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1916,4 +1917,50 @@ fun placeShareTests() {
     check("a sentence is not a place", !PlaceShare.isPlace("see you at 5, bring 2"))
     eq("out of range is no place", p("123.0,200.0"), null)
     eq("0,0 is no place", p("0,0"), null)
+}
+
+fun ecoAndCostTests() {
+    // A smooth drive: 60 points, 25 m apart, a steady 50 km/h.
+    fun line(n: Int, speed: (Int) -> Float, flag: (Int) -> Int = { 0 }) =
+        List(n) { i -> TrackPoint(30.0 + i * 0.000225, 31.0, speed(i), flag(i)) }   // 0.000225 deg of latitude is about 25 m
+    val smooth = EcoScore.of(line(60, { 50f }))
+    eq("a smooth trip scores 100", smooth?.score, 100)
+    eq("too few points", EcoScore.of(line(5, { 50f })), null)
+    eq("too short a trip", EcoScore.of(line(12, { 50f })), null)   // 12 points x 25 m = 0.3 km
+    val brakes = EcoScore.of(line(60, { 50f }, { if (it in 20..21 || it == 40) TrackPoint.FLAG_BRAKE else 0 }))
+    eq("two braking events (neighbours count once)", brakes?.hardBrakes, 2)
+    check("hard braking lowers the score", (brakes?.score ?: 100) < 100)
+    // 20 -> 60 km/h within 25 m is about 6 m/s2.
+    val launch = EcoScore.of(line(60, { if (it == 30) 60f else if (it < 30) 20f else 60f }))
+    eq("one hard acceleration", launch?.hardAccels, 1)
+    val speeding = EcoScore.of(line(60, { 130f }))
+    check("speeding lowers the score", (speeding?.score ?: 100) < 100)
+    eq("speeding share", speeding?.fastPct, 100)
+    check("the score never goes below 0", (EcoScore.of(line(60, { 150f }, { TrackPoint.FLAG_BRAKE or TrackPoint.FLAG_THIRSTY }))?.score ?: 0) >= 0)
+
+    val trips = Trip(1, 0, 60_000, 12f, 80f, 600).let { listOf(it) }
+    val csv = tripsToCsv(trips, 50, eco = { EcoScore.Result(87, 2, 1, 0, 0) }).trim().split("\n")
+    eq("eco columns in the header", csv[0].endsWith(",used_liters,eco_score,hard_brakes,hard_accels"), true)
+    eq("eco values in the row", csv[1].split(",").takeLast(3), listOf("87", "2", "1"))
+    eq("no eco columns by default", tripsToCsv(trips, 50).lines()[0].endsWith(",used_liters"), true)
+    val read = TripsCsv.parse(tripsToCsv(trips, 50, eco = { EcoScore.Result(87, 2, 1, 0, 0) })).first()
+    eq("the phone reads the eco columns", Triple(read.ecoScore, read.hardBrakes, read.hardAccels), Triple(87, 2, 1))
+    eq("an old file has no eco", TripsCsv.parse("start,end,distance_km\n2026-11-22 07:38,2026-11-22 08:00,5.0").first().ecoScore, null)
+    eq("average eco", TripsCsv.summary(listOf(
+        PhoneTrip("2026-11-22 07:00", "2026-11-22 07:10", 10, 5f, 30, 60, null, null, null, null, 80),
+        PhoneTrip("2026-11-22 08:00", "2026-11-22 08:10", 10, 5f, 30, 60, null, null, null, null, 60),
+        PhoneTrip("2026-11-22 09:00", "2026-11-22 09:10", 10, 5f, 30, 60, null, null, null, null, null),
+    )).avgEco, 70)
+
+    check("cost of fuel", Math.abs((TripsCsv.cost(10f, 2.5f) ?: 0f) - 25f) < 0.001f)
+    eq("no price, no cost", TripsCsv.cost(10f, null), null)
+    eq("no litres, no cost", TripsCsv.cost(null, 2.5f), null)
+    eq("zero price is no price", TripsCsv.cost(10f, 0f), null)
+    val months = TripsCsv.byMonth(listOf(
+        PhoneTrip("2026-11-22 07:00", "2026-11-22 07:10", 10, 5f, 30, 60, null, null, null, 1f),
+        PhoneTrip("2026-11-03 07:00", "2026-11-03 07:10", 10, 15f, 30, 60, null, null, null, 2f),
+        PhoneTrip("2026-10-30 07:00", "2026-10-30 07:10", 10, 7f, 30, 60, null, null, null, null),
+    ))
+    eq("months newest first", months.map { it.month }, listOf("2026-11", "2026-10"))
+    eq("a month's totals", months[0].let { Triple(it.trips, it.km, it.liters) }, Triple(2, 20f, 3f))
 }

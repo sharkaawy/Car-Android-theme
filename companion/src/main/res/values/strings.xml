@@ -75,6 +75,14 @@
     <string name="car_parked">Showing where the car is parked.</string>
     <string name="car_live">The car is moving: showing its live position.</string>
     <string name="car_nofix">The car has no position yet (GPS has not got a fix).</string>
+    <string name="trips_price_label">Fuel price per litre</string>
+    <string name="trips_currency_label">Currency</string>
+    <string name="trips_stat_cost">Fuel cost</string>
+    <string name="trips_stat_eco">Driving score</string>
+    <string name="trips_stat_cost_km">Cost per km</string>
+    <string name="trips_months">By month</string>
+    <string name="trips_month_line">%1$d trips · %2$s km · %3$s L</string>
+    <string name="trips_eco_detail">Score %1$d · hard braking %2$d · hard acceleration %3$d</string>
     <string name="tab_licenses">Licenses</string>
     <string name="lic_title">Theme licenses</string>
     <string name="lic_key">Owner key</string>

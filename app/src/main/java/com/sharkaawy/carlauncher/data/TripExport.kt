@@ -5,11 +5,13 @@ import java.util.Date
 import java.util.Locale
 
 /** Trips as CSV for a spreadsheet. Locale-independent: always '.' decimals, Latin digits and ISO-like dates. */
-fun tripsToCsv(trips: List<Trip>, tankLiters: Int): String {
+fun tripsToCsv(trips: List<Trip>, tankLiters: Int, eco: ((Trip) -> EcoScore.Result?)? = null): String {
     val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
     fun num(v: Float?, decimals: Int) = if (v == null) "" else String.format(Locale.US, "%.${decimals}f", v)
     return buildString {
-        append("start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km,used_liters\n")
+        append("start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km,used_liters")
+        if (eco != null) append(",eco_score,hard_brakes,hard_accels")
+        append('\n')
         for (t in trips.sortedBy { it.startMs }) {
             append(date.format(Date(t.startMs))).append(',')
             append(date.format(Date(t.endMs))).append(',')
@@ -21,7 +23,12 @@ fun tripsToCsv(trips: List<Trip>, tankLiters: Int): String {
             append(num(t.maxRpm, 0)).append(',')
             append(num(t.fuelUsedPct, 1)).append(',')
             append(num(t.avgConsumptionL100(tankLiters), 1)).append(',')
-            append(if (t.usedLiters > 0f) num(t.usedLiters, 2) else "").append('\n')
+            append(if (t.usedLiters > 0f) num(t.usedLiters, 2) else "")
+            if (eco != null) {
+                val e = eco(t)
+                append(',').append(e?.score ?: "").append(',').append(e?.hardBrakes ?: "").append(',').append(e?.hardAccels ?: "")
+            }
+            append('\n')
         }
     }
 }

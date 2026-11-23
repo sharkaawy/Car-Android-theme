@@ -12,6 +12,10 @@ data class PhoneTrip(
     val maxRpm: Int?,
     val lPer100: Float?,
     val liters: Float?,
+    /** 0–100, how gently the trip was driven (from the unit's route data); null when the unit did not send it. */
+    val ecoScore: Int? = null,
+    val hardBrakes: Int? = null,
+    val hardAccels: Int? = null,
 ) {
     /** "2026-11-22": the day the trip started. */
     val day: String get() = start.take(10)
@@ -34,7 +38,11 @@ data class TripsSummary(
     val lPer100: Float?,
     val maxKmh: Int,
     val days: Int,
+    /** The average eco score of the trips that have one. */
+    val avgEco: Int? = null,
 )
+
+data class MonthTotals(val month: String, val trips: Int, val km: Float, val liters: Float)
 
 object TripsCsv {
     /** Trips shorter than this are mostly parking-lot moves and engine start/stops; the screen can hide them. */
@@ -52,6 +60,7 @@ object TripsCsv {
         val iStart = col("start", 0); val iEnd = col("end", 1); val iMin = col("duration_min", 2); val iKm = col("distance_km", 3)
         val iAvg = col("avg_kmh", 4); val iMax = col("max_kmh", 5); val iCool = col("max_coolant_c", 6); val iRpm = col("max_rpm", 7)
         val iL100 = col("l_per_100km", 9); val iLit = col("used_liters", 10)
+        val iEco = col("eco_score", -1); val iBrakes = col("hard_brakes", -1); val iAccels = col("hard_accels", -1)
         val hasHeader = "start" in header
         val out = ArrayList<PhoneTrip>()
         for (line in lines.drop(if (hasHeader) 1 else 0)) {
@@ -63,6 +72,7 @@ object TripsCsv {
             out += PhoneTrip(
                 start, end, i(iMin) ?: 0, km, i(iAvg) ?: 0, i(iMax) ?: 0, i(iCool), i(iRpm),
                 c.getOrNull(iL100)?.toFloatOrNull(), c.getOrNull(iLit)?.toFloatOrNull(),
+                i(iEco), i(iBrakes), i(iAccels),
             )
         }
         return out.sortedByDescending { it.start }
@@ -81,8 +91,19 @@ object TripsCsv {
             trips.size, km, trips.sumOf { it.minutes }, trips.sumOf { (it.liters ?: 0f).toDouble() }.toFloat(),
             if (fuelKm > 0) (fuelL / fuelKm * 100).toFloat() else null,
             trips.maxOfOrNull { it.maxKmh } ?: 0, trips.map { it.day }.toSet().size,
+            trips.mapNotNull { it.ecoScore }.let { if (it.isEmpty()) null else it.average().toInt() },
         )
     }
+
+    /** What [liters] of fuel cost at [pricePerLiter]; null when either is unknown. */
+    fun cost(liters: Float?, pricePerLiter: Float?): Float? =
+        if (liters == null || pricePerLiter == null || pricePerLiter <= 0f || liters <= 0f) null else liters * pricePerLiter
+
+    /** Totals per month ("2026-11"), newest month first. */
+    fun byMonth(trips: List<PhoneTrip>): List<MonthTotals> =
+        trips.groupBy { it.start.take(7) }.map { (m, list) ->
+            MonthTotals(m, list.size, list.sumOf { it.km.toDouble() }.toFloat(), list.sumOf { (it.liters ?: 0f).toDouble() }.toFloat())
+        }.sortedByDescending { it.month }
 
     /** The trips grouped by day, newest day first (trips inside a day keep newest first). */
     fun byDay(trips: List<PhoneTrip>): List<DayTotals> =

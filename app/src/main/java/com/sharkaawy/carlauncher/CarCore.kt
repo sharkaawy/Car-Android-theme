@@ -381,7 +381,7 @@ class CarCore(private val app: Application) {
             val arabic = Locale.getDefault().language == "ar"
             val now = com.sharkaawy.carlauncher.data.MonthKey.of(System.currentTimeMillis())
             buildMap {
-                put("trips.csv", tripsToCsv(trips.value, tankLiters.value))
+                put("trips.csv", tripsToCsv(trips.value, tankLiters.value, eco = { t -> com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id)) }))
                 put("backup.json", Backup.create(app, prefs, System.currentTimeMillis()))
                 put("monthly-report.txt", reportToText(monthlyReport(trips.value, fuelEntries.value, now), monthlyReport(trips.value, fuelEntries.value, now.previous()), arabic))
                 scanHistory.value.firstOrNull()?.let { put("last-scan.txt", scanToText(it.data, it.id, arabic)) }
