@@ -150,6 +150,10 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
     // The page has two sources: YouTube (needs internet and a key) and the videos stored on the unit or a USB stick (need nothing).
     var source by rememberSaveable { mutableIntStateOf(0) }
     var local by remember { mutableStateOf<File?>(null) }
+    // The third source: a direct video link, an IPTV channel or an Internet Archive film (the unit's own player), or a Dailymotion video (its embedded player).
+    var stream by remember { mutableStateOf<StreamItem?>(null) }
+    var embed by remember { mutableStateOf<EmbedItem?>(null) }
+    var channels by remember { mutableStateOf<List<com.sharkaawy.carlauncher.data.Channel>>(emptyList()) }
     var localList by remember { mutableStateOf<List<File>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
     fun rescan() {
@@ -169,14 +173,47 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
         hideKeyboard()
         vm.pauseForVideo()
         playing = null
+        stream = null
+        embed = null
         local = f
+    }
+    fun playStream(item: StreamItem) {
+        hideKeyboard()
+        vm.pauseForVideo()
+        playing = null
+        local = null
+        embed = null
+        stream = item
+    }
+    fun playEmbed(item: EmbedItem) {
+        hideKeyboard()
+        vm.pauseForVideo()
+        playing = null
+        local = null
+        stream = null
+        embed = item
+    }
+    fun playYoutube(id: String) {
+        hideKeyboard()
+        vm.pauseForVideo()
+        local = null
+        stream = null
+        embed = null
+        playing = Video(id, "YouTube", "", null)
+    }
+    /** Next / previous channel of the IPTV list. */
+    fun stepChannel(by: Int) {
+        val i = stream?.channel ?: return
+        if (channels.isEmpty()) return
+        val n = (i + by + channels.size) % channels.size
+        channels[n].let { playStream(StreamItem(it.url, it.name, n)) }
     }
     fun playLocalStep(by: Int) {
         val i = localList.indexOf(local)
         if (localList.isNotEmpty()) playLocal(localList[(if (i < 0) 0 else (i + by + localList.size) % localList.size)])
     }
     // No video, no full screen: otherwise the side rail would stay hidden with nothing to exit from.
-    val nothingPlaying = video == null && local == null
+    val nothingPlaying = video == null && local == null && stream == null && embed == null
     LaunchedEffect(nothingPlaying) { if (nothingPlaying) onFullscreen(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -193,6 +230,10 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
             SourceTabs(source) { source = it }
             if (source == 1) {
                 DeviceVideos(vm, localList, scanning, local, ::playLocal) { rescan() }
+                return@Column
+            }
+            if (source == 2) {
+                WebVideoPanel(channels, { channels = it }, stream?.url ?: embed?.url, ::playStream, ::playEmbed, ::playYoutube, ::hideKeyboard)
                 return@Column
             }
             if (key == null) {
@@ -235,6 +276,8 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                                 hideKeyboard()
                                 vm.pauseForVideo()
                                 local = null
+                                stream = null
+                                embed = null
                                 playing = v
                             }
                         }
@@ -246,7 +289,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
         Column(Modifier.weight(1.35f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The empty 16:9 slot; the player itself is drawn over it below, so it never has to move between parents.
             Box(Modifier.width(slotW).aspectRatio(16f / 9f).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                if (nothingPlaying) EmptyHint(Icons.Rounded.PlayCircle, stringResource(if (source == 1) R.string.yt_pick_local else R.string.yt_pick), Modifier.fillMaxWidth())
+                if (nothingPlaying) EmptyHint(Icons.Rounded.PlayCircle, stringResource(when (source) { 1 -> R.string.yt_pick_local; 2 -> R.string.web_pick; else -> R.string.yt_pick }), Modifier.fillMaxWidth())
             }
             // Title and buttons scroll if the screen is too short for them, so nothing is ever cut off.
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -255,13 +298,15 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                     Text(video.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(video.channel, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     if (playerStatus.isNotEmpty()) Text(playerStatus, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                } else if (stream != null || embed != null) {
+                    Text(stream?.title ?: embed?.title.orEmpty(), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 } else if (local != null) {
                     Text(LocalVideos.titleOf(local!!.name), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(local!!.parentFile?.name.orEmpty(), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 if (!nothingPlaying) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActionChip(Icons.Rounded.Fullscreen, stringResource(R.string.yt_fullscreen), true) { onFullscreen(true) }
-                    ActionChip(Icons.Rounded.Close, stringResource(R.string.yt_close), false) { playing = null; local = null }
+                    ActionChip(Icons.Rounded.Close, stringResource(R.string.yt_close), false) { playing = null; local = null; stream = null; embed = null }
                     // If the embedded player refuses a video (the owner blocked embedding), it can still be opened in YouTube.
                     if (video != null) ActionChip(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.yt_open_youtube), false) {
                         runCatching {
@@ -282,6 +327,11 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                 Text(stringResource(R.string.yt_blocked), color = Warn, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             } else if (video != null) {
                 YouTubePlayer(video.id, variant, Modifier.fillMaxSize()) { playerStatus = it }
+            } else if (stream != null) {
+                val s = stream!!
+                VideoViewPlayer(s.url, Modifier.fillMaxSize(), showSkip = s.channel != null, onPrevious = { stepChannel(-1) }, onNext = { stepChannel(1) }, onEnded = { })
+            } else if (embed != null) {
+                EmbedPlayer(embed!!.url, Modifier.fillMaxSize())
             } else local?.let { f ->
                 LocalVideoPlayer(f, Modifier.fillMaxSize(), onPrevious = { playLocalStep(-1) }, onNext = { playLocalStep(1) }, onEnded = { playLocalStep(1) })
             }
@@ -350,7 +400,7 @@ private fun VideoRow(v: Video, selected: Boolean, onClick: () -> Unit) =
 
 /** One result, for a YouTube video or a file on the unit: a big picture, the title (up to three lines) and a line under it. */
 @Composable
-private fun ResultCard(thumb: androidx.compose.ui.graphics.ImageBitmap?, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+internal fun ResultCard(thumb: androidx.compose.ui.graphics.ImageBitmap?, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), onClick = onClick) {
         Row(
@@ -378,14 +428,14 @@ private fun SourceTabs(source: Int, onPick: (Int) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     Glass(Modifier.fillMaxWidth(), RoundedCornerShape(26.dp)) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(Icons.Rounded.SmartDisplay to R.string.yt_tab_youtube, Icons.Rounded.VideoLibrary to R.string.yt_tab_device).forEachIndexed { i, (icon, label) ->
+            listOf(Icons.Rounded.SmartDisplay to R.string.yt_tab_youtube, Icons.Rounded.VideoLibrary to R.string.yt_tab_device, WebTabIcon to R.string.yt_tab_web).forEachIndexed { i, (icon, label) ->
                 val on = source == i
                 Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(if (on) primary else Color.Transparent).clickable { onPick(i) }.padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(icon, null, Modifier.size(26.dp), tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                    Icon(icon, null, Modifier.size(22.dp), tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 }
             }
         }

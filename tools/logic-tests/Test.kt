@@ -1074,6 +1074,7 @@ fun main() {
     tripsCsvTests()
     placeShareTests()
     ecoAndCostTests()
+    webVideoTests()
     crashLogTests()
     hardwareIdTests()
     ownerKeyTests()
@@ -1965,4 +1966,53 @@ fun ecoAndCostTests() {
     ))
     eq("months newest first", months.map { it.month }, listOf("2026-11", "2026-10"))
     eq("a month's totals", months[0].let { Triple(it.trips, it.km, it.liters) }, Triple(2, 20f, 3f))
+}
+
+fun webVideoTests() {
+    val dm = """{"page":1,"list":[{"id":"x8abc","title":"Tom &amp; Jerry","owner.screenname":"Cartoons","thumbnail_240_url":"https://s/t.jpg","duration":125},{"id":"","title":"no id"},{"id":"x9","title":"Second","owner.screenname":"B","duration":0}]}"""
+    val d = WebVideoApi.parseDailymotion(dm)
+    eq("dailymotion: two videos (one without an id is dropped)", d.map { it.id }, listOf("x8abc", "x9"))
+    eq("dailymotion: title, author, thumb, duration", d[0].let { listOf(it.title, it.author, it.thumb, it.durationSec) }, listOf("Tom & Jerry", "Cartoons", "https://s/t.jpg", 125))
+    eq("dailymotion: no thumbnail is null", d[1].thumb, null)
+    eq("dailymotion: bad json", WebVideoApi.parseDailymotion("nope").size, 0)
+
+    val ar = """{"response":{"numFound":2,"docs":[{"identifier":"night_of_the_living_dead","title":"Night of the Living Dead","creator":["George Romero","Other"]},{"identifier":"b","title":["Array title"],"creator":"Someone"},{"identifier":"c"}]}}"""
+    val a = WebVideoApi.parseArchive(ar)
+    eq("archive: items with a title only", a.map { it.id }, listOf("night_of_the_living_dead", "b"))
+    eq("archive: creator as a list or text", a.map { it.author }, listOf("George Romero", "Someone"))
+    eq("archive: title as a list", a[1].title, "Array title")
+    eq("archive: thumbnail address", a[0].thumb, "https://archive.org/services/img/night_of_the_living_dead")
+
+    val files = """{"files":[
+        {"name":"movie.ogv","format":"Ogg Video","size":"100"},
+        {"name":"movie_thumb.mp4","format":"h.264","size":"500"},
+        {"name":"movie.mp4","format":"h.264","size":"300000000"},
+        {"name":"movie_512kb.mp4","format":"512Kb MPEG4","size":"60000000"},
+        {"name":"huge.mp4","format":"h.264","size":"5000000000"},
+        {"name":"sub dir/odd name.mp4","format":"MPEG4","size":"100000000"}]}"""
+    eq("archive: the biggest h.264 mp4 under 800 MB", WebVideoApi.archiveFile(files), "movie.mp4")
+    eq("archive: no video file", WebVideoApi.archiveFile("""{"files":[{"name":"a.txt"},{"name":"b.ogv"}]}"""), null)
+    eq("archive: only a huge file still plays", WebVideoApi.archiveFile("""{"files":[{"name":"x.mp4","format":"h.264","size":"5000000000"}]}"""), "x.mp4")
+    eq("archive: address encodes spaces, keeps slashes", WebVideoApi.archiveDownloadUrl("id1", "sub dir/odd name.mp4"), "https://archive.org/download/id1/sub%20dir/odd%20name.mp4")
+    check("search addresses carry the query", "search=tom+%26+jerry" in WebVideoApi.dailymotionUrl("tom & jerry"))
+
+    val m3u = "#EXTM3U\n" +
+        "#EXTINF:-1 tvg-id=\"a\" tvg-logo=\"http://l/a.png\" group-title=\"News, World\",Channel A\n" +
+        "http://s/a.m3u8\n" +
+        "#EXTVLCOPT:http-user-agent=x\n" +
+        "#EXTINF:-1,Channel B\n" +
+        "https://s/b.m3u8?token=1\n" +
+        "#EXTINF:-1 group-title=\"Sport\",\n" +
+        "http://s/c/live.m3u8\n" +
+        "ftp://nope/d.m3u8\n" +
+        "http://s/plain.mp4\n"
+    val ch = M3u.parse(m3u)
+    eq("m3u: channels", ch.map { it.name }, listOf("Channel A", "Channel B", "live.m3u8", "plain.mp4"))
+    eq("m3u: attributes (a comma inside quotes is not the name's comma)", ch[0].let { listOf(it.group, it.logo, it.url) }, listOf("News, World", "http://l/a.png", "http://s/a.m3u8"))
+    eq("m3u: no attributes", ch[1].let { listOf(it.group, it.logo) }, listOf("", null))
+    eq("m3u: empty name falls back to the address", ch[2].group, "Sport")
+    eq("m3u: unsupported address is skipped", ch.none { it.url.startsWith("ftp") }, true)
+    eq("m3u: filter by name or group", M3u.filter(ch, "news").map { it.name }, listOf("Channel A"))
+    eq("m3u: empty filter keeps all", M3u.filter(ch, " ").size, 4)
+    eq("m3u: empty text", M3u.parse("").size, 0)
 }

@@ -55,26 +55,40 @@ fun LocalVideoPlayer(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onEnded: () -> Unit,
+) = VideoViewPlayer(file.absolutePath, modifier, true, onPrevious, onNext, onEnded)
+
+/**
+ * The same player for a [source] that is a file path or a web address (a direct video link, an HLS stream, an IPTV channel).
+ * [showSkip] hides the previous / next buttons when there is nothing to skip to.
+ */
+@Composable
+fun VideoViewPlayer(
+    source: String,
+    modifier: Modifier,
+    showSkip: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onEnded: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val ended by rememberUpdatedState(onEnded)
-    var failed by remember(file) { mutableStateOf(false) }
-    var playing by remember(file) { mutableStateOf(false) }
-    var positionMs by remember(file) { mutableIntStateOf(0) }
-    var durationMs by remember(file) { mutableIntStateOf(0) }
-    var dragging by remember(file) { mutableStateOf<Float?>(null) }
+    var failed by remember(source) { mutableStateOf(false) }
+    var playing by remember(source) { mutableStateOf(false) }
+    var positionMs by remember(source) { mutableIntStateOf(0) }
+    var durationMs by remember(source) { mutableIntStateOf(0) }
+    var dragging by remember(source) { mutableStateOf<Float?>(null) }
     val view = remember {
         VideoView(context).apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
     }
     DisposableEffect(Unit) { onDispose { runCatching { view.stopPlayback() } } }
-    LaunchedEffect(file) {
+    LaunchedEffect(source) {
         view.setOnPreparedListener { durationMs = view.duration; view.start(); playing = true }
         view.setOnCompletionListener { playing = false; ended() }
         view.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
-        runCatching { view.setVideoPath(file.absolutePath) }.onFailure { failed = true }
+        runCatching { view.setVideoPath(source) }.onFailure { failed = true }
     }
     // The bar follows the picture twice a second; while it is being dragged it shows the finger instead.
-    LaunchedEffect(file) {
+    LaunchedEffect(source) {
         while (true) {
             runCatching { if (dragging == null) positionMs = view.currentPosition; if (view.duration > 0) durationMs = view.duration }
             delay(500)
@@ -103,7 +117,7 @@ fun LocalVideoPlayer(
                     Text(videoClock(durationMs), fontSize = 13.sp, color = Color.White)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                    ControlButton({ onPrevious() }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.yt_local_previous), Modifier.size(28.dp)) }
+                    if (showSkip) ControlButton({ onPrevious() }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.yt_local_previous), Modifier.size(28.dp)) }
                     ControlButton({ runCatching { view.seekTo((view.currentPosition - 10_000).coerceAtLeast(0)) } }) { Icon(Icons.Rounded.Replay10, null, Modifier.size(28.dp)) }
                     GlassChip(true, {
                         runCatching { if (view.isPlaying) { view.pause(); playing = false } else { view.start(); playing = true } }
@@ -114,7 +128,7 @@ fun LocalVideoPlayer(
                         )
                     }
                     ControlButton({ runCatching { view.seekTo((view.currentPosition + 10_000).coerceAtMost(view.duration)) } }) { Icon(Icons.Rounded.Forward10, null, Modifier.size(28.dp)) }
-                    ControlButton({ onNext() }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.yt_local_next), Modifier.size(28.dp)) }
+                    if (showSkip) ControlButton({ onNext() }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.yt_local_next), Modifier.size(28.dp)) }
                 }
             }
         }
