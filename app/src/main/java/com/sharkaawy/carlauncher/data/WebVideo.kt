@@ -9,7 +9,7 @@ import java.net.URLEncoder
 
 /** A video from one of the open video sites (Dailymotion, Internet Archive). [site] decides how it is played. */
 data class WebVideo(val site: Site, val id: String, val title: String, val author: String, val thumb: String?, val durationSec: Int) {
-    enum class Site { DAILYMOTION, ARCHIVE }
+    enum class Site { DAILYMOTION, ARCHIVE, PEERTUBE }
 }
 
 /** One channel of an IPTV playlist (M3U): a name, the address of its stream and the group it is listed under. */
@@ -37,6 +37,86 @@ object WebVideoApi {
         "https://archive.org/advancedsearch.php?q=${enc("($query) AND mediatype:movies")}&fl[]=identifier&fl[]=title&fl[]=creator&rows=20&output=json&sort[]=downloads+desc"
 
     fun archiveMetadataUrl(id: String) = "https://archive.org/metadata/${enc(id)}"
+
+    /** SepiaSearch: the search engine of PeerTube, a network of independent video sites (no key, no account). */
+    fun peertubeUrl(query: String) = "https://sepiasearch.org/api/v1/search/videos?search=${enc(query)}&count=20&sort=-match&nsfw=false"
+
+    /** A PeerTube result is found by its site and its id: "host|uuid". */
+    fun peertubeVideoUrl(id: String): String? {
+        val host = id.substringBefore('|', "")
+        val uuid = id.substringAfter('|', "")
+        return if (host.isEmpty() || uuid.isEmpty() || !host.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == ':' }) null
+        else "https://$host/api/v1/videos/${enc(uuid)}"
+    }
+
+    fun parsePeertube(json: String): List<WebVideo> {
+        val data = runCatching { JSONObject(json).optJSONArray("data") }.getOrNull() ?: return emptyList()
+        return buildList {
+            for (i in 0 until data.length()) {
+                val o = data.optJSONObject(i) ?: continue
+                if (o.optBoolean("isLive")) continue
+                val uuid = o.optString("uuid")
+                val title = o.optString("name")
+                val channel = o.optJSONObject("channel")
+                val host = channel?.optString("host").orEmpty().ifEmpty { runCatching { URL(o.optString("url")).host }.getOrDefault("") }
+                if (uuid.isEmpty() || title.isEmpty() || host.isEmpty()) continue
+                val by = channel?.optString("displayName").orEmpty().ifEmpty { host }
+                add(WebVideo(WebVideo.Site.PEERTUBE, "$host|$uuid", unescapeHtml(title), "$by · $host", o.optString("thumbnailUrl").ifEmpty { null }, o.optInt("duration")))
+            }
+        }
+    }
+
+    /**
+     * The address to play of a PeerTube video: an MP4 file of up to 720p (plays everywhere), else the HLS stream. Null when it has neither
+     * (a video that needs a password, or is gone).
+     */
+    fun peertubeFile(videoJson: String): String? {
+        val o = runCatching { JSONObject(videoJson) }.getOrNull() ?: return null
+        val files = ArrayList<Pair<Int, String>>()
+        fun collect(arr: JSONArray?) {
+            if (arr == null) return
+            for (i in 0 until arr.length()) {
+                val f = arr.optJSONObject(i) ?: continue
+                val url = f.optString("fileUrl")
+                if (url.isEmpty() || !url.lowercase().substringBefore('?').endsWith(".mp4")) continue
+                files += (f.optJSONObject("resolution")?.optInt("id") ?: 0) to url
+            }
+        }
+        collect(o.optJSONArray("files"))
+        val lists = o.optJSONArray("streamingPlaylists")
+        if (lists != null) for (i in 0 until lists.length()) collect(lists.optJSONObject(i)?.optJSONArray("files"))
+        files.filter { it.first in 1..720 }.maxByOrNull { it.first }?.let { return it.second }
+        files.minByOrNull { it.first }?.let { return it.second }
+        if (lists != null) for (i in 0 until lists.length()) {
+            val url = lists.optJSONObject(i)?.optString("playlistUrl").orEmpty()
+            if (url.isNotEmpty()) return url
+        }
+        return null
+    }
+
+    fun dailymotionMetadataUrl(id: String) = "https://www.dailymotion.com/player/metadata/video/${enc(id)}"
+
+    /**
+     * The stream of a Dailymotion video from its player data: the adaptive HLS stream ("auto") first, otherwise the best fixed quality.
+     * (This is the address the site's own player uses; it is not a published interface, so it can change.)
+     */
+    fun parseDailymotionStream(json: String): String? {
+        val q = runCatching { JSONObject(json).optJSONObject("qualities") }.getOrNull() ?: return null
+        fun urlOf(key: String, mpegOnly: Boolean): String? {
+            val arr = q.optJSONArray(key) ?: return null
+            for (i in 0 until arr.length()) {
+                val e = arr.optJSONObject(i) ?: continue
+                val type = e.optString("type").lowercase()
+                if (mpegOnly && "mpegurl" !in type) continue
+                e.optString("url").substringBefore('#').takeIf { it.startsWith("http") }?.let { return it }
+            }
+            return null
+        }
+        urlOf("auto", mpegOnly = true)?.let { return it }
+        val numeric = q.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to k } }.sortedByDescending { it.first }.toList()
+        for ((n, k) in numeric) if (n <= 1080) urlOf(k, mpegOnly = false)?.let { return it }
+        return null
+    }
 
     /** An embedded player page for a Dailymotion video. */
     fun dailymotionEmbed(id: String) = "https://www.dailymotion.com/embed/video/${enc(id)}?autoplay=1"
@@ -119,6 +199,18 @@ object WebVideoApi {
         val text = r.getOrNull() ?: return r.exceptionOrNull().let { WebSearch.Failed(offline = it?.message?.startsWith("HTTP") != true, detail = it?.message) }
         return WebSearch.Found(parse(text))
     }
+
+    /** Blocking: call from a background thread. */
+    fun searchPeertube(query: String): WebSearch = search(peertubeUrl(query), ::parsePeertube)
+
+    /** Blocking. The address to play of a PeerTube video (see [peertubeFile]), or null. */
+    fun peertubeStream(id: String): String? {
+        val url = peertubeVideoUrl(id) ?: return null
+        return peertubeFile(get(url).getOrNull() ?: return null)
+    }
+
+    /** Blocking. The stream of a Dailymotion video, or null when it cannot be had (the embedded player is the fallback). */
+    fun dailymotionStream(id: String): String? = get(dailymotionMetadataUrl(id)).getOrNull()?.let { parseDailymotionStream(it) }
 
     /** Blocking: call from a background thread. */
     fun searchDailymotion(query: String): WebSearch = search(dailymotionUrl(query), ::parseDailymotion)

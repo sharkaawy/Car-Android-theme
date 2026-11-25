@@ -3,6 +3,8 @@ package com.sharkaawy.carlauncher.ui.pages
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,56 +95,63 @@ private fun TripsTab(vm: CarCore) {
     val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat()
     val totalSeconds = all.sumOf { it.movingSeconds }
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The totals and the buttons are the first things of the list, so they scroll away and the trips get the whole screen.
+    val stats: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val tile = Modifier.weight(1f).fillMaxHeight()
             StatTile(stringResource(R.string.trips_count), all.size.toString(), "", tile)
             StatTile(stringResource(R.string.trips_total_distance), "%.0f".format(totalKm), stringResource(R.string.unit_km), tile)
             StatTile(stringResource(R.string.trips_total_time), "%.1f".format(totalSeconds / 3600f), stringResource(R.string.unit_h), tile)
         }
-
-        if (all.isEmpty()) {
+    }
+    val importAction = { runCatching { importLauncher.launch(arrayOf("*/*")) }.onFailure { exportMessage = context.getString(R.string.trips_import_failed) }; Unit }
+    if (all.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            stats()
             Text(
                 stringResource(R.string.trips_empty),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp,
                 modifier = Modifier.weight(1f),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                ImportChip { runCatching { importLauncher.launch(arrayOf("*/*")) }.onFailure { exportMessage = context.getString(R.string.trips_import_failed) } }
+                ImportChip(importAction)
                 exportMessage?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-        } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) { openTrip = it.id } }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { stats() }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassChip(false, {
                     if (confirmClear) { vm.clearTrips(); confirmClear = false } else confirmClear = true
                 }) {
                     Text(
                         stringResource(if (confirmClear) R.string.trips_clear_confirm else R.string.trips_clear),
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         color = if (confirmClear) Danger else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
                     )
                 }
                 GlassChip(false, { runCatching { exportLauncher.launch("trips.csv") }.onFailure { exportMessage = context.getString(R.string.trips_export_failed) } }) {
                     Text(
-                        stringResource(R.string.trips_export), fontSize = 18.sp,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        stringResource(R.string.trips_export), fontSize = 17.sp,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
                     )
                 }
-                ImportChip { runCatching { importLauncher.launch(arrayOf("*/*")) }.onFailure { exportMessage = context.getString(R.string.trips_import_failed) } }
+                ImportChip(importAction)
                 exportMessage?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+        items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) { openTrip = it.id } }
     }
 }
 
 @Composable
 private fun ImportChip(onClick: () -> Unit) {
     GlassChip(false, onClick) {
-        Text(stringResource(R.string.trips_import), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+        Text(stringResource(R.string.trips_import), fontSize = 17.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
     }
 }
 

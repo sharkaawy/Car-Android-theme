@@ -71,7 +71,9 @@ private fun ManageApps(vm: CarCore) {
     var showSystem by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refreshManaged() }
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The controls are the first item of the list, so they scroll away and the whole screen is for the apps.
+    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassChip(true, { vm.cleanMemory() }) {
                 Text(stringResource(R.string.manage_clean_memory), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp))
@@ -99,7 +101,8 @@ private fun ManageApps(vm: CarCore) {
         }
         note?.let { Text(it, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary) }
         Text(stringResource(R.string.manage_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } }
+        run {
             items(AppRules.listFor(apps, showSystem), key = { it.packageName }) { a ->
                 Glass(Modifier.fillMaxWidth(), RoundedCornerShape(16.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -231,7 +231,7 @@ fun CarApp(vm: CarCore) {
 
             CompositionLocalProvider(LocalLayoutDirection provides textDir) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
+                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = page != Page.Dashboard.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
                         Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal })
@@ -320,7 +320,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit) {
+private fun TopBar(vm: CarCore, showPlayer: Boolean, compact: Boolean, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit) {
     val status by vm.obdStatus.collectAsStateWithLifecycle()
     val obd by vm.obd.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
@@ -340,11 +340,17 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, onOpenSettings: () -> Unit,
         }
     }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (compact) 4.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        // Only the dashboard has room for a big clock; every other page gets one slim line, so the page below it is as tall as can be.
+        if (compact) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(clock, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(date, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+            }
+        } else Column {
             Text(clock, fontSize = 54.sp, fontWeight = FontWeight.Bold)
             Text(date, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

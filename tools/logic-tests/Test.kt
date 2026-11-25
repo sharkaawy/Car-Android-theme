@@ -2015,4 +2015,27 @@ fun webVideoTests() {
     eq("m3u: filter by name or group", M3u.filter(ch, "news").map { it.name }, listOf("Channel A"))
     eq("m3u: empty filter keeps all", M3u.filter(ch, " ").size, 4)
     eq("m3u: empty text", M3u.parse("").size, 0)
+
+    val pt = """{"total":3,"data":[
+        {"uuid":"aaa-111","name":"Arabic &amp; talk","thumbnailUrl":"https://p/t.jpg","duration":300,"channel":{"displayName":"Chan","host":"peertube.example"},"url":"https://peertube.example/w/xyz"},
+        {"uuid":"bbb-222","name":"Live now","isLive":true,"channel":{"host":"h"}},
+        {"uuid":"ccc-333","name":"No channel host","duration":10,"url":"https://other.example/w/q"},
+        {"name":"no uuid","channel":{"host":"h"}}]}"""
+    val p = WebVideoApi.parsePeertube(pt)
+    eq("peertube: videos (live and incomplete are dropped)", p.map { it.id }, listOf("peertube.example|aaa-111", "other.example|ccc-333"))
+    eq("peertube: title, author with its site, duration", p[0].let { listOf(it.title, it.author, it.durationSec) }, listOf("Arabic & talk", "Chan · peertube.example", 300))
+    eq("peertube: video address from its id", WebVideoApi.peertubeVideoUrl("peertube.example|aaa-111"), "https://peertube.example/api/v1/videos/aaa-111")
+    eq("peertube: a bad host is refused", WebVideoApi.peertubeVideoUrl("evil/../x|1"), null)
+    eq("peertube: no id", WebVideoApi.peertubeVideoUrl("nothing"), null)
+    val pv = """{"files":[{"resolution":{"id":1080},"fileUrl":"https://h/1080.mp4"},{"resolution":{"id":480},"fileUrl":"https://h/480.mp4"},{"resolution":{"id":720},"fileUrl":"https://h/720.mp4?x=1"}],"streamingPlaylists":[{"playlistUrl":"https://h/master.m3u8","files":[{"resolution":{"id":360},"fileUrl":"https://h/360.mp4"}]}]}"""
+    eq("peertube: the best mp4 up to 720p", WebVideoApi.peertubeFile(pv), "https://h/720.mp4?x=1")
+    eq("peertube: hls when there is no mp4", WebVideoApi.peertubeFile("""{"files":[],"streamingPlaylists":[{"playlistUrl":"https://h/master.m3u8","files":[{"resolution":{"id":360},"fileUrl":"https://h/seg.m3u8"}]}]}"""), "https://h/master.m3u8")
+    eq("peertube: only a huge mp4", WebVideoApi.peertubeFile("""{"files":[{"resolution":{"id":1080},"fileUrl":"https://h/1080.mp4"}]}"""), "https://h/1080.mp4")
+    eq("peertube: nothing to play", WebVideoApi.peertubeFile("""{"files":[],"streamingPlaylists":[]}"""), null)
+
+    val dmMeta = """{"qualities":{"auto":[{"type":"application/x-mpegURL","url":"https://d/master.m3u8#cell=cf3"}],"480":[{"type":"video/mp4","url":"https://d/480.mp4"}],"720":[{"type":"video/mp4","url":"https://d/720.mp4"}]}}"""
+    eq("dailymotion: the adaptive stream first, fragment removed", WebVideoApi.parseDailymotionStream(dmMeta), "https://d/master.m3u8")
+    eq("dailymotion: else the best fixed quality", WebVideoApi.parseDailymotionStream("""{"qualities":{"240":[{"type":"video/mp4","url":"https://d/240.mp4"}],"720":[{"type":"video/mp4","url":"https://d/720.mp4"}],"2160":[{"type":"video/mp4","url":"https://d/4k.mp4"}]}}"""), "https://d/720.mp4")
+    eq("dailymotion: nothing to play", WebVideoApi.parseDailymotionStream("""{"error":{"title":"Private"}}"""), null)
+    eq("dailymotion: bad json", WebVideoApi.parseDailymotionStream("x"), null)
 }

@@ -88,8 +88,8 @@ fun MaintenancePage(vm: CarCore) {
     }
     var expandedId by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -112,9 +112,9 @@ fun MaintenancePage(vm: CarCore) {
                     modifier = Modifier.width(220.dp).onFocusChanged { if (!it.isFocused) commitOdometer() },
                 )
             }
-        }
+        } }
 
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        run {
             items(statuses.sortedBy { it.state.rank() }, key = { it.item.id }) { s ->
                 MaintenanceCard(
                     s, odo, expanded = expandedId == s.item.id,

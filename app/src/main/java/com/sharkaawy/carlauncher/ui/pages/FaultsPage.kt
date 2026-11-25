@@ -2,6 +2,9 @@ package com.sharkaawy.carlauncher.ui.pages
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,8 +81,9 @@ fun FaultsPage(vm: CarCore) {
     val shown: SavedScan? = viewing ?: (state as? ScanState.Done)?.let { SavedScan(it.timeMs, it.data) } ?: history.firstOrNull()
     val justCleared = viewing == null && (state as? ScanState.Done)?.justCleared == true
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The buttons and the tabs share one line (it scrolls sideways), so the list below gets the height.
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassChip(true, { if (!busy) { confirmClear = false; vm.runScan() } }) {
                 Text(
                     stringResource(R.string.faults_read), fontSize = 20.sp, fontWeight = FontWeight.Bold,
@@ -101,12 +105,7 @@ fun FaultsPage(vm: CarCore) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                 Text(stringResource(stepText((state as ScanState.Busy).step)), fontSize = 18.sp)
             }
-        }
-        if (obdStatus != ObdStatus.Connected) {
-            Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 16.sp)
-        }
-
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.width(1.dp).height(28.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)))
             TABS.forEachIndexed { i, label ->
                 GlassChip(tab == i, { tab = i }) {
                     Text(
@@ -116,6 +115,9 @@ fun FaultsPage(vm: CarCore) {
                     )
                 }
             }
+        }
+        if (obdStatus != ObdStatus.Connected) {
+            Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 16.sp)
         }
 
         (state as? ScanState.Failed)?.let { Text(it.message, color = Danger, fontSize = 16.sp) }
@@ -138,7 +140,6 @@ fun FaultsPage(vm: CarCore) {
             }
         }
 
-        Text(stringResource(R.string.faults_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     }
 }
 
@@ -176,6 +177,7 @@ private fun CodesTab(d: ScanData, justCleared: Boolean) {
             item { SectionTitle(stringResource(R.string.scan_freeze, d.freezeCode)) }
             readingRows(d.freeze, arabic)
         }
+        item { Disclaimer() }
     }
 }
 
@@ -256,8 +258,14 @@ private fun ReadinessTab(d: ScanData) {
                 }
             }
         }
+        item { Disclaimer() }
     }
 }
+
+/** The reminder that a code is a clue and that clearing codes resets the car's readiness tests: at the end of the lists it matters for. */
+@Composable
+private fun Disclaimer() =
+    Text(stringResource(R.string.faults_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
 
 @Composable
 private fun CarInfoTab(d: ScanData) {

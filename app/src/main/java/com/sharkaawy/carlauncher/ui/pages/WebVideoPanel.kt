@@ -74,13 +74,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A video that plays with the unit's own player: a direct link, an HLS stream, an IPTV channel (then [channel] is its place in the list). */
-data class StreamItem(val url: String, val title: String, val channel: Int? = null)
+data class StreamItem(val url: String, val title: String, val channel: Int? = null, val page: String? = null, val referer: String? = null)
 
 /** A video that plays inside the site's own embedded player (Dailymotion). */
-data class EmbedItem(val url: String, val title: String)
+data class EmbedItem(val url: String, val title: String, val page: String? = null)
 
 private enum class Mode(val label: Int) {
-    LINK(R.string.web_mode_link), IPTV(R.string.web_mode_iptv), DAILYMOTION(R.string.web_mode_dm), ARCHIVE(R.string.web_mode_archive),
+    LINK(R.string.web_mode_link), IPTV(R.string.web_mode_iptv), PEERTUBE(R.string.web_mode_pt), DAILYMOTION(R.string.web_mode_dm), ARCHIVE(R.string.web_mode_archive),
 }
 
 private sealed interface Found {
@@ -120,19 +120,27 @@ internal fun WebVideoPanel(
         when (Mode.entries[mode]) {
             Mode.LINK -> LinkMode(onStream, onYoutube, hideKeyboard)
             Mode.IPTV -> IptvMode(channels, onChannels, selected, onStream, hideKeyboard)
+            Mode.PEERTUBE -> SiteMode(WebVideo.Site.PEERTUBE, selected, onStream, onEmbed, hideKeyboard)
             Mode.DAILYMOTION -> SiteMode(WebVideo.Site.DAILYMOTION, selected, onStream, onEmbed, hideKeyboard)
             Mode.ARCHIVE -> SiteMode(WebVideo.Site.ARCHIVE, selected, onStream, onEmbed, hideKeyboard)
         }
-        Text(stringResource(R.string.web_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** A one-line box with the action button inside it (a row less than a separate button), so the list below keeps its height. */
 @Composable
-private fun Field(value: String, onValue: (String) -> Unit, hint: String, onGo: () -> Unit, modifier: Modifier = Modifier) {
+private fun Field(value: String, onValue: (String) -> Unit, hint: String, onGo: () -> Unit, modifier: Modifier = Modifier, goLabel: String? = null) {
     OutlinedTextField(
-        value, onValue, modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(30.dp), placeholder = { Text(hint) },
+        value, onValue, modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(30.dp), placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.yt_clear)) } },
+        trailingIcon = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.yt_clear)) }
+                if (goLabel != null) GlassChip(true, onGo, Modifier.padding(end = 6.dp)) {
+                    Text(goLabel, fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+            }
+        },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onGo() }),
     )
@@ -164,10 +172,10 @@ private fun LinkMode(onStream: (StreamItem) -> Unit, onYoutube: (String) -> Unit
             else -> bad = true
         }
     }
-    Field(text, { text = it; bad = false }, stringResource(R.string.web_link_hint), ::go)
-    Row { Go(stringResource(R.string.web_play), ::go) }
+    Field(text, { text = it; bad = false }, stringResource(R.string.web_link_hint), ::go, goLabel = stringResource(R.string.web_play))
     if (bad) Hint(stringResource(R.string.web_link_bad), warn = true)
     Hint(stringResource(R.string.web_link_help))
+    Text(stringResource(R.string.web_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The IPTV playlist: its address (kept for next time) or a file, then the channels with a filter. */
@@ -216,15 +224,14 @@ private fun IptvMode(channels: List<Channel>, onChannels: (List<Channel>) -> Uni
         }
     }
 
-    Field(address, { address = it }, stringResource(R.string.web_iptv_url), ::load)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Go(stringResource(R.string.web_iptv_load), ::load)
+    Field(address, { address = it }, stringResource(R.string.web_iptv_url), ::load, goLabel = stringResource(R.string.web_iptv_load))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassChip(false, { runCatching { pick.launch(arrayOf("*/*")) } }) {
-            Text(stringResource(R.string.web_iptv_file), fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+            Text(stringResource(R.string.web_iptv_file), fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
         }
+        if (loading) Hint(stringResource(R.string.web_loading))
+        message?.let { Hint(stringResource(it), warn = true) }
     }
-    if (loading) Hint(stringResource(R.string.web_loading))
-    message?.let { Hint(stringResource(it), warn = true) }
     if (channels.isEmpty()) {
         if (!loading && message == null) Hint(stringResource(R.string.web_iptv_help))
         return
@@ -262,31 +269,52 @@ private fun SiteMode(site: WebVideo.Site, selected: String?, onStream: (StreamIt
         hideKeyboard()
         found = Found.Loading
         scope.launch {
-            val r = withContext(Dispatchers.IO) { if (site == WebVideo.Site.DAILYMOTION) WebVideoApi.searchDailymotion(q) else WebVideoApi.searchArchive(q) }
+            val r = withContext(Dispatchers.IO) {
+                when (site) {
+                    WebVideo.Site.DAILYMOTION -> WebVideoApi.searchDailymotion(q)
+                    WebVideo.Site.ARCHIVE -> WebVideoApi.searchArchive(q)
+                    WebVideo.Site.PEERTUBE -> WebVideoApi.searchPeertube(q)
+                }
+            }
             found = when (r) {
                 is WebSearch.Found -> Found.Done(r.videos)
                 is WebSearch.Failed -> Found.Failed(if (r.offline) R.string.web_err_offline else R.string.web_err_other)
             }
         }
     }
+    // Every site's video is turned into a direct stream for the unit's own player (light, no web page). Dailymotion falls back to its
+    // embedded player when its stream cannot be had.
     fun open(v: WebVideo) {
         hideKeyboard()
-        if (v.site == WebVideo.Site.DAILYMOTION) { onEmbed(EmbedItem(WebVideoApi.dailymotionEmbed(v.id), v.title)); return }
         opening = v.id
         openFailed = false
         scope.launch {
-            val url = withContext(Dispatchers.IO) { WebVideoApi.archiveStream(v.id) }
+            val url = withContext(Dispatchers.IO) {
+                when (v.site) {
+                    WebVideo.Site.DAILYMOTION -> WebVideoApi.dailymotionStream(v.id)
+                    WebVideo.Site.ARCHIVE -> WebVideoApi.archiveStream(v.id)
+                    WebVideo.Site.PEERTUBE -> WebVideoApi.peertubeStream(v.id)
+                }
+            }
             opening = null
-            if (url == null) openFailed = true else onStream(StreamItem(url, v.title))
+            val page = when (v.site) {
+                WebVideo.Site.DAILYMOTION -> "https://www.dailymotion.com/video/${v.id}"
+                WebVideo.Site.ARCHIVE -> "https://archive.org/details/${v.id}"
+                WebVideo.Site.PEERTUBE -> "https://${v.id.substringBefore('|')}/videos/watch/${v.id.substringAfter('|')}"
+            }
+            when {
+                url != null -> onStream(StreamItem(url, v.title, page = page, referer = if (v.site == WebVideo.Site.DAILYMOTION) "https://www.dailymotion.com/" else null))
+                v.site == WebVideo.Site.DAILYMOTION -> onEmbed(EmbedItem(WebVideoApi.dailymotionEmbed(v.id), v.title, page))
+                else -> openFailed = true
+            }
         }
     }
 
-    Field(query, { query = it }, stringResource(if (site == WebVideo.Site.DAILYMOTION) R.string.web_dm_hint else R.string.web_archive_hint), ::run)
-    Row { Go(stringResource(R.string.yt_search), ::run) }
-    if (openFailed) Hint(stringResource(R.string.web_archive_none), warn = true)
+    Field(query, { query = it }, stringResource(when (site) { WebVideo.Site.DAILYMOTION -> R.string.web_dm_hint; WebVideo.Site.ARCHIVE -> R.string.web_archive_hint; WebVideo.Site.PEERTUBE -> R.string.web_pt_hint }), ::run, goLabel = stringResource(R.string.yt_search))
+    if (openFailed) Hint(stringResource(R.string.web_none), warn = true)
     if (opening != null) Hint(stringResource(R.string.web_loading))
     when (val f = found) {
-        Found.Idle -> Hint(stringResource(if (site == WebVideo.Site.DAILYMOTION) R.string.web_dm_idle else R.string.web_archive_idle))
+        Found.Idle -> Hint(stringResource(when (site) { WebVideo.Site.DAILYMOTION -> R.string.web_dm_idle; WebVideo.Site.ARCHIVE -> R.string.web_archive_idle; WebVideo.Site.PEERTUBE -> R.string.web_pt_idle }))
         Found.Loading -> Hint(stringResource(R.string.yt_searching))
         is Found.Failed -> Hint(stringResource(f.message), warn = true)
         is Found.Done -> if (f.videos.isEmpty()) Hint(stringResource(R.string.web_no_results)) else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

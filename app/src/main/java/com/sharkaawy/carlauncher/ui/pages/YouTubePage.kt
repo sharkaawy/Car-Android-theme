@@ -307,6 +307,12 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                 if (!nothingPlaying) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActionChip(Icons.Rounded.Fullscreen, stringResource(R.string.yt_fullscreen), true) { onFullscreen(true) }
                     ActionChip(Icons.Rounded.Close, stringResource(R.string.yt_close), false) { playing = null; local = null; stream = null; embed = null }
+                    // A video of another site can be opened on the site itself (when its stream will not play here).
+                    (stream?.page ?: embed?.page)?.let { page ->
+                        ActionChip(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.web_open_site), false) {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                    }
                     // If the embedded player refuses a video (the owner blocked embedding), it can still be opened in YouTube.
                     if (video != null) ActionChip(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.yt_open_youtube), false) {
                         runCatching {
@@ -329,7 +335,7 @@ fun YouTubePage(vm: CarCore, fullscreen: Boolean, onFullscreen: (Boolean) -> Uni
                 YouTubePlayer(video.id, variant, Modifier.fillMaxSize()) { playerStatus = it }
             } else if (stream != null) {
                 val s = stream!!
-                VideoViewPlayer(s.url, Modifier.fillMaxSize(), showSkip = s.channel != null, onPrevious = { stepChannel(-1) }, onNext = { stepChannel(1) }, onEnded = { })
+                VideoViewPlayer(s.url, Modifier.fillMaxSize(), showSkip = s.channel != null, onPrevious = { stepChannel(-1) }, onNext = { stepChannel(1) }, onEnded = { stepChannel(1) }, headers = s.referer?.let { mapOf("Referer" to it) } ?: emptyMap())
             } else if (embed != null) {
                 EmbedPlayer(embed!!.url, Modifier.fillMaxSize())
             } else local?.let { f ->

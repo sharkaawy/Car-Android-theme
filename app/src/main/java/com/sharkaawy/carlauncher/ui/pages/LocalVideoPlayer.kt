@@ -69,10 +69,15 @@ fun VideoViewPlayer(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onEnded: () -> Unit,
+    headers: Map<String, String> = emptyMap(),
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val ended by rememberUpdatedState(onEnded)
     var failed by remember(source) { mutableStateOf(false) }
+    // Until the first picture is ready the surface is plain black: say what is going on instead of leaving a black box.
+    var prepared by remember(source) { mutableStateOf(false) }
+    var slow by remember(source) { mutableStateOf(false) }
+    var errorCode by remember(source) { mutableStateOf("") }
     var playing by remember(source) { mutableStateOf(false) }
     var positionMs by remember(source) { mutableIntStateOf(0) }
     var durationMs by remember(source) { mutableIntStateOf(0) }
@@ -82,11 +87,17 @@ fun VideoViewPlayer(
     }
     DisposableEffect(Unit) { onDispose { runCatching { view.stopPlayback() } } }
     LaunchedEffect(source) {
-        view.setOnPreparedListener { durationMs = view.duration; view.start(); playing = true }
+        view.setOnPreparedListener { prepared = true; durationMs = view.duration; view.start(); playing = true }
         view.setOnCompletionListener { playing = false; ended() }
-        view.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
-        runCatching { view.setVideoPath(source) }.onFailure { failed = true }
+        view.setOnErrorListener { _, what, extra -> failed = true; playing = false; errorCode = "$what/$extra"; true }
+        // Web addresses are opened with a browser-like identity (some video servers refuse Android's default one).
+        runCatching {
+            if (source.startsWith("http", ignoreCase = true)) {
+                view.setVideoURI(android.net.Uri.parse(source), mapOf("User-Agent" to STREAM_AGENT) + headers)
+            } else view.setVideoPath(source)
+        }.onFailure { failed = true; errorCode = it.javaClass.simpleName }
     }
+    LaunchedEffect(source) { delay(20_000); if (!prepared) slow = true }
     // The bar follows the picture twice a second; while it is being dragged it shows the finger instead.
     LaunchedEffect(source) {
         while (true) {
@@ -98,8 +109,12 @@ fun VideoViewPlayer(
     Box(modifier) {
         AndroidView({ view }, Modifier.fillMaxSize())
         if (failed) {
-            Text(stringResource(R.string.yt_local_error), color = Warn, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+            Text(stringResource(R.string.yt_local_error) + if (errorCode.isNotEmpty()) "  ($errorCode)" else "", color = Warn, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
         } else {
+            if (!prepared) Text(
+                stringResource(if (slow) R.string.web_slow else R.string.web_loading), color = Color.White, fontSize = 18.sp,
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+            )
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
@@ -139,6 +154,8 @@ fun VideoViewPlayer(
 private fun ControlButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     GlassChip(false, onClick) { Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) { content() } }
 }
+
+private const val STREAM_AGENT = "Mozilla/5.0 (Linux; Android 11; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
 
 private fun videoClock(ms: Int): String {
     val s = (ms.coerceAtLeast(0) / 1000)
