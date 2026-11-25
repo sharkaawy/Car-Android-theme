@@ -80,7 +80,7 @@ data class StreamItem(val url: String, val title: String, val channel: Int? = nu
 data class EmbedItem(val url: String, val title: String, val page: String? = null)
 
 private enum class Mode(val label: Int) {
-    LINK(R.string.web_mode_link), IPTV(R.string.web_mode_iptv), PEERTUBE(R.string.web_mode_pt), DAILYMOTION(R.string.web_mode_dm), ARCHIVE(R.string.web_mode_archive),
+    LINK(R.string.web_mode_link), IPTV(R.string.web_mode_iptv), ODYSEE(R.string.web_mode_odysee), PEERTUBE(R.string.web_mode_pt), DAILYMOTION(R.string.web_mode_dm), ARCHIVE(R.string.web_mode_archive),
 }
 
 private sealed interface Found {
@@ -120,6 +120,7 @@ internal fun WebVideoPanel(
         when (Mode.entries[mode]) {
             Mode.LINK -> LinkMode(onStream, onYoutube, hideKeyboard)
             Mode.IPTV -> IptvMode(channels, onChannels, selected, onStream, hideKeyboard)
+            Mode.ODYSEE -> SiteMode(WebVideo.Site.ODYSEE, selected, onStream, onEmbed, hideKeyboard)
             Mode.PEERTUBE -> SiteMode(WebVideo.Site.PEERTUBE, selected, onStream, onEmbed, hideKeyboard)
             Mode.DAILYMOTION -> SiteMode(WebVideo.Site.DAILYMOTION, selected, onStream, onEmbed, hideKeyboard)
             Mode.ARCHIVE -> SiteMode(WebVideo.Site.ARCHIVE, selected, onStream, onEmbed, hideKeyboard)
@@ -274,6 +275,7 @@ private fun SiteMode(site: WebVideo.Site, selected: String?, onStream: (StreamIt
                     WebVideo.Site.DAILYMOTION -> WebVideoApi.searchDailymotion(q)
                     WebVideo.Site.ARCHIVE -> WebVideoApi.searchArchive(q)
                     WebVideo.Site.PEERTUBE -> WebVideoApi.searchPeertube(q)
+                    WebVideo.Site.ODYSEE -> WebVideoApi.searchOdysee(q)
                 }
             }
             found = when (r) {
@@ -289,11 +291,13 @@ private fun SiteMode(site: WebVideo.Site, selected: String?, onStream: (StreamIt
         opening = v.id
         openFailed = false
         scope.launch {
+            var odyseePage: String? = null
             val url = withContext(Dispatchers.IO) {
                 when (v.site) {
                     WebVideo.Site.DAILYMOTION -> WebVideoApi.dailymotionStream(v.id)
                     WebVideo.Site.ARCHIVE -> WebVideoApi.archiveStream(v.id)
                     WebVideo.Site.PEERTUBE -> WebVideoApi.peertubeStream(v.id)
+                    WebVideo.Site.ODYSEE -> WebVideoApi.odyseePlay(v.id).also { odyseePage = it.second }.first
                 }
             }
             opening = null
@@ -301,20 +305,23 @@ private fun SiteMode(site: WebVideo.Site, selected: String?, onStream: (StreamIt
                 WebVideo.Site.DAILYMOTION -> "https://www.dailymotion.com/video/${v.id}"
                 WebVideo.Site.ARCHIVE -> "https://archive.org/details/${v.id}"
                 WebVideo.Site.PEERTUBE -> "https://${v.id.substringBefore('|')}/videos/watch/${v.id.substringAfter('|')}"
+                WebVideo.Site.ODYSEE -> odyseePage ?: "https://odysee.com"
             }
             when {
                 url != null -> onStream(StreamItem(url, v.title, page = page, referer = if (v.site == WebVideo.Site.DAILYMOTION) "https://www.dailymotion.com/" else null))
                 v.site == WebVideo.Site.DAILYMOTION -> onEmbed(EmbedItem(WebVideoApi.dailymotionEmbed(v.id), v.title, page))
+                // Odysee's own embedded player is the fallback when no stream address answered (it is a web page, so heavier).
+                v.site == WebVideo.Site.ODYSEE && odyseePage != null -> onEmbed(EmbedItem(page.replace("https://odysee.com/", "https://odysee.com/\$/embed/"), v.title, page))
                 else -> openFailed = true
             }
         }
     }
 
-    Field(query, { query = it }, stringResource(when (site) { WebVideo.Site.DAILYMOTION -> R.string.web_dm_hint; WebVideo.Site.ARCHIVE -> R.string.web_archive_hint; WebVideo.Site.PEERTUBE -> R.string.web_pt_hint }), ::run, goLabel = stringResource(R.string.yt_search))
+    Field(query, { query = it }, stringResource(when (site) { WebVideo.Site.DAILYMOTION -> R.string.web_dm_hint; WebVideo.Site.ARCHIVE -> R.string.web_archive_hint; WebVideo.Site.PEERTUBE -> R.string.web_pt_hint; WebVideo.Site.ODYSEE -> R.string.web_odysee_hint }), ::run, goLabel = stringResource(R.string.yt_search))
     if (openFailed) Hint(stringResource(R.string.web_none), warn = true)
     if (opening != null) Hint(stringResource(R.string.web_loading))
     when (val f = found) {
-        Found.Idle -> Hint(stringResource(when (site) { WebVideo.Site.DAILYMOTION -> R.string.web_dm_idle; WebVideo.Site.ARCHIVE -> R.string.web_archive_idle; WebVideo.Site.PEERTUBE -> R.string.web_pt_idle }))
+        Found.Idle -> Hint(stringResource(when (site) { WebVideo.Site.DAILYMOTION -> R.string.web_dm_idle; WebVideo.Site.ARCHIVE -> R.string.web_archive_idle; WebVideo.Site.PEERTUBE -> R.string.web_pt_idle; WebVideo.Site.ODYSEE -> R.string.web_odysee_idle }))
         Found.Loading -> Hint(stringResource(R.string.yt_searching))
         is Found.Failed -> Hint(stringResource(f.message), warn = true)
         is Found.Done -> if (f.videos.isEmpty()) Hint(stringResource(R.string.web_no_results)) else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -346,7 +353,7 @@ internal fun EmbedPlayer(url: String, modifier: Modifier) {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val host = request.url.host.orEmpty()
-                    val ours = listOf("dailymotion.com", "dmcdn.net").any { host == it || host.endsWith(".$it") }
+                    val ours = listOf("dailymotion.com", "dmcdn.net", "odysee.com", "odycdn.com").any { host == it || host.endsWith(".$it") }
                     return !ours
                 }
             }

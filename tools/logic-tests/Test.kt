@@ -2038,4 +2038,26 @@ fun webVideoTests() {
     eq("dailymotion: else the best fixed quality", WebVideoApi.parseDailymotionStream("""{"qualities":{"240":[{"type":"video/mp4","url":"https://d/240.mp4"}],"720":[{"type":"video/mp4","url":"https://d/720.mp4"}],"2160":[{"type":"video/mp4","url":"https://d/4k.mp4"}]}}"""), "https://d/720.mp4")
     eq("dailymotion: nothing to play", WebVideoApi.parseDailymotionStream("""{"error":{"title":"Private"}}"""), null)
     eq("dailymotion: bad json", WebVideoApi.parseDailymotionStream("x"), null)
+
+    val idA = "a".repeat(40)
+    val idB = "b".repeat(40)
+    val idC = "c".repeat(40)
+    eq("odysee: claim ids from Lighthouse, in order, bad ones dropped", WebVideoApi.parseLighthouseIds("""[{"claimId":"$idB","name":"x"},{"claim_id":"$idA"},{"claimId":"short"},{"name":"none"},{"claimId":"$idB"}]"""), listOf(idB, idA))
+    eq("odysee: not a list", WebVideoApi.parseLighthouseIds("""{"error":"x"}"""), emptyList<String>())
+    val body = org.json.JSONObject(WebVideoApi.claimSearchBody(listOf(idA, idB)))
+    eq("odysee: the request asks for those claims", body.getJSONObject("params").getJSONArray("claim_ids").let { listOf(it.getString(0), it.getString(1)) } to body.getString("method"), listOf(idA, idB) to "claim_search")
+    val claims = """{"jsonrpc":"2.0","result":{"items":[
+        {"claim_id":"$idA","name":"first-video","canonical_url":"lbry://@chan#1/first-video#a","value":{"title":"First &amp; best","thumbnail":{"url":"https://t/a.webp"},"video":{"duration":125},"source":{"sd_hash":"abcdef0123456789","media_type":"video/mp4"}},"signing_channel":{"name":"@chan","value":{"title":"The Channel"}}},
+        {"claim_id":"$idB","name":"a-song","value":{"title":"Song","source":{"media_type":"audio/mpeg"}}},
+        {"claim_id":"$idC","name":"second","value":{"video":{"duration":9},"source":{"media_type":"video/mp4"}},"signing_channel":{"name":"@other"},"streaming_url":"https://cdn.example/stream/xyz"}]}}"""
+    val od = WebVideoApi.parseOdyseeItems(claims, listOf(idC, idA, idB, "d".repeat(40)))
+    eq("odysee: videos only, in Lighthouse's order", od.map { it.id }, listOf(idC, idA))
+    eq("odysee: title, channel, thumbnail, duration", od[1].let { listOf(it.title, it.author, it.thumb, it.durationSec) }, listOf("First & best", "The Channel", "https://t/a.webp", 125))
+    eq("odysee: a missing title falls back to the name, channel to its handle", od[0].let { it.title to it.author }, "second" to "@other")
+    val play = WebVideoApi.parseOdyseePlay(claims)
+    eq("odysee: the stream address is built from the claim", play?.streams, listOf("https://player.odycdn.com/api/v3/streams/free/first-video/$idA/abcdef.mp4"))
+    eq("odysee: the page of the video", play?.page, "https://odysee.com/@chan:1/first-video:a")
+    eq("odysee: a given streaming address is tried first", WebVideoApi.parseOdyseePlay("""{"result":{"items":[{"claim_id":"$idC","name":"second","streaming_url":"https://cdn.example/stream/xyz","value":{"source":{"sd_hash":"123456789"}}}]}}""")?.streams?.first(), "https://cdn.example/stream/xyz")
+    eq("odysee: nothing to play", WebVideoApi.parseOdyseePlay("""{"result":{"items":[]}}"""), null)
+    eq("odysee: page from a plain claim url", WebVideoApi.odyseePage("lbry://name#abc"), "https://odysee.com/name:abc")
 }

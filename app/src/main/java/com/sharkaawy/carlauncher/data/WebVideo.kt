@@ -9,7 +9,7 @@ import java.net.URLEncoder
 
 /** A video from one of the open video sites (Dailymotion, Internet Archive). [site] decides how it is played. */
 data class WebVideo(val site: Site, val id: String, val title: String, val author: String, val thumb: String?, val durationSec: Int) {
-    enum class Site { DAILYMOTION, ARCHIVE, PEERTUBE }
+    enum class Site { DAILYMOTION, ARCHIVE, PEERTUBE, ODYSEE }
 }
 
 /** One channel of an IPTV playlist (M3U): a name, the address of its stream and the group it is listed under. */
@@ -92,6 +92,69 @@ object WebVideoApi {
             if (url.isNotEmpty()) return url
         }
         return null
+    }
+
+    // ---- Odysee (the LBRY network): its search engine (Lighthouse) gives claim ids, the public LBRY gateway says what they are ----
+    private const val ODYSEE_RPC = "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search"
+
+    fun odyseeSearchUrl(query: String) =
+        "https://lighthouse.odysee.tv/search?s=${enc(query)}&size=20&from=0&claimType=file&mediaType=video&nsfw=false&free_only=true"
+
+    /** The claim ids Lighthouse found, in its order (the answer is a list of objects with a "claimId"). */
+    fun parseLighthouseIds(json: String): List<String> {
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("claimId").ifEmpty { o.optString("claim_id") }
+                if (id.length in 20..64 && id.all { it.isLetterOrDigit() }) add(id)
+            }
+        }.distinct()
+    }
+
+    /** The request that asks the LBRY gateway what [ids] are (title, channel, picture, length, and what is needed to play them). */
+    fun claimSearchBody(ids: List<String>): String = JSONObject()
+        .put("jsonrpc", "2.0").put("method", "claim_search")
+        .put("params", JSONObject().put("claim_ids", JSONArray(ids)).put("page_size", maxOf(ids.size, 1)).put("no_totals", true))
+        .toString()
+
+    private fun odyseeItems(json: String): List<JSONObject> {
+        val items = runCatching { JSONObject(json).optJSONObject("result")?.optJSONArray("items") }.getOrNull() ?: return emptyList()
+        return (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+    }
+
+    /** The videos behind [json] (a claim_search answer), in the order of [order] (Lighthouse's ranking). */
+    fun parseOdyseeItems(json: String, order: List<String>): List<WebVideo> {
+        val byId = odyseeItems(json).associateBy { it.optString("claim_id") }
+        return order.mapNotNull { id ->
+            val c = byId[id] ?: return@mapNotNull null
+            val value = c.optJSONObject("value") ?: return@mapNotNull null
+            val title = value.optString("title").ifEmpty { c.optString("name") }
+            if (title.isEmpty() || value.optJSONObject("video") == null && value.optJSONObject("source")?.optString("media_type").orEmpty().startsWith("video").not()) return@mapNotNull null
+            val channel = c.optJSONObject("signing_channel")
+            val by = channel?.optJSONObject("value")?.optString("title").orEmpty().ifEmpty { channel?.optString("name").orEmpty() }
+            WebVideo(WebVideo.Site.ODYSEE, id, unescapeHtml(title), by, value.optJSONObject("thumbnail")?.optString("url")?.ifEmpty { null }, value.optJSONObject("video")?.optInt("duration") ?: 0)
+        }
+    }
+
+    /** What is needed to play one Odysee video: possible stream addresses (the first that answers is used), and its page on the site. */
+    class OdyseePlay(val streams: List<String>, val page: String)
+
+    /** "lbry://@chan#a/video#b" is "https://odysee.com/@chan:a/video:b". */
+    fun odyseePage(canonicalUrl: String): String =
+        "https://odysee.com/" + canonicalUrl.removePrefix("lbry://").replace('#', ':')
+
+    fun parseOdyseePlay(json: String): OdyseePlay? {
+        val c = odyseeItems(json).firstOrNull() ?: return null
+        val name = c.optString("name")
+        val id = c.optString("claim_id")
+        if (name.isEmpty() || id.isEmpty()) return null
+        val canonical = c.optString("canonical_url").ifEmpty { c.optString("permanent_url") }.ifEmpty { "lbry://$name#$id" }
+        val streams = ArrayList<String>()
+        c.optString("streaming_url").takeIf { it.startsWith("http") }?.let { streams += it }
+        val sd = c.optJSONObject("value")?.optJSONObject("source")?.optString("sd_hash").orEmpty()
+        if (sd.length >= 6) streams += "https://player.odycdn.com/api/v3/streams/free/${enc(name).replace("+", "%20")}/$id/${sd.take(6)}.mp4"
+        return OdyseePlay(streams.distinct(), odyseePage(canonical))
     }
 
     fun dailymotionMetadataUrl(id: String) = "https://www.dailymotion.com/player/metadata/video/${enc(id)}"
@@ -198,6 +261,55 @@ object WebVideoApi {
         val r = get(url)
         val text = r.getOrNull() ?: return r.exceptionOrNull().let { WebSearch.Failed(offline = it?.message?.startsWith("HTTP") != true, detail = it?.message) }
         return WebSearch.Found(parse(text))
+    }
+
+    private fun post(url: String, body: String): Result<String> = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 8000
+            c.readTimeout = 12_000
+            c.setRequestProperty("User-Agent", AGENT)
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toByteArray()) }
+            if (c.responseCode == 200) Result.success(c.inputStream.bufferedReader().use { it.readText() })
+            else Result.failure(IOException("HTTP ${c.responseCode}"))
+        } finally { c.disconnect() }
+    } catch (e: IOException) {
+        Result.failure(e)
+    }
+
+    /** Blocking. Searches Odysee: Lighthouse for the ids, then the gateway for what they are. */
+    fun searchOdysee(query: String): WebSearch {
+        val found = get(odyseeSearchUrl(query))
+        val text = found.getOrNull() ?: return found.exceptionOrNull().let { WebSearch.Failed(offline = it?.message?.startsWith("HTTP") != true, detail = it?.message) }
+        val ids = parseLighthouseIds(text)
+        if (ids.isEmpty()) return WebSearch.Found(emptyList())
+        val claims = post(ODYSEE_RPC, claimSearchBody(ids))
+        val body = claims.getOrNull() ?: return claims.exceptionOrNull().let { WebSearch.Failed(offline = it?.message?.startsWith("HTTP") != true, detail = it?.message) }
+        return WebSearch.Found(parseOdyseeItems(body, ids))
+    }
+
+    /** True when [url] answers a request for its first bytes with video data (so the player is not given an address that leads nowhere). */
+    private fun answers(url: String): Boolean = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 6000
+            c.readTimeout = 8000
+            c.setRequestProperty("User-Agent", AGENT)
+            c.setRequestProperty("Range", "bytes=0-1")
+            c.responseCode in listOf(200, 206)
+        } finally { c.disconnect() }
+    } catch (e: IOException) {
+        false
+    }
+
+    /** Blocking. The stream address and the page of an Odysee video; the stream is null when no candidate answers. */
+    fun odyseePlay(id: String): Pair<String?, String?> {
+        val body = post(ODYSEE_RPC, claimSearchBody(listOf(id))).getOrNull() ?: return null to null
+        val play = parseOdyseePlay(body) ?: return null to null
+        return play.streams.firstOrNull { answers(it) } to play.page
     }
 
     /** Blocking: call from a background thread. */

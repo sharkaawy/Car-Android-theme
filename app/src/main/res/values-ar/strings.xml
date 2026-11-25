@@ -428,6 +428,9 @@
     <string name="web_mode_dm">Dailymotion</string>
     <string name="web_mode_archive">أرشيف الإنترنت</string>
     <string name="web_pick">اختار فيديو أو الصق رابط عشان يشتغل هنا</string>
+    <string name="web_mode_odysee">Odysee</string>
+    <string name="web_odysee_hint">دوّر في Odysee</string>
+    <string name="web_odysee_idle">Odysee فيه صنّاع محتوى مستقلين كتير، منهم قنوات عربية. دوّر فيه والفيديو بيشتغل هنا في مشغّل الشاشة نفسه.</string>
     <string name="web_mode_pt">PeerTube</string>
     <string name="web_pt_hint">دوّر في PeerTube (مواقع فيديو مفتوحة)</string>
     <string name="web_pt_idle">PeerTube شبكة مواقع فيديو مستقلة من غير إعلانات ولا تتبّع. دوّر فيها والفيديو بيشتغل هنا في مشغّل الشاشة نفسه.</string>

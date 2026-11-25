@@ -428,6 +428,9 @@
     <string name="web_mode_dm">Dailymotion</string>
     <string name="web_mode_archive">Internet Archive</string>
     <string name="web_pick">Pick a video or paste a link to play it here</string>
+    <string name="web_mode_odysee">Odysee</string>
+    <string name="web_odysee_hint">Search Odysee</string>
+    <string name="web_odysee_idle">Odysee has a lot of independent creators, including Arabic channels. Search it and the video plays here, in the unit\'s own player.</string>
     <string name="web_mode_pt">PeerTube</string>
     <string name="web_pt_hint">Search PeerTube (open video sites)</string>
     <string name="web_pt_idle">PeerTube is a network of independent video sites with no ads or tracking. Search it and the video plays here, in the unit\'s own player.</string>
