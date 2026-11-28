@@ -75,6 +75,9 @@
     <string name="car_parked">Showing where the car is parked.</string>
     <string name="car_live">The car is moving: showing its live position.</string>
     <string name="car_nofix">The car has no position yet (GPS has not got a fix).</string>
+    <string name="trips_settings_title">Trip settings</string>
+    <string name="trips_settings_done">Done</string>
+    <string name="trips_settings_note">The price and the currency are saved on this phone and used for every cost on this page.</string>
     <string name="trips_price_label">Fuel price per litre</string>
     <string name="trips_currency_label">Currency</string>
     <string name="trips_stat_cost">Fuel cost</string>

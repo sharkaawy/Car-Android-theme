@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
@@ -345,7 +346,9 @@ private fun TripsTab() {
     val data by Hub.trips.collectAsStateWithLifecycle()
     val loading by Hub.tripsLoading.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Hub.openTripsFile(uri) }
-    var hideTiny by remember { mutableStateOf(true) }
+    val hideTiny by Hub.hideTiny.collectAsStateWithLifecycle()
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) TripsSettingsDialog { showSettings = false }
     val price by Hub.fuelPrice.collectAsStateWithLifecycle()
     val currency by Hub.currency.collectAsStateWithLifecycle()
     val all = data?.trips.orEmpty()
@@ -356,7 +359,13 @@ private fun TripsTab() {
     // Opening the tab with a unit paired loads the latest trips by itself, once.
     LaunchedEffect(unit?.host) { if (unit != null && data == null) Hub.loadTripsFromUnit() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text(stringResource(R.string.trips_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(stringResource(R.string.trips_title), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                // The fuel price, the currency and the short-trip filter live here, out of the way of the figures.
+                androidx.compose.material3.IconButton({ showSettings = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.trips_settings_title)) }
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ Hub.loadTripsFromUnit() }, enabled = !loading) { Text(stringResource(R.string.trips_from_unit)) }
@@ -370,13 +379,6 @@ private fun TripsTab() {
             if (!loading) item { Text(stringResource(R.string.trips_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             item { Text(stringResource(R.string.trips_source, d.source.ifEmpty { "?" }) + "  ·  " + stringResource(R.string.trips_tap_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(stringResource(R.string.trips_hide_tiny), Modifier.weight(1f), fontSize = 14.sp)
-                    androidx.compose.material3.Switch(hideTiny, { hideTiny = it })
-                }
-            }
-            item { PriceCard() }
             item { SummaryCards(summary, price, currency) }
             item { Text(stringResource(R.string.trips_months), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
             items(months, key = { "m" + it.month }) { m ->
@@ -405,6 +407,27 @@ private fun TripsTab() {
 }
 
 private fun fmt1(v: Float) = String.format(java.util.Locale.US, "%.1f", v)
+
+/** The trips settings: what a litre costs, in which currency, and whether short trips are hidden. Everything typed here is kept on the phone. */
+@Composable
+private fun TripsSettingsDialog(onClose: () -> Unit) {
+    val hideTiny by Hub.hideTiny.collectAsStateWithLifecycle()
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.trips_settings_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PriceCard()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(R.string.trips_hide_tiny), Modifier.weight(1f), fontSize = 14.sp)
+                    androidx.compose.material3.Switch(hideTiny, { Hub.setHideTiny(it) })
+                }
+                Text(stringResource(R.string.trips_settings_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.trips_settings_done)) } },
+    )
+}
 
 /** "  ·  ≈ 12.5 EGP", or nothing when the cost is not known. */
 private fun costSuffix(cost: Float?, currency: String) = if (cost == null) "" else "  ·  ≈ " + fmt1(cost) + (if (currency.isBlank()) "" else " $currency")
@@ -451,7 +474,8 @@ private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary, price
             val cost = TripsCsv.cost(s.liters, price)
             Stat(R.string.trips_stat_cost, if (cost == null) "—" else fmt1(cost) + (if (currency.isBlank()) "" else " $currency"), Modifier.weight(1f))
             Stat(R.string.trips_stat_eco, s.avgEco?.toString() ?: "—", Modifier.weight(1f))
-            Stat(R.string.trips_stat_cost_km, if (cost == null || s.km <= 0f) "—" else String.format(java.util.Locale.US, "%.2f", cost / s.km), Modifier.weight(1f))
+            // Three decimals for small figures: a currency with three (the Omani rial) would otherwise show 0.03 for 0.034.
+            Stat(R.string.trips_stat_cost_km, if (cost == null || s.km <= 0f) "—" else (cost / s.km).let { String.format(java.util.Locale.US, if (it < 0.1f) "%.3f" else "%.2f", it) }, Modifier.weight(1f))
         }
     }
 }

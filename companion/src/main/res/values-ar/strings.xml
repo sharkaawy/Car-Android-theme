@@ -75,6 +75,9 @@
     <string name="car_parked">بعرض مكان ركنة السيارة.</string>
     <string name="car_live">السيارة ماشية: بعرض موقعها الحالي.</string>
     <string name="car_nofix">السيارة لسه معندهاش موقع (الـ GPS ما التقطش إشارة).</string>
+    <string name="trips_settings_title">إعدادات الرحلات</string>
+    <string name="trips_settings_done">تم</string>
+    <string name="trips_settings_note">السعر والعملة بيتحفظوا على التليفون وبيتحسب بيهم كل تكلفة في الصفحة دي.</string>
     <string name="trips_price_label">سعر لتر البنزين</string>
     <string name="trips_currency_label">العملة</string>
     <string name="trips_stat_cost">تكلفة البنزين</string>
