@@ -237,7 +237,9 @@ object Hub {
         loadSavedTrips()
         _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
         _currency.value = tripPrefs.getString("currency", "") ?: ""
-        _hideTiny.value = tripPrefs.getBoolean("hideTiny", true)
+        // An earlier version had an on/off switch (0.3 km): off becomes 0, on stays 0.3.
+        _minKm.value = tripPrefs.getString("minKm", null)?.replace(',', '.')?.toFloatOrNull()?.coerceIn(0f, 1000f)
+            ?: if (tripPrefs.getBoolean("hideTiny", true)) 0.3f else 0f
         val sp = a.getSharedPreferences("unit", 0)
         val token = sp.getString("token", null)
         if (token != null) _unit.value = SavedUnit(sp.getString("name", "") ?: "", sp.getString("host", "") ?: "", sp.getInt("port", 8765), token)
@@ -409,10 +411,15 @@ object Hub {
     private val _fuelPrice = MutableStateFlow<Float?>(null)
     /** What a litre of fuel costs, typed once on this phone; the trips show their cost with it. */
     val fuelPrice: StateFlow<Float?> = _fuelPrice.asStateFlow()
-    private val _hideTiny = MutableStateFlow(true)
-    /** Whether trips under 0.3 km (parking moves, engine start/stop) are left out of the lists and totals. Kept on this phone. */
-    val hideTiny: StateFlow<Boolean> = _hideTiny.asStateFlow()
-    fun setHideTiny(on: Boolean) { _hideTiny.value = on; tripPrefs.edit().putBoolean("hideTiny", on).apply() }
+    private val _minKm = MutableStateFlow(0.3f)
+    /** Trips shorter than this many kilometres (parking moves, engine start/stop) are left out of the lists and totals; 0 shows everything. Kept on this phone. */
+    val minKm: StateFlow<Float> = _minKm.asStateFlow()
+    fun setMinKm(text: String) {
+        _minKm.value = text.trim().replace(',', '.').toFloatOrNull()?.coerceIn(0f, 1000f) ?: 0f
+        tripPrefs.edit().putString("minKm", text.trim()).apply()
+    }
+    /** The distance as it was typed, so the box shows "0.5" again after a restart. */
+    fun minKmText(): String = tripPrefs.getString("minKm", null) ?: _minKm.value.toString().removeSuffix(".0")
     private val _currency = MutableStateFlow("")
     val currency: StateFlow<String> = _currency.asStateFlow()
     private val tripPrefs get() = app.getSharedPreferences("trips", 0)

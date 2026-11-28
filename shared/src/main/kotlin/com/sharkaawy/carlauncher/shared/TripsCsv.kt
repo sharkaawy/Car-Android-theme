@@ -80,7 +80,8 @@ object TripsCsv {
 
     private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$")
 
-    fun withoutTiny(trips: List<PhoneTrip>): List<PhoneTrip> = trips.filter { it.km >= TINY_KM }
+    /** The trips of at least [minKm] kilometres (0 keeps every trip). */
+    fun withoutTiny(trips: List<PhoneTrip>, minKm: Float = TINY_KM): List<PhoneTrip> = trips.filter { it.km >= minKm }
 
     fun summary(trips: List<PhoneTrip>): TripsSummary {
         val km = trips.sumOf { it.km.toDouble() }.toFloat()

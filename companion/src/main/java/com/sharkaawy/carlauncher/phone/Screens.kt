@@ -346,13 +346,13 @@ private fun TripsTab() {
     val data by Hub.trips.collectAsStateWithLifecycle()
     val loading by Hub.tripsLoading.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Hub.openTripsFile(uri) }
-    val hideTiny by Hub.hideTiny.collectAsStateWithLifecycle()
+    val minKm by Hub.minKm.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     if (showSettings) TripsSettingsDialog { showSettings = false }
     val price by Hub.fuelPrice.collectAsStateWithLifecycle()
     val currency by Hub.currency.collectAsStateWithLifecycle()
     val all = data?.trips.orEmpty()
-    val shown = remember(all, hideTiny) { if (hideTiny) TripsCsv.withoutTiny(all) else all }
+    val shown = remember(all, minKm) { TripsCsv.withoutTiny(all, minKm) }
     val summary = remember(shown) { TripsCsv.summary(shown) }
     val days = remember(shown) { TripsCsv.byDay(shown) }
     val months = remember(shown) { TripsCsv.byMonth(shown) }
@@ -411,17 +411,19 @@ private fun fmt1(v: Float) = String.format(java.util.Locale.US, "%.1f", v)
 /** The trips settings: what a litre costs, in which currency, and whether short trips are hidden. Everything typed here is kept on the phone. */
 @Composable
 private fun TripsSettingsDialog(onClose: () -> Unit) {
-    val hideTiny by Hub.hideTiny.collectAsStateWithLifecycle()
+    var minText by remember { mutableStateOf(Hub.minKmText()) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.trips_settings_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PriceCard()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(stringResource(R.string.trips_hide_tiny), Modifier.weight(1f), fontSize = 14.sp)
-                    androidx.compose.material3.Switch(hideTiny, { Hub.setHideTiny(it) })
-                }
+                OutlinedTextField(
+                    minText, { minText = it; Hub.setMinKm(it) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(stringResource(R.string.trips_hide_below_label)) }, suffix = { Text(stringResource(R.string.unit_km)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                Text(stringResource(R.string.trips_hide_below_help), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.trips_settings_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

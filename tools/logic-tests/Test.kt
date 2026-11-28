@@ -1883,6 +1883,8 @@ fun tripsCsvTests() {
     eq("times of a trip", trips.last { it.start.startsWith("2026-11-22 07") }.times, "07:38 – 08:00")
     eq("tiny trips are hidden (0.00 km), a 0.44 km one stays", TripsCsv.withoutTiny(trips).size, 4)
     val s = TripsCsv.summary(TripsCsv.withoutTiny(trips))
+    eq("a custom minimum distance", TripsCsv.withoutTiny(trips, 5f).map { it.km }, listOf(15.74f, 13.89f, 5.00f))
+    eq("a minimum of 0 keeps every trip", TripsCsv.withoutTiny(trips, 0f).size, trips.size)
     eq("summary: trips and days", s.trips to s.days, 4 to 2)
     check("summary: km", Math.abs(s.km - (13.89f + 15.74f + 0.44f + 5.00f)) < 0.01f)
     eq("summary: top speed", s.maxKmh, 121)

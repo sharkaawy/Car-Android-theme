@@ -75,6 +75,9 @@
     <string name="car_parked">بعرض مكان ركنة السيارة.</string>
     <string name="car_live">السيارة ماشية: بعرض موقعها الحالي.</string>
     <string name="car_nofix">السيارة لسه معندهاش موقع (الـ GPS ما التقطش إشارة).</string>
+    <string name="trips_hide_below_label">إخفاء الرحلات الأقل من</string>
+    <string name="trips_hide_below_help">تحريك العربية في الركنة وتشغيل وإطفاء المحرك بيعملوا رحلات قصيرة جدًا. بتتشال من القوايم والإجماليات. اكتب 0 عشان تظهر كل الرحلات.</string>
+    <string name="unit_km">كم</string>
     <string name="trips_settings_title">إعدادات الرحلات</string>
     <string name="trips_settings_done">تم</string>
     <string name="trips_settings_note">السعر والعملة بيتحفظوا على التليفون وبيتحسب بيهم كل تكلفة في الصفحة دي.</string>

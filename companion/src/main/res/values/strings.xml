@@ -75,6 +75,9 @@
     <string name="car_parked">Showing where the car is parked.</string>
     <string name="car_live">The car is moving: showing its live position.</string>
     <string name="car_nofix">The car has no position yet (GPS has not got a fix).</string>
+    <string name="trips_hide_below_label">Hide trips shorter than</string>
+    <string name="trips_hide_below_help">Parking moves and engine start/stop make very short trips. They are left out of the lists and the totals. Type 0 to show every trip.</string>
+    <string name="unit_km">km</string>
     <string name="trips_settings_title">Trip settings</string>
     <string name="trips_settings_done">Done</string>
     <string name="trips_settings_note">The price and the currency are saved on this phone and used for every cost on this page.</string>
