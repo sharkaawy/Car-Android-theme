@@ -160,7 +160,7 @@ internal fun LicensesTab(context: android.content.Context) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(unit!!.name, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             when (d.status) {
-                                DeviceStatus.LICENSED -> Badge(stringResource(R.string.lic_badge_on), Good)
+                                DeviceStatus.LICENSED -> LicensedBadge(d)
                                 DeviceStatus.TRIAL -> Badge(stringResource(R.string.lic_badge_trial, d.daysLeft), Warning)
                                 DeviceStatus.OPEN -> Badge(stringResource(R.string.lic_badge_open), Good)
                                 else -> Badge(stringResource(R.string.lic_badge_off), Warning)
@@ -342,7 +342,7 @@ internal fun ActivationTab(context: android.content.Context) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(unit!!.name, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         when (d.status) {
-                            DeviceStatus.LICENSED -> Badge(stringResource(R.string.lic_badge_on), Good)
+                            DeviceStatus.LICENSED -> LicensedBadge(d)
                             DeviceStatus.TRIAL -> Badge(stringResource(R.string.lic_badge_trial, d.daysLeft), Warning)
                             DeviceStatus.OPEN -> Badge(stringResource(R.string.lic_badge_open), Good)
                             else -> Badge(stringResource(R.string.lic_badge_off), Warning)
@@ -371,5 +371,15 @@ internal fun ActivationTab(context: android.content.Context) {
                 }
             }
         }
+    }
+}
+
+/** "Activated", or the end date of a yearly licence, or the days of grace left after a cancel or an expiry. */
+@Composable
+private fun LicensedBadge(d: DeviceStatus) {
+    when {
+        d.graceDaysLeft >= 0 -> Badge(stringResource(if (d.graceReason == "revoked") R.string.lic_badge_grace_revoked else R.string.lic_badge_grace_expired, d.graceDaysLeft), Warning)
+        d.expiresMs > 0 -> Badge(stringResource(R.string.lic_badge_until, java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(d.expiresMs))), Good)
+        else -> Badge(stringResource(R.string.lic_badge_on), Good)
     }
 }

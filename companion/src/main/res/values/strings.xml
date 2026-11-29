@@ -177,4 +177,7 @@
     <string name="msg_page_unsupported">This link (Spotify, Anghami…) cannot be played on the screen\'s player: it needs a direct audio link or a radio.</string>
     <string name="msg_bad_link">That is not a link the screen can play (it must start with http:// or https://).</string>
     <string name="msg_playing_link">Sent to the screen. It starts in a moment.</string>
+    <string name="lic_badge_until">Until %1$s</string>
+    <string name="lic_badge_grace_revoked">Cancelled: %1$d day(s) left</string>
+    <string name="lic_badge_grace_expired">Expired: %1$d day(s) left</string>
 </resources>

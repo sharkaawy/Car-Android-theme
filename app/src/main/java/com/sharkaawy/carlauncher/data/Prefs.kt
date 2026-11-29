@@ -194,6 +194,11 @@ class Prefs(context: Context) {
         get() = sp.getString("device_seed", "") ?: ""
         set(v) = sp.edit().putString("device_seed", v).apply()
 
+    /** What the last online licence check left behind (see [com.sharkaawy.carlauncher.shared.OnlineState]), as JSON. */
+    var onlineState: String
+        get() = sp.getString("online_state", "") ?: ""
+        set(v) = sp.edit().putString("online_state", v).apply()
+
     var fallbackDeviceId: String
         get() = sp.getString("fallback_device_id", "") ?: ""
         set(v) = sp.edit().putString("fallback_device_id", v).apply()

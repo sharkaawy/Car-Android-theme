@@ -1068,6 +1068,7 @@ fun main() {
     receiveTests()
     transferLogTests()
     licenseTests()
+    onlineLicenseTests()
     mapLinksTests()
     youtubeAudioTests()
     youtubeSavedTests()
@@ -1513,6 +1514,99 @@ fun licenseTests() {
     check("the backup does not show the key", !backup.contains(priv.take(20)))
     val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
     check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun onlineLicenseTests() {
+    val owner = License.generateKeyPair(); val ownerPriv = License.privateHex(owner); val ownerPub = License.publicHex(owner)
+    val srv = License.generateKeyPair(); val srvPriv = License.privateHex(srv); val srvPub = License.publicHex(srv)
+    val id = License.deviceId("unit-1")
+    val day = Entitlement.DAY_MS
+    val t0 = 1_800_000_000_000L
+
+    // licence v2 carries type, expiry, grace and number; old ones read as open
+    val old = License.verify(ownerPub, License.sign(ownerPriv, id, 5, "old"), id)!!
+    check("an old licence is open", !old.annual && old.expiresMs == 0L && old.graceDays == -1 && old.licenseId == "")
+    val yearly = License.sign(ownerPriv, id, t0, "Ali", annual = true, expiresMs = t0 + 365 * day, graceDays = 20, licenseId = "L-0001")
+    val yi = License.verify(ownerPub, yearly, id)!!
+    eq("a yearly licence reads back", listOf(yi.annual, yi.expiresMs, yi.graceDays, yi.licenseId), listOf(true, t0 + 365 * day, 20, "L-0001"))
+    val tampered = yearly.split('.').let { it[0] + "." + License.hex(String(License.unhex(it[1])!!).replace("20", "99").toByteArray()) + "." + it[2] }
+    eq("a longer expiry cannot be written in", License.verify(ownerPub, tampered, id), null)
+
+    // grace and expiry
+    val st = OnlineState()
+    eq("open licence is active", Entitlement.evaluate(old, st, t0).phase, Entitlement.Phase.ACTIVE)
+    eq("yearly licence in term", Entitlement.evaluate(yi, st, t0 + 100 * day).phase, Entitlement.Phase.ACTIVE)
+    eq("days to the end", Entitlement.evaluate(yi, st, t0 + 360 * day).daysLeft, 5)
+    val g = Entitlement.evaluate(yi, st, t0 + 365 * day + 5 * day)
+    eq("after the end the grace days start", listOf(g.phase, g.reason, g.daysLeft), listOf(Entitlement.Phase.GRACE, "expired", 15))
+    eq("grace over: locked", Entitlement.evaluate(yi, st, t0 + 365 * day + 21 * day).phase, Entitlement.Phase.LOCKED)
+    val noGrace = License.verify(ownerPub, License.sign(ownerPriv, id, t0, "x", annual = true, expiresMs = t0 + day), id)!!
+    eq("default expiry grace is 30 days", Entitlement.evaluate(noGrace, st, t0 + day + 29 * day).phase, Entitlement.Phase.GRACE)
+    eq("then locked", Entitlement.evaluate(noGrace, st, t0 + day + 31 * day).phase, Entitlement.Phase.LOCKED)
+    val renewed = st.copy(expMs = t0 + 800 * day)
+    eq("a renewal pushed by the server extends it", Entitlement.evaluate(yi, renewed, t0 + 500 * day).phase, Entitlement.Phase.ACTIVE)
+    val revoked = st.copy(revoked = true, revokedSinceMs = t0)
+    eq("revoked: default 14 days of grace", Entitlement.evaluate(old, revoked, t0 + 10 * day).let { it.phase to it.daysLeft }, Entitlement.Phase.GRACE to 4)
+    eq("revoked: then locked", Entitlement.evaluate(old, revoked, t0 + 15 * day).phase, Entitlement.Phase.LOCKED)
+    eq("revoked: the licence's own grace wins", Entitlement.evaluate(yi, revoked, t0 + 15 * day).phase, Entitlement.Phase.GRACE)
+    eq("revoked: the server's grace wins over it", Entitlement.evaluate(yi, revoked.copy(graceDays = 0), t0 + 1).phase, Entitlement.Phase.LOCKED)
+    val back = st.copy(maxSeenMs = t0 + 30 * day, revoked = true, revokedSinceMs = t0)
+    eq("a clock set back changes nothing", Entitlement.evaluate(old, back, t0 + 1).phase, Entitlement.Phase.LOCKED)
+
+    // the signed reply
+    val nonce = OnlineCheck.newNonce()
+    check("nonces differ", nonce != OnlineCheck.newNonce())
+    val body = org.json.JSONObject(OnlineCheck.requestBody(id.lowercase(), nonce, 49, "L-1"))
+    eq("request carries id, nonce, version", listOf(body.getString("dev"), body.getString("nonce"), body.getInt("ver")), listOf(id, nonce, 49))
+    fun reply(extra: String = "", dev: String = id, n: String = nonce, key: String = srvPriv) =
+        OnlineCheck.signReply(key, "{\"dev\":\"$dev\",\"nonce\":\"$n\",\"now\":${t0 + day}$extra}")
+    val ok = OnlineCheck.parse(srvPub, reply(",\"status\":\"revoked\",\"grace\":7,\"msg\":\"hi\",\"latest\":{\"code\":50,\"name\":\"1.24.0\",\"url\":\"https://x/a.apk\",\"sha256\":\"ab\",\"notes\":\"n\"}"), id, nonce)
+    check("a good reply parses", ok != null && ok.status == "revoked" && ok.graceDays == 7 && ok.latestCode == 50 && ok.message == "hi")
+    eq("another nonce is refused (replay)", OnlineCheck.parse(srvPub, reply(), id, "other"), null)
+    eq("another unit's reply is refused", OnlineCheck.parse(srvPub, reply(dev = License.deviceId("u2")), id, nonce), null)
+    eq("a reply signed with another key is refused", OnlineCheck.parse(srvPub, reply(key = ownerPriv), id, nonce), null)
+    eq("the owner key is not the server key", OnlineCheck.parse(ownerPub, reply(), id, nonce), null)
+    val bad = reply().split('.').let { it[0] + "." + License.hex(String(License.unhex(it[1])!!).replace("now", "nox").toByteArray()) + "." + it[2] }
+    eq("a changed reply is refused", OnlineCheck.parse(srvPub, bad, id, nonce), null)
+    eq("garbage is refused", OnlineCheck.parse(srvPub, "<html>captive portal</html>", id, nonce), null)
+    eq("no server key, no check", OnlineCheck.parse("", reply(), id, nonce), null)
+    eq("DER signatures are accepted too", Sig.verify(srvPub, "x".toByteArray(), Sig.sign(srvPriv, "x".toByteArray())), true)
+    eq("raw signatures are accepted too", Sig.verify(srvPub, "x".toByteArray(), Sig.sign(srvPriv, "x".toByteArray(), raw = true)), true)
+
+    // applying replies
+    fun rep(status: String, nowMs: Long = t0 + day, exp: Long = 0, grace: Int = -1, base: String = "") =
+        OnlineCheck.Reply(status, nowMs, exp, grace, "", 0, "", "", "", "", base)
+    val r1 = OnlineCheck.apply(st, rep("revoked"), t0 + day)
+    check("revoked starts the countdown at the server's time", r1.revoked && r1.revokedSinceMs == t0 + day)
+    val r2 = OnlineCheck.apply(r1, rep("revoked", nowMs = t0 + 5 * day), t0 + 5 * day)
+    eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
+    val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
+    check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    val r4 = OnlineCheck.apply(r2, rep("unknown"), t0 + 7 * day)
+    check("unknown changes nothing about the licence", r4.revoked && r4.revokedSinceMs == r2.revokedSinceMs)
+    eq("a http base is ignored", OnlineCheck.apply(st, rep("active", base = "http://evil"), t0).base, "")
+    eq("an https base is taken", OnlineCheck.apply(st, rep("active", base = "https://new.example.com/"), t0).base, "https://new.example.com")
+    check("an old exp cannot shorten a renewal", OnlineCheck.apply(r3, rep("active", exp = t0 + 10 * day), t0).expMs == t0 + 900 * day)
+    eq("state survives storage", OnlineState.fromJson(r3.toJson()), r3)
+    eq("no state is the empty state", OnlineState.fromJson(null), OnlineState())
+    eq("garbage state is the empty state", OnlineState.fromJson("{{"), OnlineState())
+    check("due after a day", OnlineCheck.due(OnlineState(checkedMs = t0), t0 + day + 1))
+    check("not due within a day", !OnlineCheck.due(OnlineState(checkedMs = t0), t0 + day - 1))
+    check("due when the clock went back", OnlineCheck.due(OnlineState(checkedMs = t0), t0 - 1))
+
+    val ds = DeviceStatus(id, DeviceStatus.LICENSED, 0, "AB12-CD34", expiresMs = t0, graceDaysLeft = 5, graceReason = "expired")
+    eq("device status keeps expiry and grace over the wire", DeviceStatus.fromJson(DeviceStatus.toJson(ds)), ds)
+    eq("an old unit's status still reads", DeviceStatus.fromJson("{\"deviceId\":\"$id\",\"status\":\"licensed\"}").graceDaysLeft, -1)
+
+    // the theme status
+    val yst = ThemeAccess.status(ownerPub, yearly, id, 0, t0 + 360 * day) as ThemeStatus.Licensed
+    eq("status shows days to the end", yst.daysToExpiry, 5)
+    val gst = ThemeAccess.status(ownerPub, yearly, id, 0, t0 + 380 * day) as ThemeStatus.Licensed
+    eq("status shows the grace", gst.graceDaysLeft to gst.graceReason, 5 to "expired")
+    eq("past the grace the look is plain", ThemeAccess.status(ownerPub, yearly, id, 0, t0 + 400 * day), ThemeStatus.Locked)
+    eq("a revoked old licence is plain after its days", ThemeAccess.status(ownerPub, License.sign(ownerPriv, id, 5, "o"), id, 0, t0 + 20 * day, revoked), ThemeStatus.Locked)
+    check("a revoked old licence still shows inside its days", (ThemeAccess.status(ownerPub, License.sign(ownerPriv, id, 5, "o"), id, 0, t0 + 2 * day, revoked) as ThemeStatus.Licensed).graceDaysLeft > 0)
+    check("an open licence is not locked by being offline for years", ThemeAccess.status(ownerPub, License.sign(ownerPriv, id, 5, "o"), id, 0, t0 + 3000 * day) is ThemeStatus.Licensed)
 }
 
 fun mapLinksTests() {

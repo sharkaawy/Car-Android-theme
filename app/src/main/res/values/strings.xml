@@ -591,4 +591,8 @@
     <string name="settings_full_screen_hint">Many head units reserve room for a status bar that is hidden, which leaves an empty strip at the top. Turn this off if the unit\'s own bar shows over the clock.</string>
     <string name="settings_lite">Lite mode (for a slow unit)</string>
     <string name="settings_lite_hint">Plain panels instead of the frosted glass, no gauge animation or blinking, no map pictures on the dashboard, and the numbers refresh about once a second. Turn it on if the screen feels sluggish.</string>
+    <string name="theme_lic_until">Valid until %1$s (%2$d day(s) left).</string>
+    <string name="theme_lic_grace_revoked">This licence was cancelled. The theme stays on for %1$d more day(s), then the plain look.</string>
+    <string name="theme_lic_grace_expired">This licence has expired. The theme stays on for %1$d more day(s), then the plain look. Ask the owner to renew it.</string>
+    <string name="theme_lic_server_msg">Message from the owner: %1$s</string>
 </resources>

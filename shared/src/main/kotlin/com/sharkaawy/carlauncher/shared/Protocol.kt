@@ -36,7 +36,14 @@ data class UnitItem(val id: String, val name: String, val size: Long, val group:
 data class UnitInfo(val unitName: String, val version: Int)
 
 /** What a unit tells the phone about its theme: its id, whether it is licensed, and the fingerprint of the owner key it was built for. */
-data class DeviceStatus(val deviceId: String, val status: String, val daysLeft: Int, val keyFingerprint: String) {
+data class DeviceStatus(
+    val deviceId: String, val status: String, val daysLeft: Int, val keyFingerprint: String,
+    /** End of a yearly licence (0 = open). */
+    val expiresMs: Long = 0,
+    /** >= 0: the licence was revoked or ran out and the theme stays on this many more days ([graceReason]: "revoked" or "expired"). */
+    val graceDaysLeft: Int = -1,
+    val graceReason: String = "",
+) {
     companion object {
         const val LICENSED = "licensed"
         const val TRIAL = "trial"
@@ -44,10 +51,11 @@ data class DeviceStatus(val deviceId: String, val status: String, val daysLeft: 
         /** The unit was built without an owner key, so nothing is locked. */
         const val OPEN = "open"
 
-        fun toJson(d: DeviceStatus): String = org.json.JSONObject().put("deviceId", d.deviceId).put("status", d.status).put("daysLeft", d.daysLeft).put("key", d.keyFingerprint).toString()
+        fun toJson(d: DeviceStatus): String = org.json.JSONObject().put("deviceId", d.deviceId).put("status", d.status).put("daysLeft", d.daysLeft).put("key", d.keyFingerprint)
+            .put("exp", d.expiresMs).put("graceLeft", d.graceDaysLeft).put("graceWhy", d.graceReason).toString()
         fun fromJson(json: String): DeviceStatus {
             val o = org.json.JSONObject(json)
-            return DeviceStatus(o.getString("deviceId"), o.getString("status"), o.optInt("daysLeft", 0), o.optString("key"))
+            return DeviceStatus(o.getString("deviceId"), o.getString("status"), o.optInt("daysLeft", 0), o.optString("key"), o.optLong("exp", 0), o.optInt("graceLeft", -1), o.optString("graceWhy"))
         }
     }
 }

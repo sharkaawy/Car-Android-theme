@@ -17,7 +17,18 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /** What a valid license says. */
-data class LicenseInfo(val deviceId: String, val issuedMs: Long, val name: String)
+data class LicenseInfo(
+    val deviceId: String,
+    val issuedMs: Long,
+    val name: String,
+    /** True for a yearly licence: it runs until [expiresMs]. Licences made before this existed are "open" (never end). */
+    val annual: Boolean = false,
+    val expiresMs: Long = 0,
+    /** Days the theme stays on after a revoke or an expiry; -1 = use the default (see [Entitlement]). */
+    val graceDays: Int = -1,
+    /** The licence's number on the server (blank for licences made before the server existed). */
+    val licenseId: String = "",
+)
 
 /**
  * The theme licence: a signature, made on the owner's phone with a private key that never leaves it, over one unit's device id.
@@ -62,8 +73,16 @@ object License {
 
     // ---- sign / verify ----
     /** The licence text for [deviceId], signed with the owner's private key. [name] is only a label for the owner's own list. */
-    fun sign(privateKeyHex: String, deviceId: String, issuedMs: Long, name: String): String {
-        val payload = JSONObject().put("v", 1).put("dev", normalizeId(deviceId)).put("iat", issuedMs).put("name", name).toString().toByteArray()
+    fun sign(
+        privateKeyHex: String, deviceId: String, issuedMs: Long, name: String,
+        annual: Boolean = false, expiresMs: Long = 0, graceDays: Int = -1, licenseId: String = "",
+    ): String {
+        val o = JSONObject().put("v", if (annual || graceDays >= 0 || licenseId.isNotEmpty()) 2 else 1)
+            .put("dev", normalizeId(deviceId)).put("iat", issuedMs).put("name", name)
+        if (annual) o.put("typ", "annual").put("exp", expiresMs)
+        if (graceDays >= 0) o.put("grace", graceDays)
+        if (licenseId.isNotEmpty()) o.put("lid", licenseId)
+        val payload = o.toString().toByteArray()
         val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(unhex(privateKeyHex)!!))
         val sig = Signature.getInstance("SHA256withECDSA").apply { initSign(key); update(payload) }.sign()
         return "$PREFIX.${hex(payload)}.${hex(sig)}"
@@ -81,7 +100,11 @@ object License {
         val o = JSONObject(String(payload))
         val dev = o.getString("dev")
         if (dev != normalizeId(deviceId)) return null
-        LicenseInfo(dev, o.optLong("iat", 0), o.optString("name"))
+        LicenseInfo(
+            dev, o.optLong("iat", 0), o.optString("name"),
+            annual = o.optString("typ") == "annual", expiresMs = o.optLong("exp", 0),
+            graceDays = o.optInt("grace", -1), licenseId = o.optString("lid"),
+        )
     }.getOrNull()
 
     /** Reads the device id out of a licence without checking it (to tell "made for another unit" from "forged"). */

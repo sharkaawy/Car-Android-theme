@@ -658,6 +658,14 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 color = if (theme is com.sharkaawy.carlauncher.data.ThemeStatus.Locked) Warn else MaterialTheme.colorScheme.primary,
             )
+            (theme as? com.sharkaawy.carlauncher.data.ThemeStatus.Licensed)?.let { t ->
+                if (t.graceDaysLeft >= 0) Text(
+                    stringResource(if (t.graceReason == "revoked") R.string.theme_lic_grace_revoked else R.string.theme_lic_grace_expired, t.graceDaysLeft),
+                    color = Warn, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                )
+                else if (t.expiresMs > 0) Text(stringResource(R.string.theme_lic_until, dateFormat.format(java.util.Date(t.expiresMs)), t.daysToExpiry), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                if (t.message.isNotBlank()) Text(stringResource(R.string.theme_lic_server_msg, t.message), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+            }
             Text(stringResource(R.string.theme_lic_id), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Text(vm.deviceId, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Text(stringResource(R.string.theme_lic_source, vm.deviceIdSource), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)

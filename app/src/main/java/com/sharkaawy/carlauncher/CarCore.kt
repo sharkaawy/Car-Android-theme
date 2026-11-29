@@ -442,16 +442,64 @@ class CarCore(private val app: Application) {
         runCatching { java.io.File("/sys/class/net/$n/address").readText().trim() }.getOrNull()?.takeIf { com.sharkaawy.carlauncher.data.HardwareId.usableMac(it) != null }
     }
 
+    private fun onlineState() = com.sharkaawy.carlauncher.shared.OnlineState.fromJson(prefs.onlineState)
+
     private fun computeTheme(): com.sharkaawy.carlauncher.data.ThemeStatus {
         val now = System.currentTimeMillis()
         if (com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY.isNotBlank() && prefs.trialStartMs == 0L) prefs.trialStartMs = now
+        var online = onlineState()
+        // The latest time ever seen is kept, so winding the clock back cannot give a licence's days back.
+        if (now > online.maxSeenMs) { online = online.copy(maxSeenMs = now); prefs.onlineState = online.toJson() }
         return com.sharkaawy.carlauncher.data.ThemeAccess.status(
-            com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull(), deviceId, prefs.trialStartMs, now,
+            com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull(), deviceId, prefs.trialStartMs, now, online,
         )
     }
 
+    private fun versionCodeNow(): Int = runCatching {
+        val i = app.packageManager.getPackageInfo(app.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) i.longVersionCode.toInt() else @Suppress("DEPRECATION") i.versionCode
+    }.getOrDefault(0)
+
+    /** The server address: the one the server announced (a move to another domain) or the built-in one. */
+    private fun onlineBase(): String = onlineState().base.ifBlank { com.sharkaawy.carlauncher.data.ONLINE_BASE_URL }
+
+    /**
+     * Asks the licence server how this unit's licence stands (at most once a day unless [force]). Silent on any failure: without an answer
+     * nothing changes, so a unit that is offline for months keeps its theme. Only a reply signed by the server key is believed.
+     */
+    fun checkOnline(force: Boolean = false) {
+        if (com.sharkaawy.carlauncher.data.SERVER_PUBLIC_KEY.isBlank() || com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY.isBlank()) return
+        if (!force && !com.sharkaawy.carlauncher.shared.OnlineCheck.due(onlineState(), System.currentTimeMillis())) return
+        scope.launch { if (withContext(Dispatchers.IO) { checkOnlineBlocking() }) refreshTheme() }
+    }
+
+    /** The request itself (call off the main thread). True when a signed reply was received and stored. */
+    private fun checkOnlineBlocking(): Boolean = runCatching {
+        val serverKey = com.sharkaawy.carlauncher.data.SERVER_PUBLIC_KEY
+        val lic = runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull()
+        val lid = lic?.let { com.sharkaawy.carlauncher.shared.License.verify(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, it, deviceId)?.licenseId }.orEmpty()
+        val nonce = com.sharkaawy.carlauncher.shared.OnlineCheck.newNonce()
+        val body = com.sharkaawy.carlauncher.shared.OnlineCheck.requestBody(deviceId, nonce, versionCodeNow(), lid)
+        val c = java.net.URL(onlineBase() + "/api/check").openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 8_000; c.readTimeout = 10_000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", APP_USER_AGENT)
+            c.outputStream.use { it.write(body.toByteArray()) }
+            if (c.responseCode != 200) return@runCatching false
+            val text = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            val reply = com.sharkaawy.carlauncher.shared.OnlineCheck.parse(serverKey, text, deviceId, nonce) ?: return@runCatching false
+            prefs.onlineState = com.sharkaawy.carlauncher.shared.OnlineCheck.apply(onlineState(), reply, System.currentTimeMillis()).toJson()
+            true
+        } finally { c.disconnect() }
+    }.getOrDefault(false)
+
     private val _themeStatus = MutableStateFlow(computeTheme())
     val themeStatus: StateFlow<com.sharkaawy.carlauncher.data.ThemeStatus> = _themeStatus.asStateFlow()
+    init {
+        // On start, and then about once a day while the unit stays on; checkOnline does nothing before a day has passed.
+        scope.launch { while (true) { checkOnline(); kotlinx.coroutines.delay(6L * 60 * 60 * 1000) } }
+    }
     /** The last crash report (see [CrashLog]), or null. */
     fun lastCrash(): String? = com.sharkaawy.carlauncher.data.CrashLog.read(java.io.File(app.filesDir, "crash.txt"))
     fun clearCrash() = com.sharkaawy.carlauncher.data.CrashLog.clear(java.io.File(app.filesDir, "crash.txt"))
@@ -500,7 +548,11 @@ class CarCore(private val app: Application) {
             is com.sharkaawy.carlauncher.data.ThemeStatus.Trial -> com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL to st.daysLeft
             is com.sharkaawy.carlauncher.data.ThemeStatus.Locked -> com.sharkaawy.carlauncher.shared.DeviceStatus.LOCKED to 0
         }
-        return com.sharkaawy.carlauncher.shared.DeviceStatus(deviceId, name, days, com.sharkaawy.carlauncher.shared.License.fingerprint(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY))
+        val lic = st as? com.sharkaawy.carlauncher.data.ThemeStatus.Licensed
+        return com.sharkaawy.carlauncher.shared.DeviceStatus(
+            deviceId, name, days, com.sharkaawy.carlauncher.shared.License.fingerprint(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY),
+            expiresMs = lic?.expiresMs ?: 0, graceDaysLeft = lic?.graceDaysLeft ?: -1, graceReason = lic?.graceReason.orEmpty(),
+        )
     }
 
     private val _receiverAlways = MutableStateFlow(prefs.receiverAlways)
@@ -906,11 +958,27 @@ class CarCore(private val app: Application) {
     val update: StateFlow<UpdateState> = _update.asStateFlow()
     val installedVersion: String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
 
-    /** Asks GitHub for the newest release. */
+    /** The checksum the licence server gave for the update that is on offer (blank when it came from GitHub). */
+    private var updateSha256 = ""
+
+    /**
+     * Asks for the newest version: first the licence server's signed answer (its address and checksum cannot be changed on the way),
+     * and GitHub's releases when the server has nothing newer or cannot be reached.
+     */
     fun checkForUpdate() {
         if (_update.value is UpdateState.Checking || _update.value is UpdateState.Downloading) return
         _update.value = UpdateState.Checking
         scope.launch {
+            updateSha256 = ""
+            if (com.sharkaawy.carlauncher.data.SERVER_PUBLIC_KEY.isNotBlank()) {
+                withContext(Dispatchers.IO) { runCatching { checkOnlineBlocking() } }
+                val o = onlineState()
+                if (o.latestCode > versionCodeNow() && o.latestUrl.startsWith("https://") && o.latestSha256.isNotBlank()) {
+                    updateSha256 = o.latestSha256
+                    _update.value = UpdateState.Available(ReleaseInfo("v" + o.latestName, o.latestName, o.latestUrl, 0, o.latestNotes))
+                    return@launch
+                }
+            }
             _update.value = try {
                 val body = withContext(Dispatchers.IO) { httpGet(Updater.LATEST_URL) }
                 val info = Updater.parseRelease(body) ?: throw IOException("unreadable answer")
@@ -954,6 +1022,10 @@ class CarCore(private val app: Application) {
                         }
                     } finally { c.disconnect() }
                     if (target.length() < 100_000) throw IOException("incomplete download")
+                    if (updateSha256.isNotBlank()) {
+                        val got = com.sharkaawy.carlauncher.shared.License.hex(java.security.MessageDigest.getInstance("SHA-256").digest(target.readBytes()))
+                        if (!got.equals(updateSha256, ignoreCase = true)) { target.delete(); throw IOException("checksum mismatch") }
+                    }
                     target
                 }
                 UpdateState.Ready(info, file)

@@ -177,4 +177,7 @@
     <string name="msg_page_unsupported">الرابط ده (سبوتيفاي، أنغامي…) مينفعش يتشغّل على مشغّل الشاشة: محتاج رابط صوت مباشر أو راديو.</string>
     <string name="msg_bad_link">ده مش رابط تقدر الشاشة تشغّله (لازم يبدأ بـ http:// أو https://).</string>
     <string name="msg_playing_link">اتبعت للشاشة. هيشتغل بعد لحظة.</string>
+    <string name="lic_badge_until">لحد %1$s</string>
+    <string name="lic_badge_grace_revoked">ملغاة: باقي %1$d يوم</string>
+    <string name="lic_badge_grace_expired">منتهية: باقي %1$d يوم</string>
 </resources>
