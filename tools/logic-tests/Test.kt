@@ -1618,6 +1618,42 @@ fun onlineLicenseTests() {
             .put("sig", License.hex(Sig.sign(ownerPriv, body.toByteArray(), raw = true))).toString())
     }
 
+    // the owner's requests to the server: signed body, a loopback server, the list
+    run {
+        val (b, sg) = AdminApi.signedBody(ownerPriv, "create", mapOf("id" to "L-1", "name" to null, "type" to "annual"), t0, "00112233aabbccdd")
+        val jo = org.json.JSONObject(b)
+        eq("body carries action, time, rid", listOf(jo.getString("action"), jo.getLong("ts"), jo.getString("rid")), listOf("create", t0, "00112233aabbccdd"))
+        check("empty fields are left out", !jo.has("name") && jo.getString("type") == "annual")
+        check("the owner signature covers the exact body", Sig.verify(ownerPub, b.toByteArray(), License.unhex(sg)!!))
+        check("another key's signature does not", !Sig.verify(License.publicHex(License.generateKeyPair()), b.toByteArray(), License.unhex(sg)!!))
+        check("licence numbers look right and differ", Regex("L-[0-9A-F]{8}").matches(AdminApi.newLicenseId()) && AdminApi.newLicenseId() != AdminApi.newLicenseId())
+        var seen: Triple<String, String?, String>? = null
+        val http = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/api/admin") { ex ->
+            val body = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+            seen = Triple(ex.requestMethod, ex.requestHeaders.getFirst("X-Sig"), body)
+            val act = org.json.JSONObject(body).getString("action")
+            val (code, out) = when (act) {
+                "list" -> 200 to """{"ok":true,"now":5,"total":2,"rows":[{"id":"L-1","device":"$id","name":"Ali","type":"annual","exp":99,"grace":20,"status":"revoked","message":"","created":1,"last_seen":7,"ver":49},{"id":"L-2","device":"X","type":"open","status":"active","created":2}]}"""
+                else -> 401 to """{"error":"not allowed"}"""
+            }
+            ex.sendResponseHeaders(code, out.length.toLong()); ex.responseBody.use { it.write(out.toByteArray()) }
+        }
+        http.start()
+        val base = "http://127.0.0.1:${http.address.port}"
+        try {
+            val l = AdminApi.list(base, ownerPriv, "ali")
+            eq("list reads rows", l.rows.map { it.id to it.name }, listOf("L-1" to "Ali", "L-2" to ""))
+            check("row fields", l.rows[0].annual && l.rows[0].revoked && l.rows[0].expMs == 99L && l.rows[0].grace == 20 && l.rows[0].lastSeenMs == 7L && l.rows[1].grace == -1 && !l.rows[1].annual)
+            eq("total and server time", l.total to l.nowMs, 2 to 5L)
+            eq("it was a POST with a signature that verifies", seen!!.first to Sig.verify(ownerPub, seen!!.third.toByteArray(), License.unhex(seen!!.second!!)!!), "POST" to true)
+            val err = runCatching { AdminApi.call(base, ownerPriv, "revoke", mapOf("id" to "L-1")) }.exceptionOrNull() as? AdminError
+            eq("a refusal says why", err?.http to err?.message, 401 to "not allowed")
+        } finally { http.stop(0) }
+        val down = runCatching { AdminApi.call("http://127.0.0.1:1", ownerPriv, "list") }.exceptionOrNull() as? AdminError
+        eq("no server: error with http 0", down?.http, 0)
+    }
+
     // the theme status
     val yst = ThemeAccess.status(ownerPub, yearly, id, 0, t0 + 360 * day) as ThemeStatus.Licensed
     eq("status shows days to the end", yst.daysToExpiry, 5)

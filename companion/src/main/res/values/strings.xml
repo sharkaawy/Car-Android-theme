@@ -180,4 +180,35 @@
     <string name="lic_badge_until">Until %1$s</string>
     <string name="lic_badge_grace_revoked">Cancelled: %1$d day(s) left</string>
     <string name="lic_badge_grace_expired">Expired: %1$d day(s) left</string>
+    <string name="lic_tab_customers">Customers</string>
+    <string name="msg_cust_error">Server: %1$s</string>
+    <string name="msg_cust_done">Done.</string>
+    <string name="msg_cust_saved">Licence %1$s made and recorded on the server.</string>
+    <string name="msg_cust_offline">Licence made, but the server did not record it (%1$s). Refresh later.</string>
+    <string name="cust_title">Customers (%1$d)</string>
+    <string name="cust_search">Search name, ID or number</string>
+    <string name="cust_refresh">Refresh</string>
+    <string name="cust_new">New licence</string>
+    <string name="cust_use_paired">Use the paired screen\'s ID</string>
+    <string name="cust_type_open">Open (no end)</string>
+    <string name="cust_type_annual">Yearly</string>
+    <string name="cust_years">Years</string>
+    <string name="cust_grace">Grace days after cancel or expiry (empty = 14 / 30)</string>
+    <string name="cust_message">Message shown to the customer (optional)</string>
+    <string name="cust_send_paired">Create and send to the paired screen</string>
+    <string name="cust_share_file">Create and share the file</string>
+    <string name="cust_none">No customers yet.</string>
+    <string name="cust_badge_open">Open</string>
+    <string name="cust_badge_revoked">Cancelled</string>
+    <string name="cust_badge_until">Until %1$s</string>
+    <string name="cust_badge_expired">Expired %1$s</string>
+    <string name="cust_seen">Last seen %1$s · version %2$d</string>
+    <string name="cust_never">Never connected</string>
+    <string name="cust_renew">Renew +1 year</string>
+    <string name="cust_revoke">Cancel</string>
+    <string name="cust_reinstate">Reinstate</string>
+    <string name="cust_delete">Delete</string>
+    <string name="cust_delete_title">Delete this record?</string>
+    <string name="cust_delete_text">It only removes the record. The screen keeps the licence file it has; to cut a customer off, use Cancel.</string>
+    <string name="cust_note">Renewals and cancellations reach a screen the next time it is online (about once a day). A screen that is never online needs a new licence file.</string>
 </resources>

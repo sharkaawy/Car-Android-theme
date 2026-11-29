@@ -180,4 +180,35 @@
     <string name="lic_badge_until">لحد %1$s</string>
     <string name="lic_badge_grace_revoked">ملغاة: باقي %1$d يوم</string>
     <string name="lic_badge_grace_expired">منتهية: باقي %1$d يوم</string>
+    <string name="lic_tab_customers">العملاء</string>
+    <string name="msg_cust_error">السيرفر: %1$s</string>
+    <string name="msg_cust_done">تمام.</string>
+    <string name="msg_cust_saved">الرخصة %1$s اتعملت واتسجّلت على السيرفر.</string>
+    <string name="msg_cust_offline">الرخصة اتعملت لكن السيرفر ما سجّلهاش (%1$s). اعمل تحديث بعدين.</string>
+    <string name="cust_title">العملاء (%1$d)</string>
+    <string name="cust_search">ابحث بالاسم أو الرقم أو رقم الرخصة</string>
+    <string name="cust_refresh">تحديث</string>
+    <string name="cust_new">رخصة جديدة</string>
+    <string name="cust_use_paired">استخدم رقم الشاشة المقترنة</string>
+    <string name="cust_type_open">مفتوحة (من غير نهاية)</string>
+    <string name="cust_type_annual">سنوية</string>
+    <string name="cust_years">عدد السنين</string>
+    <string name="cust_grace">أيام المهلة بعد الإلغاء أو الانتهاء (فاضي = 14 / 30)</string>
+    <string name="cust_message">رسالة تظهر للعميل (اختياري)</string>
+    <string name="cust_send_paired">اعمل وابعت للشاشة المقترنة</string>
+    <string name="cust_share_file">اعمل وشارك الملف</string>
+    <string name="cust_none">مفيش عملاء لسه.</string>
+    <string name="cust_badge_open">مفتوحة</string>
+    <string name="cust_badge_revoked">ملغاة</string>
+    <string name="cust_badge_until">لحد %1$s</string>
+    <string name="cust_badge_expired">انتهت %1$s</string>
+    <string name="cust_seen">آخر ظهور %1$s · نسخة %2$d</string>
+    <string name="cust_never">ما اتصلتش لسه</string>
+    <string name="cust_renew">تجديد سنة</string>
+    <string name="cust_revoke">إلغاء</string>
+    <string name="cust_reinstate">إعادة تفعيل</string>
+    <string name="cust_delete">حذف</string>
+    <string name="cust_delete_title">حذف السجل ده؟</string>
+    <string name="cust_delete_text">ده بيمسح السجل بس. الشاشة بتحتفظ بملف رخصتها، ولقطع عميل استخدم «إلغاء».</string>
+    <string name="cust_note">التجديد والإلغاء بيوصلوا للشاشة أول ما تتصل بالنت (تقريبًا مرة في اليوم). الشاشة اللي ما بتتصلش تحتاج ملف رخصة جديد.</string>
 </resources>

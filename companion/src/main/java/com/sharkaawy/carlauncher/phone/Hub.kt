@@ -9,7 +9,10 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.sharkaawy.carlauncher.shared.DeviceStatus
 import com.sharkaawy.carlauncher.shared.Direction
+import com.sharkaawy.carlauncher.shared.AdminApi
+import com.sharkaawy.carlauncher.shared.AdminError
 import com.sharkaawy.carlauncher.shared.License
+import com.sharkaawy.carlauncher.shared.LicenseRow
 import com.sharkaawy.carlauncher.shared.NowPlaying
 import com.sharkaawy.carlauncher.shared.StreamLinks
 import com.sharkaawy.carlauncher.shared.TransferEntry
@@ -158,6 +161,85 @@ object Hub {
                 _message.value = Msg(R.string.msg_license_removed, listOf(u.name))
                 refreshDevice()
             } catch (e: Exception) { _message.value = explain(e) }
+        }
+    }
+
+    // ---- customers: the licence server (see server/README.md) ----
+    private val _customers = MutableStateFlow<List<LicenseRow>>(emptyList())
+    val customers: StateFlow<List<LicenseRow>> = _customers.asStateFlow()
+    private val _customersTotal = MutableStateFlow(0)
+    val customersTotal: StateFlow<Int> = _customersTotal.asStateFlow()
+    private val _customersBusy = MutableStateFlow(false)
+    val customersBusy: StateFlow<Boolean> = _customersBusy.asStateFlow()
+    /** A licence file just made for a customer, waiting for the screen to open the share sheet with it. */
+    private val _shareFile = MutableStateFlow<Uri?>(null)
+    val shareFile: StateFlow<Uri?> = _shareFile.asStateFlow()
+    fun consumeShare() { _shareFile.value = null }
+
+    private fun serverBase(): String = app.getSharedPreferences("owner", 0).getString("server", null)?.takeIf { it.startsWith("https://") } ?: AdminApi.DEFAULT_BASE
+
+    private fun serverError(e: AdminError) { _message.value = Msg(R.string.msg_cust_error, listOf(e.message ?: "?")) }
+
+    fun refreshCustomers(query: String = "") {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        if (_customersBusy.value) return
+        _customersBusy.value = true
+        scope.launch {
+            try {
+                val l = AdminApi.list(serverBase(), keys.privateHex, query.trim())
+                _customers.value = l.rows; _customersTotal.value = l.total
+            } catch (e: AdminError) { serverError(e) } finally { _customersBusy.value = false }
+        }
+    }
+
+    /** Revoke, reinstate, renew (field "exp") or delete one licence on the server, then reload the list. */
+    fun customerAction(action: String, id: String, extra: Map<String, Any?> = emptyMap(), query: String = "") {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        scope.launch {
+            try {
+                AdminApi.call(serverBase(), keys.privateHex, action, mapOf("id" to id) + extra)
+                _message.value = Msg(R.string.msg_cust_done)
+                _customersBusy.value = false
+                refreshCustomers(query)
+            } catch (e: AdminError) { serverError(e) }
+        }
+    }
+
+    /**
+     * Makes a licence for a customer's screen: records it on the server, signs the file (with type, end date, grace and number) and then either
+     * sends it to the paired screen over Wi-Fi or hands the file to the share sheet. If the server cannot be reached the licence is still made
+     * (a yearly one still ends on its own date) and the owner is told it was not recorded.
+     */
+    fun createCustomerLicense(typedId: String, name: String, annual: Boolean, years: Int, graceDays: Int?, message: String, toPairedUnit: Boolean) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        val id = License.normalizeId(typedId)
+        if (!Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id)) { _message.value = Msg(R.string.msg_bad_id); return }
+        val unit = if (toPairedUnit) (_unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }) else null
+        scope.launch {
+            val now = System.currentTimeMillis()
+            val exp = if (annual) now + years.coerceIn(1, 20) * 365L * 24 * 60 * 60 * 1000 else 0L
+            val label = name.ifBlank { id }
+            val lid = AdminApi.newLicenseId()
+            var recorded: String? = null
+            try {
+                AdminApi.call(serverBase(), keys.privateHex, "create", mapOf(
+                    "id" to lid, "device" to id, "name" to label, "type" to if (annual) "annual" else "open", "exp" to exp, "grace" to graceDays, "message" to message.trim().ifEmpty { null },
+                ))
+            } catch (e: AdminError) { recorded = e.message ?: "?" }
+            try {
+                val text = License.sign(keys.privateHex, id, now, label, annual, exp, graceDays ?: -1, lid)
+                if (unit != null) {
+                    UnitClient.installLicense(unit.host, unit.port, unit.token, text)
+                    refreshDevice()
+                } else {
+                    val dir = File(app.cacheDir, "share").apply { mkdirs() }
+                    val file = File(dir, "carlauncher.license").apply { writeText(text) }
+                    _shareFile.value = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+                }
+                saveScreens(_screens.value.filter { it.deviceId != id } + ActivatedScreen(id, label, now))
+                _message.value = if (recorded == null) Msg(R.string.msg_cust_saved, listOf(lid)) else Msg(R.string.msg_cust_offline, listOf(recorded))
+                if (recorded == null) { _customersBusy.value = false; refreshCustomers() }
+            } catch (e: Exception) { _message.value = explainLicense(e) }
         }
     }
 

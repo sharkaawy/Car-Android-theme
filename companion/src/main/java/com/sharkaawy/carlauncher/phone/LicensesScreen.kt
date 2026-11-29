@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -142,6 +145,7 @@ internal fun LicensesTab(context: android.content.Context) {
         item {
             TabRow(selectedTabIndex = tab) {
                 Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.lic_tab_screens)) })
+                Tab(tab == 2, { tab = 2 }, text = { Text(stringResource(R.string.lic_tab_customers)) })
                 Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.lic_tab_key)) })
             }
         }
@@ -225,6 +229,8 @@ internal fun LicensesTab(context: android.content.Context) {
                     if (screens.isNotEmpty()) Hint(stringResource(R.string.lic_list_note))
                 }
             }
+        } else if (tab == 2) {
+            customersTab(context, device?.deviceId, owner != null)
         } else {
             // ---- the owner key ----
             item {
@@ -382,4 +388,117 @@ private fun LicensedBadge(d: DeviceStatus) {
         d.expiresMs > 0 -> Badge(stringResource(R.string.lic_badge_until, java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(d.expiresMs))), Good)
         else -> Badge(stringResource(R.string.lic_badge_on), Good)
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Customers: licences recorded on the licence server (server/README.md). Everything sent is signed here with the owner key.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+private fun LazyListScope.customersTab(context: android.content.Context, pairedId: String?, hasKey: Boolean) {
+    item { CustomersHeader(hasKey) }
+    item { NewLicenseCard(context, pairedId, hasKey) }
+    item { CustomersList(hasKey) }
+}
+
+@Composable
+private fun CustomersHeader(hasKey: Boolean) {
+    val total by Hub.customersTotal.collectAsStateWithLifecycle()
+    val busy by Hub.customersBusy.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(hasKey) { if (hasKey) Hub.refreshCustomers() }
+    StepCard(null, stringResource(R.string.cust_title, total)) {
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.cust_search)) })
+        OutlinedButton({ Hub.refreshCustomers(query) }, enabled = hasKey && !busy) { Text(stringResource(R.string.cust_refresh)) }
+        Hint(stringResource(R.string.cust_note))
+    }
+}
+
+@Composable
+private fun NewLicenseCard(context: android.content.Context, pairedId: String?, hasKey: Boolean) {
+    var id by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var annual by remember { mutableStateOf(false) }
+    var years by remember { mutableStateOf("1") }
+    var grace by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val shareFile by Hub.shareFile.collectAsStateWithLifecycle()
+    LaunchedEffect(shareFile) {
+        shareFile?.let { uri ->
+            val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Hub.consumeShare()
+        }
+    }
+    StepCard(null, stringResource(R.string.cust_new)) {
+        OutlinedTextField(id, { id = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_id)) })
+        if (pairedId != null) OutlinedButton({ id = pairedId }) { Text(stringResource(R.string.cust_use_paired)) }
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.lic_file_name)) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!annual) Button({ annual = false }) { Text(stringResource(R.string.cust_type_open)) } else OutlinedButton({ annual = false }) { Text(stringResource(R.string.cust_type_open)) }
+            if (annual) Button({ annual = true }) { Text(stringResource(R.string.cust_type_annual)) } else OutlinedButton({ annual = true }) { Text(stringResource(R.string.cust_type_annual)) }
+        }
+        if (annual) OutlinedTextField(
+            years, { years = it.filter(Char::isDigit).take(2) }, Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(stringResource(R.string.cust_years)) },
+        )
+        OutlinedTextField(
+            grace, { grace = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(stringResource(R.string.cust_grace)) },
+        )
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.cust_message)) })
+        val ready = hasKey && id.isNotBlank()
+        Button({ Hub.createCustomerLicense(id, name, annual, years.toIntOrNull() ?: 1, grace.toIntOrNull(), note, true) }, Modifier.fillMaxWidth(), enabled = ready && pairedId != null) {
+            Text(stringResource(R.string.cust_send_paired))
+        }
+        OutlinedButton({ Hub.createCustomerLicense(id, name, annual, years.toIntOrNull() ?: 1, grace.toIntOrNull(), note, false) }, Modifier.fillMaxWidth(), enabled = ready) {
+            Text(stringResource(R.string.cust_share_file))
+        }
+    }
+}
+
+@Composable
+private fun CustomersList(hasKey: Boolean) {
+    val rows by Hub.customers.collectAsStateWithLifecycle()
+    val format = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    if (hasKey && rows.isEmpty()) Hint(stringResource(R.string.cust_none))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { r -> CustomerRow(r, format) }
+    }
+}
+
+@Composable
+private fun CustomerRow(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: DateFormat) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    val now = System.currentTimeMillis()
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(r.name.ifBlank { r.device }, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                when {
+                    r.revoked -> Badge(stringResource(R.string.cust_badge_revoked), Warning)
+                    r.annual && r.expMs < now -> Badge(stringResource(R.string.cust_badge_expired, format.format(Date(r.expMs))), Warning)
+                    r.annual -> Badge(stringResource(R.string.cust_badge_until, format.format(Date(r.expMs))), Good)
+                    else -> Badge(stringResource(R.string.cust_badge_open), Good)
+                }
+            }
+            Text("${r.device} · ${r.id}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (r.lastSeenMs > 0) stringResource(R.string.cust_seen, format.format(Date(r.lastSeenMs)), r.ver) else stringResource(R.string.cust_never),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (r.annual) TextButton({ Hub.customerAction("renew", r.id, mapOf("exp" to maxOf(now, r.expMs) + 365L * 24 * 60 * 60 * 1000)) }) { Text(stringResource(R.string.cust_renew)) }
+                TextButton({ Hub.customerAction(if (r.revoked) "reinstate" else "revoke", r.id) }) { Text(stringResource(if (r.revoked) R.string.cust_reinstate else R.string.cust_revoke)) }
+                TextButton({ confirmDelete = true }) { Text(stringResource(R.string.cust_delete)) }
+            }
+        }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text(stringResource(R.string.cust_delete_title)) },
+        text = { Text(stringResource(R.string.cust_delete_text), fontSize = 14.sp) },
+        confirmButton = { TextButton({ confirmDelete = false; Hub.customerAction("delete", r.id) }) { Text(stringResource(R.string.cust_delete)) } },
+        dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.lic_cancel)) } },
+    )
 }
