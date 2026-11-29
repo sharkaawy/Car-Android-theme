@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مفتاح السيرفر</title>
+<style>body{font-family:sans-serif;margin:16px;line-height:1.6}textarea{width:100%;height:7em;font-family:monospace;font-size:12px;direction:ltr}button{padding:10px 16px;font-size:16px;margin:4px 0}.warn{color:#b00020}</style></head>
+<body>
+<h2>مفتاح توقيع السيرفر</h2>
+<p>الصفحة دي بتعمل المفتاح <b>جوه المتصفح عندك بس</b> ومفيش حاجة بتتبعت لأي مكان.</p>
+<button id="go">اعمل مفتاح جديد</button>
+<h3>العام (ابعته لي)</h3><textarea id="pub" readonly></textarea><br><button data-c="pub">نسخ العام</button>
+<h3 class="warn">السري (ما تبعتوش لحد!)</h3>
+<p>ده بيتحط في Cloudflare باسم <code>SERVER_PRIVATE_KEY</code> وبس. احتفظ بنسخة منه في مكان آمن لو عايز تنقل السيرفر بعدين.</p>
+<textarea id="priv" readonly></textarea><br><button data-c="priv">نسخ السري</button>
+<script>
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+document.getElementById('go').onclick=async()=>{
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  document.getElementById('pub').value=hex(await crypto.subtle.exportKey('spki',k.publicKey));
+  document.getElementById('priv').value=hex(await crypto.subtle.exportKey('pkcs8',k.privateKey));
+};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const t=document.getElementById(b.dataset.c);t.select();try{await navigator.clipboard.writeText(t.value)}catch(e){document.execCommand('copy')}});
+</script></body></html>

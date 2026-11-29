@@ -1598,6 +1598,26 @@ fun onlineLicenseTests() {
     eq("device status keeps expiry and grace over the wire", DeviceStatus.fromJson(DeviceStatus.toJson(ds)), ds)
     eq("an old unit's status still reads", DeviceStatus.fromJson("{\"deviceId\":\"$id\",\"status\":\"licensed\"}").graceDaysLeft, -1)
 
+    // the real Worker's reply (server/test/fixture.json, written by server/test/test.mjs) verifies here: same format on both sides
+    val fxFile = listOf("server/test/fixture.json", "../../server/test/fixture.json").map { File(it) }.firstOrNull { it.isFile }
+    if (fxFile != null) {
+        val fx = org.json.JSONObject(fxFile.readText())
+        val rp = OnlineCheck.parse(fx.getString("serverPublicKey"), fx.getString("reply"), fx.getString("device"), fx.getString("nonce"))
+        check("the Worker's reply verifies", rp != null)
+        if (rp != null) {
+            eq("the Worker's reply reads", listOf(rp.status, rp.latestCode, rp.base), listOf("active", 50, "https://new.example.com"))
+            check("the Worker's renewal date arrives", rp.expMs > 0 && rp.graceDays == 5)
+        }
+        eq("the Worker's reply for another nonce is refused", OnlineCheck.parse(fx.getString("serverPublicKey"), fx.getString("reply"), fx.getString("device"), "ffff"), null)
+    }
+
+    // an admin request signed here (raw 64-byte form) is what server/test/interop.mjs checks with WebCrypto
+    File("tools/logic-tests/build").takeIf { it.isDirectory }?.let { dir ->
+        val body = "{\"action\":\"list\",\"ts\":1,\"rid\":\"00112233aabbccdd\"}"
+        File(dir, "admin-sample.json").writeText(org.json.JSONObject().put("pub", ownerPub).put("body", body)
+            .put("sig", License.hex(Sig.sign(ownerPriv, body.toByteArray(), raw = true))).toString())
+    }
+
     // the theme status
     val yst = ThemeAccess.status(ownerPub, yearly, id, 0, t0 + 360 * day) as ThemeStatus.Licensed
     eq("status shows days to the end", yst.daysToExpiry, 5)
