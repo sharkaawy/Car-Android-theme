@@ -1,0 +1,40 @@
+Accent colours (the user picks one)
+  Orange (default pin): #FF9230
+  Cyan: #00E5FF
+  Green: #69F0AE
+  Pink: #FF4081
+  Amber: #FFD740
+
+Backgrounds
+  Night (themed base): #0A0E14
+  Plain look background: #10151D
+  Plain look accent: #90A4C8
+  Alert card: #101826
+  Dialog card: #1B2440
+
+Status
+  Warning: #FFD740
+  Danger: #FF5252
+  Good (phone app): #69F0AE
+  Text on accent: #1A0E00
+  Text on alert: #1A1200
+
+Glass and text
+  Text: #FFFFFF
+  Secondary text: #D3D9EE
+  Glass surface: white 14% (#24FFFFFF)
+  Glass strong: white 20% (#33FFFFFF)
+  Glass border: white 19% (#30FFFFFF)
+
+Stepped background band (purple to blue, darkened 38% toward night)
+  Band 1: #64346A
+  Band 2: #59346C
+  Band 3: #49336E
+  Band 4: #3C346F
+  Band 5: #323770
+  Band 6: #2C4176
+  Band 7: #2B4E7D
+  Band 8: #2B5784
+  Band 9: #284575
+
+Font: Cairo (Regular, Medium, SemiBold, Bold), OFL licence
