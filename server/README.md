@@ -9,7 +9,7 @@
 - **العام:** ابعته لي، وأنا بحطه في التطبيق.
 - **السري:** ما تبعتوش لحد. هتلزقه في الخطوة 4 بس.
 
-**2) قاعدة البيانات.** *Storage & Databases ← D1 SQL Database ← Create* واسمها `carlink`. افتحها ← تبويب **Console** ← الزق محتوى `server/schema.sql` كله ← **Execute**.
+**2) قاعدة البيانات.** *Storage & Databases ← D1 SQL Database ← Create* واسمها `carlink`. افتحها ← تبويب **Console** ← الزق محتوى `server/schema-console.sql` كله (من غير تعليقات، عشان الكونسول بيلزق كل حاجة في سطر واحد) ← **Execute**.
 
 **3) الـWorker.** *Workers & Pages ← Create ← Start with Hello World* واسمه **`api`** ← Deploy ← **Edit code** ← امسح كل اللي فيه والزق محتوى `server/src/worker.js` كله ← **Deploy**.
 

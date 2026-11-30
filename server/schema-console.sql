@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS licenses (
+  id         TEXT PRIMARY KEY,
+  device     TEXT NOT NULL,
+  name       TEXT NOT NULL DEFAULT '',
+  type       TEXT NOT NULL DEFAULT 'open',
+  exp        INTEGER NOT NULL DEFAULT 0,
+  grace      INTEGER NOT NULL DEFAULT -1,
+  status     TEXT NOT NULL DEFAULT 'active',
+  message    TEXT NOT NULL DEFAULT '',
+  created    INTEGER NOT NULL,
+  revoked_at INTEGER NOT NULL DEFAULT 0,
+  last_seen  INTEGER NOT NULL DEFAULT 0,
+  ver        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS licenses_device ON licenses(device);
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_seen (rid TEXT PRIMARY KEY, ts INTEGER NOT NULL);
