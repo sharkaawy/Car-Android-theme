@@ -38,16 +38,13 @@ val LocalBackdropSize = compositionLocalOf { IntSize.Zero }
 /** Lite mode: panels are plain translucent rectangles and nothing animates, so a slow unit has less to draw. */
 val LocalLite = compositionLocalOf { false }
 
-/** The main background: vertical colour steps (one band per colour in [BandColors]). */
+/** The main background: [BandColors] blended smoothly from side to side (the glass panels sample the very same gradient). */
 @Composable
 fun StepBackground(modifier: Modifier = Modifier) {
     val lite = LocalLite.current
     Canvas(modifier.fillMaxSize()) {
-        val w = size.width / BandColors.size
-        BandColors.forEachIndexed { i, c ->
-            // +1px overlap avoids hairline gaps between bands on fractional widths.
-            drawRect(c, Offset(i * w, 0f), Size(w + 1f, size.height))
-        }
+        val stops = Array(BandColors.size) { i -> (i + 0.5f) / BandColors.size to BandColors[i] }
+        drawRect(Brush.horizontalGradient(*stops))
         // Soft vignette keeps the bottom calmer behind the gauges.
         if (!lite) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
     }

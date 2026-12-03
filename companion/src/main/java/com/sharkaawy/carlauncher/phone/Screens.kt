@@ -110,8 +110,8 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val w = size.width / BandColors.size
-                    BandColors.forEachIndexed { i, c -> drawRect(c, androidx.compose.ui.geometry.Offset(i * w, 0f), androidx.compose.ui.geometry.Size(w + 1f, size.height)) }
+                    val stops = Array(BandColors.size) { i -> (i + 0.5f) / BandColors.size to BandColors[i] }
+                    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*stops))
                     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
                 }
                 content()
