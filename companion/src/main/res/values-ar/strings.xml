@@ -211,4 +211,5 @@
     <string name="cust_delete_title">حذف السجل ده؟</string>
     <string name="cust_delete_text">ده بيمسح السجل بس. الشاشة بتحتفظ بملف رخصتها، ولقطع عميل استخدم «إلغاء».</string>
     <string name="cust_note">التجديد والإلغاء بيوصلوا للشاشة أول ما تتصل بالنت (تقريبًا مرة في اليوم). الشاشة اللي ما بتتصلش تحتاج ملف رخصة جديد.</string>
+    <string name="msg_from_screen">وصلك من الشاشة: %1$s</string>
 </resources>

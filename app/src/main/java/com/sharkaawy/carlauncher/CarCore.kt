@@ -419,6 +419,21 @@ class CarCore(private val app: Application) {
     /** Opens the share sheet with plain text (a place link, a song title). */
     fun shareText(text: String) = launchShare(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text))
 
+    /** Puts one of the unit's reports ("trips.csv", "monthly-report.txt", "last-scan.txt") in the outbox: the phone app takes it by itself. False when there is none. */
+    fun sendReportToPhone(name: String): Boolean {
+        val text = exportsNow()[name] ?: return false
+        return queueText(name, text)
+    }
+
+    /** Puts a small text file (a place link, a song title) in the outbox for the phone. */
+    fun queueText(fileName: String, text: String): Boolean {
+        outboxDir.mkdirs()
+        val f = java.io.File(outboxDir, fileName)
+        val ok = runCatching { f.writeText(text) }.isSuccess
+        _outbox.value = listOutbox()
+        return ok
+    }
+
     /** Opens the share sheet with one of the unit's reports ("trips.csv", "monthly-report.txt", "last-scan.txt"). False when there is none. */
     fun shareReport(name: String): Boolean {
         val text = exportsNow()[name] ?: return false
@@ -450,6 +465,7 @@ class CarCore(private val app: Application) {
         app,
         exports = ::exportsNow,
         outbox = { _outbox.value },
+        onDelivered = { f -> removeFromOutbox(f) },
         videoRoots = {
             Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()) +
                 listOfNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES))

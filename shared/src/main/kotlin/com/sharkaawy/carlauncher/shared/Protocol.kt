@@ -17,6 +17,8 @@ object Protocol {
     const val GROUP_EXPORT = "export"
     const val GROUP_VIDEOS = "videos"
     const val GROUP_FILES = "files"
+    /** Files the user sent from the unit's screen to the phone: the phone app takes them by itself and tells the unit when they arrived. */
+    const val GROUP_OUTBOX = "outbox"
 
     fun itemsToJson(items: List<UnitItem>): String =
         JSONObject().put("items", JSONArray(items.map { JSONObject().put("id", it.id).put("name", it.name).put("size", it.size).put("group", it.group) })).toString()

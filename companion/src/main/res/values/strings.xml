@@ -211,4 +211,5 @@
     <string name="cust_delete_title">Delete this record?</string>
     <string name="cust_delete_text">It only removes the record. The screen keeps the licence file it has; to cut a customer off, use Cancel.</string>
     <string name="cust_note">Renewals and cancellations reach a screen the next time it is online (about once a day). A screen that is never online needs a new licence file.</string>
+    <string name="msg_from_screen">From the screen: %1$s</string>
 </resources>

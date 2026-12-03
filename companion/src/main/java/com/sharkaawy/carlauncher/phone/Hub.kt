@@ -333,6 +333,7 @@ object Hub {
     // ---- finding the unit ----
     fun startDiscovery() {
         discovery.start()
+        startInbox()
         // The unit's address changes between networks (a hotspot hands out new ones): follow it by name when it shows up.
         scope.launch {
             repeat(20) {
@@ -665,6 +666,39 @@ object Hub {
                 _message.value = explain(e)
             } finally { untrack(id) }
         }
+    }
+
+    // ---- what the user sent from the unit's screen: taken by itself, like a file sent from the phone ----
+    private val pulling = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private var inboxStarted = false
+
+    /** While the app runs and a unit is paired, looks every few seconds for files sent from the unit's screen and saves them. */
+    fun startInbox() {
+        if (inboxStarted) return
+        inboxStarted = true
+        scope.launch {
+            while (true) {
+                delay(4000)
+                val u = _unit.value ?: continue
+                val waiting = try { UnitClient.outbox(u.host, u.port, u.token) } catch (e: Exception) { continue }
+                for (item in waiting) if (pulling.add(item.id)) launch { takeFromUnit(u, item) }
+            }
+        }
+    }
+
+    private fun takeFromUnit(u: SavedUnit, item: UnitItem) {
+        val id = nextId++
+        track(Active(id, item.name, false, 0, item.size))
+        try {
+            val bytes = saveToDownloads(item.name) { out ->
+                UnitClient.download(u.host, u.port, u.token, item.id, out, onProgress = { done, total -> track(Active(id, item.name, false, done, if (total >= 0) total else item.size)) })
+            }
+            record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, item.name, bytes, u.name, true))
+            _message.value = Msg(R.string.msg_from_screen, listOf(item.name))
+            try { UnitClient.delivered(u.host, u.port, u.token, item.id) } catch (_: Exception) { }
+        } catch (e: Exception) {
+            record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, item.name, 0, u.name, false, (e as? UnitException)?.code ?: (e.message ?: "error")))
+        } finally { untrack(id); pulling.remove(item.id) }
     }
 
     /** Writes into Download/CarLauncher (media store on Android 10+, the app's own folder before that). Returns the bytes written. */

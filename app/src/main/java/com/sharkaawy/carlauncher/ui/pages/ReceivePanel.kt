@@ -111,7 +111,7 @@ private fun SharePanel(vm: CarCore) {
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
             val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.addToOutbox(uris) }
-            note = if (n > 0) R.string.share_added else R.string.share_none
+            note = if (n > 0) R.string.share_queued else R.string.share_none
         }
     }
     Text(stringResource(R.string.share_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
@@ -120,14 +120,14 @@ private fun SharePanel(vm: CarCore) {
         @Composable fun Chip(label: Int, onClick: () -> Unit) = GlassChip(false, onClick) {
             Text(stringResource(label), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1)
         }
-        Chip(R.string.share_trips) { note = if (vm.shareReport("trips.csv")) null else R.string.share_none }
-        Chip(R.string.share_report) { note = if (vm.shareReport("monthly-report.txt")) null else R.string.share_none }
-        Chip(R.string.share_scan) { note = if (vm.shareReport("last-scan.txt")) null else R.string.share_no_scan }
-        Chip(R.string.share_location) { vm.carLocationLink()?.let { vm.shareText(it); note = null } ?: run { note = R.string.share_no_fix } }
-        Chip(R.string.share_song) { vm.nowPlayingText()?.let { vm.shareText(it); note = null } ?: run { note = R.string.share_no_song } }
+        Chip(R.string.share_trips) { note = if (vm.sendReportToPhone("trips.csv")) R.string.share_queued else R.string.share_none }
+        Chip(R.string.share_report) { note = if (vm.sendReportToPhone("monthly-report.txt")) R.string.share_queued else R.string.share_none }
+        Chip(R.string.share_scan) { note = if (vm.sendReportToPhone("last-scan.txt")) R.string.share_queued else R.string.share_no_scan }
+        Chip(R.string.share_location) { val l = vm.carLocationLink(); note = if (l != null && vm.queueText("car-location.txt", l)) R.string.share_queued else R.string.share_no_fix }
+        Chip(R.string.share_song) { val t = vm.nowPlayingText(); note = if (t != null && vm.queueText("current-song.txt", t)) R.string.share_queued else R.string.share_no_song }
         Chip(R.string.share_files) { picker.launch(arrayOf("*/*")) }
     }
-    note?.let { Text(stringResource(it), fontSize = 14.sp, color = Warn) }
+    note?.let { Text(stringResource(it), fontSize = 14.sp, color = if (it == R.string.share_queued) MaterialTheme.colorScheme.primary else Warn) }
     if (outbox.isNotEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.share_waiting, outbox.size), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

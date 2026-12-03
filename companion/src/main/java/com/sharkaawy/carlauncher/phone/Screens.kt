@@ -67,17 +67,57 @@ import com.sharkaawy.carlauncher.shared.UnitItem
 import java.text.DateFormat
 import java.util.Date
 
+/** The unit's own look: the stepped purple → blue bands behind frosted-glass cards, the Cairo font and the orange accent. */
+private val Night = Color(0xFF0A0E14)
+private val BandColors: List<Color> = listOf(
+    0xFF9B4C9E, 0xFF8A4BA2, 0xFF704AA5, 0xFF5A4BA6, 0xFF4A50A8,
+    0xFF4160B2, 0xFF3F76BE, 0xFF4083C8, 0xFF3A66B0,
+).map { androidx.compose.ui.graphics.lerp(Color(it), Night, 0.38f) }
+
+private val Cairo = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.cairo_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(R.font.cairo_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(R.font.cairo_bold, FontWeight.Bold),
+)
+
+private fun androidx.compose.material3.Typography.withFamily(f: androidx.compose.ui.text.font.FontFamily) = copy(
+    displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
+    headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
+    titleLarge = titleLarge.copy(fontFamily = f), titleMedium = titleMedium.copy(fontFamily = f), titleSmall = titleSmall.copy(fontFamily = f),
+    bodyLarge = bodyLarge.copy(fontFamily = f), bodyMedium = bodyMedium.copy(fontFamily = f), bodySmall = bodySmall.copy(fontFamily = f),
+    labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
+)
+
 @Composable
 fun PhoneTheme(content: @Composable () -> Unit) {
+    val glass = Color(0x2EFFFFFF)
     MaterialTheme(
+        typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
             primary = Color(0xFFFF9230), onPrimary = Color(0xFF1A0E00),
-            background = Color(0xFF0A0E14), onBackground = Color.White,
-            surface = Color(0xFF141B27), onSurface = Color.White,
-            surfaceVariant = Color(0xFF1E2838), onSurfaceVariant = Color(0xFFD3D9EE),
+            background = Night, onBackground = Color.White,
+            surface = glass, onSurface = Color.White,
+            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFD3D9EE),
+            surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
+            surfaceContainerHigh = glass, surfaceContainerHighest = glass,
+            secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
-        content = content,
-    )
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides Color.White,
+            androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = Cairo)),
+        ) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width / BandColors.size
+                    BandColors.forEachIndexed { i, c -> drawRect(c, androidx.compose.ui.geometry.Offset(i * w, 0f), androidx.compose.ui.geometry.Size(w + 1f, size.height)) }
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
+                }
+                content()
+            }
+        }
+    }
 }
 
 @Composable
@@ -87,7 +127,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     // A short message (done, failed, paired…) is shown under the tabs until it is read: it clears itself after a moment.
     LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(5000); Hub.clearMessage() } }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, label = { Text(stringResource(R.string.tab_unit)) })

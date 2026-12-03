@@ -144,6 +144,15 @@ object UnitClient {
         } finally { c.disconnect() }
     }
 
+    /** Only what the user sent to the phone from the unit's screen (cheap: no reports are built). */
+    fun outbox(host: String, port: Int, token: String): List<UnitItem> {
+        val c = open(host, port, "/api/outbox?token=${enc(token)}", "GET")
+        try { return Protocol.itemsFromJson(json(c)) } finally { c.disconnect() }
+    }
+
+    /** Tells the unit that an outbox file arrived, so it stops offering it. */
+    fun delivered(host: String, port: Int, token: String, id: String) = post(host, port, "/api/delivered?token=${enc(token)}&id=${enc(id)}")
+
     fun nowPlaying(host: String, port: Int, token: String): NowPlaying {
         val c = open(host, port, "/api/nowplaying?token=${enc(token)}", "GET")
         try { return NowPlaying.fromJson(json(c)) } finally { c.disconnect() }

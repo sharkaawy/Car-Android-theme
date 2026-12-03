@@ -34,6 +34,8 @@ class PhoneReceiver(
     private val exports: () -> Map<String, String>,
     /** Files chosen on the unit to hand to the phone. */
     private val outbox: () -> List<File> = { emptyList() },
+    /** The phone took this outbox file. */
+    private val onDelivered: (File) -> Unit = {},
     private val videoRoots: () -> List<File>,
     private val unitName: () -> String,
     private val player: HttpReceiver.Player,
@@ -112,7 +114,6 @@ class PhoneReceiver(
                 }
             }
             val shown = HashSet<String>()
-            outbox().forEach { f -> if (f.isFile && shown.add(f.absolutePath)) { val id = "o${map.size}"; map[id] = f; items += UnitItem(id, f.name, f.length(), Protocol.GROUP_FILES) } }
             for (kind in ReceiveKind.entries) {
                 val folder = folderFor(kind)
                 folder.listFiles { f -> f.isFile && !f.name.startsWith(".") }?.sortedBy { it.name.lowercase() }?.forEach { f ->
@@ -125,7 +126,11 @@ class PhoneReceiver(
             offered.clear(); offered.putAll(map)
             return items
         }
-        override fun fileFor(id: String): File? = offered[id]
+        override fun fileFor(id: String): File? = offered[id] ?: outboxFile(id)
+        // The outbox is listed by itself with ids made of the file name, so a phone can fetch a file without the whole listing first.
+        private fun outboxFile(id: String): File? = if (id.startsWith("o:")) this@PhoneReceiver.outbox().firstOrNull { it.isFile && it.name == id.substring(2) } else null
+        override fun outbox(): List<UnitItem> = this@PhoneReceiver.outbox().filter { it.isFile }.map { UnitItem("o:" + it.name, it.name, it.length(), Protocol.GROUP_OUTBOX) }
+        override fun delivered(id: String) { outboxFile(id)?.let(onDelivered) }
         override fun tripRoute(start: String): String? = routeFor(start)
         override fun carSpot(): CarSpot? = spotFor()
     }

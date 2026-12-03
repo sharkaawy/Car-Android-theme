@@ -68,6 +68,10 @@ class HttpReceiver(
         fun tripRoute(start: String): String? = null
         /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
         fun carSpot(): CarSpot? = null
+        /** What the user sent to the phone from the unit's screen and the phone has not taken yet. */
+        fun outbox(): List<UnitItem> = emptyList()
+        /** The phone has the outbox file [id]: stop offering it. */
+        fun delivered(id: String) {}
 
         companion object {
             val NONE = object : Provider {
@@ -187,6 +191,8 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/upload" -> upload(req, input, out)
             req.method == "GET" && req.path == "/api/files" -> files(req, out)
             req.method == "GET" && req.path == "/api/download" -> download(req, out)
+            req.method == "GET" && req.path == "/api/outbox" -> { authorize(req, out)?.let { reply(out, 200, JSON, Protocol.itemsToJson(provider.outbox())) } }
+            req.method == "POST" && req.path == "/api/delivered" -> { authorize(req, out)?.let { provider.delivered(req.query["id"].orEmpty()); reply(out, 200, JSON, """{"ok":true}""") } }
             req.method == "POST" && req.path == "/api/navigate" -> { authorize(req, out)?.let { if (player.navigate(req.query["text"].orEmpty().take(1500))) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"place"}""") } }
             req.method == "GET" && req.path == "/api/car/location" -> { authorize(req, out)?.let { carLocation(out) } }
             req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
