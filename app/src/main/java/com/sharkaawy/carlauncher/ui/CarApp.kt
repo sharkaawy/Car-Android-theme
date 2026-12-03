@@ -103,6 +103,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.sharkaawy.carlauncher.ui.pages.AppsPage
 import com.sharkaawy.carlauncher.ui.pages.DashboardPage
+import com.sharkaawy.carlauncher.ui.pages.LockedNotice
 import com.sharkaawy.carlauncher.ui.pages.MediaPage
 import com.sharkaawy.carlauncher.ui.pages.RadioPage
 import com.sharkaawy.carlauncher.ui.pages.FaultsPage
@@ -167,7 +168,8 @@ fun CarApp(vm: CarCore) {
     val themeStatus by vm.themeStatus.collectAsStateWithLifecycle()
     val themed = themeStatus.themed
     val statuses by vm.maintenanceStatuses.collectAsStateWithLifecycle()
-    val serviceDue = statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
+    val restricted by vm.restricted.collectAsStateWithLifecycle()
+    val serviceDue = if (restricted) 0 else statuses.count { it.state == DueState.SOON || it.state == DueState.OVERDUE }
     val useCairo by vm.useCairo.collectAsStateWithLifecycle()
     val fontScale by vm.fontScalePct.collectAsStateWithLifecycle()
     val uiScale by vm.uiScalePct.collectAsStateWithLifecycle()
@@ -234,14 +236,14 @@ fun CarApp(vm: CarCore) {
                 if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = page != Page.Dashboard.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
-                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal })
+                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal }, onActivate = { page = Page.Settings.ordinal })
                         Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
                         Page.YouTube -> YouTubePage(vm, fullscreen) { fullscreen = it }
                         Page.Radio -> RadioPage(onOpenApps = { page = Page.Apps.ordinal })
-                        Page.Trips -> TripsPage(vm)
-                        Page.Faults -> FaultsPage(vm)
-                        Page.Maintenance -> MaintenancePage(vm)
+                        Page.Trips -> if (restricted) LockedNotice { page = Page.Settings.ordinal } else TripsPage(vm)
+                        Page.Faults -> if (restricted) LockedNotice { page = Page.Settings.ordinal } else FaultsPage(vm)
+                        Page.Maintenance -> if (restricted) LockedNotice { page = Page.Settings.ordinal } else MaintenancePage(vm)
                         Page.Apps -> AppsPage(vm)
                         Page.Settings -> SettingsPage(vm)
                     }

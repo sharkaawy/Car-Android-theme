@@ -374,19 +374,82 @@ class CarCore(private val app: Application) {
         return com.sharkaawy.carlauncher.data.MapLinks.routeLink(loadTrack(trip.id).map { com.sharkaawy.carlauncher.data.GeoPoint(it.lat, it.lon) })
     }
 
+    /** The reports the unit offers to a phone (and can share from the screen): file name -> content. */
+    private fun exportsNow(): Map<String, String> {
+        val arabic = Locale.getDefault().language == "ar"
+        val now = com.sharkaawy.carlauncher.data.MonthKey.of(System.currentTimeMillis())
+        return buildMap {
+            put("trips.csv", tripsToCsv(trips.value, tankLiters.value, eco = { t -> com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id)) }))
+            put("backup.json", Backup.create(app, prefs, System.currentTimeMillis()))
+            put("monthly-report.txt", reportToText(monthlyReport(trips.value, fuelEntries.value, now), monthlyReport(trips.value, fuelEntries.value, now.previous()), arabic))
+            scanHistory.value.firstOrNull()?.let { put("last-scan.txt", scanToText(it.data, it.id, arabic)) }
+        }
+    }
+
+    // ---- Share from the screen to the phone ----
+    private val outboxDir = java.io.File(app.filesDir, "outbox")
+    private val _outbox = MutableStateFlow(listOutbox())
+    /** Files the user chose on the unit to hand to the phone: the phone app lists them with the unit's other files. */
+    val outbox: StateFlow<List<java.io.File>> = _outbox.asStateFlow()
+    private fun listOutbox(): List<java.io.File> =
+        outboxDir.listFiles { f -> f.isFile && !f.name.startsWith(".") }?.sortedBy { it.name.lowercase() }.orEmpty()
+
+    /** Copies the chosen documents (photos, any files) into the outbox. Returns how many were added. Call off the main thread. */
+    fun addToOutbox(uris: List<android.net.Uri>): Int {
+        outboxDir.mkdirs()
+        var added = 0
+        for (uri in uris) runCatching {
+            val name = app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            } ?: uri.lastPathSegment ?: "file"
+            val target = java.io.File(outboxDir, com.sharkaawy.carlauncher.data.ReceiveRules.uniqueName(outboxDir, com.sharkaawy.carlauncher.data.ReceiveRules.safeName(name)))
+            app.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            if (target.isFile) added++
+        }
+        _outbox.value = listOutbox()
+        return added
+    }
+    fun removeFromOutbox(file: java.io.File) { runCatching { file.delete() }; _outbox.value = listOutbox() }
+    fun clearOutbox() { outboxDir.listFiles()?.forEach { runCatching { it.delete() } }; _outbox.value = listOutbox() }
+
+    private fun launchShare(send: android.content.Intent) {
+        runCatching { app.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** Opens the share sheet with plain text (a place link, a song title). */
+    fun shareText(text: String) = launchShare(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text))
+
+    /** Opens the share sheet with one of the unit's reports ("trips.csv", "monthly-report.txt", "last-scan.txt"). False when there is none. */
+    fun shareReport(name: String): Boolean {
+        val text = exportsNow()[name] ?: return false
+        val dir = java.io.File(app.cacheDir, "share-out").apply { mkdirs() }
+        val f = java.io.File(dir, name).apply { writeText(text) }
+        shareFile(f, if (name.endsWith(".csv")) "text/csv" else "text/plain")
+        return true
+    }
+
+    /** Opens the share sheet with a file from the outbox. */
+    fun shareOutboxFile(file: java.io.File) = shareFile(file, android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*")
+
+    private fun shareFile(file: java.io.File, mime: String) = runCatching {
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+        launchShare(
+            android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime).putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    }
+
+    /** The car's position as a Maps link for the share sheet (null until there is a fix). */
+    fun carLocationLink(): String? = carSpotNow()?.url
+
+    /** "Title - Artist" of what is playing now, for the share sheet (null when nothing is). */
+    fun nowPlayingText(): String? = media.value.takeIf { it.active && !it.title.isNullOrBlank() }?.let { listOfNotNull(it.title, it.artist?.takeIf(String::isNotBlank)).joinToString(" - ") }
+
     /** Receives files sent from the phone's browser over the local network (see [PhoneReceiver]). */
     val phoneReceiver = com.sharkaawy.carlauncher.data.PhoneReceiver(
         app,
-        exports = {
-            val arabic = Locale.getDefault().language == "ar"
-            val now = com.sharkaawy.carlauncher.data.MonthKey.of(System.currentTimeMillis())
-            buildMap {
-                put("trips.csv", tripsToCsv(trips.value, tankLiters.value, eco = { t -> com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id)) }))
-                put("backup.json", Backup.create(app, prefs, System.currentTimeMillis()))
-                put("monthly-report.txt", reportToText(monthlyReport(trips.value, fuelEntries.value, now), monthlyReport(trips.value, fuelEntries.value, now.previous()), arabic))
-                scanHistory.value.firstOrNull()?.let { put("last-scan.txt", scanToText(it.data, it.id, arabic)) }
-            }
-        },
+        exports = ::exportsNow,
+        outbox = { _outbox.value },
         videoRoots = {
             Storage.roots(java.io.File("/storage"), android.os.Environment.getExternalStorageDirectory()) +
                 listOfNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES))
@@ -496,6 +559,24 @@ class CarCore(private val app: Application) {
 
     private val _themeStatus = MutableStateFlow(computeTheme())
     val themeStatus: StateFlow<com.sharkaawy.carlauncher.data.ThemeStatus> = _themeStatus.asStateFlow()
+
+    /**
+     * True once the trial is over or the licence has ended (and its grace days are used up): the unit is not activated. Then only the speed,
+     * the engine speed and the music player keep working; everything that rests on the OBD adapter (trips, faults, alerts, maintenance, fuel
+     * and the other readings) stops until the unit is activated again.
+     */
+    val restricted: StateFlow<Boolean> = _themeStatus.map { it is com.sharkaawy.carlauncher.data.ThemeStatus.Locked }
+        .stateIn(scope, SharingStarted.Eagerly, _themeStatus.value is com.sharkaawy.carlauncher.data.ThemeStatus.Locked)
+    /** The speed and the readings the OBD-based services see: nothing at all while [restricted]. */
+    private val serviceSpeed: StateFlow<Float?> = combine(speedKmh, restricted) { s, r -> if (r) null else s }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val serviceObd: StateFlow<com.sharkaawy.carlauncher.obd.ObdData> =
+        combine(obd, restricted) { d, r -> if (r) com.sharkaawy.carlauncher.obd.ObdData() else d }.stateIn(scope, SharingStarted.Eagerly, com.sharkaawy.carlauncher.obd.ObdData())
+    init {
+        obdRepo.basicOnly = restricted.value
+        scope.launch { restricted.collect { obdRepo.basicOnly = it } }
+        // A trial or a licence can run out while the unit stays on: look again every few minutes.
+        scope.launch { while (true) { kotlinx.coroutines.delay(10L * 60 * 1000); refreshTheme() } }
+    }
     init {
         // On start, and then about once a day while the unit stays on; checkOnline does nothing before a day has passed.
         scope.launch { while (true) { checkOnline(); kotlinx.coroutines.delay(6L * 60 * 60 * 1000) } }
@@ -618,7 +699,7 @@ class CarCore(private val app: Application) {
     }
 
     private fun scanJob(justCleared: Boolean, first: (Elm327) -> Unit) {
-        if (_scan.value is ScanState.Busy) return
+        if (_scan.value is ScanState.Busy || restricted.value) return
         _scan.value = ScanState.Busy(SCAN_STEP_CODES)
         scope.launch {
             _scan.value = try {
@@ -758,7 +839,7 @@ class CarCore(private val app: Application) {
     // ---- Trips ----
     private val trackStore = TrackStore(app)
     private val recorder = TripRecorder(
-        TripStore(app), speedKmh, obd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
+        TripStore(app), serviceSpeed, serviceObd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
         position = { gps.lastFix.value }, tracks = trackStore,
     ).also { it.start(scope) }
 
@@ -1075,7 +1156,7 @@ class CarCore(private val app: Application) {
     }
 
     // ---- Odometer & maintenance ----
-    private val odometer = Odometer(prefs, speedKmh).also { it.start(scope) }
+    private val odometer = Odometer(prefs, serviceSpeed).also { it.start(scope) }
     val odometerKm: StateFlow<Double> = odometer.km
     fun setOdometer(km: Double) = odometer.set(km)
 
@@ -1100,8 +1181,10 @@ class CarCore(private val app: Application) {
     private val bannerTick = MutableStateFlow(0)
 
     val maintenanceBanner: StateFlow<MaintenanceStatus?> =
-        combine(maintenanceStatuses, speedKmh, bannerTick) { list, v, _ ->
-            if ((v ?: 0f) >= 3f) {
+        combine(maintenanceStatuses, speedKmh, bannerTick, restricted) { list, v, _, locked ->
+            if (locked) {
+                null
+            } else if ((v ?: 0f) >= 3f) {
                 currentBanner?.let(shownBanners::add)
                 currentBanner = null
                 null
@@ -1161,7 +1244,7 @@ class CarCore(private val app: Application) {
 
     /** Evaluated once and shared: the monitor is stateful (hysteresis), so it must not run per collector. */
     private val rawAlerts: StateFlow<List<CarAlert>> =
-        combine(obd, _thresholds, speedKmh) { d, t, v -> monitor.evaluate(d, t, v) }
+        combine(serviceObd, _thresholds, serviceSpeed) { d, t, v -> monitor.evaluate(d, t, v) }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The single most severe alert that hasn't been snoozed, or null. */

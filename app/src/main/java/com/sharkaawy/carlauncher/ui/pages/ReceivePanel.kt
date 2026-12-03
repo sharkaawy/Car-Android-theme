@@ -1,5 +1,7 @@
 package com.sharkaawy.carlauncher.ui.pages
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +46,7 @@ fun ReceivePanel(vm: CarCore, onFinished: () -> Unit = {}) {
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.recv_steps), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SharePanel(vm)
         state.error?.let { Text(stringResource(R.string.recv_error, it), color = Warn, fontSize = 16.sp) }
         if (state.running) {
             if (state.urls.isEmpty()) {
@@ -88,6 +92,51 @@ fun ReceivePanel(vm: CarCore, onFinished: () -> Unit = {}) {
                 "${format.format(Date(it.timeMs))} · ${TransferLog.size(it.bytes)} · ${it.peer}",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp),
             )
+        }
+    }
+}
+
+/**
+ * Share from the screen to the phone: the unit's reports, the car's position, the song that is playing, photos and any files.
+ * Each one opens the share sheet (Bluetooth, chat apps, Nearby…); the chosen files also wait in the unit's list that the phone app shows.
+ */
+@Composable
+private fun SharePanel(vm: CarCore) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val outbox by vm.outbox.collectAsStateWithLifecycle()
+    var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.addToOutbox(uris) }
+            note = if (n > 0) R.string.share_added else R.string.share_none
+        }
+    }
+    Text(stringResource(R.string.share_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+    Text(stringResource(R.string.share_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        @Composable fun Chip(label: Int, onClick: () -> Unit) = GlassChip(false, onClick) {
+            Text(stringResource(label), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), maxLines = 1)
+        }
+        Chip(R.string.share_trips) { note = if (vm.shareReport("trips.csv")) null else R.string.share_none }
+        Chip(R.string.share_report) { note = if (vm.shareReport("monthly-report.txt")) null else R.string.share_none }
+        Chip(R.string.share_scan) { note = if (vm.shareReport("last-scan.txt")) null else R.string.share_no_scan }
+        Chip(R.string.share_location) { vm.carLocationLink()?.let { vm.shareText(it); note = null } ?: run { note = R.string.share_no_fix } }
+        Chip(R.string.share_song) { vm.nowPlayingText()?.let { vm.shareText(it); note = null } ?: run { note = R.string.share_no_song } }
+        Chip(R.string.share_files) { picker.launch(arrayOf("*/*")) }
+    }
+    note?.let { Text(stringResource(it), fontSize = 14.sp, color = Warn) }
+    if (outbox.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.share_waiting, outbox.size), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            GlassChip(false, { vm.clearOutbox() }) { Text(stringResource(R.string.share_clear), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), maxLines = 1) }
+        }
+        outbox.take(12).forEach { f ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(f.name, Modifier.weight(1f), fontSize = 15.sp, maxLines = 1)
+                GlassChip(false, { vm.shareOutboxFile(f) }) { Text(stringResource(R.string.share_send), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), maxLines = 1) }
+                GlassChip(false, { vm.removeFromOutbox(f) }) { Text("✕", fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) }
+            }
         }
     }
 }

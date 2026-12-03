@@ -2,4 +2,6 @@
 <!-- Where the updater puts the downloaded APK, so the system installer can be handed a content:// link to it. -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <cache-path name="shared" path="share-out/" />
+    <files-path name="outbox" path="outbox/" />
 </paths>

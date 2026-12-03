@@ -49,7 +49,8 @@ private fun Float?.fmt(decimals: Int = 0) =
 private const val COLD_ENGINE_C = 70f
 
 @Composable
-fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
+fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = {}) {
+    val restricted by vm.restricted.collectAsStateWithLifecycle()
     val obd by vm.obd.collectAsStateWithLifecycle()
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
@@ -118,7 +119,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit) {
             }
         }
 
-        Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (restricted) LockedStrip(onActivate, Modifier.height(84.dp)) else Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val tile = Modifier.weight(1f).fillMaxHeight()
             StatTile(
                 stringResource(R.string.tile_coolant), obd.coolant.fmt(), "°C", tile,

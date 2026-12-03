@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap
 class PhoneReceiver(
     private val app: Context,
     private val exports: () -> Map<String, String>,
+    /** Files chosen on the unit to hand to the phone. */
+    private val outbox: () -> List<File> = { emptyList() },
     private val videoRoots: () -> List<File>,
     private val unitName: () -> String,
     private val player: HttpReceiver.Player,
@@ -110,6 +112,7 @@ class PhoneReceiver(
                 }
             }
             val shown = HashSet<String>()
+            outbox().forEach { f -> if (f.isFile && shown.add(f.absolutePath)) { val id = "o${map.size}"; map[id] = f; items += UnitItem(id, f.name, f.length(), Protocol.GROUP_FILES) } }
             for (kind in ReceiveKind.entries) {
                 val folder = folderFor(kind)
                 folder.listFiles { f -> f.isFile && !f.name.startsWith(".") }?.sortedBy { it.name.lowercase() }?.forEach { f ->

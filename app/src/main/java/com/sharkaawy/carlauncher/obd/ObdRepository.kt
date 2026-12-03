@@ -33,6 +33,12 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
     /** Smallest gap between two updates of [data]; 0 = after every pass over the PIDs. Slower units set it higher to save work. */
     @Volatile var publishIntervalMs = 0L
 
+    /**
+     * True while the unit is not activated (trial over, licence ended): only the speed and the engine speed are read, nothing else is
+     * polled, and the adapter can no longer be used for scans or code reading ([withClient] refuses).
+     */
+    @Volatile var basicOnly = false
+
     private class Request(val block: (Elm327) -> Any?, val result: CompletableDeferred<Any?>)
     private val requests = Channel<Request>(Channel.UNLIMITED)
 
@@ -41,6 +47,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
      * the dashboard's own requests). Throws if the adapter is not connected or drops while waiting.
      */
     suspend fun <T> withClient(block: (Elm327) -> T): T {
+        if (basicOnly) throw IOException("Locked: activate the unit to use this")
         if (_status.value != ObdStatus.Connected) throw IOException("OBD adapter is not connected")
         val result = CompletableDeferred<Any?>()
         requests.send(Request(block, result))
@@ -129,6 +136,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                 for (pid in Pid.entries) {
                     currentCoroutineContext().ensureActive()
                     if (pid in unsupported || (pid.slow && tick % 10 != 0)) continue
+                    if (basicOnly && pid != Pid.SPEED && pid != Pid.RPM) continue
                     val v = client.read(pid)
                     if (v == null) {
                         // Only blacklist a PID once the ECU has answered something, otherwise an engine-off
@@ -155,7 +163,10 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                 // One publish per pass over the PIDs (~5 Hz) instead of one per PID: far fewer recompositions.
                 currentCoroutineContext().ensureActive() // a late result must not overwrite the reset after disconnect()
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (cycleOk && now - lastPublish >= publishIntervalMs) { _data.value = snapshot; lastPublish = now }
+                if (cycleOk && now - lastPublish >= publishIntervalMs) {
+                    _data.value = if (basicOnly) ObdData(speed = snapshot.speed, rpm = snapshot.rpm) else snapshot
+                    lastPublish = now
+                }
                 tick++
                 if (!cycleOk) delay(1000)
             }
