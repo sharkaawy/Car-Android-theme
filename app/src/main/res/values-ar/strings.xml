@@ -620,4 +620,9 @@
     <string name="fuel_price_saved">سعر اللتر: %1$s (من الإعدادات)</string>
     <string name="fuel_price_unset">سعر اللتر: مش محدد. حدده من الإعدادات › الرحلات علشان تتحسب التكلفة لكل كم.</string>
     <string name="fuel_odo_auto">عداد الكيلومترات: %1$d كم (محسوب من رحلاتك)</string>
+    <string name="settings_gauges">تصميم عدادَي السرعة والـRPM</string>
+    <string name="gauge_arc">قوس</string>
+    <string name="gauge_segments">شرائح</string>
+    <string name="gauge_needle">عقرب</string>
+    <string name="gauge_bar">شريط</string>
 </resources>

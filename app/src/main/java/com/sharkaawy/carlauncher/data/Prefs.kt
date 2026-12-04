@@ -263,6 +263,11 @@ class Prefs(context: Context) {
         get() = sp.getFloat("fuel_price", 0f)
         set(v) = sp.edit().putFloat("fuel_price", v).apply()
 
+    /** The design of the speed and RPM gauges: 0 arc, 1 segments, 2 needle dial, 3 bar. */
+    var gaugeStyle: Int
+        get() = sp.getInt("gauge_style", 0)
+        set(v) = sp.edit().putInt("gauge_style", v).apply()
+
     var batteryWarn: Int
         get() = sp.getInt("battery_warn", 118)
         set(v) = sp.edit().putInt("battery_warn", v).apply()

@@ -65,11 +65,12 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val fuelSummary by vm.fuelSummary.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     val primary = MaterialTheme.colorScheme.primary
+    val gStyle = com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries[vm.gaugeStyle.collectAsStateWithLifecycle().value.coerceIn(0, 3)]
     var fuelPopup by remember { mutableStateOf(false) }
     val pins = remember(places) { places.mapNotNull { p -> p.geoPoint()?.let { it to p.auto } } }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -84,6 +85,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                     unit = stringResource(R.string.unit_rpm),
                     color = if ((rpm ?: 0f) > 6500f) Danger else primary,
                     modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                    style = gStyle,
                 )
             }
             Box(Modifier.weight(1.15f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -94,6 +96,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                     unit = stringResource(R.string.unit_kmh),
                     color = if ((speed ?: 0f) > 120f) Warn else primary,
                     modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                    style = gStyle,
                     // The car sits in the open gap at the bottom of the 270° speed arc.
                     overlay = {
                         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.58f), horizontalAlignment = Alignment.CenterHorizontally) {

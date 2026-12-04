@@ -620,4 +620,9 @@
     <string name="fuel_price_saved">Price per litre: %1$s (from the settings)</string>
     <string name="fuel_price_unset">Price per litre: not set. Set it in Settings › Trips to get the cost per km.</string>
     <string name="fuel_odo_auto">Odometer: %1$d km (counted from your trips)</string>
+    <string name="settings_gauges">Speed and RPM gauge design</string>
+    <string name="gauge_arc">Arc</string>
+    <string name="gauge_segments">Segments</string>
+    <string name="gauge_needle">Needle</string>
+    <string name="gauge_bar">Bar</string>
 </resources>

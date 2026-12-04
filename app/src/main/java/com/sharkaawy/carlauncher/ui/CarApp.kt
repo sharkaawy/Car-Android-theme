@@ -233,7 +233,7 @@ fun CarApp(vm: CarCore) {
 
             CompositionLocalProvider(LocalLayoutDirection provides textDir) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = page != Page.Dashboard.ordinal, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
+                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = true, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
                         Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal }, onActivate = { page = Page.Settings.ordinal })

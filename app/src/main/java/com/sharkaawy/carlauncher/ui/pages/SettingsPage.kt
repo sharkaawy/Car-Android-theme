@@ -430,6 +430,22 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Stepper(stringResource(R.string.settings_margin_top), marginTop, " dp", step = 4) { vm.setMarginTopDp(it) }
             Stepper(stringResource(R.string.settings_margin_bottom), marginBottom, " dp", step = 4) { vm.setMarginBottomDp(it) }
             Text(stringResource(R.string.settings_margin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(stringResource(R.string.settings_gauges), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            val gaugeStyle by vm.gaugeStyle.collectAsStateWithLifecycle()
+            val gaugeNames = listOf(R.string.gauge_arc, R.string.gauge_segments, R.string.gauge_needle, R.string.gauge_bar)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries.forEachIndexed { i, st ->
+                    GlassChip(gaugeStyle == i, { vm.setGaugeStyle(i) }, Modifier.weight(1f)) {
+                        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            com.sharkaawy.carlauncher.ui.components.ArcGauge(
+                                value = 140f, max = 240f, valueText = "140", unit = "", color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(96.dp), style = st,
+                            )
+                            Text(stringResource(gaugeNames[i]), fontSize = 16.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
             val lite by vm.liteMode.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(lite, { vm.setLiteMode(it) })

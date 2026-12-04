@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,7 +34,13 @@ import androidx.compose.ui.unit.sp
 import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.Warn
 
-/** 270° arc gauge. Text scales with the available width so it works on any head-unit resolution. */
+/** How the speed and RPM gauges are drawn; chosen in the settings. */
+enum class GaugeStyle { Arc, Segments, Needle, Bar }
+
+/**
+ * The speed / RPM gauge in one of several designs ([GaugeStyle]). Text scales with the available width so it works on any head-unit resolution.
+ * Arc, Segments and Needle share the 270° sweep with its open gap at the bottom (where the car picture of the speed gauge sits).
+ */
 @Composable
 fun ArcGauge(
     value: Float?,
@@ -42,40 +50,90 @@ fun ArcGauge(
     color: Color,
     modifier: Modifier = Modifier,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
+    style: GaugeStyle = GaugeStyle.Arc,
 ) {
     val target = ((value ?: 0f) / max).coerceIn(0f, 1f)
     val animated by animateFloatAsState(target, tween(350), label = "gauge")
     val fraction = if (LocalLite.current) target else animated
     val track = Color.White.copy(alpha = 0.16f)
+    val tick = Color.White.copy(alpha = 0.55f)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
         Canvas(Modifier.fillMaxSize()) {
             val stroke = size.minDimension * 0.07f
             val d = size.minDimension - stroke
-            val topLeft = Offset(
-                (size.width - d) / 2f,
-                (size.height - d) / 2f,
-            )
-            val style = Stroke(stroke, cap = StrokeCap.Round)
-            drawArc(track, 135f, 270f, false, topLeft, Size(d, d), style = style)
-            if (fraction > 0f) drawArc(color, 135f, 270f * fraction, false, topLeft, Size(d, d), style = style)
+            val topLeft = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            when (style) {
+                GaugeStyle.Arc -> {
+                    val st = Stroke(stroke, cap = StrokeCap.Round)
+                    drawArc(track, 135f, 270f, false, topLeft, Size(d, d), style = st)
+                    if (fraction > 0f) drawArc(color, 135f, 270f * fraction, false, topLeft, Size(d, d), style = st)
+                }
+                GaugeStyle.Segments -> {
+                    val n = 36
+                    val step = 270f / n
+                    val lit = (fraction * n).let { if (it > 0f && it < 1f) 1 else it.toInt() }.coerceAtLeast(if (fraction > 0f) 1 else 0)
+                    val st = Stroke(stroke * 1.15f)
+                    for (i in 0 until n) drawArc(if (i < lit) color else track, 135f + i * step + step * 0.12f, step * 0.76f, false, topLeft, Size(d, d), style = st)
+                }
+                GaugeStyle.Needle -> {
+                    val thin = Stroke(stroke * 0.35f, cap = StrokeCap.Round)
+                    drawArc(track, 135f, 270f, false, topLeft, Size(d, d), style = thin)
+                    if (fraction > 0f) drawArc(color.copy(alpha = 0.55f), 135f, 270f * fraction, false, topLeft, Size(d, d), style = thin)
+                    val r = d / 2f
+                    for (i in 0..16) {
+                        val major = i % 2 == 0
+                        val ang = Math.toRadians((135f + 270f * i / 16f).toDouble())
+                        val c = kotlin.math.cos(ang).toFloat(); val sn = kotlin.math.sin(ang).toFloat()
+                        val len = stroke * (if (major) 1.5f else 0.8f)
+                        drawLine(tick, Offset(center.x + c * (r - stroke * 0.6f), center.y + sn * (r - stroke * 0.6f)), Offset(center.x + c * (r - stroke * 0.6f - len), center.y + sn * (r - stroke * 0.6f - len)), strokeWidth = stroke * (if (major) 0.22f else 0.13f), cap = StrokeCap.Round)
+                    }
+                    val ang = Math.toRadians((135f + 270f * fraction).toDouble())
+                    val tip = Offset(center.x + kotlin.math.cos(ang).toFloat() * r * 0.8f, center.y + kotlin.math.sin(ang).toFloat() * r * 0.8f)
+                    drawLine(color, center, tip, strokeWidth = stroke * 0.42f, cap = StrokeCap.Round)
+                    drawCircle(color, stroke * 0.55f, center)
+                    drawCircle(Color.Black.copy(alpha = 0.55f), stroke * 0.22f, center)
+                }
+                GaugeStyle.Bar -> Unit
+            }
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            // Lift the number a bit when a car image occupies the gap at the bottom of the arc.
-            modifier = if (overlay != null) Modifier.offset(y = -(side * 0.10f)) else Modifier,
-        ) {
-            Text(
-                valueText,
-                fontSize = (side.value * 0.28f).sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                unit,
-                fontSize = (side.value * 0.08f).sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (style == GaugeStyle.Bar) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (overlay != null) Modifier.offset(y = -(side * 0.16f)) else Modifier,
+            ) {
+                Text(valueText, fontSize = (side.value * 0.30f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(unit, fontSize = (side.value * 0.08f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Canvas(Modifier.padding(top = (side.value * 0.05f).dp).width(side * 0.82f).height(side * 0.075f)) {
+                    val n = 20
+                    val gap = size.width * 0.012f
+                    val w = (size.width - gap * (n - 1)) / n
+                    val lit = (fraction * n).let { if (it > 0f && it < 1f) 1 else it.toInt() }
+                    for (i in 0 until n) drawRoundRect(
+                        if (i < lit) color else track, Offset(i * (w + gap), 0f), Size(w, size.height),
+                        androidx.compose.ui.geometry.CornerRadius(w * 0.3f),
+                    )
+                }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                // Lift the number a bit when a car image occupies the gap at the bottom of the arc; the needle's number sits below the hub.
+                modifier = when {
+                    style == GaugeStyle.Needle -> Modifier.offset(y = side * 0.2f)
+                    overlay != null -> Modifier.offset(y = -(side * 0.10f))
+                    else -> Modifier
+                },
+            ) {
+                Text(
+                    valueText,
+                    fontSize = (side.value * (if (style == GaugeStyle.Needle) 0.19f else 0.28f)).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(unit, fontSize = (side.value * 0.08f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         overlay?.invoke(this)
     }
