@@ -11,7 +11,7 @@ const ok = (name, c) => eq(name, !!c, true);
 const sql = new DatabaseSync(':memory:');
 sql.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
 const bound = (st, a) => ({
-  run: async () => { st.run(...a); return {}; }, first: async () => st.get(...a) ?? null, all: async () => ({ results: st.all(...a) }),
+  run: async () => ({ meta: { changes: Number(st.run(...a).changes) } }), first: async () => st.get(...a) ?? null, all: async () => ({ results: st.all(...a) }),
 });
 const DB = { prepare: (q) => { const st = sql.prepare(q); return { ...bound(st, []), bind: (...a) => bound(st, a) }; } };
 
@@ -148,6 +148,43 @@ eq('typed notes in the reply', (await reply(DEV2)).json.latest.notes, 'typed by 
 eq('typed notes in /api/latest', (await (await handle(new Request('https://x/api/latest'), env)).json()).ok, true);
 await adm({ action: 'setNotes', notes: '' });
 eq('notes cleared', (await reply(DEV2)).json.latest.notes, 'new');
+// customer accounts
+eq('bad user name', (await adm({ action: 'userCreate', user: 'a b', pass: 'secret1' })).status, 400);
+eq('short password', (await adm({ action: 'userCreate', user: 'ali', pass: '123' })).status, 400);
+eq('create account', (await adm({ action: 'userCreate', user: 'Ali', pass: 'secret1' })).body.user, 'ali');
+eq('account twice', (await adm({ action: 'userCreate', user: 'ali', pass: 'secret1' })).status, 409);
+const acc = async (path, b) => { const r = await post('/api/account/' + path, b); return { status: r.status, body: await r.json() }; };
+eq('wrong password', (await acc('login', { user: 'ali', pass: 'nope12' })).status, 401);
+eq('unknown user', (await acc('login', { user: 'nobody', pass: 'secret1' })).status, 401);
+let lg = await acc('login', { user: 'ALI', pass: 'secret1' });
+eq('login', [lg.status, lg.body.ok, lg.body.token.length], [200, true, 64]);
+const tok = lg.body.token;
+eq('no licences yet', (await acc('licenses', { token: tok })).body.licenses, []);
+eq('bad token', (await acc('licenses', { token: 'ab'.repeat(32) })).status, 401);
+ok('password is not stored as typed', !JSON.stringify(sql.prepare('SELECT * FROM users').all()).includes('secret1'));
+eq('licence for the account', (await adm({ action: 'create', id: 'L-ACC1', device: 'AAAA-1111-2222', name: 'Ali car', type: 'open' })).status, 200);
+eq('assign to a missing user', (await adm({ action: 'assign', id: 'L-ACC1', user: 'ghost' })).status, 404);
+eq('assign', (await adm({ action: 'assign', id: 'L-ACC1', user: 'ali' })).status, 200);
+eq('no file yet', (await acc('licenses', { token: tok })).body.licenses.map((l) => [l.id, l.file]), [['L-ACC1', '']]);
+eq('empty file refused', (await adm({ action: 'setFile', id: 'L-ACC1', file: '  ' })).status, 400);
+eq('file stored', (await adm({ action: 'setFile', id: 'L-ACC1', file: 'CLL1.demo.file' })).status, 200);
+eq('licence with its file', (await acc('licenses', { token: tok })).body.licenses.map((l) => [l.id, l.file]), [['L-ACC1', 'CLL1.demo.file']]);
+eq('the unit gets its file in the signed reply', (await reply('AAAA-1111-2222')).json.lic, 'CLL1.demo.file');
+eq('a unit without a file gets none', (await reply(DEV2)).json.lic, undefined);
+await adm({ action: 'revoke', id: 'L-ACC1' });
+eq('a revoked licence sends no file', (await reply('AAAA-1111-2222')).json.lic, undefined);
+await adm({ action: 'reinstate', id: 'L-ACC1' });
+eq('user list', (await adm({ action: 'userList' })).body.users.map((u) => [u.user, u.licenses]), [['ali', 1]]);
+for (let i = 0; i < 5; i++) await acc('login', { user: 'ali', pass: 'wrong!' });
+eq('locked after five wrong tries', (await acc('login', { user: 'ali', pass: 'secret1' })).status, 429);
+eq('reset password', (await adm({ action: 'userPass', user: 'ali', pass: 'newpass2' })).status, 200);
+eq('old session ends with a reset', (await acc('licenses', { token: tok })).status, 401);
+eq('login with the new one', (await acc('login', { user: 'ali', pass: 'newpass2' })).status, 200);
+const t2 = (await acc('login', { user: 'ali', pass: 'newpass2' })).body.token;
+await acc('logout', { token: t2 });
+eq('logged out', (await acc('licenses', { token: t2 })).status, 401);
+eq('unassign', (await adm({ action: 'assign', id: 'L-ACC1', user: '' })).status, 200);
+eq('delete account', (await adm({ action: 'userDelete', user: 'ali' })).status, 200);
 eq('unknown action', (await adm({ action: 'dance' })).status, 400);
 
 // a fixture the Kotlin tests verify (so both sides agree on the format)

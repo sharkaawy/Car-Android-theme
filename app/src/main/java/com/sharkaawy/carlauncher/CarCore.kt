@@ -569,6 +569,8 @@ class CarCore(private val app: Application) {
             val text = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             val reply = com.sharkaawy.carlauncher.shared.OnlineCheck.parse(serverKey, text, deviceId, nonce) ?: return@runCatching false
             prefs.onlineState = com.sharkaawy.carlauncher.shared.OnlineCheck.apply(onlineState(), reply, System.currentTimeMillis()).toJson()
+            // The licence the owner made for this unit and put on the server: installed here by itself (it is checked against the owner's key and this unit's id).
+            if (reply.license.isNotBlank() && reply.license.trim() != lic?.trim()) installLicense(reply.license)
             true
         } finally { c.disconnect() }
     }.getOrDefault(false)
@@ -595,7 +597,14 @@ class CarCore(private val app: Application) {
     }
     init {
         // On start, and then about once a day while the unit stays on; checkOnline does nothing before a day has passed.
-        scope.launch { while (true) { checkOnline(); kotlinx.coroutines.delay(6L * 60 * 60 * 1000) } }
+        // A screen that is not activated (trial or locked) asks every hour, so a licence the owner puts in its account arrives soon.
+        scope.launch {
+            while (true) {
+                val waiting = _themeStatus.value.let { it is com.sharkaawy.carlauncher.data.ThemeStatus.Trial || it is com.sharkaawy.carlauncher.data.ThemeStatus.Locked }
+                checkOnline(force = waiting)
+                kotlinx.coroutines.delay(if (waiting) 60L * 60 * 1000 else 6L * 60 * 60 * 1000)
+            }
+        }
     }
     /** The last crash report (see [CrashLog]), or null. */
     fun lastCrash(): String? = com.sharkaawy.carlauncher.data.CrashLog.read(java.io.File(app.filesDir, "crash.txt"))

@@ -1,6 +1,7 @@
 // Car Launcher licence server: a Cloudflare Worker + D1 (SQLite). No dependencies.
 //
 //   POST /api/check  (units)  -> a reply signed with SERVER_PRIVATE_KEY: how this unit's licence stands, the newest version, a message.
+//   POST /api/account/login | licenses | logout  (customers) -> a user name and password give a session; the licences made for that user
 //   POST /api/admin  (owner)  -> list / create / renew / revoke / ... ; the body is signed on the owner's phone with the owner key
 //                                (header X-Sig = 64-byte ECDSA P-256 signature as hex), so there is no password to steal.
 //
@@ -64,6 +65,81 @@ async function download(env, name) {
   return new Response(body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'public, max-age=86400' } });
 }
 
+
+// ---- customer accounts: a user name and a password per customer, so the app can fetch the licences made for them ----
+const USER_RE = /^[a-z0-9._-]{3,24}$/;
+const PBKDF2_ROUNDS = 100000; // the most a Worker allows
+const SESSION_MS = 30 * DAY;
+const MAX_FAILS = 5;
+const LOCK_MS = 15 * 60000;
+
+async function derive(pass, salt) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ROUNDS }, k, 256));
+}
+async function hashPass(pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `${hex(salt)}:${await derive(pass, salt)}`;
+}
+async function samePass(pass, stored) {
+  const [salt, h] = String(stored || '').split(':');
+  const want = await derive(pass, unhex(salt) || new Uint8Array(16));
+  const got = String(h || '');
+  let diff = want.length ^ got.length; // constant-time compare
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (got.charCodeAt(i) || 0);
+  return diff === 0 && !!h;
+}
+const sha256hex = async (t) => hex(await crypto.subtle.digest('SHA-256', enc.encode(t)));
+const cleanUser = (u) => String(u || '').trim().toLowerCase();
+const goodPass = (p) => typeof p === 'string' && p.length >= 6 && p.length <= 64;
+
+async function login(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const user = cleanUser(b.user);
+  const pass = String(b.pass || '');
+  if (!USER_RE.test(user) || pass.length > 64) return json({ error: 'wrong' }, 401);
+  const now = Date.now();
+  const row = await env.DB.prepare('SELECT * FROM users WHERE user=?1').bind(user).first();
+  if (row && row.locked > now) return json({ error: 'locked', retry: Math.ceil((row.locked - now) / 1000) }, 429);
+  const ok = await samePass(pass, row ? row.pass : '');
+  if (!row || !ok) {
+    if (row) {
+      const fails = row.fails + 1;
+      await env.DB.prepare('UPDATE users SET fails=?2, locked=?3 WHERE user=?1').bind(user, fails >= MAX_FAILS ? 0 : fails, fails >= MAX_FAILS ? now + LOCK_MS : 0).run();
+    }
+    return json({ error: 'wrong' }, 401);
+  }
+  await env.DB.prepare('UPDATE users SET fails=0, locked=0 WHERE user=?1').bind(user).run();
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare('INSERT INTO sessions(th, user, exp) VALUES(?1,?2,?3)').bind(await sha256hex(token), user, now + SESSION_MS).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE exp < ?1').bind(now).run();
+  return json({ ok: true, token, user, exp: now + SESSION_MS });
+}
+
+async function sessionUser(env, token) {
+  if (!/^[0-9a-f]{64}$/.test(String(token || ''))) return null;
+  const r = await env.DB.prepare('SELECT user, exp FROM sessions WHERE th=?1').bind(await sha256hex(token)).first();
+  return r && r.exp > Date.now() ? r.user : null;
+}
+
+/** The licences made for this customer, with the signed file of each (the app hands it to the screen). */
+async function myLicenses(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const user = await sessionUser(env, b.token);
+  if (!user) return json({ error: 'login' }, 401);
+  const rows = await env.DB.prepare("SELECT id, device, name, type, exp, grace, status, message, file FROM licenses WHERE user=?1 AND status!='deleted' ORDER BY created DESC LIMIT 50").bind(user).all();
+  return json({ ok: true, user, now: Date.now(), licenses: rows.results });
+}
+
+async function logout(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  if (/^[0-9a-f]{64}$/.test(String(b.token || ''))) await env.DB.prepare('DELETE FROM sessions WHERE th=?1').bind(await sha256hex(b.token)).run();
+  return json({ ok: true });
+}
+
 async function check(env, req) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
@@ -84,6 +160,8 @@ async function check(env, req) {
     payload.exp = lic.type === 'annual' ? lic.exp : 0;
     payload.grace = lic.grace;
     if (lic.message) payload.msg = lic.message;
+    // The signed licence file kept for this unit (see assign/setFile): the unit installs it by itself, so nothing is typed or sent by hand.
+    if (lic.file && payload.status === 'active') payload.lic = String(lic.file).slice(0, 8192);
   }
   const typedNotes = await meta(env, 'notes');
   if (latest && latest.code) payload.latest = typedNotes ? { ...latest, notes: String(typedNotes).slice(0, 2000) } : latest;
@@ -173,6 +251,50 @@ async function admin(env, req) {
       await db.prepare("UPDATE licenses SET status='deleted' WHERE id=?1").bind(id).run();
       return json({ ok: true });
     }
+    case 'userCreate': {
+      const user = cleanUser(b.user);
+      if (!USER_RE.test(user)) return json({ error: 'bad user' }, 400);
+      if (!goodPass(b.pass)) return json({ error: 'bad password' }, 400);
+      try { await db.prepare('INSERT INTO users(user, pass, created, fails, locked) VALUES(?1,?2,?3,0,0)').bind(user, await hashPass(b.pass), now).run(); } catch { return json({ error: 'exists' }, 409); }
+      return json({ ok: true, user });
+    }
+    case 'userPass': {
+      const user = cleanUser(b.user);
+      if (!goodPass(b.pass)) return json({ error: 'bad password' }, 400);
+      const r = await db.prepare('UPDATE users SET pass=?2, fails=0, locked=0 WHERE user=?1').bind(user, await hashPass(b.pass)).run();
+      if (!r.meta.changes) return json({ error: 'not found' }, 404);
+      await db.prepare('DELETE FROM sessions WHERE user=?1').bind(user).run();
+      return json({ ok: true });
+    }
+    case 'userDelete': {
+      const user = cleanUser(b.user);
+      await db.prepare("UPDATE licenses SET user='' WHERE user=?1").bind(user).run();
+      await db.prepare('DELETE FROM sessions WHERE user=?1').bind(user).run();
+      await db.prepare('DELETE FROM users WHERE user=?1').bind(user).run();
+      return json({ ok: true });
+    }
+    case 'userList': {
+      const rows = await db.prepare("SELECT u.user, u.created, (SELECT COUNT(*) FROM licenses l WHERE l.user=u.user AND l.status!='deleted') AS licenses FROM users u ORDER BY u.created DESC LIMIT 500").all();
+      return json({ ok: true, users: rows.results });
+    }
+    case 'assign': {
+      const bad = needId();
+      if (bad) return bad;
+      if (!(await exists())) return json({ error: 'not found' }, 404);
+      const user = cleanUser(b.user);
+      if (user && !(await db.prepare('SELECT user FROM users WHERE user=?1').bind(user).first())) return json({ error: 'no such user' }, 404);
+      await db.prepare('UPDATE licenses SET user=?2 WHERE id=?1').bind(id, user).run();
+      return json({ ok: true });
+    }
+    case 'setFile': {
+      const bad = needId();
+      if (bad) return bad;
+      if (!(await exists())) return json({ error: 'not found' }, 404);
+      const file = text1(b.file, 8192).trim();
+      if (!file) return json({ error: 'file needed' }, 400);
+      await db.prepare('UPDATE licenses SET file=?2 WHERE id=?1').bind(id, file).run();
+      return json({ ok: true });
+    }
     case 'setLatest': {
       const l = { code: int(b.code), name: text1(b.name, 20), url: text1(b.url, 500), sha256: text1(b.sha256, 64).toLowerCase(), notes: text1(b.notes, 2000) };
       if (l.code > 0 && (!l.url.startsWith('https://') || !/^[0-9a-f]{64}$/.test(l.sha256))) return json({ error: 'https url and sha256 needed' }, 400);
@@ -206,6 +328,9 @@ export async function handle(request, env) {
   try {
     if (url.pathname === '/api/check') return await check(env, request);
     if (url.pathname === '/api/admin') return await admin(env, request);
+    if (url.pathname === '/api/account/login') return await login(env, request);
+    if (url.pathname === '/api/account/licenses') return await myLicenses(env, request);
+    if (url.pathname === '/api/account/logout') return await logout(env, request);
   } catch (e) {
     console.error('server error', e);
     return json({ error: 'server error' }, 500);

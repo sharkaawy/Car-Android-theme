@@ -8,7 +8,7 @@ import java.security.SecureRandom
 /** One licence as the server lists it. */
 data class LicenseRow(
     val id: String, val device: String, val name: String, val type: String, val expMs: Long, val grace: Int,
-    val status: String, val message: String, val createdMs: Long, val lastSeenMs: Long, val ver: Int,
+    val status: String, val message: String, val createdMs: Long, val lastSeenMs: Long, val ver: Int, val user: String = "",
 ) {
     val annual: Boolean get() = type == "annual"
     val revoked: Boolean get() = status == "revoked"
@@ -44,7 +44,7 @@ object AdminApi {
             val r = arr.getJSONObject(it)
             LicenseRow(
                 r.getString("id"), r.getString("device"), r.optString("name"), r.optString("type", "open"), r.optLong("exp"), r.optInt("grace", -1),
-                r.optString("status", "active"), r.optString("message"), r.optLong("created"), r.optLong("last_seen"), r.optInt("ver"),
+                r.optString("status", "active"), r.optString("message"), r.optLong("created"), r.optLong("last_seen"), r.optInt("ver"), r.optString("user"),
             )
         }
         return AdminList(rows, json.optInt("total", rows.size), json.optLong("now"))
@@ -70,4 +70,57 @@ object AdminApi {
     }
 
     fun list(base: String, key: String, q: String = ""): AdminList = parseList(call(base, key, "list", mapOf("q" to q, "limit" to 500)))
+}
+
+/** One customer account as the owner sees it: the name and how many licences are assigned to it. */
+data class AccountRow(val user: String, val licenses: Int)
+
+/** A licence made for the logged-in customer: its state and the signed file the app hands to the screen. */
+data class AccountLicense(val id: String, val device: String, val name: String, val type: String, val expMs: Long, val status: String, val message: String, val file: String) {
+    val annual: Boolean get() = type == "annual"
+    val active: Boolean get() = status == "active"
+}
+
+data class AccountSession(val token: String, val user: String, val expMs: Long)
+
+/**
+ * The customer's side of the licence server: a user name and a password give a session, and the session lists the licences made for that
+ * user. The password is only ever sent over https to the server (which keeps just a salted hash); the app keeps the session token, never the password.
+ */
+object AccountApi {
+    fun parseSession(o: JSONObject) = AccountSession(o.getString("token"), o.getString("user"), o.optLong("exp"))
+
+    fun parseLicenses(o: JSONObject): List<AccountLicense> {
+        val a = o.optJSONArray("licenses") ?: return emptyList()
+        return (0 until a.length()).map {
+            val r = a.getJSONObject(it)
+            AccountLicense(r.getString("id"), r.getString("device"), r.optString("name"), r.optString("type", "open"), r.optLong("exp"), r.optString("status", "active"), r.optString("message"), r.optString("file"))
+        }
+    }
+
+    fun parseUsers(o: JSONObject): List<AccountRow> {
+        val a = o.optJSONArray("users") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it).let { r -> AccountRow(r.getString("user"), r.optInt("licenses")) } }
+    }
+
+    private fun post(base: String, path: String, body: JSONObject): JSONObject {
+        val c = try { URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection } catch (e: Exception) { throw AdminError(0, e.message ?: "bad address") }
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 15_000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            val o = runCatching { JSONObject(text) }.getOrNull()
+            if (code != 200 || o == null) throw AdminError(code, o?.optString("error")?.ifEmpty { null } ?: "HTTP $code")
+            return o
+        } catch (e: AdminError) { throw e
+        } catch (e: Exception) { throw AdminError(0, e.message ?: e.javaClass.simpleName)
+        } finally { c.disconnect() }
+    }
+
+    fun login(base: String, user: String, pass: String): AccountSession = parseSession(post(base, "/api/account/login", JSONObject().put("user", user.trim()).put("pass", pass)))
+    fun licenses(base: String, token: String): List<AccountLicense> = parseLicenses(post(base, "/api/account/licenses", JSONObject().put("token", token)))
+    fun logout(base: String, token: String) { runCatching { post(base, "/api/account/logout", JSONObject().put("token", token)) } }
 }

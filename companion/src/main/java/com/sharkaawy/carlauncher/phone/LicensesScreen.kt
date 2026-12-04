@@ -367,6 +367,7 @@ internal fun ActivationTab(context: android.content.Context) {
                 }
             }
         }
+        item { AccountCard(unit?.name) }
         item {
             StepCard(null, stringResource(R.string.act_how)) {
                 Hint(stringResource(R.string.act_step1))
@@ -397,6 +398,7 @@ private fun LicensedBadge(d: DeviceStatus) {
 private fun LazyListScope.customersTab(context: android.content.Context, pairedId: String?, hasKey: Boolean) {
     item { CustomersHeader(hasKey) }
     item { NewLicenseCard(context, pairedId, hasKey) }
+    item { AccountsCard(hasKey) }
     item { CustomersList(hasKey) }
 }
 
@@ -421,6 +423,7 @@ private fun NewLicenseCard(context: android.content.Context, pairedId: String?, 
     var years by remember { mutableStateOf("1") }
     var grace by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var account by remember { mutableStateOf("") }
     val shareFile by Hub.shareFile.collectAsStateWithLifecycle()
     LaunchedEffect(shareFile) {
         shareFile?.let { uri ->
@@ -448,10 +451,11 @@ private fun NewLicenseCard(context: android.content.Context, pairedId: String?, 
         )
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.cust_message)) })
         val ready = hasKey && id.isNotBlank()
-        Button({ Hub.createCustomerLicense(id, name, annual, years.toIntOrNull() ?: 1, grace.toIntOrNull(), note, true) }, Modifier.fillMaxWidth(), enabled = ready && pairedId != null) {
+        OutlinedTextField(account, { account = it.lowercase().filter { c -> c.isLetterOrDigit() || c in "._-" }.take(24) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_assign_new)) })
+        Button({ Hub.createCustomerLicense(id, name, annual, years.toIntOrNull() ?: 1, grace.toIntOrNull(), note, true, account) }, Modifier.fillMaxWidth(), enabled = ready && pairedId != null) {
             Text(stringResource(R.string.cust_send_paired))
         }
-        OutlinedButton({ Hub.createCustomerLicense(id, name, annual, years.toIntOrNull() ?: 1, grace.toIntOrNull(), note, false) }, Modifier.fillMaxWidth(), enabled = ready) {
+        OutlinedButton({ Hub.createCustomerLicense(id, name, annual, years.toIntOrNull() ?: 1, grace.toIntOrNull(), note, false, account) }, Modifier.fillMaxWidth(), enabled = ready) {
             Text(stringResource(R.string.cust_share_file))
         }
     }
@@ -470,6 +474,8 @@ private fun CustomersList(hasKey: Boolean) {
 @Composable
 private fun CustomerRow(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: DateFormat) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var assigning by remember { mutableStateOf(false) }
+    var assignTo by remember { mutableStateOf(r.user) }
     val now = System.currentTimeMillis()
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -483,6 +489,7 @@ private fun CustomerRow(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: 
                 }
             }
             Text("${r.device} · ${r.id}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (r.user.isNotBlank()) Text(stringResource(R.string.acct_of, r.user), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
             Text(
                 if (r.lastSeenMs > 0) stringResource(R.string.cust_seen, format.format(Date(r.lastSeenMs)), r.ver) else stringResource(R.string.cust_never),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -490,10 +497,23 @@ private fun CustomerRow(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (r.annual) TextButton({ Hub.customerAction("renew", r.id, mapOf("exp" to maxOf(now, r.expMs) + 365L * 24 * 60 * 60 * 1000)) }) { Text(stringResource(R.string.cust_renew)) }
                 TextButton({ Hub.customerAction(if (r.revoked) "reinstate" else "revoke", r.id) }) { Text(stringResource(if (r.revoked) R.string.cust_reinstate else R.string.cust_revoke)) }
+                TextButton({ assigning = true }) { Text(stringResource(R.string.acct_assign)) }
                 TextButton({ confirmDelete = true }) { Text(stringResource(R.string.cust_delete)) }
             }
         }
     }
+    if (assigning) AlertDialog(
+        onDismissRequest = { assigning = false },
+        title = { Text(stringResource(R.string.acct_assign_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.acct_assign_text), fontSize = 14.sp)
+                OutlinedTextField(assignTo, { assignTo = it.lowercase().filter { c -> c.isLetterOrDigit() || c in "._-" }.take(24) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_user)) })
+            }
+        },
+        confirmButton = { TextButton({ assigning = false; Hub.assignLicense(r, assignTo) }) { Text(stringResource(R.string.acct_assign_ok)) } },
+        dismissButton = { TextButton({ assigning = false }) { Text(stringResource(R.string.lic_cancel)) } },
+    )
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text(stringResource(R.string.cust_delete_title)) },
@@ -501,4 +521,102 @@ private fun CustomerRow(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: 
         confirmButton = { TextButton({ confirmDelete = false; Hub.customerAction("delete", r.id) }) { Text(stringResource(R.string.cust_delete)) } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.lic_cancel)) } },
     )
+}
+
+/** The owner's customer accounts: make one (user name + a first password), give a new password, delete. Licences are put in an account from their own row. */
+@Composable
+private fun AccountsCard(hasKey: Boolean) {
+    val accounts by Hub.accounts.collectAsStateWithLifecycle()
+    var user by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var reset by remember { mutableStateOf<String?>(null) }
+    var resetPass by remember { mutableStateOf("") }
+    var del by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(hasKey) { if (hasKey) Hub.refreshAccounts() }
+    StepCard(null, stringResource(R.string.acct_owner_title)) {
+        Hint(stringResource(R.string.acct_owner_hint))
+        OutlinedTextField(user, { user = it.lowercase().filter { c -> c.isLetterOrDigit() || c in "._-" }.take(24) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_user)) })
+        OutlinedTextField(
+            pass, { pass = it.take(64) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_pass)) },
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        )
+        Button({ Hub.accountAction("userCreate", user, pass); user = ""; pass = "" }, enabled = hasKey && user.length >= 3 && pass.length >= 6) { Text(stringResource(R.string.acct_create)) }
+        accounts.forEach { a ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(a.user, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.acct_licenses_n, a.licenses), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton({ reset = a.user; resetPass = "" }) { Text(stringResource(R.string.acct_new_pass)) }
+                TextButton({ del = a.user }) { Text(stringResource(R.string.cust_delete)) }
+            }
+        }
+    }
+    reset?.let { u ->
+        AlertDialog(
+            onDismissRequest = { reset = null },
+            title = { Text(stringResource(R.string.acct_new_pass_title, u)) },
+            text = {
+                OutlinedTextField(
+                    resetPass, { resetPass = it.take(64) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_pass)) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+            },
+            confirmButton = { TextButton({ reset = null; Hub.accountAction("userPass", u, resetPass) }, enabled = resetPass.length >= 6) { Text(stringResource(R.string.acct_new_pass)) } },
+            dismissButton = { TextButton({ reset = null }) { Text(stringResource(R.string.lic_cancel)) } },
+        )
+    }
+    del?.let { u ->
+        AlertDialog(
+            onDismissRequest = { del = null },
+            title = { Text(stringResource(R.string.acct_delete_title, u)) },
+            text = { Text(stringResource(R.string.acct_delete_text), fontSize = 14.sp) },
+            confirmButton = { TextButton({ del = null; Hub.accountAction("userDelete", u) }) { Text(stringResource(R.string.cust_delete)) } },
+            dismissButton = { TextButton({ del = null }) { Text(stringResource(R.string.lic_cancel)) } },
+        )
+    }
+}
+
+/** The customer's account: log in with the user name and password the owner gave, and the licences made for it appear and go to the screen. */
+@Composable
+private fun AccountCard(unitName: String?) {
+    val acct by Hub.account.collectAsStateWithLifecycle()
+    var user by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    val format = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    LaunchedEffect(acct.user) { if (acct.user != null) Hub.refreshAccount() }
+    StepCard(null, stringResource(R.string.acct_title)) {
+        if (acct.user == null) {
+            Hint(stringResource(R.string.acct_login_hint))
+            OutlinedTextField(user, { user = it.lowercase().trim().take(24) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_user)) })
+            OutlinedTextField(
+                pass, { pass = it.take(64) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.acct_pass)) },
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            )
+            Button({ Hub.login(user, pass); pass = "" }, enabled = !acct.busy && user.length >= 3 && pass.length >= 6) { Text(stringResource(R.string.acct_login)) }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.acct_signed_in, acct.user ?: ""), Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedButton({ Hub.refreshAccount() }, enabled = !acct.busy) { Text(stringResource(R.string.files_refresh)) }
+                TextButton({ Hub.logout() }) { Text(stringResource(R.string.acct_logout)) }
+            }
+            if (acct.licenses.isEmpty() && !acct.busy) Hint(stringResource(R.string.acct_none))
+            acct.licenses.forEach { l ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(l.name.ifBlank { l.device }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(l.device, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when {
+                            !l.active -> stringResource(R.string.cust_badge_revoked)
+                            l.annual -> stringResource(R.string.cust_badge_until, format.format(Date(l.expMs)))
+                            else -> stringResource(R.string.cust_badge_open)
+                        },
+                        fontSize = 13.sp, color = if (l.active) Good else Warning,
+                    )
+                    if (l.active && l.file.isNotBlank()) OutlinedButton({ Hub.sendAccountLicense(l) }, enabled = unitName != null) { Text(stringResource(R.string.acct_send, unitName ?: "…")) }
+                }
+            }
+            Hint(stringResource(R.string.acct_screen_auto))
+        }
+    }
 }

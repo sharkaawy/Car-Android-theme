@@ -210,7 +210,7 @@ object Hub {
      * sends it to the paired screen over Wi-Fi or hands the file to the share sheet. If the server cannot be reached the licence is still made
      * (a yearly one still ends on its own date) and the owner is told it was not recorded.
      */
-    fun createCustomerLicense(typedId: String, name: String, annual: Boolean, years: Int, graceDays: Int?, message: String, toPairedUnit: Boolean) {
+    fun createCustomerLicense(typedId: String, name: String, annual: Boolean, years: Int, graceDays: Int?, message: String, toPairedUnit: Boolean, account: String = "") {
         val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
         val id = License.normalizeId(typedId)
         if (!Regex("[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}").matches(id)) { _message.value = Msg(R.string.msg_bad_id); return }
@@ -228,6 +228,11 @@ object Hub {
             } catch (e: AdminError) { recorded = e.message ?: "?" }
             try {
                 val text = License.sign(keys.privateHex, id, now, label, annual, exp, graceDays ?: -1, lid)
+                // Kept on the server too: the screen installs it by itself on its next online check, and the customer's app can fetch it.
+                if (recorded == null) try {
+                    AdminApi.call(serverBase(), keys.privateHex, "setFile", mapOf("id" to lid, "file" to text))
+                    if (account.isNotBlank()) AdminApi.call(serverBase(), keys.privateHex, "assign", mapOf("id" to lid, "user" to account.trim()))
+                } catch (e: AdminError) { recorded = e.message ?: "?" }
                 if (unit != null) {
                     UnitClient.installLicense(unit.host, unit.port, unit.token, text)
                     refreshDevice()
@@ -665,6 +670,110 @@ object Hub {
                 record(TransferEntry(System.currentTimeMillis(), Direction.RECEIVED, item.name, 0, u.name, false, (e as? UnitException)?.code ?: (e.message ?: "error")))
                 _message.value = explain(e)
             } finally { untrack(id) }
+        }
+    }
+
+    // ---- customer accounts: the owner makes them, the customer logs in with one ----
+    private val _accounts = MutableStateFlow<List<com.sharkaawy.carlauncher.shared.AccountRow>>(emptyList())
+    /** The accounts on the server (owner). */
+    val accounts: StateFlow<List<com.sharkaawy.carlauncher.shared.AccountRow>> = _accounts.asStateFlow()
+
+    fun refreshAccounts() {
+        val keys = _owner.value ?: return
+        scope.launch { try { _accounts.value = com.sharkaawy.carlauncher.shared.AccountApi.parseUsers(AdminApi.call(serverBase(), keys.privateHex, "userList")) } catch (e: AdminError) { serverError(e) } }
+    }
+
+    /** userCreate / userPass / userDelete for [user] (owner), then reload the accounts. */
+    fun accountAction(action: String, user: String, pass: String? = null) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        scope.launch {
+            try {
+                AdminApi.call(serverBase(), keys.privateHex, action, mapOf("user" to user.trim(), "pass" to pass))
+                _message.value = Msg(R.string.msg_cust_done)
+                refreshAccounts()
+            } catch (e: AdminError) { serverError(e) }
+        }
+    }
+
+    /** Puts a licence in a customer's account ("" = takes it out): signs its file again from the server's record and stores that on the server, so the screen and the customer's app can fetch it. */
+    fun assignLicense(r: com.sharkaawy.carlauncher.shared.LicenseRow, user: String) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        scope.launch {
+            try {
+                if (user.isNotBlank()) {
+                    val text = License.sign(keys.privateHex, r.device, r.createdMs, r.name.ifBlank { r.device }, r.annual, r.expMs, r.grace, r.id)
+                    AdminApi.call(serverBase(), keys.privateHex, "setFile", mapOf("id" to r.id, "file" to text))
+                }
+                AdminApi.call(serverBase(), keys.privateHex, "assign", mapOf("id" to r.id, "user" to user.trim()))
+                _message.value = Msg(R.string.msg_cust_done)
+                _customersBusy.value = false
+                refreshCustomers()
+                refreshAccounts()
+            } catch (e: AdminError) { serverError(e) }
+        }
+    }
+
+    /** What the customer's app knows about the logged-in account. */
+    data class AccountState(val user: String? = null, val licenses: List<com.sharkaawy.carlauncher.shared.AccountLicense> = emptyList(), val busy: Boolean = false)
+    private val acctPrefs get() = app.getSharedPreferences("account", 0)
+    private val _account = MutableStateFlow(AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null }))
+    val account: StateFlow<AccountState> = _account.asStateFlow()
+
+    private fun accountError(e: AdminError) {
+        _message.value = when (e.message) {
+            "wrong" -> Msg(R.string.msg_acct_wrong)
+            "locked" -> Msg(R.string.msg_acct_locked)
+            "login" -> { acctPrefs.edit().clear().apply(); _account.value = AccountState(); Msg(R.string.msg_acct_relogin) }
+            else -> Msg(R.string.msg_cust_error, listOf(e.message ?: "?"))
+        }
+    }
+
+    fun login(user: String, pass: String) {
+        if (_account.value.busy) return
+        _account.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val s = com.sharkaawy.carlauncher.shared.AccountApi.login(serverBase(), user, pass)
+                acctPrefs.edit().putString("token", s.token).putString("user", s.user).apply()
+                _account.value = AccountState(s.user, emptyList(), true)
+                refreshAccount()
+            } catch (e: AdminError) { _account.update { it.copy(busy = false) }; accountError(e) }
+        }
+    }
+
+    fun logout() {
+        val t = acctPrefs.getString("token", null)
+        acctPrefs.edit().clear().apply()
+        _account.value = AccountState()
+        if (t != null) scope.launch { com.sharkaawy.carlauncher.shared.AccountApi.logout(serverBase(), t) }
+    }
+
+    /** Loads this customer's licences; when the paired screen is not activated and one of them is for it, sends it there by itself. */
+    fun refreshAccount() {
+        val t = acctPrefs.getString("token", null) ?: return
+        _account.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val l = com.sharkaawy.carlauncher.shared.AccountApi.licenses(serverBase(), t)
+                _account.update { it.copy(licenses = l, busy = false) }
+                val d = _device.value
+                if (d != null && d.status != DeviceStatus.LICENSED && d.status != DeviceStatus.OPEN) {
+                    l.firstOrNull { it.active && it.file.isNotBlank() && it.device == d.deviceId }?.let { sendAccountLicense(it) }
+                }
+            } catch (e: AdminError) { _account.update { it.copy(busy = false) }; accountError(e) }
+        }
+    }
+
+    /** Hands a licence from the account to the paired screen (which checks the owner's signature and its own id). */
+    fun sendAccountLicense(l: com.sharkaawy.carlauncher.shared.AccountLicense) {
+        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+        if (l.file.isBlank()) { _message.value = Msg(R.string.msg_acct_nofile); return }
+        scope.launch {
+            try {
+                UnitClient.installLicense(u.host, u.port, u.token, l.file)
+                _message.value = Msg(R.string.msg_license_sent, listOf(u.name))
+                refreshDevice()
+            } catch (e: Exception) { _message.value = explainLicense(e) }
         }
     }
 

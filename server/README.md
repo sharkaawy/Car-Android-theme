@@ -54,3 +54,17 @@ npx wrangler deploy
 
 ## النقل لسيرفر تاني بعدين (ASP.NET Core + SQL Server)
 اعمل نفس الـAPI بنفس شكل الرد، وبعدين من `setBase` ابعت العنوان الجديد: الشاشات بتتحول له تلقائياً (الرد موقّع). مفتاح السيرفر بتنقله معاك.
+
+## Customer accounts (user name + password per customer)
+
+The owner makes an account in the owner app (Licenses › Customers › Customer accounts), puts a licence in it (the licence row's **Account** button, or the
+"Customer account" field when making a licence), and gives the customer the user name and password. The customer logs in on the **Activation** tab of the
+Link app and sees the licences made for them; the file goes to the paired screen. A screen that is not activated also asks the server by itself (every hour)
+and installs the licence kept for its id, so it needs no password: the id on the unit (Settings) is the link between the screen and the account.
+
+Passwords are stored only as salted PBKDF2-SHA256 hashes. Five wrong tries lock an account for 15 minutes; a new password ends every session of that account.
+The licence file is signed with the owner key: the unit checks that signature and its own id, so the server (or a stolen login) cannot make a licence.
+
+A database made before this needs a one-time migration (the Worker works without it until accounts are used):
+
+    npx wrangler d1 execute carlink --remote --file=migrate-accounts.sql

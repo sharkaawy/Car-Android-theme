@@ -143,6 +143,8 @@ object OnlineCheck {
     data class Reply(
         val status: String, val nowMs: Long, val expMs: Long, val graceDays: Int, val message: String,
         val latestCode: Int, val latestName: String, val latestUrl: String, val latestSha256: String, val latestNotes: String, val base: String,
+        /** The signed licence file the server keeps for this unit (empty when none): the unit installs it by itself. */
+        val license: String = "",
     )
 
     /** The reply if it is signed by the server key, is for this unit and answers this very request (the nonce stops an old reply being played back); otherwise null. */
@@ -158,7 +160,7 @@ object OnlineCheck {
         Reply(
             o.optString("status", "unknown"), serverNow, o.optLong("exp", 0), o.optInt("grace", -1), o.optString("msg"),
             l?.optInt("code") ?: 0, l?.optString("name").orEmpty(), l?.optString("url").orEmpty(), l?.optString("sha256").orEmpty(), l?.optString("notes").orEmpty(),
-            o.optString("base"),
+            o.optString("base"), o.optString("lic"),
         )
     }.getOrNull()
 

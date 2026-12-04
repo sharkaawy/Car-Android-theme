@@ -1070,6 +1070,7 @@ fun main() {
     licenseTests()
     onlineLicenseTests()
     latestVersionTests()
+    accountTests()
     mapLinksTests()
     youtubeAudioTests()
     youtubeSavedTests()
@@ -2231,4 +2232,21 @@ fun webVideoTests() {
     eq("odysee: a given streaming address is tried first", WebVideoApi.parseOdyseePlay("""{"result":{"items":[{"claim_id":"$idC","name":"second","streaming_url":"https://cdn.example/stream/xyz","value":{"source":{"sd_hash":"123456789"}}}]}}""")?.streams?.first(), "https://cdn.example/stream/xyz")
     eq("odysee: nothing to play", WebVideoApi.parseOdyseePlay("""{"result":{"items":[]}}"""), null)
     eq("odysee: page from a plain claim url", WebVideoApi.odyseePage("lbry://name#abc"), "https://odysee.com/name:abc")
+}
+
+fun accountTests() {
+    val srv = License.generateKeyPair(); val srvPriv = License.privateHex(srv); val srvPub = License.publicHex(srv)
+    val dev = License.deviceId("unit-acc")
+    // the reply can carry the signed licence file; without one it is empty
+    val with = OnlineCheck.signReply(srvPriv, """{"dev":"$dev","nonce":"aa11","now":5,"status":"active","lic":"CLL1.x.y"}""")
+    eq("the licence file in the reply", OnlineCheck.parse(srvPub, with, dev, "aa11")?.license, "CLL1.x.y")
+    val without = OnlineCheck.signReply(srvPriv, """{"dev":"$dev","nonce":"aa11","now":5,"status":"active"}""")
+    eq("no file in the reply", OnlineCheck.parse(srvPub, without, dev, "aa11")?.license, "")
+    // login and licence list answers
+    val s = AccountApi.parseSession(org.json.JSONObject("""{"ok":true,"token":"t","user":"ali","exp":9}"""))
+    eq("session", listOf(s.token, s.user, s.expMs), listOf("t", "ali", 9L))
+    val l = AccountApi.parseLicenses(org.json.JSONObject("""{"ok":true,"licenses":[{"id":"L-1","device":"$dev","name":"Ali","type":"annual","exp":7,"status":"revoked","message":"m","file":"f"}]}"""))
+    eq("licence list", l.map { listOf(it.id, it.annual, it.active, it.file) }, listOf(listOf("L-1", true, false, "f")))
+    eq("no licences", AccountApi.parseLicenses(org.json.JSONObject("""{"ok":true}""")), emptyList<AccountLicense>())
+    eq("account list", AccountApi.parseUsers(org.json.JSONObject("""{"users":[{"user":"ali","licenses":2}]}""")), listOf(AccountRow("ali", 2)))
 }
