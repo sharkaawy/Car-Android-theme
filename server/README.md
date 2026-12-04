@@ -22,6 +22,17 @@
 
 **5) اختبار.** افتح `https://api.carlink.workers.dev/` في المتصفح، لازم يظهر `{"ok":true,"service":"carlink"}`.
 
+## استضافة ملفات التطبيقات (APK) على حسابك في Cloudflare (اختياري)
+بدل ما التحديثات والتنزيل يعتمدوا على GitHub (واللي لازم يفضل Public)، الـWorker نفسه يقدر يقدّم الملفات: كل إصدار جديد بيترفع لوحده على Cloudflare، والتطبيقات الثلاثة بتعرف آخر نسخة وتنزّلها من عندك، وتقدر ترجّع الريبو Private.
+مجاني، ومن غير كارت: بيستخدم **Workers KV** (الحد 25 ميجا للملف، وAPK أكبر تطبيق حوالي 11 ميجا).
+
+1. *Storage & Databases ← KV ← Create a namespace* واسمه `apks`. انسخ **Namespace ID**.
+2. من الـWorker `api` ← *Settings ← Bindings ← Add ← KV namespace:* الاسم `APKS` والـnamespace `apks` ← **Deploy**. (وحدّث `worker.js` بآخر نسخة من `server/src/worker.js`).
+3. اعمل **API token**: *My Profile ← API Tokens ← Create Token ← Create Custom Token*، الصلاحية **Account ← Workers KV Storage ← Edit** ← أنشئه وانسخه.
+4. من GitHub: *Settings ← Secrets and variables ← Actions ← New repository secret* لثلاثة أسرار: `CF_API_TOKEN` (الـtoken) و`CF_ACCOUNT_ID` (من صفحة Workers & Pages، يمين) و`CF_KV_NAMESPACE_ID` (من الخطوة 1).
+5. من أول إصدار بعد كده، خطوة «Upload to Cloudflare» في الـbuild بترفع الثلاث ملفات وملف `manifest.json`، و`GET /dl/CarLauncher-vX.apk` بيقدّمهم، و`GET /api/latest` بيقول آخر نسخة لكل تطبيق.
+   لو الأسرار مش موجودة الخطوة بتتخطّى وكل حاجة تفضل زي ما هي على GitHub.
+
 ## التثبيت بالكمبيوتر (Wrangler) بدل الخطوات 2 إلى 4
 ```
 cd server
@@ -34,6 +45,7 @@ npx wrangler deploy
 ```
 
 ## إزاي بيشتغل
+- **`GET /api/latest`** (أي تطبيق، من غير تسجيل): آخر نسخة من كل تطبيق (`unit` و`owner` و`link`): رقم الإصدار والاسم والرابط والبصمة. **`GET /dl/<اسم الملف>`** بيقدّم الـAPK من KV.
 - **`POST /api/check`** (الشاشات): بيرجّع رد موقّع بمفتاح السيرفر فيه الحالة (`active` أو `revoked` أو `unknown`)، وتاريخ انتهاء السنوي، والمهلة، ورسالة للعميل، وآخر نسخة، وعنوان جديد للسيرفر لو اتحدد. شاشة مش مسجّلة عندك بترجع `unknown` ومفيش حاجة بتتغير فيها (الرخص القديمة بتفضل شغّالة).
 - **`POST /api/admin`** (تطبيقك): الطلب بيتوقّع على تليفونك بمفتاح المالك (الهيدر `X-Sig`)، من غير كلمة سر. كل طلب صالح 5 دقايق ومرة واحدة (`rid`).
   الأوامر: `list` `create` `renew` `revoke` `reinstate` `update` `delete` `setLatest` `setBase`.

@@ -17,8 +17,10 @@ const DB = { prepare: (q) => { const st = sql.prepare(q); return { ...bound(st, 
 
 const gen = async () => crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 const owner = await gen(), srv = await gen(), other = await gen();
+const kv = new Map();
+const APKS = { get: async (k, type) => { const v = kv.get(k); if (v == null) return null; return type === 'arrayBuffer' ? new TextEncoder().encode(v).buffer : v; } };
 const env = {
-  DB,
+  DB, APKS,
   OWNER_PUBLIC_KEY: hex(await crypto.subtle.exportKey('spki', owner.publicKey)),
   SERVER_PRIVATE_KEY: hex(await crypto.subtle.exportKey('pkcs8', srv.privateKey)),
 };
@@ -42,6 +44,29 @@ async function reply(dev, nonce = 'aabbccdd11223344') {
 
 const DEV = 'AAAA-BBBB-CCCC', DEV2 = 'DDDD-EEEE-FFFF';
 const now = Date.now(), DAY = 86400000;
+
+// newest versions + downloads (KV)
+const rel = (code, name, extra = {}) => ({ code, name, url: `https://x/dl/CarLauncher-v${name}.apk`, sha256: 'a'.repeat(64), size: 123, notes: 'n', ...extra });
+let lat = await (await handle(new Request('https://x/api/latest'), env)).json();
+eq('no manifest yet: nothing listed', lat.apps, {});
+kv.set('manifest.json', JSON.stringify({ unit: rel(51, '1.26.0'), owner: rel(21, '1.26.0'), link: rel(21, '1.26.0'), evil: rel(99, '9.9.9') }));
+lat = await (await handle(new Request('https://x/api/latest'), env)).json();
+eq('three apps listed', Object.keys(lat.apps).sort(), ['link', 'owner', 'unit']);
+eq('code and name', [lat.apps.unit.code, lat.apps.unit.name], [51, '1.26.0']);
+kv.set('manifest.json', JSON.stringify({ unit: rel(52, '1.27.0', { sha256: 'zz' }), owner: rel(21, '1.26.0', { url: 'http://x' }) }));
+lat = await (await handle(new Request('https://x/api/latest'), env)).json();
+eq('entries without a good checksum or https are dropped', lat.apps, {});
+kv.set('manifest.json', JSON.stringify({ unit: rel(52, '1.27.0') }));
+kv.set('apk:CarLauncher-v1.27.0.apk', 'APKBYTES');
+let d = await handle(new Request('https://x/dl/CarLauncher-v1.27.0.apk'), env);
+eq('download works', [d.status, await d.text()], [200, 'APKBYTES']);
+eq('download type', d.headers.get('content-type'), 'application/vnd.android.package-archive');
+eq('missing file', (await handle(new Request('https://x/dl/CarLauncher-v9.9.9.apk'), env)).status, 404);
+eq('only release names', (await handle(new Request('https://x/dl/manifest.json'), env)).status, 404);
+eq('no path tricks', (await handle(new Request('https://x/dl/..%2Fx'), env)).status, 404);
+const rr = await reply('AAAA-BBBB-CCCC');
+eq('the unit is told the uploaded newest version', rr.json.latest && rr.json.latest.code, 52);
+kv.clear();
 
 // unknown unit
 let r = await reply(DEV);

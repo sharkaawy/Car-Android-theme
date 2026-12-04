@@ -212,4 +212,15 @@
     <string name="cust_delete_text">ده بيمسح السجل بس. الشاشة بتحتفظ بملف رخصتها، ولقطع عميل استخدم «إلغاء».</string>
     <string name="cust_note">التجديد والإلغاء بيوصلوا للشاشة أول ما تتصل بالنت (تقريبًا مرة في اليوم). الشاشة اللي ما بتتصلش تحتاج ملف رخصة جديد.</string>
     <string name="msg_from_screen">وصلك من الشاشة: %1$s</string>
+    <string name="ver_title">إصدار التطبيق</string>
+    <string name="ver_installed">المثبّت: %1$s</string>
+    <string name="ver_latest">الأحدث: %1$s</string>
+    <string name="ver_checking">بتحقق…</string>
+    <string name="ver_failed">مقدرتش أوصل للسيرفر. اتأكد من النت وجرّب تاني.</string>
+    <string name="ver_same">إنت على آخر نسخة.</string>
+    <string name="ver_newer">في نسخة أحدث متاحة.</string>
+    <string name="ver_ahead">نسختك أحدث من المنشورة.</string>
+    <string name="ver_unknown">مفيش معلومات عن النسخة لسه.</string>
+    <string name="ver_check">تحقق</string>
+    <string name="ver_download">تنزيل</string>
 </resources>

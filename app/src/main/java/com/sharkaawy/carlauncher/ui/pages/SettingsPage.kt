@@ -561,7 +561,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             when (val u = update) {
                 CarCore.UpdateState.Idle -> {}
                 CarCore.UpdateState.Checking -> Text(stringResource(R.string.settings_update_checking), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                is CarCore.UpdateState.UpToDate -> Text(stringResource(R.string.settings_update_latest), color = MaterialTheme.colorScheme.primary)
+                is CarCore.UpdateState.UpToDate -> Text(stringResource(R.string.settings_update_latest, u.version), color = MaterialTheme.colorScheme.primary)
                 is CarCore.UpdateState.Available -> {
                     Text(stringResource(R.string.settings_update_available, u.info.version), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     if (u.info.notes.isNotEmpty()) Text(u.info.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, maxLines = 12)

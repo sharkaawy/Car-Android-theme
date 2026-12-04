@@ -157,6 +157,37 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     }
 }
 
+/** This app's version against the newest one the server (or GitHub) knows: same, a newer one with a download button, or no answer. */
+@Composable
+private fun VersionCard() {
+    val v by Hub.version.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Hub.checkLatest() }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.ver_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ver_installed, BuildConfig.VERSION_NAME), fontSize = 15.sp)
+            v.latest?.let { Text(stringResource(R.string.ver_latest, it.name), fontSize = 15.sp) }
+            val (text, color) = when {
+                v.busy -> stringResource(R.string.ver_checking) to MaterialTheme.colorScheme.onSurfaceVariant
+                v.failed -> stringResource(R.string.ver_failed) to Color(0xFFFFD740)
+                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.UP_TO_DATE -> stringResource(R.string.ver_same) to Color(0xFF69F0AE)
+                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE -> stringResource(R.string.ver_newer) to Color(0xFFFFD740)
+                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.AHEAD -> stringResource(R.string.ver_ahead) to MaterialTheme.colorScheme.onSurfaceVariant
+                else -> stringResource(R.string.ver_unknown) to MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = color)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ Hub.checkLatest() }, enabled = !v.busy) { Text(stringResource(R.string.ver_check)) }
+                val url = v.latest?.url
+                if (v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE && !url.isNullOrBlank()) {
+                    Button({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text(stringResource(R.string.ver_download)) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun UnitTab() {
     val unit by Hub.unit.collectAsStateWithLifecycle()
@@ -167,6 +198,7 @@ private fun UnitTab() {
     val u = unit
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { VersionCard() }
         if (u != null) {
             item {
                 Card(Modifier.fillMaxWidth()) {

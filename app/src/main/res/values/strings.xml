@@ -166,7 +166,7 @@
     <string name="settings_update_current">Installed version: %1$s</string>
     <string name="settings_update_check">Check for updates</string>
     <string name="settings_update_checking">Checking…</string>
-    <string name="settings_update_latest">You have the latest version.</string>
+    <string name="settings_update_latest">You have the latest version (newest published: %1$s).</string>
     <string name="settings_update_available">New version available: %1$s</string>
     <string name="settings_update_download">Download</string>
     <string name="settings_update_downloading">Downloading… %1$d%%</string>

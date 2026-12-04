@@ -6,6 +6,12 @@ compatibility_date = "2024-09-23"
 [vars]
 OWNER_PUBLIC_KEY = "3059301306072a8648ce3d020106082a8648ce3d03010703420004d770a98a3e270ff18fe0c08a9914eb83532b46b3a663a22a17cc45f20b7df060f55c7a2e4055ce9b170576099eca4af4a33e48dd46001076bcae28a92d7795ef"
 
+# Where the release build puts the APKs and the "newest versions" list (see README: create a KV namespace named "apks" and paste its id).
+# Remove these three lines if you do not host the APKs here.
+[[kv_namespaces]]
+binding = "APKS"
+id = "PUT-THE-KV-ID-HERE"
+
 # After `npx wrangler d1 create carlink` paste the printed database_id here.
 [[d1_databases]]
 binding = "DB"

@@ -78,6 +78,34 @@ jobs:
           link="CarLauncherLink-${TAG}.apk"
           cp companion/build/outputs/apk/link/release/*.apk "$link"
           gh release create "$TAG" "$apk" "$phone" "$link" --title "Car Launcher ${TAG}" --target "${{ github.sha }}" --notes-file .github/release-notes.md
+      # With the Cloudflare secrets set (server/README.md), the three APKs and the list of newest versions are also put on the licence
+      # server's own storage: the apps then find and download updates from there, and this repository does not have to be public.
+      - name: Upload to Cloudflare
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) && env.CF_API_TOKEN != ''
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          base="https://api.carlink.workers.dev"
+          kv="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces/${CF_KV_NAMESPACE_ID}/values"
+          put() { curl -sS --fail-with-body -X PUT "$kv/$1" -H "Authorization: Bearer $CF_API_TOKEN" -F "value=@$2;type=$3" -F "metadata={}" >/dev/null; }
+          notes=$(awk '/^## /{n++} n==2{print} n==3{exit}' .github/release-notes.md | tail -n +2 | head -c 1500)
+          code() { grep -m1 versionCode "$1" | tr -dc 0-9; }
+          python3 - "$TAG" "$base" "$(code app/build.gradle.kts)" "$(code companion/build.gradle.kts)" "$notes" <<'PY'
+          import hashlib, json, os, sys
+          tag, base, ucode, pcode, notes = sys.argv[1:6]
+          name = tag.lstrip("v")
+          def rel(file, code):
+              b = open(file, "rb").read()
+              return {"code": int(code), "name": name, "url": f"{base}/dl/{file}", "sha256": hashlib.sha256(b).hexdigest(), "size": len(b), "notes": notes}
+          m = {"unit": rel(f"CarLauncher-{tag}.apk", ucode), "owner": rel(f"CarLauncherPhone-{tag}.apk", pcode), "link": rel(f"CarLauncherLink-{tag}.apk", pcode)}
+          json.dump(m, open("manifest.json", "w"))
+          PY
+          for f in "CarLauncher-${TAG}.apk" "CarLauncherPhone-${TAG}.apk" "CarLauncherLink-${TAG}.apk"; do put "apk:$f" "$f" application/vnd.android.package-archive; done
+          # The list goes last: an app only hears about a version once its file is there.
+          put "manifest.json" manifest.json application/json
       # With a distribution repository set up, the same release is also published there: that one can stay public (the app's updater and
       # the download links point at it) while this repository, with the code, is private.
       - name: Publish to the distribution repository

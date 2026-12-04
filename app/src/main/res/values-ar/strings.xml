@@ -166,7 +166,7 @@
     <string name="settings_update_current">النسخة المثبّتة: %1$s</string>
     <string name="settings_update_check">افحص التحديثات</string>
     <string name="settings_update_checking">بفحص…</string>
-    <string name="settings_update_latest">إنت على آخر نسخة.</string>
+    <string name="settings_update_latest">إنت على آخر نسخة (الأحدث المنشورة: %1$s).</string>
     <string name="settings_update_available">فيه نسخة جديدة: %1$s</string>
     <string name="settings_update_download">تنزيل</string>
     <string name="settings_update_downloading">بنزّل… %1$d%%</string>

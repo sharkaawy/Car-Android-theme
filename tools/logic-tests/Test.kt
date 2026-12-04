@@ -1069,6 +1069,7 @@ fun main() {
     transferLogTests()
     licenseTests()
     onlineLicenseTests()
+    latestVersionTests()
     mapLinksTests()
     youtubeAudioTests()
     youtubeSavedTests()
@@ -1514,6 +1515,24 @@ fun licenseTests() {
     check("the backup does not show the key", !backup.contains(priv.take(20)))
     val restored = License.sign(License.decryptKeys(backup, "correct horse")!!.first, id, 5, "again")
     check("a restored key signs licences the unit accepts", License.verify(pub, restored, id) != null)
+}
+
+fun latestVersionTests() {
+    val json = """{"ok":true,"apps":{"unit":{"code":51,"name":"1.26.0","url":"https://x/dl/a.apk","sha256":"aa","size":5,"notes":"n"},"owner":{"code":21,"name":"1.26.0","url":"http://bad","sha256":"bb"},"link":{"code":0,"name":"1.26.0","url":"https://x/l.apk","sha256":"cc"}}}"""
+    val m = LatestVersions.parse(json)
+    check("two good entries (http and code 0 are dropped)", m.keys == setOf("unit"))
+    check("fields read", m["unit"]?.code == 51 && m["unit"]?.name == "1.26.0" && m["unit"]?.size == 5L)
+    check("garbage gives nothing", LatestVersions.parse("nope").isEmpty() && LatestVersions.parse("{}").isEmpty())
+    val r = m["unit"]
+    check("same code is up to date", LatestVersions.compare(51, "1.26.0", r) == VersionStatus.UP_TO_DATE)
+    check("lower code has a newer one", LatestVersions.compare(50, "1.25.0", r) == VersionStatus.NEWER_AVAILABLE)
+    check("higher code is ahead", LatestVersions.compare(52, "1.27.0", r) == VersionStatus.AHEAD)
+    check("no answer is unknown", LatestVersions.compare(51, "1.26.0", null) == VersionStatus.UNKNOWN)
+    val byName = AppRelease(0, "1.26.0", "https://x", "", 0, "")
+    check("by name: older installed", LatestVersions.compare(1, "1.9.0", byName) == VersionStatus.NEWER_AVAILABLE)
+    check("by name: 1.10 beats 1.9", LatestVersions.compare(1, "1.9.0", AppRelease(0, "1.10.0", "https://x", "", 0, "")) == VersionStatus.NEWER_AVAILABLE)
+    check("by name: same", LatestVersions.compare(1, "v1.26.0", byName) == VersionStatus.UP_TO_DATE)
+    check("by name: ahead", LatestVersions.compare(1, "1.27.0", byName) == VersionStatus.AHEAD)
 }
 
 fun onlineLicenseTests() {

@@ -212,4 +212,15 @@
     <string name="cust_delete_text">It only removes the record. The screen keeps the licence file it has; to cut a customer off, use Cancel.</string>
     <string name="cust_note">Renewals and cancellations reach a screen the next time it is online (about once a day). A screen that is never online needs a new licence file.</string>
     <string name="msg_from_screen">From the screen: %1$s</string>
+    <string name="ver_title">App version</string>
+    <string name="ver_installed">Installed: %1$s</string>
+    <string name="ver_latest">Newest: %1$s</string>
+    <string name="ver_checking">Checking…</string>
+    <string name="ver_failed">Could not reach the server. Check the internet and try again.</string>
+    <string name="ver_same">You have the newest version.</string>
+    <string name="ver_newer">A newer version is available.</string>
+    <string name="ver_ahead">This version is newer than the published one.</string>
+    <string name="ver_unknown">No version information yet.</string>
+    <string name="ver_check">Check</string>
+    <string name="ver_download">Download</string>
 </resources>

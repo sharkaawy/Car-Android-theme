@@ -668,6 +668,42 @@ object Hub {
         }
     }
 
+    // ---- the newest version of this app ----
+    data class VersionState(val busy: Boolean = false, val latest: com.sharkaawy.carlauncher.shared.AppRelease? = null, val status: com.sharkaawy.carlauncher.shared.VersionStatus = com.sharkaawy.carlauncher.shared.VersionStatus.UNKNOWN, val failed: Boolean = false)
+    private val _version = MutableStateFlow(VersionState())
+    /** What the last check found out about this app's newest version. */
+    val version: StateFlow<VersionState> = _version.asStateFlow()
+
+    /** Asks the licence server for the newest version of this app (and GitHub's releases when the server has no list yet). */
+    fun checkLatest() {
+        if (_version.value.busy) return
+        _version.update { it.copy(busy = true, failed = false) }
+        scope.launch {
+            val key = if (BuildConfig.OWNER_TOOLS) "owner" else "link"
+            var latest: com.sharkaawy.carlauncher.shared.AppRelease? = null
+            var reached = false
+            try { latest = com.sharkaawy.carlauncher.shared.LatestVersions.fetch()[key]; reached = true } catch (_: Exception) { }
+            if (latest == null) try {
+                val c = java.net.URL("https://api.github.com/repos/sharkaawy/Car-Android-theme/releases/latest").openConnection() as java.net.HttpURLConnection
+                try {
+                    c.connectTimeout = 8_000; c.readTimeout = 10_000
+                    c.setRequestProperty("Accept", "application/vnd.github+json")
+                    if (c.responseCode == 200) {
+                        val o = org.json.JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+                        val assets = o.optJSONArray("assets")
+                        val want = if (BuildConfig.OWNER_TOOLS) "CarLauncherPhone" else "CarLauncherLink"
+                        var url = ""
+                        if (assets != null) for (i in 0 until assets.length()) { val a = assets.getJSONObject(i); if (a.optString("name").startsWith(want)) { url = a.optString("browser_download_url"); break } }
+                        latest = com.sharkaawy.carlauncher.shared.AppRelease(0, o.optString("tag_name").removePrefix("v"), url.ifEmpty { o.optString("html_url") }, "", 0, "")
+                        reached = true
+                    }
+                } finally { c.disconnect() }
+            } catch (_: Exception) { }
+            val status = com.sharkaawy.carlauncher.shared.LatestVersions.compare(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, latest)
+            _version.value = VersionState(false, latest, status, failed = !reached)
+        }
+    }
+
     // ---- what the user sent from the unit's screen: taken by itself, like a file sent from the phone ----
     private val pulling = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var inboxStarted = false

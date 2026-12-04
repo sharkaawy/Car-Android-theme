@@ -31,6 +31,38 @@ async function meta(env, k) {
   return r ? r.v : null;
 }
 
+/**
+ * The newest versions of the three apps, written by the release build into the KV namespace APKS (key "manifest.json"; the APK files are
+ * under "apk:<name>"). Each entry: { code, name, url, sha256, size, notes }. Null when no KV is bound or nothing was uploaded yet.
+ */
+async function manifest(env) {
+  if (!env.APKS) return null;
+  try { return JSON.parse((await env.APKS.get('manifest.json')) || 'null'); } catch { return null; }
+}
+
+const cleanRelease = (r) => (r && Number(r.code) > 0 && String(r.url || '').startsWith('https://') && /^[0-9a-f]{64}$/i.test(String(r.sha256 || ''))
+  ? { code: int(r.code), name: String(r.name || '').slice(0, 20), url: String(r.url).slice(0, 500), sha256: String(r.sha256).toLowerCase(), size: int(r.size), notes: String(r.notes || '').slice(0, 2000) }
+  : null);
+
+/** Public and read-only: which version is the newest of each app, so an app can say "you have it" or "a newer one is out". */
+async function latestPublic(env) {
+  const m = await manifest(env);
+  const apps = {};
+  for (const k of ['unit', 'owner', 'link']) { const r = cleanRelease(m && m[k]); if (r) apps[k] = r; }
+  if (!apps.unit) {
+    try { const l = cleanRelease(JSON.parse((await meta(env, 'latest')) || 'null')); if (l) apps.unit = l; } catch { /* none */ }
+  }
+  return json({ ok: true, now: Date.now(), apps });
+}
+
+/** An APK from KV, by its release file name only (nothing else can be fetched through this). */
+async function download(env, name) {
+  if (!env.APKS || !/^CarLauncher(Phone|Link)?-v\d+\.\d+\.\d+\.apk$/.test(name)) return json({ error: 'not found' }, 404);
+  const body = await env.APKS.get('apk:' + name, 'arrayBuffer');
+  if (!body) return json({ error: 'not found' }, 404);
+  return new Response(body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'public, max-age=86400' } });
+}
+
 async function check(env, req) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
@@ -41,6 +73,9 @@ async function check(env, req) {
   const lic = await env.DB.prepare("SELECT * FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(dev).first();
   let latest;
   try { latest = JSON.parse((await meta(env, 'latest')) || 'null'); } catch { latest = null; }
+  // What the release build uploaded wins over a value typed in by hand.
+  const fromRelease = cleanRelease((await manifest(env))?.unit);
+  if (fromRelease) latest = fromRelease;
   const payload = { dev, nonce, now, status: 'unknown' };
   if (lic) {
     await env.DB.prepare('UPDATE licenses SET last_seen=?2, ver=?3 WHERE id=?1').bind(lic.id, now, int(b.ver)).run();
@@ -156,6 +191,8 @@ async function admin(env, req) {
 export async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/api/ping')) return json({ ok: true, service: 'carlink' });
+  if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
+  if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
   try {
     if (url.pathname === '/api/check') return await check(env, request);
