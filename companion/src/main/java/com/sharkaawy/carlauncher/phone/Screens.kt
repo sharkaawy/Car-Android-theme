@@ -37,6 +37,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -130,14 +133,20 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         containerColor = Color.Transparent,
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, label = { Text(stringResource(R.string.tab_unit)) })
-                NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, label = { Text(stringResource(R.string.tab_files)) })
-                NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.MusicNote, null) }, label = { Text(stringResource(R.string.tab_player)) })
-                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.Route, null) }, label = { Text(stringResource(R.string.tab_trips), maxLines = 1) })
-                NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.History, null) }, label = { Text(stringResource(R.string.tab_log), maxLines = 1) })
+                val v by Hub.version.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { Hub.checkLatest() }
+                NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_unit), maxLines = 1) })
+                NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_files), maxLines = 1) })
+                NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.MusicNote, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_player), maxLines = 1) })
+                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.Route, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_trips), maxLines = 1) })
+                NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.History, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_log), maxLines = 1) })
                 // The licence tools are only in the owner's edition of the app.
-                if (BuildConfig.OWNER_TOOLS) NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
-                else NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VerifiedUser, null) }, label = { Text(stringResource(R.string.tab_activation), maxLines = 1) })
+                if (BuildConfig.OWNER_TOOLS) NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
+                else NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VerifiedUser, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_activation), maxLines = 1) })
+                NavigationBarItem(
+                    tab == 6, { onTab(6) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_update), maxLines = 1) },
+                    icon = { BadgedBox({ if (v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE) Badge() }) { Icon(Icons.Rounded.SystemUpdate, null) } },
+                )
             }
         },
     ) { padding ->
@@ -151,21 +160,24 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 2 -> PlayerTab()
                 3 -> TripsTab()
                 4 -> LogTab(context)
+                6 -> UpdateTab()
                 else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context)
             }
         }
     }
 }
 
-/** This app's version against the newest one the server (or GitHub) knows: same, a newer one with a download button, or no answer. */
+/** The update tab: this app's version against the newest one the server knows: same, a newer one with a download button, or no answer. */
 @Composable
-private fun VersionCard() {
+private fun UpdateTab() {
     val v by Hub.version.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) { Hub.checkLatest() }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    item { Text(stringResource(R.string.ver_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+    item {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.ver_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.ver_installed, BuildConfig.VERSION_NAME), fontSize = 15.sp)
             v.latest?.let { Text(stringResource(R.string.ver_latest, it.name), fontSize = 15.sp) }
             val (text, color) = when {
@@ -181,10 +193,22 @@ private fun VersionCard() {
                 OutlinedButton({ Hub.checkLatest() }, enabled = !v.busy) { Text(stringResource(R.string.ver_check)) }
                 val url = v.latest?.url
                 if (v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE && !url.isNullOrBlank()) {
-                    Button({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text(stringResource(R.string.ver_download)) }
+                    Button({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text(stringResource(R.string.ver_update_now)) }
                 }
             }
         }
+    }
+    }
+    v.latest?.notes?.takeIf { it.isNotBlank() }?.let { n ->
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.ver_notes), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(n.replace("**", ""), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
     }
 }
 
@@ -198,7 +222,6 @@ private fun UnitTab() {
     val u = unit
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { VersionCard() }
         if (u != null) {
             item {
                 Card(Modifier.fillMaxWidth()) {
