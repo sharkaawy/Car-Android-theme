@@ -386,6 +386,14 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
         Section(stringResource(R.string.settings_trips), Group.Car) {
             val tank by vm.tankLiters.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+            val price by vm.fuelPrice.collectAsStateWithLifecycle()
+            var priceText by remember { mutableStateOf(if (price > 0f) price.toString().removeSuffix(".0") else "") }
+            androidx.compose.material3.OutlinedTextField(
+                priceText, { priceText = it; vm.setFuelPrice(com.sharkaawy.carlauncher.data.parseDecimal(it)) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.settings_fuel_price)) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+            )
+            Text(stringResource(R.string.settings_fuel_price_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             val engine by vm.engineTenths.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_engine), engine, " L", format = { "%.1f L".format(it / 10f) }) { vm.setEngineTenths(it) }
             Text(stringResource(R.string.settings_engine_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)

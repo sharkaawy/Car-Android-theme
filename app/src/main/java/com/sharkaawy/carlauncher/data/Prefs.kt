@@ -258,6 +258,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("tank_liters", 64)
         set(v) = sp.edit().putInt("tank_liters", v).apply()
 
+    /** Price of a litre of fuel, typed once in the settings and used for every fill-up (0 = not set). */
+    var fuelPrice: Float
+        get() = sp.getFloat("fuel_price", 0f)
+        set(v) = sp.edit().putFloat("fuel_price", v).apply()
+
     var batteryWarn: Int
         get() = sp.getInt("battery_warn", 118)
         set(v) = sp.edit().putInt("battery_warn", v).apply()

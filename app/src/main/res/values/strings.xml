@@ -615,4 +615,9 @@
     <string name="theme_lic_grace_revoked">This licence was cancelled. The theme stays on for %1$d more day(s), then the plain look.</string>
     <string name="theme_lic_grace_expired">This licence has expired. The theme stays on for %1$d more day(s), then the plain look. Ask the owner to renew it.</string>
     <string name="theme_lic_server_msg">Message from the owner: %1$s</string>
+    <string name="settings_fuel_price">Fuel price per litre</string>
+    <string name="settings_fuel_price_hint">Typed once here: every fill-up uses it, so you only enter the litres.</string>
+    <string name="fuel_price_saved">Price per litre: %1$s (from the settings)</string>
+    <string name="fuel_price_unset">Price per litre: not set. Set it in Settings › Trips to get the cost per km.</string>
+    <string name="fuel_odo_auto">Odometer: %1$d km (counted from your trips)</string>
 </resources>

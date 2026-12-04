@@ -1225,6 +1225,10 @@ class CarCore(private val app: Application) {
 
     private val _tankLiters = MutableStateFlow(prefs.tankLiters)
     val tankLiters: StateFlow<Int> = _tankLiters.asStateFlow()
+    private val _fuelPrice = MutableStateFlow(prefs.fuelPrice)
+    /** The price of a litre, set once in the settings: fill-ups use it instead of asking every time. 0 = not set. */
+    val fuelPrice: StateFlow<Float> = _fuelPrice.asStateFlow()
+    fun setFuelPrice(v: Float?) { val c = (v ?: 0f).coerceIn(0f, 1000f); prefs.fuelPrice = c; _fuelPrice.value = c }
     fun setTankLiters(v: Int) { val c = v.coerceIn(20, 120); prefs.tankLiters = c; _tankLiters.value = c }
 
     // ---- Alerts (temperature, battery, fuel) ----

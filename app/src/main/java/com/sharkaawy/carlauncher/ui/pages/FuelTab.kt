@@ -58,8 +58,7 @@ fun FuelTab(vm: CarCore) {
     val summary by vm.fuelSummary.collectAsStateWithLifecycle()
     val odo by vm.odometerKm.collectAsStateWithLifecycle()
     var liters by rememberSaveable { mutableStateOf("") }
-    var price by rememberSaveable { mutableStateOf("") }
-    var odoText by rememberSaveable { mutableStateOf("") } // empty = use the app's current odometer
+    val price by vm.fuelPrice.collectAsStateWithLifecycle() // set once in the settings
     var full by rememberSaveable { mutableStateOf(true) }
     var invalid by remember { mutableStateOf(false) }
 
@@ -95,15 +94,12 @@ fun FuelTab(vm: CarCore) {
                     liters, { liters = it; invalid = false }, label = { Text(stringResource(R.string.fuel_liters)) },
                     singleLine = true, keyboardOptions = decimal, modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    price, { price = it; invalid = false }, label = { Text(stringResource(R.string.fuel_price)) },
-                    singleLine = true, keyboardOptions = decimal, modifier = Modifier.fillMaxWidth(),
+                // The price comes from the settings and the odometer from the app's own count (what the trips add up to): nothing to type.
+                Text(
+                    if (price > 0f) stringResource(R.string.fuel_price_saved, String.format(java.util.Locale.US, "%.3f", price)) else stringResource(R.string.fuel_price_unset),
+                    fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
-                    odoText, { odoText = it; invalid = false }, label = { Text(stringResource(R.string.fuel_odometer)) },
-                    placeholder = { Text(odo.roundToInt().toString()) },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                )
+                Text(stringResource(R.string.fuel_odo_auto, odo.roundToInt()), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Switch(full, { full = it })
                     Text(stringResource(R.string.fuel_full), fontSize = 16.sp)
@@ -111,13 +107,11 @@ fun FuelTab(vm: CarCore) {
                 if (invalid) Text(stringResource(R.string.fuel_invalid), color = Danger, fontSize = 14.sp)
                 GlassChip(true, {
                     val l = parseDecimal(liters)
-                    val p = if (price.isBlank()) null else parseDecimal(price)
-                    val km = if (odoText.isBlank()) odo else parseDecimal(odoText)?.toDouble()
-                    if (l == null || (price.isNotBlank() && p == null) || km == null) {
+                    if (l == null || l <= 0f) {
                         invalid = true
                     } else {
-                        vm.addFuelEntry(l, p, km, full)
-                        liters = ""; price = ""; odoText = ""; invalid = false
+                        vm.addFuelEntry(l, price.takeIf { it > 0f }, odo, full)
+                        liters = ""; invalid = false
                     }
                 }, Modifier.fillMaxWidth()) {
                     Text(

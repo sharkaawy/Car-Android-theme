@@ -41,16 +41,14 @@ import com.sharkaawy.carlauncher.ui.Danger
 import kotlin.math.roundToInt
 
 /**
- * A fill-up form over the dashboard (opened by tapping the fuel-use tile): litres, price per litre (optional), odometer
- * (empty = the app's own count) and whether the tank was filled to the top, which is what makes the consumption exact.
+ * A fill-up form over the dashboard (opened by tapping the fuel-use tile): litres only: the price per litre comes from the settings and the odometer from the app's own count and whether the tank was filled to the top, which is what makes the consumption exact.
  * It is drawn inside the app rather than as a dialog window so the unit's hidden bars stay hidden.
  */
 @Composable
 fun FuelFillPopup(vm: CarCore, onDismiss: () -> Unit) {
     val odo by vm.odometerKm.collectAsStateWithLifecycle()
     var liters by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var odoText by remember { mutableStateOf("") }
+    val price by vm.fuelPrice.collectAsStateWithLifecycle() // set once in the settings
     var full by remember { mutableStateOf(true) }
     var invalid by remember { mutableStateOf(false) }
     val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -67,22 +65,16 @@ fun FuelFillPopup(vm: CarCore, onDismiss: () -> Unit) {
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.fuel_popup_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        liters, { liters = it; invalid = false }, Modifier.weight(1f), singleLine = true, keyboardOptions = decimal,
-                        label = { Text(stringResource(R.string.fuel_liters)) },
-                    )
-                    OutlinedTextField(
-                        price, { price = it; invalid = false }, Modifier.weight(1f), singleLine = true, keyboardOptions = decimal,
-                        label = { Text(stringResource(R.string.fuel_price)) },
-                    )
-                }
                 OutlinedTextField(
-                    odoText, { odoText = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    label = { Text(stringResource(R.string.fuel_odometer)) },
-                    placeholder = { Text(odo.roundToInt().toString()) },
+                    liters, { liters = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = decimal,
+                    label = { Text(stringResource(R.string.fuel_liters)) },
                 )
+                // The price comes from the settings and the odometer from the app's own count (what the trips add up to): nothing to type.
+                Text(
+                    if (price > 0f) stringResource(R.string.fuel_price_saved, String.format(java.util.Locale.US, "%.3f", price)) else stringResource(R.string.fuel_price_unset),
+                    fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(stringResource(R.string.fuel_odo_auto, odo.roundToInt()), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Switch(full, { full = it })
                     Text(stringResource(R.string.fuel_full), fontSize = 17.sp)
@@ -91,10 +83,8 @@ fun FuelFillPopup(vm: CarCore, onDismiss: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassChip(true, {
                         val l = parseDecimal(liters)
-                        val p = if (price.isBlank()) null else parseDecimal(price)
-                        val km = if (odoText.isBlank()) odo else parseDecimal(odoText)?.toDouble()
-                        if (l == null || (price.isNotBlank() && p == null) || km == null) invalid = true
-                        else { vm.addFuelEntry(l, p, km, full); onDismiss() }
+                        if (l == null || l <= 0f) invalid = true
+                        else { vm.addFuelEntry(l, price.takeIf { it > 0f }, odo, full); onDismiss() }
                     }, Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.fuel_add), fontSize = 19.sp, fontWeight = FontWeight.Bold,

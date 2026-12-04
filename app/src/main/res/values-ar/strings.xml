@@ -615,4 +615,9 @@
     <string name="theme_lic_grace_revoked">الرخصة دي اتلغت. الثيم هيفضل شغّال %1$d يوم كمان وبعدها الشكل البسيط.</string>
     <string name="theme_lic_grace_expired">الرخصة دي خلصت. الثيم هيفضل شغّال %1$d يوم كمان وبعدها الشكل البسيط. كلّم المالك يجددها.</string>
     <string name="theme_lic_server_msg">رسالة من المالك: %1$s</string>
+    <string name="settings_fuel_price">سعر لتر البنزين</string>
+    <string name="settings_fuel_price_hint">بتكتبه مرة واحدة هنا: كل تعبئة بتستخدمه، فتدخل عدد اللترات بس.</string>
+    <string name="fuel_price_saved">سعر اللتر: %1$s (من الإعدادات)</string>
+    <string name="fuel_price_unset">سعر اللتر: مش محدد. حدده من الإعدادات › الرحلات علشان تتحسب التكلفة لكل كم.</string>
+    <string name="fuel_odo_auto">عداد الكيلومترات: %1$d كم (محسوب من رحلاتك)</string>
 </resources>
