@@ -226,4 +226,12 @@
     <string name="tab_update">التحديث</string>
     <string name="ver_update_now">حدّث الآن</string>
     <string name="ver_notes">الجديد</string>
+    <string name="files_from_screen">وصل من الشاشة</string>
+    <string name="files_from_screen_hint">اللي بتبعته من شاشة الوحدة بيوصل هنا لوحده طول ما التطبيق مفتوح، ويتحفظ في التنزيلات › CarLauncher.</string>
+    <string name="files_from_screen_none">لسه ما وصلش حاجة من الشاشة.</string>
+    <string name="notes_title">ملاحظات الإصدار</string>
+    <string name="notes_hint">بتظهر لكل العملاء جنب زر التحديث. لو فاضية بتظهر ملاحظات البناء.</string>
+    <string name="notes_save">حفظ</string>
+    <string name="notes_reset">استخدم ملاحظات البناء</string>
+    <string name="notes_saved">اتحفظت ملاحظات الإصدار.</string>
 </resources>

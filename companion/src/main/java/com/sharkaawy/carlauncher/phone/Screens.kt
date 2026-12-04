@@ -167,6 +167,25 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     }
 }
 
+/** The owner's box for the release notes every app shows next to "update": saved on the server; empty = the notes written in the build. */
+@Composable
+private fun NotesEditor() {
+    val saved by Hub.notes.collectAsStateWithLifecycle()
+    var text by remember(saved) { mutableStateOf(saved ?: "") }
+    LaunchedEffect(Unit) { Hub.loadNotes() }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.notes_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.notes_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(text, { text = it.take(2000) }, Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, enabled = saved != null)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ Hub.saveNotes(text) }, enabled = saved != null && text != saved) { Text(stringResource(R.string.notes_save)) }
+                OutlinedButton({ Hub.saveNotes("") }, enabled = saved != null && saved!!.isNotEmpty()) { Text(stringResource(R.string.notes_reset)) }
+            }
+        }
+    }
+}
+
 /** The update tab: this app's version against the newest one the server knows: same, a newer one with a download button, or no answer. */
 @Composable
 private fun UpdateTab() {
@@ -199,6 +218,7 @@ private fun UpdateTab() {
         }
     }
     }
+    if (BuildConfig.OWNER_TOOLS) item { NotesEditor() }
     v.latest?.notes?.takeIf { it.isNotBlank() }?.let { n ->
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -293,6 +313,23 @@ private fun FilesTab() {
                         LinearProgressIndicator(progress = { if (a.total > 0) (a.done.toFloat() / a.total).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
                         Text(TransferLog.size(a.done) + if (a.total > 0) " / " + TransferLog.size(a.total) else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+        }
+        // What the screen sent to this phone: it arrives by itself while the app is open (saved in Download/CarLauncher); this list shows it.
+        val history by Hub.history.collectAsStateWithLifecycle()
+        val fromScreen = history.filter { it.direction == Direction.RECEIVED && it.ok }.take(8)
+        item {
+            Text(stringResource(R.string.files_from_screen), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.files_from_screen_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (fromScreen.isEmpty()) item { Text(stringResource(R.string.files_from_screen_none), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        items(fromScreen, key = { "r${it.timeMs}-${it.name}" }) { e ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("⬇ " + e.name, maxLines = 2)
+                    Text("${dateFmt.format(Date(e.timeMs))} · ${TransferLog.size(e.bytes)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

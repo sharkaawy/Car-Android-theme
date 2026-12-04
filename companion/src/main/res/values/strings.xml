@@ -226,4 +226,12 @@
     <string name="tab_update">Update</string>
     <string name="ver_update_now">Update now</string>
     <string name="ver_notes">What is new</string>
+    <string name="files_from_screen">Received from the screen</string>
+    <string name="files_from_screen_hint">What you send from the unit\'s screen arrives here by itself while this app is open, and is saved in Downloads › CarLauncher.</string>
+    <string name="files_from_screen_none">Nothing received from the screen yet.</string>
+    <string name="notes_title">Release notes</string>
+    <string name="notes_hint">Shown to every customer next to the update button. Empty = the notes written in the build.</string>
+    <string name="notes_save">Save</string>
+    <string name="notes_reset">Use the build\'s notes</string>
+    <string name="notes_saved">Release notes saved.</string>
 </resources>

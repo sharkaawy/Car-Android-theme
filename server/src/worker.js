@@ -48,7 +48,8 @@ const cleanRelease = (r) => (r && Number(r.code) > 0 && String(r.url || '').star
 async function latestPublic(env) {
   const m = await manifest(env);
   const apps = {};
-  for (const k of ['unit', 'owner', 'link']) { const r = cleanRelease(m && m[k]); if (r) apps[k] = r; }
+  const typed = await meta(env, 'notes'); // what the owner typed for this release: it replaces the notes the build carried
+  for (const k of ['unit', 'owner', 'link']) { const r = cleanRelease(m && m[k]); if (r) apps[k] = typed ? { ...r, notes: String(typed).slice(0, 2000) } : r; }
   if (!apps.unit) {
     try { const l = cleanRelease(JSON.parse((await meta(env, 'latest')) || 'null')); if (l) apps.unit = l; } catch { /* none */ }
   }
@@ -84,7 +85,8 @@ async function check(env, req) {
     payload.grace = lic.grace;
     if (lic.message) payload.msg = lic.message;
   }
-  if (latest && latest.code) payload.latest = latest;
+  const typedNotes = await meta(env, 'notes');
+  if (latest && latest.code) payload.latest = typedNotes ? { ...latest, notes: String(typedNotes).slice(0, 2000) } : latest;
   const base = await meta(env, 'base');
   if (base) payload.base = base;
   return new Response(await signReply(env, payload), { headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
@@ -175,6 +177,13 @@ async function admin(env, req) {
       const l = { code: int(b.code), name: text1(b.name, 20), url: text1(b.url, 500), sha256: text1(b.sha256, 64).toLowerCase(), notes: text1(b.notes, 2000) };
       if (l.code > 0 && (!l.url.startsWith('https://') || !/^[0-9a-f]{64}$/.test(l.sha256))) return json({ error: 'https url and sha256 needed' }, 400);
       await db.prepare('INSERT INTO meta(k,v) VALUES(\'latest\',?1) ON CONFLICT(k) DO UPDATE SET v=?1').bind(JSON.stringify(l)).run();
+      return json({ ok: true });
+    }
+    case 'getNotes':
+      return json({ ok: true, notes: (await meta(env, 'notes')) || '' });
+    case 'setNotes': {
+      // The release notes the apps show next to "update"; empty = the notes written in the build.
+      await db.prepare("INSERT INTO meta(k,v) VALUES('notes',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(text1(b.notes, 2000)).run();
       return json({ ok: true });
     }
     case 'setBase': {

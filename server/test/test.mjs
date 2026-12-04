@@ -141,6 +141,13 @@ eq('latest in the reply', [r.json.latest.code, r.json.latest.url, r.json.latest.
 eq('http base refused', (await adm({ action: 'setBase', base: 'http://evil' })).status, 400);
 await adm({ action: 'setBase', base: 'https://new.example.com' });
 eq('base announced', (await reply(DEV2)).json.base, 'https://new.example.com');
+eq('notes empty at first', (await adm({ action: 'getNotes' })).body.notes, '');
+await adm({ action: 'setNotes', notes: 'typed by the owner' });
+eq('notes typed', (await adm({ action: 'getNotes' })).body.notes, 'typed by the owner');
+eq('typed notes in the reply', (await reply(DEV2)).json.latest.notes, 'typed by the owner');
+eq('typed notes in /api/latest', (await (await handle(new Request('https://x/api/latest'), env)).json()).ok, true);
+await adm({ action: 'setNotes', notes: '' });
+eq('notes cleared', (await reply(DEV2)).json.latest.notes, 'new');
 eq('unknown action', (await adm({ action: 'dance' })).status, 400);
 
 // a fixture the Kotlin tests verify (so both sides agree on the format)

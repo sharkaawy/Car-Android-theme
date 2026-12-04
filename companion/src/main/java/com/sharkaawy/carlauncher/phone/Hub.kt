@@ -668,6 +668,28 @@ object Hub {
         }
     }
 
+    // ---- the release notes the owner types (shown next to "update" in every app) ----
+    private val _notes = MutableStateFlow<String?>(null)
+    /** The notes saved on the server (empty = those of the build); null until they are loaded. */
+    val notes: StateFlow<String?> = _notes.asStateFlow()
+
+    fun loadNotes() {
+        val keys = _owner.value ?: return
+        scope.launch { try { _notes.value = AdminApi.call(serverBase(), keys.privateHex, "getNotes").optString("notes") } catch (e: AdminError) { serverError(e) } }
+    }
+
+    fun saveNotes(text: String) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        scope.launch {
+            try {
+                AdminApi.call(serverBase(), keys.privateHex, "setNotes", mapOf("notes" to text.trim()))
+                _notes.value = text.trim()
+                _message.value = Msg(R.string.notes_saved)
+                checkLatest()
+            } catch (e: AdminError) { serverError(e) }
+        }
+    }
+
     // ---- the newest version of this app ----
     data class VersionState(val busy: Boolean = false, val latest: com.sharkaawy.carlauncher.shared.AppRelease? = null, val status: com.sharkaawy.carlauncher.shared.VersionStatus = com.sharkaawy.carlauncher.shared.VersionStatus.UNKNOWN, val failed: Boolean = false)
     private val _version = MutableStateFlow(VersionState())
