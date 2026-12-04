@@ -295,6 +295,9 @@ private fun FilesTab() {
     val items by Hub.items.collectAsStateWithLifecycle()
     val loading by Hub.loading.collectAsStateWithLifecycle()
     val active by Hub.active.collectAsStateWithLifecycle()
+    val history by Hub.history.collectAsStateWithLifecycle()
+    val fromScreen = history.filter { it.direction == Direction.RECEIVED && it.ok }.take(8)
+    val dateFmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) Hub.send(uris) }
     LaunchedEffect(unit?.host) { if (unit != null) Hub.refreshItems() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,14 +320,11 @@ private fun FilesTab() {
             }
         }
         // What the screen sent to this phone: it arrives by itself while the app is open (saved in Download/CarLauncher); this list shows it.
-        val history by Hub.history.collectAsStateWithLifecycle()
-        val fromScreen = history.filter { it.direction == Direction.RECEIVED && it.ok }.take(8)
         item {
             Text(stringResource(R.string.files_from_screen), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.files_from_screen_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (fromScreen.isEmpty()) item { Text(stringResource(R.string.files_from_screen_none), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         items(fromScreen, key = { "r${it.timeMs}-${it.name}" }) { e ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
