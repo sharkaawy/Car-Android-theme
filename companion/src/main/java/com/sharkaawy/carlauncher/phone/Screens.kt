@@ -100,7 +100,7 @@ fun PhoneTheme(content: @Composable () -> Unit) {
             surface = glass, onSurface = Color.White,
             surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFD3D9EE),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
-            surfaceContainerHigh = glass, surfaceContainerHighest = glass,
+            surfaceContainerHigh = Color(0xFF161C2C), surfaceContainerHighest = glass,
             secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
     ) {

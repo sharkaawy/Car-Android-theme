@@ -1060,7 +1060,7 @@ class CarCore(private val app: Application) {
 
     /**
      * Asks for the newest version: first the licence server's signed answer (its address and checksum cannot be changed on the way),
-     * and GitHub's releases when the server has nothing newer or cannot be reached.
+     * which is the only source: nothing is read from GitHub any more.
      */
     fun checkForUpdate() {
         if (_update.value is UpdateState.Checking || _update.value is UpdateState.Downloading) return
@@ -1075,19 +1075,14 @@ class CarCore(private val app: Application) {
                     _update.value = UpdateState.Available(ReleaseInfo("v" + o.latestName, o.latestName, o.latestUrl, 0, o.latestNotes))
                     return@launch
                 }
-                // The server knows the newest version and it is not newer than this one: no need to ask GitHub (which may not be reachable at all).
+                // The server knows the newest version and it is not newer than this one.
                 if (o.latestCode > 0 && o.latestName.isNotBlank()) {
                     _update.value = UpdateState.UpToDate(o.latestName)
                     return@launch
                 }
             }
-            _update.value = try {
-                val body = withContext(Dispatchers.IO) { httpGet(Updater.LATEST_URL) }
-                val info = Updater.parseRelease(body) ?: throw IOException("unreadable answer")
-                if (Updater.isNewer(installedVersion, info.version) && info.apkUrl != null) UpdateState.Available(info) else UpdateState.UpToDate(info.version)
-            } catch (e: Exception) {
-                UpdateState.Failed(e.message ?: e.javaClass.simpleName)
-            }
+            // Updates come only from the licence server (its own storage on Cloudflare), never from GitHub.
+            _update.value = UpdateState.Failed("The update server could not be reached")
         }
     }
 
