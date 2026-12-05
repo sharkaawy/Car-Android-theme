@@ -173,8 +173,12 @@ async function check(env, req) {
 async function verifyOwner(env, text, sigHex) {
   const sig = unhex(sigHex || '');
   if (!sig || sig.length !== 64) return false;
-  const key = await crypto.subtle.importKey('spki', unhex(env.OWNER_PUBLIC_KEY), CURVE, false, ['verify']);
-  return crypto.subtle.verify(ECDSA, key, sig, enc.encode(text));
+  // OWNER_PUBLIC_KEY may hold several keys separated by commas (a new key next to the one it replaces).
+  for (const k of String(env.OWNER_PUBLIC_KEY || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    const key = await crypto.subtle.importKey('spki', unhex(k), CURVE, false, ['verify']);
+    if (await crypto.subtle.verify(ECDSA, key, sig, enc.encode(text))) return true;
+  }
+  return false;
 }
 
 async function admin(env, req) {

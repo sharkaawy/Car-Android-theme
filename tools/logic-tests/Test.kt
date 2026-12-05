@@ -1071,6 +1071,7 @@ fun main() {
     onlineLicenseTests()
     latestVersionTests()
     accountTests()
+    ownerKeysTests()
     mapLinksTests()
     youtubeAudioTests()
     youtubeSavedTests()
@@ -1741,7 +1742,7 @@ fun hardwareIdTests() {
 fun ownerKeyTests() {
     // The key built into the unit app must be a real EC public key, or every unit would lock after the trial with no way to activate.
     check("the built-in owner key is a valid public key", OWNER_PUBLIC_KEY.isEmpty() || runCatching {
-        java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(License.unhex(OWNER_PUBLIC_KEY)!!)); true
+        java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(License.unhex(OWNER_PUBLIC_KEY.substringBefore(','))!!)); true
     }.getOrDefault(false))
     check("its fingerprint has the expected shape", OWNER_PUBLIC_KEY.isEmpty() || Regex("[0-9A-F]{4}-[0-9A-F]{4}").matches(License.fingerprint(OWNER_PUBLIC_KEY)))
     println("owner key fingerprint: " + License.fingerprint(OWNER_PUBLIC_KEY))
@@ -2249,4 +2250,17 @@ fun accountTests() {
     eq("licence list", l.map { listOf(it.id, it.annual, it.active, it.file) }, listOf(listOf("L-1", true, false, "f")))
     eq("no licences", AccountApi.parseLicenses(org.json.JSONObject("""{"ok":true}""")), emptyList<AccountLicense>())
     eq("account list", AccountApi.parseUsers(org.json.JSONObject("""{"users":[{"user":"ali","licenses":2}]}""")), listOf(AccountRow("ali", 2)))
+}
+
+fun ownerKeysTests() {
+    val oldK = License.generateKeyPair(); val newK = License.generateKeyPair()
+    val id = License.deviceId("unit-keys")
+    val both = License.publicHex(newK) + "," + License.publicHex(oldK)
+    val byOld = License.sign(License.privateHex(oldK), id, 1, "Old")
+    val byNew = License.sign(License.privateHex(newK), id, 2, "New")
+    check("a licence by the old key still counts when both keys are built in", License.verify(both, byOld, id) != null)
+    check("a licence by the new key counts", License.verify(both, byNew, id) != null)
+    check("with only the new key the old licence is refused", License.verify(License.publicHex(newK), byOld, id) == null)
+    check("a stranger's licence is refused", License.verify(both, License.sign(License.privateHex(License.generateKeyPair()), id, 3, "X"), id) == null)
+    eq("the code shown is the first key's", License.fingerprint(both), License.fingerprint(License.publicHex(newK)))
 }

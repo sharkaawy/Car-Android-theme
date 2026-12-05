@@ -148,6 +148,16 @@ eq('typed notes in the reply', (await reply(DEV2)).json.latest.notes, 'typed by 
 eq('typed notes in /api/latest', (await (await handle(new Request('https://x/api/latest'), env)).json()).ok, true);
 await adm({ action: 'setNotes', notes: '' });
 eq('notes cleared', (await reply(DEV2)).json.latest.notes, 'new');
+// two owner keys (a new one next to the one it replaces)
+{
+  const k2 = await gen();
+  const saved = env.OWNER_PUBLIC_KEY;
+  env.OWNER_PUBLIC_KEY = hex(await crypto.subtle.exportKey('spki', k2.publicKey)) + ',' + saved;
+  eq('the new key is accepted', (await adm({ action: 'userList' }, k2.privateKey)).status, 200);
+  eq('the old key is accepted too', (await adm({ action: 'userList' })).status, 200);
+  eq('a stranger is refused', (await adm({ action: 'userList' }, other.privateKey)).status, 401);
+  env.OWNER_PUBLIC_KEY = saved;
+}
 // customer accounts
 eq('bad user name', (await adm({ action: 'userCreate', user: 'a b', pass: 'secret1' })).status, 400);
 eq('short password', (await adm({ action: 'userCreate', user: 'ali', pass: '123' })).status, 400);

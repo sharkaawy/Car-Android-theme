@@ -53,8 +53,9 @@ object License {
 
     /** A short code for a public key, to compare the key on the phone with the one built into a unit: "AB12-CD34". */
     fun fingerprint(publicKeyHex: String): String {
-        if (publicKeyHex.isBlank()) return ""
-        val h = hex(MessageDigest.getInstance("SHA-256").digest(publicKeyHex.trim().lowercase().toByteArray())).take(8).uppercase()
+        val first = publicKeyHex.substringBefore(',').trim() // with several keys built in, the first (current) one is the code
+        if (first.isBlank()) return ""
+        val h = hex(MessageDigest.getInstance("SHA-256").digest(first.lowercase().toByteArray())).take(8).uppercase()
         return h.substring(0, 4) + "-" + h.substring(4)
     }
 
@@ -89,7 +90,12 @@ object License {
     }
 
     /** The licence's content if it is genuinely signed by the owner key and made for exactly [deviceId]; otherwise null. */
-    fun verify(publicKeyHex: String, license: String, deviceId: String): LicenseInfo? = runCatching {
+    fun verify(publicKeyHex: String, license: String, deviceId: String): LicenseInfo? =
+        // More than one key may be built in, separated by commas: the current owner key first, then older ones, so licences made with a
+        // key the owner no longer holds keep working on units that have the app version carrying both.
+        publicKeyHex.split(',').map { it.trim() }.filter { it.isNotEmpty() }.firstNotNullOfOrNull { verifyWith(it, license, deviceId) }
+
+    private fun verifyWith(publicKeyHex: String, license: String, deviceId: String): LicenseInfo? = runCatching {
         val parts = license.trim().split('.')
         if (parts.size != 3 || parts[0] != PREFIX) return null
         val payload = unhex(parts[1]) ?: return null
