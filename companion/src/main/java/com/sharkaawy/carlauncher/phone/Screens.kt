@@ -222,6 +222,26 @@ private fun UpdateTab() {
     }
 }
 
+/** Picks the app's language: the phone's own, Arabic or English. The screen is rebuilt to apply it. */
+@Composable
+private fun LanguageRow() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ui", 0) }
+    var lang by remember { mutableStateOf(prefs.getString("lang", "").orEmpty()) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.lang_title), Modifier.padding(end = 4.dp), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for ((code, label) in listOf("" to stringResource(R.string.lang_auto), "ar" to "العربية", "en" to "English")) {
+            androidx.compose.material3.FilterChip(lang == code, {
+                if (lang != code) {
+                    lang = code
+                    prefs.edit().putString("lang", code).apply()
+                    (context as? android.app.Activity)?.recreate()
+                }
+            }, label = { Text(label) })
+        }
+    }
+}
+
 @Composable
 private fun UnitTab() {
     val unit by Hub.unit.collectAsStateWithLifecycle()
@@ -232,6 +252,7 @@ private fun UnitTab() {
     val u = unit
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { LanguageRow() }
         if (u != null) {
             item {
                 Card(Modifier.fillMaxWidth()) {

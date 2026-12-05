@@ -262,4 +262,22 @@
     <string name="acct_assign_text">اكتب اسم مستخدم الحساب (فاضي بيطلّع الترخيص من حسابه). ملف الترخيص بيتخزّن على السيرفر للعميل.</string>
     <string name="acct_assign_ok">حفظ</string>
     <string name="acct_assign_new">حساب العميل (اختياري)</string>
+    <string name="cust_add">+ إضافة</string>
+    <string name="cust_accounts">الحسابات</string>
+    <string name="cust_close">إغلاق</string>
+    <string name="cust_f_all">الكل</string>
+    <string name="cust_f_soon">قربت تنتهي</string>
+    <string name="cust_f_ended">منتهية</string>
+    <string name="cust_f_open">مفتوحة</string>
+    <string name="cust_no_match">مفيش عميل بالشكل ده.</string>
+    <string name="cust_state_revoked">ملغي</string>
+    <string name="cust_state_expired">منتهي</string>
+    <string name="cust_state_annual">سنوي</string>
+    <string name="cust_state_open">مفتوح</string>
+    <string name="cust_term_revoked">ملغي منك</string>
+    <string name="cust_term_over">انتهى %2$s (من %1$d يوم)</string>
+    <string name="cust_term_left">فاضل %1$d يوم · ينتهي %2$s</string>
+    <string name="cust_term_open">من غير تاريخ انتهاء</string>
+    <string name="lang_title">اللغة</string>
+    <string name="lang_auto">تلقائي</string>
 </resources>

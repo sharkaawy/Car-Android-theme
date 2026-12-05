@@ -262,4 +262,22 @@
     <string name="acct_assign_text">Type the account\'s user name (empty takes the licence out of its account). The licence file is stored on the server for the customer.</string>
     <string name="acct_assign_ok">Save</string>
     <string name="acct_assign_new">Customer account (optional)</string>
+    <string name="cust_add">+ Add</string>
+    <string name="cust_accounts">Accounts</string>
+    <string name="cust_close">Close</string>
+    <string name="cust_f_all">All</string>
+    <string name="cust_f_soon">Ending soon</string>
+    <string name="cust_f_ended">Ended</string>
+    <string name="cust_f_open">Open</string>
+    <string name="cust_no_match">No customer matches.</string>
+    <string name="cust_state_revoked">Revoked</string>
+    <string name="cust_state_expired">Expired</string>
+    <string name="cust_state_annual">Yearly</string>
+    <string name="cust_state_open">Open</string>
+    <string name="cust_term_revoked">Cancelled by you</string>
+    <string name="cust_term_over">Ended %2$s (%1$d days ago)</string>
+    <string name="cust_term_left">%1$d days left · ends %2$s</string>
+    <string name="cust_term_open">No end date</string>
+    <string name="lang_title">Language</string>
+    <string name="lang_auto">Auto</string>
 </resources>
