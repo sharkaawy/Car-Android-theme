@@ -322,6 +322,7 @@ object Hub {
         _history.value = log.entries()
         loadLicenseState()
         loadSavedTrips()
+        _account.value = AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null })
         _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
         _currency.value = tripPrefs.getString("currency", "") ?: ""
         // An earlier version had an on/off switch (0.3 km): off becomes 0, on stays 0.3.
@@ -716,7 +717,8 @@ object Hub {
     /** What the customer's app knows about the logged-in account. */
     data class AccountState(val user: String? = null, val licenses: List<com.sharkaawy.carlauncher.shared.AccountLicense> = emptyList(), val busy: Boolean = false)
     private val acctPrefs get() = app.getSharedPreferences("account", 0)
-    private val _account = MutableStateFlow(AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null }))
+    // Filled in init(): `app` does not exist yet while this object is being built.
+    private val _account = MutableStateFlow(AccountState())
     val account: StateFlow<AccountState> = _account.asStateFlow()
 
     private fun accountError(e: AdminError) {
