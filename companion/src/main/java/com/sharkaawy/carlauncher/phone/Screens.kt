@@ -219,16 +219,6 @@ private fun UpdateTab() {
     }
     }
     if (BuildConfig.OWNER_TOOLS) item { NotesEditor() }
-    v.latest?.notes?.takeIf { it.isNotBlank() }?.let { n ->
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.ver_notes), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(n.replace("**", ""), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
     }
 }
 

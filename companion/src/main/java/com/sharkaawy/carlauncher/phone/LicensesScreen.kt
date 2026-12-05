@@ -143,7 +143,8 @@ internal fun LicensesTab(context: android.content.Context) {
         }
 
         item {
-            TabRow(selectedTabIndex = tab) {
+            // The tabs show Screens, Customers, My key, but `tab` numbers them 0, 2, 1: the underline follows the position on screen.
+            TabRow(selectedTabIndex = when (tab) { 0 -> 0; 2 -> 1; else -> 2 }) {
                 Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.lic_tab_screens)) })
                 Tab(tab == 2, { tab = 2 }, text = { Text(stringResource(R.string.lic_tab_customers)) })
                 Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.lic_tab_key)) })
