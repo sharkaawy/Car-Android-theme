@@ -280,4 +280,23 @@
     <string name="cust_term_open">من غير تاريخ انتهاء</string>
     <string name="lang_title">اللغة</string>
     <string name="lang_auto">تلقائي</string>
+    <string name="tab_home">الرئيسية</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="menu_open">القائمة</string>
+    <string name="home_online">متصلة دلوقتي</string>
+    <string name="home_offline">مش متاحة: افتح الإعدادات ← استقبال ملفات من الموبايل في الشاشة، واتصل بنفس الواي فاي.</string>
+    <string name="home_licence">التفعيل</string>
+    <string name="home_licensed">مفعّلة</string>
+    <string name="home_trial">تجريبي</string>
+    <string name="home_update_new">فيه نسخة أحدث</string>
+    <string name="home_update_ok">آخر نسخة</string>
+    <string name="home_update_unknown">ما قدرتش أتحقق</string>
+    <string name="home_trips_km">%1$d كم</string>
+    <string name="home_trips_none">حمّلها من الشاشة</string>
+    <string name="home_files_sub">اتبعت · وصل</string>
+    <string name="settings_unit">شاشة العربية</string>
+    <string name="settings_no_unit">مفيش شاشة مقرونة لسه. اقرن واحدة من الصفحة الرئيسية.</string>
+    <string name="settings_no_account">مش مسجّل دخول.</string>
+    <string name="settings_about">عن التطبيق</string>
+    <string name="settings_updates_open">افتح التحديثات</string>
 </resources>

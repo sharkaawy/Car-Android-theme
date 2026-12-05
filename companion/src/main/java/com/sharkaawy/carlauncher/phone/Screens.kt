@@ -37,6 +37,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import kotlinx.coroutines.launch
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -69,6 +74,7 @@ import com.sharkaawy.carlauncher.shared.TransferLog
 import com.sharkaawy.carlauncher.shared.TripsCsv
 import com.sharkaawy.carlauncher.shared.UnitItem
 import java.text.DateFormat
+import kotlin.math.roundToInt
 import java.util.Date
 
 /** The unit's own look: the stepped purple → blue bands behind frosted-glass cards, the Cairo font and the orange accent. */
@@ -127,42 +133,73 @@ fun PhoneTheme(content: @Composable () -> Unit) {
 @Composable
 fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     val message by Hub.message.collectAsStateWithLifecycle()
+    val version by Hub.version.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A short message (done, failed, paired…) is shown under the tabs until it is read: it clears itself after a moment.
     LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(5000); Hub.clearMessage() } }
-    Scaffold(
-        containerColor = Color.Transparent,
-        bottomBar = {
-            NavigationBar {
-                val v by Hub.version.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) { Hub.checkLatest() }
-                NavigationBarItem(tab == 0, { onTab(0) }, { Icon(Icons.Rounded.DirectionsCar, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_unit), maxLines = 1) })
-                NavigationBarItem(tab == 1, { onTab(1) }, { Icon(Icons.Rounded.CloudUpload, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_files), maxLines = 1) })
-                NavigationBarItem(tab == 2, { onTab(2) }, { Icon(Icons.Rounded.MusicNote, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_player), maxLines = 1) })
-                NavigationBarItem(tab == 3, { onTab(3) }, { Icon(Icons.Rounded.Route, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_trips), maxLines = 1) })
-                NavigationBarItem(tab == 4, { onTab(4) }, { Icon(Icons.Rounded.History, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_log), maxLines = 1) })
-                // The licence tools are only in the owner's edition of the app.
-                if (BuildConfig.OWNER_TOOLS) NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VpnKey, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_licenses), maxLines = 1) })
-                else NavigationBarItem(tab == 5, { onTab(5) }, { Icon(Icons.Rounded.VerifiedUser, null) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_activation), maxLines = 1) })
-                NavigationBarItem(
-                    tab == 6, { onTab(6) }, alwaysShowLabel = false, label = { Text(stringResource(R.string.tab_update), maxLines = 1) },
-                    icon = { BadgedBox({ if (v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE) Badge() }) { Icon(Icons.Rounded.SystemUpdate, null) } },
-                )
+    LaunchedEffect(Unit) { Hub.checkLatest() }
+    val newer = version.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE
+    val licenceIcon = if (BuildConfig.OWNER_TOOLS) Icons.Rounded.VpnKey else Icons.Rounded.VerifiedUser
+    val licenceLabel = if (BuildConfig.OWNER_TOOLS) R.string.tab_licenses else R.string.tab_activation
+    // Every page, in the side menu: (page number, icon, name). The bottom bar keeps the five used most.
+    val pages = listOf(
+        Triple(0, Icons.Rounded.Home, R.string.tab_home), Triple(1, Icons.Rounded.CloudUpload, R.string.tab_files),
+        Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
+        Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
+        Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
+    )
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF161C2C)) {
+                Text(stringResource(R.string.app_name), Modifier.padding(horizontal = 24.dp, vertical = 22.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                for ((page, icon, label) in pages) {
+                    androidx.compose.material3.NavigationDrawerItem(
+                        label = { Text(stringResource(label)) },
+                        selected = tab == page,
+                        onClick = { onTab(page); scope.launch { drawer.close() } },
+                        icon = { Icon(icon, null) },
+                        badge = { if (page == 6 && newer) androidx.compose.material3.Badge() },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
             }
         },
-    ) { padding ->
-        Column(Modifier.padding(padding).statusBarsPadding().fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            message?.let {
-                Card(Modifier.fillMaxWidth()) { Text(stringResource(it.res, *it.args.toTypedArray()), Modifier.padding(12.dp), fontSize = 16.sp) }
-            }
-            when (tab) {
-                0 -> UnitTab()
-                1 -> FilesTab()
-                2 -> PlayerTab()
-                3 -> TripsTab()
-                4 -> LogTab(context)
-                6 -> UpdateTab()
-                else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context)
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ scope.launch { drawer.open() } }) {
+                        BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
+                    }
+                    Text(stringResource(pages.firstOrNull { it.first == tab }?.third ?: R.string.tab_home), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+            },
+            bottomBar = {
+                NavigationBar {
+                    for ((page, icon, label) in pages.filter { it.first in listOf(0, 1, 2, 3, 5) }) {
+                        NavigationBarItem(tab == page, { onTab(page) }, { Icon(icon, null) }, label = { Text(stringResource(label), maxLines = 1, fontSize = 11.sp) })
+                    }
+                }
+            },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                message?.let {
+                    Card(Modifier.fillMaxWidth()) { Text(stringResource(it.res, *it.args.toTypedArray()), Modifier.padding(12.dp), fontSize = 16.sp) }
+                }
+                when (tab) {
+                    0 -> HomeTab(onTab)
+                    1 -> FilesTab()
+                    2 -> PlayerTab()
+                    3 -> TripsTab()
+                    4 -> LogTab(context)
+                    6 -> UpdateTab()
+                    7 -> SettingsTab(onTab)
+                    else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context)
+                }
             }
         }
     }
@@ -243,60 +280,174 @@ private fun LanguageRow() {
     }
 }
 
+/** A small tappable summary card for the home page: a label, a big value and a line under it. */
 @Composable
-private fun UnitTab() {
+private fun HomeTile(label: String, value: String, sub: String?, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable(onClick = onClick)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+            Text(sub ?: " ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+/** The home page: how the car unit stands, then a summary of everything (licence, update, trips, files) with a tap to open each. */
+@Composable
+private fun HomeTab(onTab: (Int) -> Unit) {
     val unit by Hub.unit.collectAsStateWithLifecycle()
     val reachable by Hub.reachable.collectAsStateWithLifecycle()
+    val device by Hub.device.collectAsStateWithLifecycle()
+    val version by Hub.version.collectAsStateWithLifecycle()
+    val trips by Hub.trips.collectAsStateWithLifecycle()
+    val history by Hub.history.collectAsStateWithLifecycle()
+    val u = unit
+    val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (u == null) {
+            item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+            item { PairingCard() }
+        } else {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(u.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("${u.host}:${u.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(when (reachable) { true -> R.string.home_online; false -> R.string.home_offline; null -> R.string.unit_checking }),
+                            color = if (reachable == false) warn else good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button({ Hub.findCar() }, Modifier.weight(1f)) { Text(stringResource(R.string.car_find), maxLines = 1) }
+                            OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val d = device
+                    val licText: Triple<String, String?, Color> = when {
+                        d == null -> Triple("—", null, MaterialTheme.colorScheme.onSurfaceVariant)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> Triple(stringResource(R.string.home_licensed), null, good)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> Triple(stringResource(R.string.home_trial), stringResource(R.string.lic_badge_trial, d.daysLeft), warn)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN -> Triple(stringResource(R.string.lic_badge_open), null, good)
+                        else -> Triple(stringResource(R.string.lic_badge_off), null, warn)
+                    }
+                    HomeTile(stringResource(R.string.home_licence), licText.first, licText.second, licText.third, Modifier.weight(1f)) { onTab(5) }
+                    val newer = version.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE
+                    HomeTile(
+                        stringResource(R.string.tab_update), BuildConfig.VERSION_NAME,
+                        stringResource(if (newer) R.string.home_update_new else if (version.failed) R.string.home_update_unknown else R.string.home_update_ok),
+                        if (newer) warn else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f),
+                    ) { onTab(6) }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val t = trips
+                    HomeTile(
+                        stringResource(R.string.tab_trips), t?.trips?.size?.toString() ?: "—",
+                        t?.let { stringResource(R.string.home_trips_km, it.trips.sumOf { x -> x.km.toDouble() }.roundToInt()) } ?: stringResource(R.string.home_trips_none),
+                        MaterialTheme.colorScheme.onSurface, Modifier.weight(1f),
+                    ) { onTab(3) }
+                    val got = history.count { it.direction == Direction.RECEIVED && it.ok }
+                    val sent = history.count { it.direction == Direction.SENT && it.ok }
+                    HomeTile(stringResource(R.string.tab_files), "⬆ $sent   ⬇ $got", stringResource(R.string.home_files_sub), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(1) }
+                }
+            }
+            item { Button({ onTab(1) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.files_send), fontSize = 17.sp) } }
+        }
+    }
+}
+
+/** Finding a unit on the Wi-Fi, or typing its address and the PIN it shows. */
+@Composable
+private fun PairingCard() {
     val found by Hub.found.collectAsStateWithLifecycle()
     var address by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
-    val u = unit
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.unit_search), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.unit_found), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        if (found.isEmpty()) Text(stringResource(R.string.unit_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        found.forEach { f ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text(f.serviceName.removePrefix("CarLauncher-"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${f.host}:${f.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton({ address = "${f.host}:${f.port}" }) { Text(stringResource(R.string.unit_pair)) }
+                }
+            }
+        }
+        Text(stringResource(R.string.unit_manual), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.unit_address)) })
+        OutlinedTextField(
+            pin, { if (it.length <= 4) pin = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(stringResource(R.string.unit_pin)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        )
+        Button({ Hub.pair(address, pin) }, enabled = address.isNotBlank() && pin.length == 4) { Text(stringResource(R.string.unit_pair)) }
+    }
+}
+
+/** Everything that is a setting: the language, the paired unit, the account and the app's version. */
+@Composable
+private fun SettingsTab(onTab: (Int) -> Unit) {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val reachable by Hub.reachable.collectAsStateWithLifecycle()
+    val account by Hub.account.collectAsStateWithLifecycle()
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { LanguageRow() }
-        if (u != null) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.unit_connected, u.name), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${u.host}:${u.port}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            stringResource(when (reachable) { true -> R.string.unit_reachable; false -> R.string.unit_unreachable; null -> R.string.unit_checking }),
-                            color = if (reachable == false) Color(0xFFFFD740) else Color(0xFF69F0AE), fontSize = 15.sp,
-                        )
-                        Button({ Hub.findCar() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.car_find), fontSize = 17.sp) }
-                        Text(stringResource(R.string.nav_share_hint, stringResource(R.string.app_name)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
-                            TextButton({ Hub.forget() }) { Text(stringResource(R.string.unit_forget)) }
-                        }
+        item { SettingsSection(stringResource(R.string.lang_title)) { LanguageRow() } }
+        item {
+            SettingsSection(stringResource(R.string.settings_unit)) {
+                val u = unit
+                if (u == null) {
+                    Text(stringResource(R.string.settings_no_unit), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton({ onTab(0) }) { Text(stringResource(R.string.unit_pair)) }
+                } else {
+                    Text(stringResource(R.string.unit_connected, u.name), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${u.host}:${u.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(when (reachable) { true -> R.string.unit_reachable; false -> R.string.home_offline; null -> R.string.unit_checking }),
+                        fontSize = 14.sp, color = if (reachable == false) Color(0xFFFFD740) else Color(0xFF69F0AE),
+                    )
+                    Text(stringResource(R.string.nav_share_hint, stringResource(R.string.app_name)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
+                        TextButton({ Hub.forget() }) { Text(stringResource(R.string.unit_forget)) }
                     }
                 }
             }
-        } else {
-            item { Text(stringResource(R.string.unit_search), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { Text(stringResource(R.string.unit_found), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-            if (found.isEmpty()) item { Text(stringResource(R.string.unit_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(found, key = { it.serviceName }) { f ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(f.serviceName.removePrefix("CarLauncher-"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                            Text("${f.host}:${f.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        OutlinedButton({ address = "${f.host}:${f.port}" }) { Text(stringResource(R.string.unit_pair)) }
-                    }
+        }
+        if (!BuildConfig.OWNER_TOOLS) item {
+            SettingsSection(stringResource(R.string.acct_title)) {
+                val name = account.user
+                if (name == null) {
+                    Text(stringResource(R.string.settings_no_account), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton({ onTab(5) }) { Text(stringResource(R.string.acct_login)) }
+                } else {
+                    Text(stringResource(R.string.acct_signed_in, name), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    TextButton({ Hub.logout() }) { Text(stringResource(R.string.acct_logout)) }
                 }
             }
-            item { Text(stringResource(R.string.unit_manual), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.unit_address)) }) }
-            item {
-                OutlinedTextField(
-                    pin, { if (it.length <= 4) pin = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(stringResource(R.string.unit_pin)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                )
+        }
+        item {
+            SettingsSection(stringResource(R.string.settings_about)) {
+                Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, fontSize = 15.sp)
+                OutlinedButton({ onTab(6) }) { Text(stringResource(R.string.settings_updates_open)) }
             }
-            item { Button({ Hub.pair(address, pin) }, enabled = address.isNotBlank() && pin.length == 4) { Text(stringResource(R.string.unit_pair)) } }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            content()
         }
     }
 }
