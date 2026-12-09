@@ -857,9 +857,15 @@ class CarCore(private val app: Application) {
         }
     }
 
+    private val _radioAppKey = MutableStateFlow(prefs.radioAppKey)
+    /** The app chosen for the Radio button ("package/activity"); empty = found automatically. */
+    val radioAppKey: StateFlow<String> = _radioAppKey.asStateFlow()
+    fun setRadioApp(key: String) { prefs.radioAppKey = key; _radioAppKey.value = key }
+
     /** The radio is the head unit's own app, so the Radio button just opens it. False if the unit has none. */
     fun openRadioApp(): Boolean {
-        val radioApp = apps.value.preferredRadioApp() ?: return false
+        val chosen = _radioAppKey.value.takeIf { it.isNotEmpty() }?.let { k -> apps.value.firstOrNull { it.key == k } }
+        val radioApp = chosen ?: apps.value.preferredRadioApp() ?: return false
         launchApp(radioApp)
         return true
     }

@@ -19,6 +19,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
+import com.sharkaawy.carlauncher.data.preferredRadioApp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -443,6 +445,46 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(autoParking, { vm.setAutoParking(it) })
                 Text(stringResource(R.string.settings_auto_parking))
+            }
+        }
+
+        Section(stringResource(R.string.settings_radio_app), Group.Media) {
+            val key by vm.radioAppKey.collectAsStateWithLifecycle()
+            val apps by vm.apps.collectAsStateWithLifecycle()
+            var picking by remember { mutableStateOf(false) }
+            val current = apps.firstOrNull { it.key == key }
+            Text(
+                current?.label ?: stringResource(R.string.settings_radio_auto, apps.preferredRadioApp()?.label ?: stringResource(R.string.settings_radio_none)),
+                fontSize = 18.sp,
+            )
+            Button({ vm.refreshApps(); picking = true }) { Text(stringResource(R.string.settings_radio_choose), fontSize = 18.sp) }
+            if (picking) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { picking = false },
+                    title = { Text(stringResource(R.string.settings_radio_app), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                    text = {
+                        androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            item {
+                                Text(
+                                    stringResource(R.string.settings_radio_automatic), fontSize = 20.sp,
+                                    modifier = Modifier.fillMaxWidth().clickable { vm.setRadioApp(""); picking = false }.padding(vertical = 12.dp),
+                                )
+                            }
+                            items(apps.size) { i ->
+                                val a = apps[i]
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { vm.setRadioApp(a.key); picking = false }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    androidx.compose.foundation.Image(a.icon.asImageBitmap(), null, Modifier.size(40.dp))
+                                    Text(a.label, fontSize = 20.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { androidx.compose.material3.TextButton({ picking = false }) { Text(stringResource(R.string.cancel), fontSize = 18.sp) } },
+                )
             }
         }
 

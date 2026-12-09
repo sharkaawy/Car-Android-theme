@@ -651,4 +651,9 @@
         <item>صوت السرعة</item>
         <item>صوت تحذيرات المحرك</item>
     </string-array>
+    <string name="settings_radio_app">تطبيق الراديو</string>
+    <string name="settings_radio_auto">تلقائي: %s</string>
+    <string name="settings_radio_none">لم يُعثر على تطبيق</string>
+    <string name="settings_radio_choose">اختيار تطبيق الراديو</string>
+    <string name="settings_radio_automatic">تلقائي (تطبيق الراديو الخاص بالوحدة)</string>
 </resources>

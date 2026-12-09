@@ -651,4 +651,9 @@
         <item>Speed sound</item>
         <item>Engine warnings sound</item>
     </string-array>
+    <string name="settings_radio_app">Radio app</string>
+    <string name="settings_radio_auto">Automatic: %s</string>
+    <string name="settings_radio_none">none found</string>
+    <string name="settings_radio_choose">Choose the radio app</string>
+    <string name="settings_radio_automatic">Automatic (the unit\'s own radio app)</string>
 </resources>

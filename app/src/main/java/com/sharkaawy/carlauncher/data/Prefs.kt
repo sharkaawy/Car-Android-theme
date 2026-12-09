@@ -307,6 +307,11 @@ class Prefs(context: Context) {
     fun alertToneOf(g: AlertGroup): Int = sp.getInt("alert_tone_" + g.name, -1)
     fun setAlertToneOf(g: AlertGroup, v: Int) = sp.edit().putInt("alert_tone_" + g.name, v.coerceIn(-1, ALERT_TONE_COUNT - 1)).apply()
 
+    /** The app the Radio button opens (package/activity); empty = the unit's own radio app, found automatically. */
+    var radioAppKey: String
+        get() = sp.getString("radio_app", "") ?: ""
+        set(v) = sp.edit().putString("radio_app", v).apply()
+
     /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
     var alertCardSec: Int
         get() = sp.getInt("alert_card_sec", 0)
