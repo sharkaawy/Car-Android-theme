@@ -64,7 +64,7 @@ class CarService : Service() {
                 else {
                     val parts = alertParts(alert)
                     banner.show(
-                        getString(parts.title), parts.number, parts.unitRes?.let { getString(it) } ?: parts.unit, listOfNotNull(getString(parts.advice), alertDetail(this, alert)).joinToString(" · "),
+                        getString(parts.title), parts.number, parts.unitRes?.let { getString(it) } ?: parts.unit, listOfNotNull(getString(parts.advice), alertDetail(this@CarService, alert)).joinToString(" · "),
                         alert.level == AlertLevel.DANGER, getString(R.string.alert_dismiss),
                     )
                 }
