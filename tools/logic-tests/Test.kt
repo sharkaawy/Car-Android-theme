@@ -127,6 +127,9 @@ fun alertTests() {
         val own = Thresholds(speedLimit = 100, speedDanger = 120)
         eq("own danger speed 125", CarAlertMonitor().evaluate(ObdData(), own, 125f).first().level, AlertLevel.DANGER)
         eq("card knows the limit", CarAlertMonitor().evaluate(ObdData(), own, 116f).first().limit, 100f)
+        eq("own tone wins", resolveTone(2, 0), 2)
+        eq("general tone when none chosen", resolveTone(-1, 1), 1)
+        eq("coolant and oil share a group", AlertSource.COOLANT.group(), AlertSource.OIL.group())
         eq("limit off ignores speed", CarAlertMonitor().evaluate(ObdData(), Thresholds(), 220f).isEmpty(), true)
     }
     // smoothing converges even when the raw value stops changing

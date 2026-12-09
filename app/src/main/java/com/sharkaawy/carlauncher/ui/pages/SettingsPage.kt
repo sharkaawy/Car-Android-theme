@@ -312,6 +312,26 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             val tone by vm.alertTone.collectAsStateWithLifecycle()
             val toneNames = stringArrayResource(R.array.alert_tones)
             Stepper(stringResource(R.string.alert_tone), tone, "", { toneNames.getOrElse(it) { "" } }) { vm.setAlertTone(it.coerceIn(0, toneNames.size - 1)) }
+            var showTones by remember { mutableStateOf(false) }
+            val byGroup by vm.toneByGroup.collectAsStateWithLifecycle()
+            val sameLabel = stringResource(R.string.alert_tone_same)
+            GlassChip(showTones, { showTones = !showTones }) {
+                Text(
+                    stringResource(if (showTones) R.string.alert_tones_hide else R.string.alert_tones_show),
+                    fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    color = if (showTones) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (showTones) {
+                val groupNames = stringArrayResource(R.array.alert_groups)
+                com.sharkaawy.carlauncher.data.AlertGroup.values().forEach { g ->
+                    Stepper(groupNames[g.ordinal], byGroup[g] ?: -1, "", { if (it < 0) sameLabel else toneNames.getOrElse(it) { "" } }) {
+                        vm.setToneOf(g, it.coerceIn(-1, toneNames.size - 1))
+                    }
+                }
+            }
+            val cardSec by vm.alertCardSec.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.alert_card_time), cardSec, "", { if (it == 0) context.getString(R.string.alert_until_ok) else context.getString(R.string.alert_seconds, it) }, step = 5) { vm.setAlertCardSec(it) }
             val warnRepeats by vm.warnRepeats.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.alert_warn_repeats), warnRepeats, "", { context.getString(R.string.alert_times, it) }) { vm.setWarnRepeats(it) }
             val dangerSec by vm.dangerRepeatSec.collectAsStateWithLifecycle()

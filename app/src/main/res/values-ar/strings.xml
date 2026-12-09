@@ -638,4 +638,17 @@
         <item>سيرينة</item>
         <item>خطأ</item>
     </string-array>
+    <string name="alert_tone_same">نفس الصوت العام</string>
+    <string name="alert_tones_show">صوت لكل تنبيه</string>
+    <string name="alert_tones_hide">إخفاء أصوات التنبيهات</string>
+    <string name="alert_card_time">بقاء بطاقة التنبيه</string>
+    <string name="alert_until_ok">حتى أضغط موافق</string>
+    <string name="alert_seconds">%d ثانية</string>
+    <string-array name="alert_groups">
+        <item>صوت الحرارة</item>
+        <item>صوت البطارية</item>
+        <item>صوت الوقود</item>
+        <item>صوت السرعة</item>
+        <item>صوت تحذيرات المحرك</item>
+    </string-array>
 </resources>

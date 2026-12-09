@@ -638,4 +638,17 @@
         <item>Siren</item>
         <item>Error</item>
     </string-array>
+    <string name="alert_tone_same">Same as above</string>
+    <string name="alert_tones_show">Sound per alert</string>
+    <string name="alert_tones_hide">Hide per-alert sounds</string>
+    <string name="alert_card_time">Alert card stays</string>
+    <string name="alert_until_ok">until OK</string>
+    <string name="alert_seconds">%d s</string>
+    <string-array name="alert_groups">
+        <item>Temperature sound</item>
+        <item>Battery sound</item>
+        <item>Fuel sound</item>
+        <item>Speed sound</item>
+        <item>Engine warnings sound</item>
+    </string-array>
 </resources>

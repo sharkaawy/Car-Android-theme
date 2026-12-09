@@ -1,6 +1,7 @@
 package com.sharkaawy.carlauncher
 
 import android.app.Application
+import com.sharkaawy.carlauncher.data.AlertGroup
 import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AppEntry
 import com.sharkaawy.carlauncher.data.AppsRepository
@@ -59,6 +60,8 @@ import com.sharkaawy.carlauncher.obd.btKind
 import com.sharkaawy.carlauncher.data.Prefs
 import com.sharkaawy.carlauncher.data.UiScale
 import com.sharkaawy.carlauncher.data.CarAlert
+import com.sharkaawy.carlauncher.data.group
+import com.sharkaawy.carlauncher.data.resolveTone
 import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
 import com.sharkaawy.carlauncher.data.TripRecorder
@@ -1259,6 +1262,20 @@ class CarCore(private val app: Application) {
     val alertTone: StateFlow<Int> = _alertTone.asStateFlow()
     fun setAlertTone(v: Int) { prefs.alertTone = v; _alertTone.value = prefs.alertTone; sound.beep(urgent = false, style = prefs.alertTone) }
 
+    private val _toneByGroup = MutableStateFlow(AlertGroup.values().associateWith { prefs.alertToneOf(it) })
+    /** Each kind of alert's own sound (-1 = the general one). */
+    val toneByGroup: StateFlow<Map<AlertGroup, Int>> = _toneByGroup.asStateFlow()
+    fun setToneOf(g: AlertGroup, v: Int) {
+        prefs.setAlertToneOf(g, v); _toneByGroup.update { it + (g to prefs.alertToneOf(g)) }
+        sound.beep(urgent = false, style = toneOf(g))
+    }
+    private fun toneOf(g: AlertGroup) = resolveTone(_toneByGroup.value[g] ?: -1, _alertTone.value)
+
+    private val _alertCardSec = MutableStateFlow(prefs.alertCardSec)
+    /** Seconds the alert card stays before hiding itself; 0 = until OK. */
+    val alertCardSec: StateFlow<Int> = _alertCardSec.asStateFlow()
+    fun setAlertCardSec(v: Int) { prefs.alertCardSec = v; _alertCardSec.value = prefs.alertCardSec }
+
     private val _dangerRepeatSec = MutableStateFlow(prefs.dangerRepeatSec)
     /** Seconds between repeats while a danger alert lasts. */
     val dangerRepeatSec: StateFlow<Int> = _dangerRepeatSec.asStateFlow()
@@ -1275,7 +1292,7 @@ class CarCore(private val app: Application) {
 
     /** Engine and oil temperature alarms go through the loud path; everything else uses the ordinary beep. */
     private fun ring(source: AlertSource, urgent: Boolean) {
-        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL)) loudAlarm.play(urgent) else sound.beep(urgent, _alertTone.value)
+        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL)) loudAlarm.play(urgent) else sound.beep(urgent, toneOf(source.group()))
     }
 
     private val _thresholds = MutableStateFlow(prefs.thresholds())
@@ -1310,6 +1327,15 @@ class CarCore(private val app: Application) {
             }
         }
         scope.launch {
+            // The card hides itself after the chosen time (like pressing OK), unless it is set to stay until OK.
+            alert.map { a -> a?.let { it.source to it.level } }.distinctUntilChanged().collectLatest { key ->
+                val sec = _alertCardSec.value
+                if (key == null || sec <= 0 || testAlert.value != null) return@collectLatest
+                delay(sec * 1_000L)
+                if (testAlert.value == null) dismissAlert()
+            }
+        }
+        scope.launch {
             // Warn: one beep. Danger: repeat until it clears or is dismissed — every 4s for
             // engine/battery, only every 30s for low fuel (it's a nag, not an emergency).
             alert.map { a -> a?.let { it.source to it.level } }.distinctUntilChanged().collectLatest { key ->
@@ -1321,7 +1347,7 @@ class CarCore(private val app: Application) {
                     while (true) {
                         val wait = speedBeepWaitMs(System.currentTimeMillis(), lastSpeedBeepMs, _speedSoundMinutes.value) ?: return@collectLatest
                         if (wait > 0) { delay(wait); continue }
-                        sound.beep(urgent = false, style = _alertTone.value)
+                        sound.beep(urgent = false, style = toneOf(AlertGroup.SPEED))
                         lastSpeedBeepMs = System.currentTimeMillis()
                     }
                 }

@@ -10,6 +10,20 @@ enum class AlertLevel { NORMAL, WARN, DANGER }
 enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, CHECK_ENGINE, FUEL_TRIM, SPEED }
 
 /** [limit] is the speed limit the reading is judged against (speed alerts only), so the card can show how far over you are. */
+/** Alerts that share a sound setting. */
+enum class AlertGroup { TEMP, BATTERY, FUEL, SPEED, ENGINE }
+
+fun AlertSource.group() = when (this) {
+    AlertSource.COOLANT, AlertSource.OIL -> AlertGroup.TEMP
+    AlertSource.BATTERY -> AlertGroup.BATTERY
+    AlertSource.FUEL -> AlertGroup.FUEL
+    AlertSource.SPEED -> AlertGroup.SPEED
+    AlertSource.CHECK_ENGINE, AlertSource.FUEL_TRIM -> AlertGroup.ENGINE
+}
+
+/** The sound an alert group uses: its own choice, or the general one when [own] is -1. */
+fun resolveTone(own: Int, general: Int) = if (own in 0 until ALERT_TONE_COUNT) own else general
+
 data class CarAlert(val source: AlertSource, val level: AlertLevel, val value: Float, val limit: Float? = null)
 
 /**

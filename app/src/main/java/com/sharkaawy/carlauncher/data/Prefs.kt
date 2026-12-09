@@ -303,6 +303,15 @@ class Prefs(context: Context) {
         get() = sp.getInt("alert_tone", 0)
         set(v) = sp.edit().putInt("alert_tone", v.coerceIn(0, 3)).apply()
 
+    /** The sound of one kind of alert; -1 = the general one. */
+    fun alertToneOf(g: AlertGroup): Int = sp.getInt("alert_tone_" + g.name, -1)
+    fun setAlertToneOf(g: AlertGroup, v: Int) = sp.edit().putInt("alert_tone_" + g.name, v.coerceIn(-1, ALERT_TONE_COUNT - 1)).apply()
+
+    /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
+    var alertCardSec: Int
+        get() = sp.getInt("alert_card_sec", 0)
+        set(v) = sp.edit().putInt("alert_card_sec", v.coerceIn(0, 120)).apply()
+
     /** Seconds between repeats of a danger alert while it lasts. */
     var dangerRepeatSec: Int
         get() = sp.getInt("danger_repeat_sec", 4)
