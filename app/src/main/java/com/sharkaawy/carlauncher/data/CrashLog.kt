@@ -19,8 +19,15 @@ object CrashLog {
         runCatching {
             val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(nowMs))
-            file.writeText(("$time  v$version  thread $thread\n$trace").take(MAX_CHARS))
+            // A dead system service means Android itself went down (the head unit restarted its system): the app did not fail by itself.
+            val note = if (systemDied(error)) "NOTE: Android's own system service died (DeadSystemException). The unit's system restarted; this is not a fault of the app.\n" else ""
+            file.writeText(("$time  v$version  thread $thread\n$note$trace").take(MAX_CHARS))
         }
+    }
+
+    /** True when [error] or one of its causes is the system telling that the Android system process died. */
+    fun systemDied(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(10).any {
+        it.javaClass.name == "android.os.DeadSystemException" || it.message?.contains("DeadSystemException") == true
     }
 
     fun read(file: File): String? = runCatching { file.takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()

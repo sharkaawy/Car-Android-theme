@@ -1718,6 +1718,8 @@ fun crashLogTests() {
     CrashLog.record(f, NullPointerException("again"), "1.2.4", "worker", 1_700_000_001_000)
     check("a new report replaces the old one", CrashLog.read(f)!!.contains("again") && !CrashLog.read(f)!!.contains("boom"))
     CrashLog.record(java.io.File("/nonexistent-dir/x"), RuntimeException("x"), "1", "t", 0) // must not throw
+    CrashLog.record(f, RuntimeException("android.os.DeadSystemException"), "1.2.5", "main", 1_700_000_002_000)
+    check("a dead Android system is named as such", CrashLog.read(f)!!.contains("not a fault of the app"))
     CrashLog.clear(f)
     eq("cleared", CrashLog.read(f), null)
 }
