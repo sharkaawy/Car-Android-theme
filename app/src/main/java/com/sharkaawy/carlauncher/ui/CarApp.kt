@@ -96,6 +96,7 @@ import com.sharkaawy.carlauncher.ui.components.LocalLite
 import com.sharkaawy.carlauncher.ui.components.StepBackground
 import com.sharkaawy.carlauncher.data.themed
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.remember
@@ -298,7 +299,14 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(accent.copy(alpha = pulse)), contentAlignment = Alignment.Center) {
+        val limit = alert.limit?.roundToInt()
+        if (alert.source == AlertSource.SPEED && limit != null) {
+            // Like the round road sign: the limit in a red ring, so it is clear what the number below is measured against.
+            Box(
+                Modifier.size(84.dp).clip(CircleShape).background(Color.White).border(8.dp, Danger, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text("$limit", color = Color(0xFF101826), fontSize = if (limit >= 100) 28.sp else 32.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1) }
+        } else Box(Modifier.size(72.dp).clip(CircleShape).background(accent.copy(alpha = pulse)), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(46.dp), tint = Color(0xFF1A1200))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -310,6 +318,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
                 }
             }
             Text(stringResource(parts.advice), color = Color.White, fontSize = 20.sp)
+            alertDetail(LocalContext.current, alert)?.let { Text(it, color = accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
         }
         Box(
             Modifier

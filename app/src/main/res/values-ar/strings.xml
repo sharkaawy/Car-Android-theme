@@ -625,4 +625,17 @@
     <string name="gauge_segments">شرائح</string>
     <string name="gauge_needle">عقرب</string>
     <string name="gauge_bar">شريط</string>
+    <string name="alert_speed_danger_at">تحذير السرعة الشديد فوق</string>
+    <string name="alert_tone">صوت التنبيه</string>
+    <string name="alert_warn_repeats">عدد صفرات التحذير</string>
+    <string name="alert_danger_repeat">تكرار إنذار الخطر</string>
+    <string name="alert_times">%d مرات</string>
+    <string name="alert_every_seconds">كل %d ثانية</string>
+    <string name="alert_speed_detail">الحد %1$d كم/س · تجاوز بـ %2$d</string>
+    <string-array name="alert_tones">
+        <item>صفارة</item>
+        <item>جرس</item>
+        <item>سيرينة</item>
+        <item>خطأ</item>
+    </string-array>
 </resources>

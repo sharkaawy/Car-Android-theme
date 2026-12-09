@@ -1254,13 +1254,28 @@ class CarCore(private val app: Application) {
     fun setSpeedSoundMinutes(v: Int) { prefs.speedSoundMinutes = v; _speedSoundMinutes.value = prefs.speedSoundMinutes }
     private var lastSpeedBeepMs = 0L
 
+    private val _alertTone = MutableStateFlow(prefs.alertTone)
+    /** Which sound alerts make (index into the tones of CarAlerts.kt). */
+    val alertTone: StateFlow<Int> = _alertTone.asStateFlow()
+    fun setAlertTone(v: Int) { prefs.alertTone = v; _alertTone.value = prefs.alertTone; sound.beep(urgent = false, style = prefs.alertTone) }
+
+    private val _dangerRepeatSec = MutableStateFlow(prefs.dangerRepeatSec)
+    /** Seconds between repeats while a danger alert lasts. */
+    val dangerRepeatSec: StateFlow<Int> = _dangerRepeatSec.asStateFlow()
+    fun setDangerRepeatSec(v: Int) { prefs.dangerRepeatSec = v; _dangerRepeatSec.value = prefs.dangerRepeatSec }
+
+    private val _warnRepeats = MutableStateFlow(prefs.warnRepeats)
+    /** How many times a warning beeps. */
+    val warnRepeats: StateFlow<Int> = _warnRepeats.asStateFlow()
+    fun setWarnRepeats(v: Int) { prefs.warnRepeats = v; _warnRepeats.value = prefs.warnRepeats }
+
     private val _loudTempAlarm = MutableStateFlow(prefs.loudTempAlarm)
     val loudTempAlarm: StateFlow<Boolean> = _loudTempAlarm.asStateFlow()
     fun setLoudTempAlarm(on: Boolean) { prefs.loudTempAlarm = on; _loudTempAlarm.value = on }
 
     /** Engine and oil temperature alarms go through the loud path; everything else uses the ordinary beep. */
     private fun ring(source: AlertSource, urgent: Boolean) {
-        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL)) loudAlarm.play(urgent) else sound.beep(urgent)
+        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL)) loudAlarm.play(urgent) else sound.beep(urgent, _alertTone.value)
     }
 
     private val _thresholds = MutableStateFlow(prefs.thresholds())
@@ -1300,20 +1315,20 @@ class CarCore(private val app: Application) {
             alert.map { a -> a?.let { it.source to it.level } }.distinctUntilChanged().collectLatest { key ->
                 if (key == null || !_alertSound.value) return@collectLatest
                 val (source, level) = key
-                if (source == AlertSource.SPEED) {
+                if (source == AlertSource.SPEED && level == AlertLevel.WARN) {
                     // Speeding: the banner shows for as long as you are over the limit, but the beep only comes every few
                     // minutes (or never, from Settings) so it does not nag. Dipping under and back over does not restart it.
                     while (true) {
                         val wait = speedBeepWaitMs(System.currentTimeMillis(), lastSpeedBeepMs, _speedSoundMinutes.value) ?: return@collectLatest
                         if (wait > 0) { delay(wait); continue }
-                        sound.beep(urgent = false)
+                        sound.beep(urgent = false, style = _alertTone.value)
                         lastSpeedBeepMs = System.currentTimeMillis()
                     }
                 }
                 when (level) {
-                    AlertLevel.WARN -> ring(source, urgent = false)
+                    AlertLevel.WARN -> repeat(_warnRepeats.value) { i -> if (i > 0) delay(2_000L); ring(source, urgent = false) }
                     AlertLevel.DANGER -> {
-                        val every = if (source == AlertSource.FUEL) 30_000L else 4_000L
+                        val every = if (source == AlertSource.FUEL) 30_000L else _dangerRepeatSec.value * 1_000L
                         while (true) { ring(source, urgent = true); delay(every) }
                     }
                     else -> Unit
@@ -1341,10 +1356,12 @@ class CarCore(private val app: Application) {
     /** Each press previews the next alert type: coolant → battery → fuel. */
     fun previewAlert() {
         val t = _thresholds.value
-        val a = when (previewIndex++ % 3) {
+        // With a speed limit set, one of the previews is the speeding card, so its design can be seen too.
+        val a = when (previewIndex++ % (if (t.speedLimit > 0) 4 else 3)) {
             0 -> CarAlert(AlertSource.COOLANT, AlertLevel.DANGER, t.coolantDanger + 3f)
             1 -> CarAlert(AlertSource.BATTERY, AlertLevel.DANGER, t.batteryDanger / 10f - 0.3f)
-            else -> CarAlert(AlertSource.FUEL, AlertLevel.WARN, t.fuelWarn - 2f)
+            2 -> CarAlert(AlertSource.FUEL, AlertLevel.WARN, t.fuelWarn - 2f)
+            else -> CarAlert(AlertSource.SPEED, AlertLevel.WARN, t.speedLimit + 16f, t.speedLimit.toFloat())
         }
         scope.launch {
             testAlert.value = a
@@ -1358,7 +1375,7 @@ class CarCore(private val app: Application) {
         prefs.oilWarn = t.oilWarn; prefs.oilDanger = t.oilDanger
         prefs.batteryWarn = t.batteryWarn; prefs.batteryDanger = t.batteryDanger
         prefs.fuelWarn = t.fuelWarn; prefs.fuelDanger = t.fuelDanger
-        prefs.speedLimit = t.speedLimit; prefs.smartAlerts = t.smart; prefs.batteryEngineOffAlert = t.batteryEngineOff
+        prefs.speedLimit = t.speedLimit; prefs.speedDanger = t.speedDanger; prefs.smartAlerts = t.smart; prefs.batteryEngineOffAlert = t.batteryEngineOff
         _thresholds.value = t
     }
 

@@ -13,6 +13,7 @@ import com.sharkaawy.carlauncher.MainActivity
 import com.sharkaawy.carlauncher.R
 import com.sharkaawy.carlauncher.core
 import com.sharkaawy.carlauncher.data.AlertLevel
+import com.sharkaawy.carlauncher.ui.alertDetail
 import com.sharkaawy.carlauncher.ui.alertParts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +64,7 @@ class CarService : Service() {
                 else {
                     val parts = alertParts(alert)
                     banner.show(
-                        getString(parts.title), parts.number, parts.unitRes?.let { getString(it) } ?: parts.unit, getString(parts.advice),
+                        getString(parts.title), parts.number, parts.unitRes?.let { getString(it) } ?: parts.unit, listOfNotNull(getString(parts.advice), alertDetail(this, alert)).joinToString(" · "),
                         alert.level == AlertLevel.DANGER, getString(R.string.alert_dismiss),
                     )
                 }

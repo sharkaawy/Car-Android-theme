@@ -625,4 +625,17 @@
     <string name="gauge_segments">Segments</string>
     <string name="gauge_needle">Needle</string>
     <string name="gauge_bar">Bar</string>
+    <string name="alert_speed_danger_at">Strong speed warning above</string>
+    <string name="alert_tone">Alert sound</string>
+    <string name="alert_warn_repeats">Warning beeps</string>
+    <string name="alert_danger_repeat">Danger alarm repeats</string>
+    <string name="alert_times">%d ×</string>
+    <string name="alert_every_seconds">every %d s</string>
+    <string name="alert_speed_detail">Limit %1$d km/h · %2$d over</string>
+    <string-array name="alert_tones">
+        <item>Beep</item>
+        <item>Chime</item>
+        <item>Siren</item>
+        <item>Error</item>
+    </string-array>
 </resources>

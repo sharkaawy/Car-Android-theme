@@ -9,7 +9,8 @@ enum class AlertLevel { NORMAL, WARN, DANGER }
 /** Declaration order is also the priority when several alerts are active at once. */
 enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, CHECK_ENGINE, FUEL_TRIM, SPEED }
 
-data class CarAlert(val source: AlertSource, val level: AlertLevel, val value: Float)
+/** [limit] is the speed limit the reading is judged against (speed alerts only), so the card can show how far over you are. */
+data class CarAlert(val source: AlertSource, val level: AlertLevel, val value: Float, val limit: Float? = null)
 
 /**
  * User-adjustable limits. Temperatures are °C, fuel is %, battery is in tenths of a volt
@@ -26,6 +27,8 @@ data class Thresholds(
     val fuelDanger: Int = 8,
     /** km/h; 0 = off. */
     val speedLimit: Int = 0,
+    /** km/h of the second, stronger speed warning; 0 = 30 above the limit. */
+    val speedDanger: Int = 0,
     /** The alerts that come from the engine computer's own findings: check-engine lamp, fuel trim far from zero. */
     val smart: Boolean = true,
     /** Long-term fuel trim, in % away from zero. */
@@ -38,6 +41,9 @@ data class Thresholds(
     val batteryEngineOff: Boolean = false,
 ) {
     /** With the engine running the alternator should be charging, so a healthy car reads ~0.8 V higher. */
+    /** The speed at which the warning turns into the stronger one (always above the limit). */
+    fun speedDangerAt() = if (speedDanger > speedLimit) speedDanger else speedLimit + 30
+
     fun batteryWarnV(running: Boolean) = batteryWarn / 10f + if (running) RUNNING_OFFSET_V else 0f
     fun batteryDangerV(running: Boolean) = batteryDanger / 10f + if (running) RUNNING_OFFSET_V else 0f
 
@@ -77,7 +83,7 @@ class CarAlertMonitor {
             if (!t.smart) null else check(AlertSource.CHECK_ENGINE, d.milOn?.let { if (it) 1f else 0f }, 1f, 2f, 0.5f, lowIsBad = false),
             if (!t.smart) null else check(AlertSource.FUEL_TRIM, d.ltft?.let { kotlin.math.abs(it) }, t.trimWarn.toFloat(), t.trimDanger.toFloat(), 2f, lowIsBad = false),
             // 5 km/h of hysteresis so hovering around the limit does not make it beep on and off.
-            check(AlertSource.SPEED, speed.takeIf { t.speedLimit > 0 }, t.speedLimit.toFloat(), t.speedLimit + 40f, 5f, lowIsBad = false),
+            check(AlertSource.SPEED, speed.takeIf { t.speedLimit > 0 }, t.speedLimit.toFloat(), t.speedDangerAt().toFloat(), 5f, lowIsBad = false)?.copy(limit = t.speedLimit.toFloat()),
         ).sortedWith(compareByDescending<CarAlert> { it.level }.thenBy { it.source })
     }
 
@@ -117,11 +123,11 @@ class CarAlertMonitor {
 class AlertSound {
     private var tone: ToneGenerator? = null
 
-    fun beep(urgent: Boolean) {
+    fun beep(urgent: Boolean, style: Int = 0) {
         runCatching {
             val g = tone ?: ToneGenerator(AudioManager.STREAM_ALARM, 100).also { tone = it }
-            if (urgent) g.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
-            else g.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
+            val (soft, hard) = toneFor(style)
+            if (urgent) g.startTone(hard, 700) else g.startTone(soft, 300)
         }
     }
 
@@ -130,3 +136,13 @@ class AlertSound {
         tone = null
     }
 }
+
+/** The sounds an alert can use, as (warning, danger) tone pairs; the index is what the settings store. */
+fun toneFor(style: Int): Pair<Int, Int> = when (style) {
+    1 -> ToneGenerator.TONE_PROP_ACK to ToneGenerator.TONE_CDMA_ABBR_ALERT
+    2 -> ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK to ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK
+    3 -> ToneGenerator.TONE_SUP_ERROR to ToneGenerator.TONE_SUP_ERROR
+    else -> ToneGenerator.TONE_PROP_BEEP2 to ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD
+}
+
+const val ALERT_TONE_COUNT = 4

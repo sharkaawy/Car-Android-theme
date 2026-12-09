@@ -21,6 +21,13 @@ data class AlertParts(
     @StringRes val advice: Int,
 )
 
+/** For speed alerts: "Limit 100 km/h · 16 over"; null for every other alert (and when no limit is known). */
+fun alertDetail(context: android.content.Context, alert: CarAlert): String? {
+    val limit = alert.limit?.roundToInt() ?: return null
+    if (alert.source != AlertSource.SPEED) return null
+    return context.getString(R.string.alert_speed_detail, limit, (alert.value.roundToInt() - limit).coerceAtLeast(0))
+}
+
 fun alertParts(alert: CarAlert): AlertParts {
     val danger = alert.level == AlertLevel.DANGER
     val whole = alert.value.roundToInt().toString()

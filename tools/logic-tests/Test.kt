@@ -117,11 +117,16 @@ fun alertTests() {
         fun lv(v: Float?) = m.evaluate(ObdData(), limit, v).firstOrNull { it.source == AlertSource.SPEED }?.level ?: AlertLevel.NORMAL
         eq("speed 119 ok", lv(119f), AlertLevel.NORMAL)
         eq("speed 120 warn", lv(120f), AlertLevel.WARN)
-        eq("speed 150 warn", lv(150f), AlertLevel.WARN)
-        eq("speed 160 danger", lv(160f), AlertLevel.DANGER)
+        eq("speed 145 warn", lv(145f), AlertLevel.WARN)
+        eq("speed 150 danger (limit + 30 by default)", lv(150f), AlertLevel.DANGER)
         eq("speed 117 keeps warn after dropping from danger", lv(117f), AlertLevel.WARN)
         eq("speed 114 clears", lv(114f), AlertLevel.NORMAL)
         eq("unknown speed clears", lv(null), AlertLevel.NORMAL)
+        eq("second warning is the one set", Thresholds(speedLimit = 100, speedDanger = 130).speedDangerAt(), 130)
+        eq("second warning never at or under the limit", Thresholds(speedLimit = 100, speedDanger = 90).speedDangerAt(), 130)
+        val own = Thresholds(speedLimit = 100, speedDanger = 120)
+        eq("own danger speed 125", CarAlertMonitor().evaluate(ObdData(), own, 125f).first().level, AlertLevel.DANGER)
+        eq("card knows the limit", CarAlertMonitor().evaluate(ObdData(), own, 116f).first().limit, 100f)
         eq("limit off ignores speed", CarAlertMonitor().evaluate(ObdData(), Thresholds(), 220f).isEmpty(), true)
     }
     // smoothing converges even when the raw value stops changing

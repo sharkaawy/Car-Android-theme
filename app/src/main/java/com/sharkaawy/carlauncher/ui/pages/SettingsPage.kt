@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -302,6 +303,19 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 }
                 vm.setThresholds(th.copy(speedLimit = next))
             }
+            if (th.speedLimit > 0) {
+                // The second, stronger warning: red card, and the beep repeats at the danger interval.
+                Stepper(
+                    stringResource(R.string.alert_speed_danger_at), th.speedDangerAt(), "", { "$it km/h" }, step = 5,
+                ) { vm.setThresholds(th.copy(speedDanger = it.coerceIn(th.speedLimit + 5, 260))) }
+            }
+            val tone by vm.alertTone.collectAsStateWithLifecycle()
+            val toneNames = stringArrayResource(R.array.alert_tones)
+            Stepper(stringResource(R.string.alert_tone), tone, "", { toneNames.getOrElse(it) { "" } }) { vm.setAlertTone(it.coerceIn(0, toneNames.size - 1)) }
+            val warnRepeats by vm.warnRepeats.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.alert_warn_repeats), warnRepeats, "", { context.getString(R.string.alert_times, it) }) { vm.setWarnRepeats(it) }
+            val dangerSec by vm.dangerRepeatSec.collectAsStateWithLifecycle()
+            Stepper(stringResource(R.string.alert_danger_repeat), dangerSec, "", { context.getString(R.string.alert_every_seconds, it) }) { vm.setDangerRepeatSec(it) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(th.batteryEngineOff, { vm.setThresholds(th.copy(batteryEngineOff = it)) })
                 Text(stringResource(R.string.alert_battery_engine_off))

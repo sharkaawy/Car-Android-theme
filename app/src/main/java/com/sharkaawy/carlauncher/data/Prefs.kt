@@ -293,6 +293,26 @@ class Prefs(context: Context) {
         get() = sp.getInt("speed_limit", 0)
         set(v) = sp.edit().putInt("speed_limit", v).apply()
 
+    /** The second, stronger speed warning in km/h; 0 = 30 above the limit. */
+    var speedDanger: Int
+        get() = sp.getInt("speed_danger", 0)
+        set(v) = sp.edit().putInt("speed_danger", v).apply()
+
+    /** Which sound alerts make (index into the tones in CarAlerts.kt). */
+    var alertTone: Int
+        get() = sp.getInt("alert_tone", 0)
+        set(v) = sp.edit().putInt("alert_tone", v.coerceIn(0, 3)).apply()
+
+    /** Seconds between repeats of a danger alert while it lasts. */
+    var dangerRepeatSec: Int
+        get() = sp.getInt("danger_repeat_sec", 4)
+        set(v) = sp.edit().putInt("danger_repeat_sec", v.coerceIn(2, 60)).apply()
+
+    /** How many times a warning beeps (it sounds once more every two seconds). */
+    var warnRepeats: Int
+        get() = sp.getInt("warn_repeats", 1)
+        set(v) = sp.edit().putInt("warn_repeats", v.coerceIn(1, 5)).apply()
+
     var autoParking: Boolean
         get() = sp.getBoolean("auto_parking", true)
         set(v) = sp.edit().putBoolean("auto_parking", v).apply()
@@ -342,7 +362,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("battery_engine_off", v).apply()
 
     fun thresholds() = Thresholds(
-        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit, smartAlerts,
+        coolantWarn, coolantDanger, oilWarn, oilDanger, batteryWarn, batteryDanger, fuelWarn, fuelDanger, speedLimit, speedDanger, smartAlerts,
         batteryEngineOff = batteryEngineOffAlert,
     )
 }
