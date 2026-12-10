@@ -56,6 +56,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val media by vm.media.collectAsStateWithLifecycle()
     val th by vm.thresholds.collectAsStateWithLifecycle()
     val track by vm.track.collectAsStateWithLifecycle()
+    val tilesOn by vm.mapTiles.collectAsStateWithLifecycle()
     val lite by vm.liteMode.collectAsStateWithLifecycle()
     val carImage by vm.carImage.collectAsStateWithLifecycle()
     val carName by vm.carName.collectAsStateWithLifecycle()
@@ -111,7 +112,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
             }
             // Live map on top, a slim player below it.
             Column(Modifier.weight(1.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LiveMap(track, speed, pins, Modifier.weight(1f).fillMaxWidth(), onClick = onOpenMaps)
+                LiveMap(track, speed, pins, Modifier.weight(1f).fillMaxWidth(), if (tilesOn) vm.tileStore else null, onClick = onOpenMaps)
                 MiniMedia(
                     media = media,
                     onToggle = vm::mediaToggle,

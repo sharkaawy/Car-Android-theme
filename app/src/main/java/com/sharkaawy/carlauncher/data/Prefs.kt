@@ -312,6 +312,11 @@ class Prefs(context: Context) {
         get() = sp.getString("radio_app", "") ?: ""
         set(v) = sp.edit().putString("radio_app", v).apply()
 
+    /** Draw the street map (OpenStreetMap tiles, kept for offline) under the live map. */
+    var mapTiles: Boolean
+        get() = sp.getBoolean("map_tiles", true)
+        set(v) = sp.edit().putBoolean("map_tiles", v).apply()
+
     /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
     var alertCardSec: Int
         get() = sp.getInt("alert_card_sec", 0)

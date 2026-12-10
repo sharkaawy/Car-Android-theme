@@ -1,6 +1,18 @@
 package com.sharkaawy.carlauncher.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.sharkaawy.carlauncher.data.TileMath
+import com.sharkaawy.carlauncher.data.TileStore
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,6 +38,14 @@ import com.sharkaawy.carlauncher.data.GeoPoint
 import com.sharkaawy.carlauncher.data.TrackState
 import com.sharkaawy.carlauncher.data.toHeadingUp
 
+/** The light street map is dimmed so it does not glare against the dark theme. */
+private val TILE_DIM = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+    0.62f, 0f, 0f, 0f, 0f,
+    0f, 0.62f, 0f, 0f, 0f,
+    0f, 0f, 0.7f, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f,
+)))
+
 private val RANGES_M = listOf(100, 200, 500, 1000, 2000)
 
 
@@ -42,11 +62,13 @@ fun LiveMap(
     speedKmh: Float?,
     pins: List<Pair<GeoPoint, Boolean>>, // position, isParkedCar
     modifier: Modifier = Modifier,
+    tiles: TileStore? = null,
     onClick: () -> Unit,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val here = track.points.lastOrNull()
     val radius = viewRadiusM(speedKmh)
+    val tileVersion = tiles?.version?.collectAsState()
     val ring = RANGES_M.lastOrNull { it <= radius * 0.9f } ?: RANGES_M.first()
 
     Glass(modifier, RoundedCornerShape(24.dp), onClick = onClick) {
@@ -61,6 +83,33 @@ fun LiveMap(
                 return Offset(cx + x * pxPerM, cy - y * pxPerM)
             }
 
+            // The street map, turned so the way you are heading points up. Missing tiles are fetched and appear as they arrive.
+            if (tiles != null && here != null) {
+                tileVersion?.value
+                val z = TileMath.zoomFor(pxPerM.toDouble(), here.lat)
+                val s = (pxPerM / TileMath.pxPerMeter(here.lat, z)).toFloat()
+                val cwx = TileMath.worldX(here.lon, z)
+                val cwy = TileMath.worldY(here.lat, z)
+                val reach = hypot(size.width, size.height) / s
+                val max = (1 shl z) - 1
+                val x0 = floor((cwx - reach) / TileMath.SIZE).toInt().coerceIn(0, max)
+                val x1 = floor((cwx + reach) / TileMath.SIZE).toInt().coerceIn(0, max)
+                val y0 = floor((cwy - reach) / TileMath.SIZE).toInt().coerceIn(0, max)
+                val y1 = floor((cwy + reach) / TileMath.SIZE).toInt().coerceIn(0, max)
+                if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 100) {
+                    withTransform({ translate(cx, cy); rotate(-track.headingDeg.toFloat(), Offset.Zero) }) {
+                        val side = ceil(TileMath.SIZE * s).toInt() + 1
+                        for (ty in y0..y1) for (tx in x0..x1) {
+                            val img = tiles.peek(z, tx, ty)
+                            if (img == null) { tiles.want(z, tx, ty); continue }
+                            drawImage(
+                                img, dstOffset = IntOffset(((tx * TileMath.SIZE - cwx) * s).roundToInt(), ((ty * TileMath.SIZE - cwy) * s).roundToInt()),
+                                dstSize = IntSize(side, side), colorFilter = TILE_DIM,
+                            )
+                        }
+                    }
+                }
+            }
             for (m in RANGES_M) {
                 if (m > radius * 1.6f) break
                 drawCircle(Color.White.copy(alpha = if (m == ring) 0.22f else 0.08f), m * pxPerM, Offset(cx, cy), style = Stroke(if (m == ring) 2.5f else 1.5f))
@@ -98,6 +147,9 @@ fun LiveMap(
             drawPath(arrow, primary, style = Stroke(3f, join = StrokeJoin.Round))
         }
 
+        if (tiles != null && here != null) {
+            Text("© OpenStreetMap", fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+        }
         if (here == null) {
             Text(
                 stringResource(R.string.map_waiting_gps), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,

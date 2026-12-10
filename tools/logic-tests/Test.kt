@@ -443,6 +443,21 @@ fun liveMapTests() {
     eq("address place has no point", SavedPlace(1, "x", "Cairo Tower").geoPoint(), null)
 }
 
+fun tileMathTests() {
+    eq("lon 0 at zoom 1 is the middle", TileMath.worldX(0.0, 1), 256.0)
+    near("lat 0 at zoom 1 is the middle", TileMath.worldY(0.0, 1), 256.0)
+    eq("Muscat tile x at zoom 10", (TileMath.worldX(58.54, 10) / TileMath.SIZE).toInt(), 678)
+    check("tile y at zoom 10 is in the world", (TileMath.worldY(23.59, 10) / TileMath.SIZE).toInt() in 0..1023)
+    check("closer view picks a higher zoom", TileMath.zoomFor(2.0, 23.5) > TileMath.zoomFor(0.2, 23.5))
+    check("zoom stays in range", TileMath.zoomFor(1e9, 23.5) == TileMath.MAX_ZOOM && TileMath.zoomFor(1e-9, 23.5) == TileMath.MIN_ZOOM)
+    val cx = (TileMath.worldX(58.54, 12) / TileMath.SIZE).toInt()
+    val cy = (TileMath.worldY(23.59, 12) / TileMath.SIZE).toInt()
+    check("area includes the tile under the car", (cx to cy) in TileMath.tilesAround(23.59, 58.54, 1000.0, 12))
+    check("bigger radius, more tiles", TileMath.tilesAround(23.59, 58.54, 20_000.0, 14).size > TileMath.tilesAround(23.59, 58.54, 2_000.0, 14).size)
+    eq("keys differ per tile", TileMath.key(12, 5, 6) != TileMath.key(12, 6, 5), true)
+    check("zoom 15 radius 20 km stays a sane count", TileMath.tilesAround(23.59, 58.54, 20_000.0, 15).size < 2500)
+}
+
 fun welcomeAndSpeedBeepTests() {
     val min = 60_000L
     check("first time greets", welcomeDue(1_000_000, 0))
@@ -1117,6 +1132,7 @@ fun main() {
     mapAndYoutubeTests()
     fuelFlowTests()
     welcomeAndSpeedBeepTests()
+    tileMathTests()
     println("checks=$checks failures=$failures")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

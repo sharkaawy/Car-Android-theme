@@ -870,6 +870,44 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    // ---- Street map under the live map ----
+    val tileStore = com.sharkaawy.carlauncher.data.TileStore(app)
+    private val _mapTiles = MutableStateFlow(prefs.mapTiles)
+    val mapTiles: StateFlow<Boolean> = _mapTiles.asStateFlow()
+    fun setMapTiles(on: Boolean) { prefs.mapTiles = on; _mapTiles.value = on }
+
+    /** What the offline-area download is doing: tiles done, tiles in all (0 = nothing running), and the stored size. */
+    data class TileJob(val done: Int = 0, val total: Int = 0, val storedTiles: Int = 0, val storedMb: Long = 0, val noFix: Boolean = false, val tooBig: Boolean = false)
+    private val _tileJob = MutableStateFlow(TileJob())
+    val tileJob: StateFlow<TileJob> = _tileJob.asStateFlow()
+    private var tileJobRunning: kotlinx.coroutines.Job? = null
+
+    fun refreshTileUsage() {
+        scope.launch(Dispatchers.IO) { val (n, mb) = tileStore.usage(); _tileJob.update { it.copy(storedTiles = n, storedMb = mb) } }
+    }
+
+    /** Keeps the street map of the area around the car on the unit, so it shows with no internet. */
+    fun downloadMapArea(radiusKm: Int) {
+        val here = track.value.points.lastOrNull()
+        if (here == null) { _tileJob.update { it.copy(noFix = true, tooBig = false) }; return }
+        val tiles = com.sharkaawy.carlauncher.data.TileStore.tilesFor(here.lat, here.lon, radiusKm * 1000.0)
+        if (tiles.size > com.sharkaawy.carlauncher.data.TileStore.MAX_TILES) { _tileJob.update { it.copy(tooBig = true, noFix = false) }; return }
+        tileJobRunning?.cancel()
+        tileJobRunning = scope.launch(Dispatchers.IO) {
+            _tileJob.update { it.copy(done = 0, total = tiles.size, noFix = false, tooBig = false) }
+            tiles.forEachIndexed { i, (z, x, y) ->
+                ensureActive()
+                tileStore.download(z, x, y)
+                if (i % 10 == 0 || i == tiles.lastIndex) _tileJob.update { it.copy(done = i + 1) }
+            }
+            val (n, mb) = tileStore.usage()
+            _tileJob.update { it.copy(total = 0, done = 0, storedTiles = n, storedMb = mb) }
+        }
+    }
+
+    fun cancelMapDownload() { tileJobRunning?.cancel(); _tileJob.update { it.copy(total = 0, done = 0) } }
+    fun clearMapTiles() { scope.launch(Dispatchers.IO) { tileStore.clear(); _tileJob.update { it.copy(storedTiles = 0, storedMb = 0) } } }
+
     // ---- Trips ----
     private val trackStore = TrackStore(app)
     private val recorder = TripRecorder(

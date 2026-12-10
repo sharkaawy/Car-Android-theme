@@ -173,7 +173,7 @@
     <string name="settings_update_ready">Version %1$s is downloaded.</string>
     <string name="settings_update_install">Install</string>
     <string name="settings_update_failed">Could not update: %1$s</string>
-    <string name="settings_update_hint">Needs internet (a phone hotspot is fine). It looks at the app\'s page on GitHub, downloads the new file and opens the system installer; your trips and settings stay. The first time, Android may ask you to allow installing from this app.</string>
+    <string name="settings_update_hint">Needs internet (a phone hotspot is fine). It checks the update server, downloads the new file and opens the system installer; your trips and settings stay. The first time, Android may ask you to allow installing from this app.</string>
     <string name="settings_backup">Backup</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_restore">Restore a backup</string>
@@ -656,4 +656,13 @@
     <string name="settings_radio_none">none found</string>
     <string name="settings_radio_choose">Choose the radio app</string>
     <string name="settings_radio_automatic">Automatic (the unit\'s own radio app)</string>
+    <string name="maps_tiles_title">Street map in the app</string>
+    <string name="maps_tiles_show">Show the street map under the live map</string>
+    <string name="maps_tiles_note">The map comes from OpenStreetMap while the unit is online, and every piece is kept on the unit, so the roads you have driven still show with no internet. To have a whole area ready, download it here while connected.</string>
+    <string name="maps_tiles_radius">Area around the car</string>
+    <string name="maps_tiles_download">Download this area</string>
+    <string name="maps_tiles_clear">Delete stored map</string>
+    <string name="maps_tiles_progress">Downloading %1$d of %2$d</string>
+    <string name="maps_tiles_stored">Stored on the unit: %1$d pieces, %2$d MB</string>
+    <string name="maps_tiles_too_big">That area is too big. Choose a smaller radius.</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Route
@@ -237,11 +238,12 @@ private fun LocationTab(vm: CarCore) {
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
     val pins = remember(places) { places.mapNotNull { p -> p.geoPoint()?.let { it to p.auto } } }
+    val tilesOn by vm.mapTiles.collectAsStateWithLifecycle()
     val here = track.points.lastOrNull()
     var message by remember { mutableStateOf<Int?>(null) }
     val label = stringResource(R.string.maps_my_car)
     Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        com.sharkaawy.carlauncher.ui.components.LiveMap(track, speed, pins, Modifier.weight(1.1f).fillMaxSize(), onClick = {})
+        com.sharkaawy.carlauncher.ui.components.LiveMap(track, speed, pins, Modifier.weight(1.1f).fillMaxSize(), if (tilesOn) vm.tileStore else null, onClick = {})
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.maps_tab_location), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             if (here == null) {
@@ -349,6 +351,35 @@ private fun OfflineTab(vm: CarCore) {
     val label = stringResource(R.string.maps_my_car)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.maps_tab_offline), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        // The street map drawn inside this app: kept on the unit, so it shows with no internet.
+        val tilesOn by vm.mapTiles.collectAsStateWithLifecycle()
+        val job by vm.tileJob.collectAsStateWithLifecycle()
+        var km by rememberSaveable { mutableIntStateOf(10) }
+        LaunchedEffect(Unit) { vm.refreshTileUsage() }
+        Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.maps_tiles_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.material3.Switch(tilesOn, { vm.setMapTiles(it) })
+                    Text(stringResource(R.string.maps_tiles_show), fontSize = 18.sp)
+                }
+                Text(stringResource(R.string.maps_tiles_note), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.sharkaawy.carlauncher.ui.components.Stepper(stringResource(R.string.maps_tiles_radius), km, "", { "$it km" }, step = 5) { km = it.coerceIn(5, 30) }
+                if (job.total > 0) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { job.done / job.total.toFloat() }, Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.maps_tiles_progress, job.done, job.total), fontSize = 16.sp)
+                    Action(Icons.Rounded.CloudDownload, stringResource(R.string.cancel), false, Modifier.fillMaxWidth()) { vm.cancelMapDownload() }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.maps_tiles_download), true, Modifier.weight(1f)) { vm.downloadMapArea(km) }
+                        Action(Icons.Rounded.Delete, stringResource(R.string.maps_tiles_clear), false, Modifier.weight(1f)) { vm.clearMapTiles() }
+                    }
+                }
+                Text(stringResource(R.string.maps_tiles_stored, job.storedTiles, job.storedMb), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (job.noFix) Text(stringResource(R.string.maps_no_fix), color = Warn, fontSize = 16.sp)
+                if (job.tooBig) Text(stringResource(R.string.maps_tiles_too_big), color = Warn, fontSize = 16.sp)
+            }
+        }
         Text(stringResource(R.string.maps_offline_intro), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

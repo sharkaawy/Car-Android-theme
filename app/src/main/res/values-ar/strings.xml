@@ -173,7 +173,7 @@
     <string name="settings_update_ready">نسخة %1$s اتنزّلت.</string>
     <string name="settings_update_install">تثبيت</string>
     <string name="settings_update_failed">ما قدرتش أحدّث: %1$s</string>
-    <string name="settings_update_hint">محتاج إنترنت (هوت سبوت الموبايل كفاية). بيبص على صفحة التطبيق في GitHub وينزّل الملف الجديد ويفتح المثبّت بتاع النظام؛ الرحلات والإعدادات بتفضل. أول مرة أندرويد ممكن يطلب تسمح بالتثبيت من التطبيق ده.</string>
+    <string name="settings_update_hint">محتاج إنترنت (هوت سبوت الموبايل كفاية). بيسأل سيرفر التحديثات وينزّل الملف الجديد ويفتح المثبّت بتاع النظام؛ الرحلات والإعدادات بتفضل. أول مرة أندرويد ممكن يطلب تسمح بالتثبيت من التطبيق ده.</string>
     <string name="settings_backup">نسخة احتياطية</string>
     <string name="backup_save">احفظ نسخة احتياطية</string>
     <string name="backup_restore">استعادة نسخة احتياطية</string>
@@ -656,4 +656,13 @@
     <string name="settings_radio_none">لم يُعثر على تطبيق</string>
     <string name="settings_radio_choose">اختيار تطبيق الراديو</string>
     <string name="settings_radio_automatic">تلقائي (تطبيق الراديو الخاص بالوحدة)</string>
+    <string name="maps_tiles_title">الخريطة داخل التطبيق</string>
+    <string name="maps_tiles_show">اعرض خريطة الشوارع تحت الخريطة الحية</string>
+    <string name="maps_tiles_note">الخريطة بتيجي من OpenStreetMap لما الشاشة تكون على الإنترنت، وكل قطعة بتتحفظ على الشاشة، فالشوارع اللي مشيت فيها بتفضل ظاهرة من غير إنترنت. ولو عايز منطقة كاملة جاهزة نزّلها من هنا وانت متصل.</string>
+    <string name="maps_tiles_radius">المنطقة حوالين العربية</string>
+    <string name="maps_tiles_download">نزّل المنطقة دي</string>
+    <string name="maps_tiles_clear">احذف الخريطة المخزنة</string>
+    <string name="maps_tiles_progress">جاري التنزيل %1$d من %2$d</string>
+    <string name="maps_tiles_stored">المخزّن على الشاشة: %1$d قطعة، %2$d ميجا</string>
+    <string name="maps_tiles_too_big">المنطقة كبيرة أوي. اختار نصف قطر أصغر.</string>
 </resources>
