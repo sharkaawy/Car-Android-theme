@@ -1,0 +1,26 @@
+# Car Launcher: promo video script (about 75 seconds, Arabic voice-over)
+
+**Format:** 16:9, 1280×720 (same as the unit). **Tone:** fast, friendly Egyptian Arabic. **Music:** light electronic, lower volume under the voice.
+**Look:** keep the app's own dark-blue-to-purple gradient and orange accent (#FF9330) for titles and highlights, Cairo font.
+**Rule for every shot:** screenshot full frame, slow zoom 100% to 108%, then a callout (orange rounded box + one short Arabic line).
+
+| # | Time | On screen (screenshot) | Voice-over | Callout text |
+|---|------|------------------------|-----------|--------------|
+| 1 | 0–5 s | Black, then the unit's dark screen lights up with the dashboard | «شاشة عربيتك عادية؟ خليها ذكية.» | Car Launcher |
+| 2 | 5–14 s | Dashboard (speed + RPM gauges, live map, player, six cards) | «لوحة قيادة كاملة: السرعة، اللفّات، حرارة المحرك، الاستهلاك اللحظي، والخريطة والمشغّل في شاشة واحدة.» | كل حاجة في شاشة واحدة |
+| 3 | 14–21 s | Settings › Appearance, the four gauge styles (arc, segments, needle, bar) | «واختار شكل العدّادات اللي يعجبك: قوس، شرائح، عقرب أو شريط.» | 4 أشكال للعدّادات |
+| 4 | 21–30 s | OBD settings (connected), then dashboard values moving | «وصّل قطعة OBD بالبلوتوث، والشاشة تقرا العربية نفسها: الحرارة، الحمل، الفولت، والوقود.» | تتكلم مع العربية |
+| 5 | 30–40 s | Live map with the orange route, then the Navigate tab (saved places, Open Google Maps) | «خريطة حيّة بمسارك، وبتفضل شغّالة حتى من غير إنترنت. احفظ أماكنك، وابدأ الملاحة بضغطة.» | خريطة حتى بدون إنترنت |
+| 6 | 40–49 s | Speed alert card (126 km/h, over the limit), then the engine temperature alert | «تنبيهات ذكية: لو عدّيت السرعة أو المحرك سخن، الشاشة تنبّهك بكارت وصوت تختاره بنفسك.» | تنبيه قبل ما تتفاجئ |
+| 7 | 49–58 s | Trips list, Fuel tab (fill-ups, L/100), monthly Report | «كل رحلة متسجّلة، واستهلاك البنزين والتكلفة لكل كيلو، وتقرير شهري جاهز.» | رحلات · بنزين · تقارير |
+| 8 | 58–65 s | Faults page (full scan summary), Maintenance list | «افحص الأعطال بضغطة، وخلّي الشاشة تفكّرك بالصيانة: زيت، فلاتر، إطارات.» | فحص وصيانة |
+| 9 | 65–70 s | Media page and YouTube page | «وموسيقى، فيديو ويوتيوب لما تكون واقف.» | ترفيه |
+| 10 | 70–76 s | Dashboard again, then logo + tagline | «Car Launcher: شاشتك الذكية، بالعربي.» | حمّله دلوقتي |
+
+## Notes for building it in Canva
+- Use the screenshots in this order: dashboard (Arabic) → Settings/Appearance → OBD settings → My location (route) → Navigate → speed alert → engine alert → Trips → Fuel → Report → Faults → Maintenance → YouTube → dashboard.
+- The "Arabic dashboard" screenshot (10:28) is the strongest opener; the English one (10:27) is for an English version.
+- For the speed card, retake the screenshot from version 1.32.1: it now shows the speed-limit sign and "Limit X km/h · N over".
+- For the map shots, retake them after the street-map update (the new build draws the real roads under the route).
+- Hide private details before publishing: the plate number (97220), saved places, GPS coordinates, and the trip dates.
+- Optional ending card: QR code to the download page.
