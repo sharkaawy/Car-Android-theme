@@ -312,6 +312,17 @@ async function admin(env, req) {
       await db.prepare("INSERT INTO meta(k,v) VALUES('notes',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(text1(b.notes, 2000)).run();
       return json({ ok: true });
     }
+    case 'orderList': {
+      const st = ['new', 'contacted', 'done', 'cancelled'].includes(b.status) ? b.status : null;
+      const rows = await db.prepare('SELECT id,created,name,phone,email,city,plan,part,price,currency,device,note,lang,status FROM orders WHERE (?1 IS NULL OR status=?1) ORDER BY id DESC LIMIT ?2').bind(st, Math.min(Math.max(int(b.limit, 100), 1), 500)).all();
+      return json({ ok: true, orders: rows.results });
+    }
+    case 'orderSet': {
+      const st = ['new', 'contacted', 'done', 'cancelled'].includes(b.status) ? b.status : null;
+      if (!st || int(b.oid) <= 0) return json({ error: 'bad request' }, 400);
+      const r = await db.prepare('UPDATE orders SET status=?2 WHERE id=?1').bind(int(b.oid), st).run();
+      return r.meta.changes ? json({ ok: true }) : json({ error: 'not found' }, 404);
+    }
     case 'setBase': {
       const base = text1(b.base, 200);
       if (base && !base.startsWith('https://')) return json({ error: 'https only' }, 400);
@@ -323,9 +334,238 @@ async function admin(env, req) {
   }
 }
 
+
+// ---- the public website: apps, services and plans (with the OBD part or without it), and an order form ----
+// Every price below is a TEST number (demo: true shows a notice on the page). Change the numbers here, set demo to false, and deploy.
+export const SITE = {
+  demo: true,
+  currency: { ar: 'ر.ع', en: 'OMR' },
+  contact: { whatsapp: '', email: '' }, // e.g. whatsapp: '96890000000' adds a WhatsApp button; email: 'you@example.com' adds a mail link
+  plans: [
+    { id: 'annual', software: 9, withPart: 14 },
+    { id: 'life', software: 25, withPart: 30 },
+  ],
+};
+const planPrice = (id, part) => { const p = SITE.plans.find((x) => x.id === id); return p ? (part ? p.withPart : p.software) : null; };
+
+const T = {
+  ar: {
+    dir: 'rtl', lang: 'ar', other: '/en', otherName: 'English', title: 'Car Launcher | شاشة سيارتك الذكية',
+    desc: 'واجهة عربية لشاشات السيارات الأندرويد: لوحة قيادة، قراءة OBD مباشرة، خرائط أوفلاين، تنبيهات، رحلات واستهلاك بترول، وتطبيق للهاتف.',
+    demo: 'الأسعار الظاهرة تجريبية وستتغير قبل الإطلاق.',
+    nav: ['الخدمات', 'التطبيقات', 'الخطط', 'اطلب الآن'],
+    hero1: 'شاشة سيارتك عادية ومملة؟', hero2: 'خلّها ذكية بالكامل', heroP: 'لوحة قيادة كاملة، قراءة مباشرة من السيارة، خرائط تعمل بدون إنترنت، وتنبيهات تحميك. كله بالعربي، في شاشة واحدة.',
+    cta: 'شوف الخطط', cta2: 'نزّل التطبيق',
+    fh: 'الخدمات', feats: [
+      ['🚘', 'لوحة قيادة متكاملة', 'السرعة، دوران وحرارة المحرك، استهلاك البترول، والخريطة في شاشة وحدة، مع أكثر من شكل للعدادات.'],
+      ['🔌', 'قراءة OBD مباشرة', 'وصّل قارئ OBD بالبلوتوث، والشاشة تقرأ الحرارة وحمل المحرك وقوة البطارية والبترول.'],
+      ['🗺️', 'خرائط بدون إنترنت', 'خريطة حيّة بمسارك، وتنزيل منطقتك كاملة، وحفظ أماكنك المفضلة، وبدء الرحلة بضغطة.'],
+      ['🚨', 'تنبيهات ذكية', 'إنذار بصوت وصورة عند تعدّي السرعة أو ارتفاع الحرارة أو ضعف البطارية.'],
+      ['⛽', 'رحلات واستهلاك', 'كل رحلة تتسجل تلقائي، مع استهلاك البترول وتكلفة كل رحلة وتقرير شهري جاهز.'],
+      ['🧰', 'فحص وصيانة', 'افحص الأعطال بضغطة، وتذكير بموعد الزيت والفلاتر والإطارات.'],
+      ['🎵', 'ترفيه', 'صوتيات وفيديو ويوتيوب وقت وقوفك.'],
+      ['📱', 'تطبيق الهاتف', 'تعرف وين سيارتك، وترسل وتستقبل ملفات من الشاشة، وتشغّل الصوتيات، وتتابع رحلاتك.'],
+    ],
+    ah: 'التطبيقات', apps: [
+      ['unit', 'تطبيق الشاشة', 'Car Launcher على شاشة السيارة (أندرويد 8 فأعلى).'],
+      ['link', 'تطبيق الهاتف', 'موقع السيارة، الملفات، المشغّل، والرحلات من جوالك.'],
+    ],
+    dl: 'تنزيل', ver: 'الإصدار',
+    ph: 'الخطط والأسعار', phSub: 'اختر الخطة، وبدون القطعة أو معها.',
+    tWith: 'مع القطعة', tWithout: 'بدون القطعة',
+    partNote: 'القطعة: قارئ OBD بلوتوث جاهز للتوصيل مع الشاشة. (التفاصيل والموديل سيتم تأكيدها.)',
+    noPartNote: 'بدون القطعة: لو عندك قارئ OBD بلوتوث أو ما تحتاج قراءة السيارة.',
+    plans: { annual: ['سنوي', 'ترخيص لمدة سنة، يتجدد لما تحتاج.'], life: ['مدى الحياة', 'دفعة وحدة بدون تجديد.'] },
+    incl: ['كل مميزات التطبيق', 'تحديثات من السيرفر', 'تطبيق الهاتف', 'دعم عبر واتساب'], per: { annual: '/ سنة', life: 'مرة وحدة' },
+    pick: 'اطلب هذه الخطة',
+    oh: 'اطلب الآن', oSub: 'اترك بياناتك ونتواصل معك لتأكيد الطلب. ما يتم أي دفع من الموقع.',
+    f: { name: 'الاسم', phone: 'رقم الجوال / واتساب', email: 'الإيميل (اختياري)', city: 'المدينة (اختياري)', plan: 'الخطة', part: 'مع القطعة', device: 'رقم الشاشة (اختياري)', deviceHint: 'يظهر في التطبيق على شكل AB12-CD34-EF56', note: 'ملاحظات (اختياري)', send: 'إرسال الطلب', total: 'السعر' },
+    ok: 'وصل طلبك. رقمه', okTail: 'وبنتواصل معك قريب.', err: 'تعذر إرسال الطلب، تأكد من البيانات وحاول مرة ثانية.', wait: 'تأكد من الجوال والاسم.', many: 'طلبات كثيرة، حاول بعد شوي.',
+    faqH: 'أسئلة شائعة', faq: [
+      ['هل أحتاج القطعة؟', 'التطبيق يشتغل بدونها كواجهة ولوحة قيادة وخرائط. القطعة (قارئ OBD) تضيف القراءة المباشرة من السيارة مثل الحرارة والبطارية والأعطال.'],
+      ['هل يشتغل بدون إنترنت؟', 'نعم، الخرائط التي تنزّلها تعمل بدون إنترنت. التحديثات والتفعيل يحتاجون اتصال.'],
+      ['كيف أفعّل الترخيص؟', 'ترسل رقم الشاشة، ونجهّز لك الترخيص، وتنزل التفعيل تلقائي على الشاشة عند أول اتصال.'],
+      ['هل الدفع من الموقع؟', 'لا. تترك طلبك ونتواصل معك لتأكيده وترتيب الدفع والتسليم.'],
+    ],
+    foot: 'Car Launcher. جميع الحقوق محفوظة.', wa: 'واتساب', mail: 'إيميل',
+  },
+  en: {
+    dir: 'ltr', lang: 'en', other: '/', otherName: 'العربية', title: 'Car Launcher | Make your car screen smart',
+    desc: 'An Arabic-first launcher for Android car head units: dashboard, live OBD readings, offline maps, alerts, trips and fuel costs, and a phone app.',
+    demo: 'Prices shown are test numbers and will change before launch.',
+    nav: ['Features', 'Apps', 'Plans', 'Order'],
+    hero1: 'Is your car screen plain and boring?', hero2: 'Make it fully smart', heroP: 'A complete dashboard, live data from the car, maps that work offline, and alerts that protect you. All in one screen.',
+    cta: 'See plans', cta2: 'Download the app',
+    fh: 'Features', feats: [
+      ['🚘', 'A complete dashboard', 'Speed, RPM, engine temperature, fuel use and the map on one screen, with several gauge styles.'],
+      ['🔌', 'Live OBD readings', 'Plug in a Bluetooth OBD reader and the screen shows temperature, engine load, battery and fuel.'],
+      ['🗺️', 'Offline maps', 'A live map of your route, download your whole area, save favourite places, start a trip in one tap.'],
+      ['🚨', 'Smart alerts', 'Sound and on-screen alarms for speeding, a hot engine or a weak battery.'],
+      ['⛽', 'Trips and fuel', 'Every trip is logged automatically with fuel use and cost, plus a ready monthly report.'],
+      ['🧰', 'Faults and service', 'Check fault codes in one tap, with reminders for oil, filters and tyres.'],
+      ['🎵', 'Entertainment', 'Audio, video and YouTube while you are parked.'],
+      ['📱', 'Phone app', 'Find your car, send and receive files, control audio and follow your trips.'],
+    ],
+    ah: 'Apps', apps: [
+      ['unit', 'Screen app', 'Car Launcher on the car screen (Android 8 or newer).'],
+      ['link', 'Phone app', 'Car location, files, player and trips from your phone.'],
+    ],
+    dl: 'Download', ver: 'Version',
+    ph: 'Plans and prices', phSub: 'Pick a plan, with the part or without it.',
+    tWith: 'With the part', tWithout: 'Without the part',
+    partNote: 'The part: a Bluetooth OBD reader, ready to pair with the screen. (Model and details to be confirmed.)',
+    noPartNote: 'Without the part: if you already have a Bluetooth OBD reader, or do not need car readings.',
+    plans: { annual: ['Annual', 'A one-year licence, renewable when you need it.'], life: ['Lifetime', 'Pay once, no renewals.'] },
+    incl: ['Every app feature', 'Updates from the server', 'Phone app', 'WhatsApp support'], per: { annual: '/ year', life: 'one time' },
+    pick: 'Order this plan',
+    oh: 'Order now', oSub: 'Leave your details and we will contact you to confirm. Nothing is paid on this site.',
+    f: { name: 'Name', phone: 'Mobile / WhatsApp', email: 'Email (optional)', city: 'City (optional)', plan: 'Plan', part: 'With the part', device: 'Screen ID (optional)', deviceHint: 'Shown in the app as AB12-CD34-EF56', note: 'Notes (optional)', send: 'Send order', total: 'Price' },
+    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', wait: 'Check your mobile number and name.', many: 'Too many orders, try again later.',
+    faqH: 'FAQ', faq: [
+      ['Do I need the part?', 'The app works without it as a launcher, dashboard and maps. The part (an OBD reader) adds live readings such as temperature, battery and fault codes.'],
+      ['Does it work offline?', 'Yes, maps you download work offline. Updates and activation need a connection.'],
+      ['How is the licence activated?', 'You send the screen ID, we prepare the licence, and it installs itself on the screen on its first connection.'],
+      ['Is payment on the site?', 'No. You leave your order and we contact you to confirm, arrange payment and delivery.'],
+    ],
+    foot: 'Car Launcher. All rights reserved.', wa: 'WhatsApp', mail: 'Email',
+  },
+};
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(3));
+
+function renderSite(lang, nonce) {
+  const t = T[lang] || T.ar;
+  const cur = SITE.currency[t.lang];
+  const priceBlock = (part) => SITE.plans.map((p) => `
+      <article class="plan" data-plan="${p.id}">
+        <h3>${esc(t.plans[p.id][0])}</h3><p class="muted">${esc(t.plans[p.id][1])}</p>
+        <div class="price"><b>${money(part ? p.withPart : p.software)}</b> <span>${esc(cur)}</span> <small>${esc(t.per[p.id])}</small></div>
+        <ul>${t.incl.map((x) => `<li>${esc(x)}</li>`).join('')}${part ? `<li>${esc(t.tWith)}</li>` : ''}</ul>
+        <a class="btn" href="#order" data-pick="${p.id}" data-part="${part ? 1 : 0}">${esc(t.pick)}</a>
+      </article>`).join('');
+  const contact = [SITE.contact.whatsapp && /^\d{8,15}$/.test(SITE.contact.whatsapp) ? `<a href="https://wa.me/${SITE.contact.whatsapp}">${esc(t.wa)}</a>` : '',
+    SITE.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(SITE.contact.email) ? `<a href="mailto:${esc(SITE.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
+  const client = { plans: SITE.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
+<link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}">
+<style nonce="${nonce}">
+:root{--bg1:#2a2a6e;--bg2:#1a2b52;--ink:#f3f5fb;--mut:#b9c1d9;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.16);--acc:#ff9330;--accInk:#1a1200}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}html{scroll-behavior:smooth}
+html{background:var(--bg2);overflow-x:hidden}body{font:16px/1.7 system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:linear-gradient(160deg,#4a2a63,var(--bg1) 35%,var(--bg2));min-height:100vh;overflow-x:hidden;position:relative}
+a{color:inherit}.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.demo{background:var(--acc);color:var(--accInk);text-align:center;padding:6px 12px;font-weight:700;font-size:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;direction:ltr}.logo span{color:var(--acc)}
+nav{display:flex;gap:18px;align-items:center;flex-wrap:wrap}nav a{text-decoration:none;color:var(--mut);font-weight:600}nav a:hover{color:#fff}
+.hero{padding:56px 0 40px;text-align:center}.hero h1{font-size:clamp(30px,6vw,56px);line-height:1.25}.hero h1 em{font-style:normal;color:var(--acc);display:block}
+.hero p{max-width:640px;margin:18px auto 28px;color:var(--mut);font-size:18px}
+.btn{display:inline-block;background:var(--acc);color:var(--accInk);padding:11px 26px;border-radius:40px;font-weight:700;text-decoration:none;border:0;cursor:pointer;font:inherit;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+section{padding:44px 0}h2{font-size:30px;margin-bottom:8px}.sub,.muted{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:22px}
+.card,.plan{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card .ic{font-size:30px}.card h3{margin:6px 0 4px;font-size:18px}.card p{color:var(--mut);font-size:15px}
+.apps .card{display:flex;flex-direction:column;gap:8px}.apps .card .btn{align-self:flex-start;margin-top:6px}
+.toggle{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:40px;padding:4px;margin:18px 0 6px}
+.toggle button{border:0;background:transparent;color:var(--ink);padding:9px 22px;border-radius:40px;font:inherit;font-weight:700;cursor:pointer}
+.toggle button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}.plan[hidden],.panel[hidden]{display:none}
+.plan h3{font-size:22px}.price{margin:14px 0}.price b{font-size:42px;line-height:1}.price span{font-size:18px;font-weight:700}.price small{color:var(--mut)}
+.plan ul{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:6px;color:var(--mut)}.plan li:before{content:"✓";color:var(--acc);margin-inline-end:8px;font-weight:700}
+form{display:grid;gap:14px;margin-top:20px;max-width:640px}label{display:grid;gap:5px;font-weight:600;font-size:14px}
+input,select,textarea{font:inherit;color:var(--ink);background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc)}small.h{color:var(--mut);font-weight:400}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+.chk{display:flex;align-items:center;gap:10px}.chk input{width:auto}.total{font-size:20px;font-weight:700}.total b{color:var(--acc)}
+.hp{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);opacity:0;pointer-events:none}.msg{padding:12px 16px;border-radius:12px;font-weight:600}.msg.ok{background:#1f6b46}.msg.bad{background:#7a2b2b}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--mut);margin-top:8px}
+footer{padding:30px 0 50px;color:var(--mut);text-align:center;border-top:1px solid var(--line);margin-top:30px}
+</style></head><body>
+${SITE.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
+<div class="wrap"><header><div class="logo">Car <span>Launcher</span></div>
+<nav><a href="#features">${esc(t.nav[0])}</a><a href="#apps">${esc(t.nav[1])}</a><a href="#plans">${esc(t.nav[2])}</a><a href="#order">${esc(t.nav[3])}</a><a href="${t.other}">${esc(t.otherName)}</a></nav></header>
+<div class="hero"><h1>${esc(t.hero1)}<em>${esc(t.hero2)}</em></h1><p>${esc(t.heroP)}</p>
+<div class="btns"><a class="btn" href="#plans">${esc(t.cta)}</a><a class="btn ghost" href="#apps">${esc(t.cta2)}</a></div></div>
+<section id="features"><h2>${esc(t.fh)}</h2><div class="grid">${t.feats.map((f) => `<div class="card"><div class="ic">${f[0]}</div><h3>${esc(f[1])}</h3><p>${esc(f[2])}</p></div>`).join('')}</div></section>
+<section id="apps" class="apps"><h2>${esc(t.ah)}</h2><div class="grid">${t.apps.map((a) => `<div class="card"><h3>${esc(a[1])}</h3><p>${esc(a[2])}</p><span class="muted" data-ver="${a[0]}"></span><a class="btn" data-dl="${a[0]}" href="#apps" hidden>${esc(t.dl)}</a></div>`).join('')}</div></section>
+<section id="plans"><h2>${esc(t.ph)}</h2><p class="sub">${esc(t.phSub)}</p>
+<div class="toggle" role="group"><button type="button" data-part="0" aria-pressed="true">${esc(t.tWithout)}</button><button type="button" data-part="1" aria-pressed="false">${esc(t.tWith)}</button></div>
+<div class="panel" data-panel="0"><p class="muted">${esc(t.noPartNote)}</p><div class="plans">${priceBlock(false)}</div></div>
+<div class="panel" data-panel="1" hidden><p class="muted">${esc(t.partNote)}</p><div class="plans">${priceBlock(true)}</div></div></section>
+<section id="order"><h2>${esc(t.oh)}</h2><p class="sub">${esc(t.oSub)}</p>
+<form id="f" novalidate><div id="msg" role="status"></div>
+<div class="row"><label>${esc(t.f.name)}<input name="name" required maxlength="80" autocomplete="name"></label><label>${esc(t.f.phone)}<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" dir="ltr"></label></div>
+<div class="row"><label>${esc(t.f.email)}<input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr"></label><label>${esc(t.f.city)}<input name="city" maxlength="60"></label></div>
+<div class="row"><label>${esc(t.f.plan)}<select name="plan">${SITE.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
+<label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
+<label class="chk"><input type="checkbox" name="part" value="1"> ${esc(t.f.part)}</label>
+<label>${esc(t.f.note)}<textarea name="note" rows="3" maxlength="500"></textarea></label>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="total">${esc(t.f.total)}: <b id="total"></b></div>
+<button class="btn" type="submit">${esc(t.f.send)}</button></form>
+${contact ? `<p class="muted" style="margin-top:16px">${contact}</p>` : ''}</section>
+<section><h2>${esc(t.faqH)}</h2>${t.faq.map((q) => `<details><summary>${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('')}</section>
+<footer>${esc(t.foot)}</footer></div>
+<script nonce="${nonce}">
+const C=${JSON.stringify(client).replace(/</g, '\\u003c')};
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const form=$('#f');
+function setPart(p){$$('.toggle button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part==p)));$$('.panel').forEach(x=>x.hidden=x.dataset.panel!=p);form.part.checked=p==1;total()}
+function total(){const pl=C.plans.find(x=>x.id===form.plan.value);if(!pl)return;const v=form.part.checked?pl.withPart:pl.software;$('#total').textContent=v+' '+C.cur+' '+C.per[pl.id]}
+$$('.toggle button').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
+$$('[data-pick]').forEach(a=>a.onclick=()=>{form.plan.value=a.dataset.pick;form.part.checked=a.dataset.part==1;total()});
+form.plan.onchange=total;form.part.onchange=()=>setPart(form.part.checked?1:0);total();
+form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.textContent='';
+ const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:form.part.checked?1:0,device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,lang:C.lang};
+ if(d.name.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)){m.className='msg bad';m.textContent=C.wait;return}
+ try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
+  if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
+  else{m.className='msg bad';m.textContent=r.status===429?C.many:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
+fetch('/api/latest').then(r=>r.json()).then(j=>{for(const k of ['unit','link']){const a=j.apps&&j.apps[k];if(!a)continue;const b=$('[data-dl='+k+']'),v=$('[data-ver='+k+']');if(b&&/^https:\\/\\//.test(a.url)){b.href=a.url;b.hidden=false}if(v)v.textContent=C.ver+' '+a.name}}).catch(()=>{});
+</script></body></html>`;
+}
+
+function sitePage(lang) {
+  const nonce = hex(crypto.getRandomValues(new Uint8Array(12)));
+  return new Response(renderSite(lang, nonce), { headers: {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+  } });
+}
+
+const MAX_ORDERS_PER_HOUR = 5;
+/** A visitor's order. The price is worked out here from SITE.plans, never taken from the form. */
+async function order(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  if (b.website) return json({ ok: true, id: 0 }); // the hidden field: only a robot fills it
+  const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  const name = clip(b.name, 80), phone = clip(b.phone, 20), email = clip(b.email, 120), city = clip(b.city, 60), note = clip(b.note, 500);
+  const device = clip(b.device, 14).toUpperCase();
+  const part = b.part ? 1 : 0;
+  const price = planPrice(String(b.plan), part);
+  if (name.length < 2 || !/^[+0-9 ()-]{7,20}$/.test(phone) || price == null) return json({ error: 'bad request' }, 400);
+  if (email && !/^[^\s@<>"']+@[^\s@<>"']+$/.test(email)) return json({ error: 'bad request' }, 400);
+  if (device && !DEV_RE.test(device)) return json({ error: 'bad request' }, 400);
+  const now = Date.now();
+  const ip = await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
+  if (recent.n >= MAX_ORDERS_PER_HOUR) return json({ error: 'slow down' }, 429);
+  await env.DB.prepare("INSERT INTO orders(created,name,phone,email,city,plan,part,price,currency,device,note,lang,status,ip) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'new',?13)")
+    .bind(now, name, phone, email, city, String(b.plan), part, price, SITE.currency.en, device, note, b.lang === 'en' ? 'en' : 'ar', ip).run();
+  const row = await env.DB.prepare('SELECT id FROM orders WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first();
+  return json({ ok: true, id: row ? row.id : 0 });
+}
+
 export async function handle(request, env) {
   const url = new URL(request.url);
-  if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/api/ping')) return json({ ok: true, service: 'carlink' });
+  if (request.method === 'GET' && url.pathname === '/api/ping') return json({ ok: true, service: 'carlink' });
+  // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
+  if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? sitePage('ar') : json({ ok: true, service: 'carlink' });
+  if (request.method === 'GET' && url.pathname === '/en') return sitePage('en');
   if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
   if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
@@ -335,6 +575,7 @@ export async function handle(request, env) {
     if (url.pathname === '/api/account/login') return await login(env, request);
     if (url.pathname === '/api/account/licenses') return await myLicenses(env, request);
     if (url.pathname === '/api/account/logout') return await logout(env, request);
+    if (url.pathname === '/api/order') return await order(env, request);
   } catch (e) {
     console.error('server error', e);
     return json({ error: 'server error' }, 500);

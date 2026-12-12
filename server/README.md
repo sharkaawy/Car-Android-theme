@@ -20,7 +20,7 @@
   - `SERVER_PRIVATE_KEY` نوع **Secret**، قيمتها المفتاح السري من الخطوة 1.
 - **Deploy** بعد التعديل.
 
-**5) اختبار.** افتح `https://api.carlink.workers.dev/` في المتصفح، لازم يظهر `{"ok":true,"service":"carlink"}`.
+**5) اختبار.** افتح `https://api.carlink.workers.dev/` في المتصفح، لازم تظهر صفحة الموقع. ولو طلبتها من برنامج أو `curl` يرجع `{"ok":true,"service":"carlink"}`، و`/api/ping` يرجعها دايماً.
 
 ## استضافة ملفات التطبيقات (APK) على حسابك في Cloudflare (اختياري)
 بدل ما التحديثات والتنزيل يعتمدوا على GitHub (واللي لازم يفضل Public)، الـWorker نفسه يقدر يقدّم الملفات: كل إصدار جديد بيترفع لوحده على Cloudflare، والتطبيقات الثلاثة بتعرف آخر نسخة وتنزّلها من عندك، وتقدر ترجّع الريبو Private.
@@ -68,3 +68,11 @@ The licence file is signed with the owner key: the unit checks that signature an
 A database made before this needs a one-time migration (the Worker works without it until accounts are used):
 
     npx wrangler d1 execute carlink --remote --file=migrate-accounts.sql
+
+
+## الموقع (الصفحة الرئيسية)
+الـWorker نفسه بيعرض موقع عربي (`/`) وإنجليزي (`/en`): الخدمات، التطبيقات (روابط التنزيل من `/api/latest`)، الخطط مع القطعة أو بدونها، ونموذج طلب. من غير دفع إلكتروني: الطلب بيتسجّل في جدول `orders`.
+- **الأسعار والخطط:** في أول قسم `SITE` داخل `src/worker.js` (`plans`: `software` بدون القطعة و`withPart` مع القطعة، والعملة، وواتساب/إيميل للتواصل). الأرقام الحالية **تجريبية** وفوق الصفحة شريط بيقول كده؛ غيّر الأرقام واجعل `demo: false`.
+- **الطلب:** السعر بيتحسب في السيرفر من `SITE.plans` (مش من الفورم). الحد 5 طلبات في الساعة للعنوان الواحد.
+- **قاعدة بيانات قديمة:** شغّل مرة واحدة `migrate-orders.sql` (أو الزق آخر سطرين من `schema-console.sql` في الكونسول).
+- **قراءة الطلبات:** طلب موقّع بمفتاح المالك `{"action":"orderList","status":"new"}` وتغيير الحالة `{"action":"orderSet","oid":1,"status":"contacted"}` (الحالات: `new` `contacted` `done` `cancelled`). شاشة الطلبات في تطبيق المالك لسه ما اتعملتش.
