@@ -299,4 +299,35 @@
     <string name="settings_no_account">You are not logged in.</string>
     <string name="settings_about">About</string>
     <string name="settings_updates_open">Open updates</string>
+
+    <string name="tab_site">Website</string>
+    <string name="site_orders">Orders</string>
+    <string name="site_prices">Prices and contact</string>
+    <string name="site_texts">Page texts</string>
+    <string name="order_all">All</string>
+    <string name="order_new">New</string>
+    <string name="order_contacted">Contacted</string>
+    <string name="order_done">Done</string>
+    <string name="order_cancelled">Cancelled</string>
+    <string name="order_none">No orders yet.</string>
+    <string name="order_with_part">with the part</string>
+    <string name="order_call">Call</string>
+    <string name="order_whatsapp">WhatsApp</string>
+    <string name="site_refresh">Refresh</string>
+    <string name="site_loading">Loading…</string>
+    <string name="site_demo">Test prices notice</string>
+    <string name="site_demo_hint">Shows an orange bar on the website saying the prices are test numbers. Turn it off when the prices are real.</string>
+    <string name="site_price_without">Price without the part</string>
+    <string name="site_price_with">Price with the part</string>
+    <string name="site_cur_ar">Currency (Arabic page)</string>
+    <string name="site_cur_en">Currency (English page)</string>
+    <string name="site_whatsapp">WhatsApp number</string>
+    <string name="site_whatsapp_hint">Digits with the country code, e.g. 96890000000. Empty hides the button.</string>
+    <string name="site_email">Email</string>
+    <string name="site_save">Save</string>
+    <string name="site_bad_prices">Every price must be a number, zero or more.</string>
+    <string name="site_save_texts">Save %1$d change(s)</string>
+    <string name="site_edited">Changed from the default</string>
+    <string name="site_default">Back to the default</string>
+    <string name="site_saved">Saved. The website shows it now.</string>
 </resources>

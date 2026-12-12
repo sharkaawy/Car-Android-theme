@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Badge
@@ -149,7 +150,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
-    )
+    ) + (if (BuildConfig.OWNER_TOOLS) listOf(Triple(8, Icons.Rounded.Language, R.string.tab_site)) else emptyList())
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
@@ -198,6 +199,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     4 -> LogTab(context)
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
+                    8 -> if (BuildConfig.OWNER_TOOLS) SiteTab()
                     else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context)
                 }
             }

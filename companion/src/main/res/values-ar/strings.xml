@@ -299,4 +299,35 @@
     <string name="settings_no_account">مش مسجّل دخول.</string>
     <string name="settings_about">عن التطبيق</string>
     <string name="settings_updates_open">افتح التحديثات</string>
+
+    <string name="tab_site">الموقع</string>
+    <string name="site_orders">الطلبات</string>
+    <string name="site_prices">الأسعار والتواصل</string>
+    <string name="site_texts">نصوص الصفحات</string>
+    <string name="order_all">الكل</string>
+    <string name="order_new">جديد</string>
+    <string name="order_contacted">تم التواصل</string>
+    <string name="order_done">مكتمل</string>
+    <string name="order_cancelled">ملغي</string>
+    <string name="order_none">لا توجد طلبات بعد.</string>
+    <string name="order_with_part">مع القطعة</string>
+    <string name="order_call">اتصال</string>
+    <string name="order_whatsapp">واتساب</string>
+    <string name="site_refresh">تحديث</string>
+    <string name="site_loading">جارٍ التحميل…</string>
+    <string name="site_demo">شريط الأسعار التجريبية</string>
+    <string name="site_demo_hint">يُظهر في الموقع شريطاً برتقالياً يبيّن أن الأسعار تجريبية. أوقفه عندما تصبح الأسعار حقيقية.</string>
+    <string name="site_price_without">السعر بدون القطعة</string>
+    <string name="site_price_with">السعر مع القطعة</string>
+    <string name="site_cur_ar">العملة (الصفحة العربية)</string>
+    <string name="site_cur_en">العملة (الصفحة الإنجليزية)</string>
+    <string name="site_whatsapp">رقم الواتساب</string>
+    <string name="site_whatsapp_hint">أرقام فقط مع رمز الدولة، مثل 96890000000. اتركه فارغاً لإخفاء الزر.</string>
+    <string name="site_email">البريد الإلكتروني</string>
+    <string name="site_save">حفظ</string>
+    <string name="site_bad_prices">يجب أن يكون كل سعر رقماً لا يقل عن صفر.</string>
+    <string name="site_save_texts">حفظ %1$d تعديل</string>
+    <string name="site_edited">معدَّل عن النص الافتراضي</string>
+    <string name="site_default">العودة إلى الافتراضي</string>
+    <string name="site_saved">تم الحفظ، وسيظهر في الموقع الآن.</string>
 </resources>

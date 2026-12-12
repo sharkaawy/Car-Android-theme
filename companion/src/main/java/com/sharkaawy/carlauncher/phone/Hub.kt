@@ -801,6 +801,60 @@ object Hub {
         }
     }
 
+    // ---- the website: prices, contact, page texts and the orders that come in from it (owner only) ----
+    private val _site = MutableStateFlow<SiteState?>(null)
+    /** The website's settings as the server has them now; null until loaded. */
+    val site: StateFlow<SiteState?> = _site.asStateFlow()
+    private val _orders = MutableStateFlow<List<OrderRow>?>(null)
+    /** The orders sent from the website (newest first); null until loaded. */
+    val orders: StateFlow<List<OrderRow>?> = _orders.asStateFlow()
+    private val _siteBusy = MutableStateFlow(false)
+    val siteBusy: StateFlow<Boolean> = _siteBusy.asStateFlow()
+
+    fun loadSite() {
+        val keys = _owner.value ?: return
+        scope.launch {
+            _siteBusy.value = true
+            try { _site.value = SiteState.parse(AdminApi.call(serverBase(), keys.privateHex, "siteGet")) } catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+        }
+    }
+
+    /** Saves what changed: [site] is the prices/contact part (or null), [texts] maps a language to the page texts that were edited (an empty text = back to the default). */
+    fun saveSite(site: org.json.JSONObject?, texts: Map<String, Map<String, String>>) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        scope.launch {
+            _siteBusy.value = true
+            try {
+                val t = org.json.JSONObject()
+                for ((lang, m) in texts) { val o = org.json.JSONObject(); for ((path, v) in m) o.put(path, v); t.put(lang, o) }
+                AdminApi.call(serverBase(), keys.privateHex, "siteSet", mapOf("site" to site, "texts" to t))
+                _site.value = SiteState.parse(AdminApi.call(serverBase(), keys.privateHex, "siteGet"))
+                _message.value = Msg(R.string.site_saved)
+            } catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+        }
+    }
+
+    fun loadOrders(status: String? = null) {
+        val keys = _owner.value ?: return
+        scope.launch {
+            _siteBusy.value = true
+            try {
+                val j = AdminApi.call(serverBase(), keys.privateHex, "orderList", mapOf("status" to status, "limit" to 200))
+                _orders.value = OrderRow.parseAll(j)
+            } catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+        }
+    }
+
+    fun setOrderStatus(id: Long, status: String, reload: String? = null) {
+        val keys = _owner.value ?: return
+        scope.launch {
+            try {
+                AdminApi.call(serverBase(), keys.privateHex, "orderSet", mapOf("oid" to id, "status" to status))
+                _orders.value = OrderRow.parseAll(AdminApi.call(serverBase(), keys.privateHex, "orderList", mapOf("status" to reload, "limit" to 200)))
+            } catch (e: AdminError) { serverError(e) }
+        }
+    }
+
     // ---- the newest version of this app ----
     data class VersionState(val busy: Boolean = false, val latest: com.sharkaawy.carlauncher.shared.AppRelease? = null, val status: com.sharkaawy.carlauncher.shared.VersionStatus = com.sharkaawy.carlauncher.shared.VersionStatus.UNKNOWN, val failed: Boolean = false)
     private val _version = MutableStateFlow(VersionState())
