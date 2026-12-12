@@ -78,6 +78,18 @@ jobs:
           link="CarLauncherLink-${TAG}.apk"
           cp companion/build/outputs/apk/link/release/*.apk "$link"
           gh release create "$TAG" "$apk" "$phone" "$link" --title "Car Launcher ${TAG}" --target "${{ github.sha }}" --notes-file .github/release-notes.md
+      # Keeps only the newest 3 releases on GitHub (the tags stay). A failure here never fails the build.
+      - name: Remove old releases
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq '.[] | [.created_at, .id, .tag_name] | @tsv' | sort -r > releases.tsv
+          test "$(wc -l < releases.tsv)" -ge 3 || exit 0
+          tail -n +4 releases.tsv | while IFS=$'\t' read -r _ id tag; do
+            echo "deleting release $tag"; gh api -X DELETE "repos/${{ github.repository }}/releases/$id" --silent
+          done
       # With the Cloudflare secrets set (server/README.md), the three APKs and the list of newest versions are also put on the licence
       # server's own storage: the apps then find and download updates from there, and this repository does not have to be public.
       - name: Upload to Cloudflare
@@ -106,6 +118,25 @@ jobs:
           for f in "CarLauncher-${TAG}.apk" "CarLauncherPhone-${TAG}.apk" "CarLauncherLink-${TAG}.apk"; do put "apk:$f" "$f" application/vnd.android.package-archive; done
           # The list goes last: an app only hears about a version once its file is there.
           put "manifest.json" manifest.json application/json
+      # Keeps only the APK files of the newest 3 releases in the licence server's storage. A failure here never fails the build.
+      - name: Remove old APKs from Cloudflare
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) && env.CF_API_TOKEN != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+        run: |
+          kv="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces/${CF_KV_NAMESPACE_ID}"
+          keep=$(gh api --paginate "repos/${{ github.repository }}/tags?per_page=100" --jq '.[].name' | sort -V -r | head -n 3)
+          test -n "$keep" || exit 0
+          echo "keeping: $keep"
+          curl -sS --fail-with-body "$kv/keys?prefix=apk:&limit=1000" -H "Authorization: Bearer $CF_API_TOKEN" | python3 -c 'import json,sys; [print(k["name"]) for k in json.load(sys.stdin)["result"]]' | while read -r key; do
+            wanted=0
+            for t in $keep; do case "$key" in *"-$t.apk") wanted=1;; esac; done
+            if [ "$wanted" = 0 ]; then echo "deleting $key"; curl -sS --fail-with-body -X DELETE "$kv/values/$key" -H "Authorization: Bearer $CF_API_TOKEN" >/dev/null; fi
+          done
       # With a distribution repository set up, the same release is also published there: that one can stay public (the app's updater and
       # the download links point at it) while this repository, with the code, is private.
       - name: Publish to the distribution repository
