@@ -217,6 +217,9 @@ ok('Arabic policies page: terms (no refund, no extra services, YouTube) and priv
 ok('English policies page', (await (await getPage('/en/policies')).text()).includes('cannot be refunded'));
 ok('/privacy is the same page', (await (await getPage('/privacy')).text()).includes('سياسة الخصوصية'));
 ok('the home page links to the policies and asks for agreement', homeHtml.includes('href="/policies"') && homeHtml.includes('name="agree"'));
+const lg = await getPage('/img/logo.webp'); const lgb = new Uint8Array(await lg.arrayBuffer());
+ok('logo and screenshots are served as webp', lg.status === 200 && lg.headers.get('content-type') === 'image/webp' && String.fromCharCode(...lgb.slice(0, 4)) === 'RIFF' && (await getPage('/img/dash.webp')).status === 200 && (await getPage('/img/nope.webp')).status !== 200);
+ok('home page shows the logo, svg icons and screenshots', homeHtml.includes('/img/logo.webp') && homeHtml.includes('<svg viewBox="0 0 24 24"') && homeHtml.includes('/img/map.webp') && !homeHtml.includes('style="'));
 const ord = (b, ip = '1.1.1.1') => handle(new Request('https://x/api/order', { method: 'POST', body: JSON.stringify(b), headers: { 'cf-connecting-ip': ip } }), env);
 const good = { agree: 1, name: 'Ali', phone: '+968 9000 0000', plan: 'annual', part: 1, device: 'ab12-cd34-ef56', note: 'hi', lang: 'ar', price: 0.001 };
 let o1 = await ord(good); const o1b = await o1.json();
