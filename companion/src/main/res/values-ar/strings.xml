@@ -330,4 +330,34 @@
     <string name="site_edited">معدَّل عن النص الافتراضي</string>
     <string name="site_default">العودة إلى الافتراضي</string>
     <string name="site_saved">تم الحفظ، وسيظهر في الموقع الآن.</string>
+
+    <string name="site_renewals">التجديد</string>
+    <string name="renew_title">تجديد الترخيص</string>
+    <string name="renew_hint">انتهى ترخيص هذه الشاشة. اختر الخطة، وادفع، ثم أرفق صورة إيصال الدفع وأرسل الطلب. سيجدّد المالك الترخيص بعد التحقق من الدفع.</string>
+    <string name="renew_offline">تعذّر تحميل الخطط. تحقّق من الاتصال بالإنترنت.</string>
+    <string name="renew_attach">إرفاق إيصال الدفع (صورة)</string>
+    <string name="renew_attached">تم إرفاق الإيصال: %1$s</string>
+    <string name="renew_phone">رقم جوالك (اختياري)</string>
+    <string name="renew_note">ملاحظة (اختياري)</string>
+    <string name="renew_send">إرسال طلب التجديد</string>
+    <string name="renew_need_receipt">أرفق صورة إيصال الدفع أولاً.</string>
+    <string name="renew_waiting">تم إرسال طلبك وهو قيد المراجعة.</string>
+    <string name="renew_done">تمت الموافقة على طلبك الأخير. ستستلم الشاشة الترخيص الجديد عند اتصالها القادم.</string>
+    <string name="renew_rejected_note">رُفض طلبك الأخير. السبب: %1$s</string>
+    <string name="renew_bad_picture">تعذّرت قراءة هذه الصورة. اختر صورة أخرى.</string>
+    <string name="renew_sent">تم إرسال طلب التجديد.</string>
+    <string name="renew_pending">يوجد طلب لهذه الشاشة قيد المراجعة بالفعل.</string>
+    <string name="renew_nolicence">لا يوجد ترخيص مسجَّل لهذه الشاشة. تواصل مع المالك.</string>
+    <string name="renew_slow">الطلبات كثيرة. أعد المحاولة لاحقاً.</string>
+    <string name="renew_failed">لم يُرسَل الطلب: %1$s</string>
+    <string name="renew_s_new">قيد المراجعة</string>
+    <string name="renew_s_approved">تمت الموافقة</string>
+    <string name="renew_s_rejected">مرفوض</string>
+    <string name="renew_none">لا توجد طلبات تجديد.</string>
+    <string name="renew_view_receipt">الإيصال</string>
+    <string name="renew_approve">جدّد</string>
+    <string name="renew_reject">ارفض</string>
+    <string name="renew_reason">السبب الذي يظهر للعميل (اختياري)</string>
+    <string name="renew_approved">تم التجديد.</string>
+    <string name="renew_rejected">تم رفض الطلب.</string>
 </resources>

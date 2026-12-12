@@ -124,3 +124,56 @@ object AccountApi {
     fun licenses(base: String, token: String): List<AccountLicense> = parseLicenses(post(base, "/api/account/licenses", JSONObject().put("token", token)))
     fun logout(base: String, token: String) { runCatching { post(base, "/api/account/logout", JSONObject().put("token", token)) } }
 }
+
+/** A plan a renewal can be asked for, with its price (the "without the part" one). */
+data class RenewPlan(val id: String, val ar: String, val en: String, val price: Double)
+
+/** The plans and prices the owner set on the website, and how to reach the owner. */
+data class RenewPlans(val currencyAr: String, val currencyEn: String, val whatsapp: String, val email: String, val plans: List<RenewPlan>)
+
+/** The newest renewal request of a screen: "new" (waiting), "approved" or "rejected" (with the owner's reason). */
+data class RenewState(val id: Long, val createdMs: Long, val plan: String, val status: String, val reply: String)
+
+/**
+ * The customer's renewal request: the plan they want and a picture of the payment receipt, sent to the licence server for the owner to approve.
+ * Nothing here needs a login: the screen's own id names the licence, and the server only takes a request for a screen it has a licence for.
+ */
+object RenewApi {
+    private fun call(base: String, path: String, body: JSONObject?): JSONObject {
+        val c = try { URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection } catch (e: Exception) { throw AdminError(0, e.message ?: "bad address") }
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 30_000
+            if (body == null) c.requestMethod = "GET" else {
+                c.requestMethod = "POST"; c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            val o = runCatching { JSONObject(text) }.getOrNull()
+            if (code != 200 || o == null) throw AdminError(code, o?.optString("error")?.ifEmpty { null } ?: "HTTP $code")
+            return o
+        } catch (e: AdminError) { throw e
+        } catch (e: Exception) { throw AdminError(0, e.message ?: e.javaClass.simpleName)
+        } finally { c.disconnect() }
+    }
+
+    fun parsePlans(o: JSONObject): RenewPlans {
+        val a = o.getJSONArray("plans")
+        val cur = o.optJSONObject("currency")
+        return RenewPlans(cur?.optString("ar").orEmpty(), cur?.optString("en").orEmpty(), o.optString("whatsapp"), o.optString("email"),
+            (0 until a.length()).map { a.getJSONObject(it).let { p -> RenewPlan(p.getString("id"), p.optString("ar"), p.optString("en"), p.optDouble("price")) } })
+    }
+
+    fun parseState(o: JSONObject): RenewState? {
+        val r = o.optJSONObject("request") ?: return null
+        return RenewState(r.optLong("id"), r.optLong("created"), r.optString("plan"), r.optString("status"), r.optString("reply"))
+    }
+
+    fun plans(base: String): RenewPlans = parsePlans(call(base, "/api/plans", null))
+    fun status(base: String, device: String): RenewState? = parseState(call(base, "/api/renew/status", JSONObject().put("dev", device)))
+
+    /** Sends the request; [receiptBase64] is a JPEG or PNG picture (no "data:" prefix). Returns the request number. */
+    fun submit(base: String, device: String, plan: String, phone: String, note: String, receiptBase64: String): Long =
+        call(base, "/api/renew", JSONObject().put("dev", device).put("plan", plan).put("phone", phone).put("note", note).put("receipt", receiptBase64)).optLong("id")
+}

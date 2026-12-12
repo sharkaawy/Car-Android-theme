@@ -372,6 +372,7 @@ internal fun ActivationTab(context: android.content.Context) {
                 }
             }
         }
+        item { val dv = device; if (dv != null && needsRenewal(dv)) RenewCard(dv) }
         item { AccountCard(unit?.name) }
         item {
             StepCard(null, stringResource(R.string.act_how)) {

@@ -89,6 +89,20 @@ data class OrderRow(val id: Long, val created: Long, val name: String, val phone
     }
 }
 
+/** A renewal request from a customer's screen (the receipt picture is fetched separately when opened). */
+data class RenewalRow(val id: Long, val created: Long, val device: String, val licence: String, val name: String, val plan: String, val price: Double, val currency: String, val phone: String, val note: String, val status: String, val reply: String, val hasReceipt: Boolean) {
+    companion object {
+        fun parseAll(j: JSONObject): List<RenewalRow> {
+            val a = j.getJSONArray("requests")
+            return (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                RenewalRow(o.getLong("id"), o.optLong("created"), o.optString("device"), o.optString("licence"), o.optString("name"), o.optString("plan"), o.optDouble("price"), o.optString("currency"),
+                    o.optString("phone"), o.optString("note"), o.optString("status", "new"), o.optString("reply"), o.optInt("rsize") > 0)
+            }
+        }
+    }
+}
+
 private val ORDER_STATUSES = listOf("new" to R.string.order_new, "contacted" to R.string.order_contacted, "done" to R.string.order_done, "cancelled" to R.string.order_cancelled)
 
 /** The owner's website page: the orders, the prices and contact, and the texts. */
@@ -97,11 +111,12 @@ internal fun SiteTab() {
     var part by remember { mutableStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((i, label) in listOf(R.string.site_orders, R.string.site_prices, R.string.site_texts).withIndex()) FilterChip(part == i, { part = i }, label = { Text(stringResource(label)) })
+            for ((i, label) in listOf(R.string.site_orders, R.string.site_renewals, R.string.site_prices, R.string.site_texts).withIndex()) FilterChip(part == i, { part = i }, label = { Text(stringResource(label)) })
         }
         when (part) {
             0 -> OrdersPanel()
-            1 -> PricesPanel()
+            1 -> RenewalsPanel()
+            2 -> PricesPanel()
             else -> TextsPanel()
         }
     }

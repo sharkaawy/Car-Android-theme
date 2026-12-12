@@ -855,6 +855,120 @@ object Hub {
         }
     }
 
+    // ---- renewal: the customer asks (plan + a picture of the payment receipt), the owner decides ----
+    data class RenewUi(val plans: com.sharkaawy.carlauncher.shared.RenewPlans? = null, val state: com.sharkaawy.carlauncher.shared.RenewState? = null,
+                       val receipt: String? = null, val receiptName: String = "", val busy: Boolean = false)
+    private val _renew = MutableStateFlow(RenewUi())
+    /** What the customer's renewal card needs: the plans, the state of the last request, and the receipt picked but not yet sent. */
+    val renew: StateFlow<RenewUi> = _renew.asStateFlow()
+
+    fun loadRenew(deviceId: String) {
+        scope.launch {
+            try {
+                val p = com.sharkaawy.carlauncher.shared.RenewApi.plans(serverBase())
+                val st = com.sharkaawy.carlauncher.shared.RenewApi.status(serverBase(), deviceId)
+                _renew.update { it.copy(plans = p, state = st) }
+            } catch (_: AdminError) { /* offline: the card says so when the customer tries to send */ }
+        }
+    }
+
+    /** Shrinks the picked picture to a JPEG small enough for the server (at most about 850 KB of base64). Null when it cannot be read. */
+    private fun encodeReceipt(uri: Uri): String? {
+        return try {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            var bmp = app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } ?: return null
+            val big = maxOf(bmp.width, bmp.height)
+            if (big > 1600) {
+                val f = 1600f / big
+                bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * f).toInt().coerceAtLeast(1), (bmp.height * f).toInt().coerceAtLeast(1), true)
+            }
+            for (q in listOf(85, 70, 55, 40)) {
+                val out = java.io.ByteArrayOutputStream()
+                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, out)
+                val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                if (b64.length <= 850_000) return b64
+            }
+            null
+        } catch (_: Exception) { null }
+    }
+
+    fun pickReceipt(uri: Uri) {
+        _renew.update { it.copy(busy = true) }
+        scope.launch {
+            val name = runCatching { app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull().orEmpty()
+            val b64 = encodeReceipt(uri)
+            if (b64 == null) _message.value = Msg(R.string.renew_bad_picture)
+            _renew.update { it.copy(busy = false, receipt = b64 ?: it.receipt, receiptName = if (b64 != null) name else it.receiptName) }
+        }
+    }
+
+    fun submitRenew(deviceId: String, plan: String, phone: String, note: String) {
+        val b64 = _renew.value.receipt ?: run { _message.value = Msg(R.string.renew_need_receipt); return }
+        if (_renew.value.busy) return
+        _renew.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val id = com.sharkaawy.carlauncher.shared.RenewApi.submit(serverBase(), deviceId, plan, phone.trim(), note.trim(), b64)
+                _renew.update { it.copy(busy = false, receipt = null, receiptName = "", state = com.sharkaawy.carlauncher.shared.RenewState(id, System.currentTimeMillis(), plan, "new", "")) }
+                _message.value = Msg(R.string.renew_sent)
+            } catch (e: AdminError) {
+                _renew.update { it.copy(busy = false) }
+                _message.value = when (e.message) {
+                    "pending" -> Msg(R.string.renew_pending)
+                    "no licence" -> Msg(R.string.renew_nolicence)
+                    "slow down" -> Msg(R.string.renew_slow)
+                    else -> Msg(R.string.renew_failed, listOf(e.message ?: "?"))
+                }
+            }
+        }
+    }
+
+    // the owner's side
+    private val _renewals = MutableStateFlow<List<RenewalRow>?>(null)
+    val renewals: StateFlow<List<RenewalRow>?> = _renewals.asStateFlow()
+    private val _receiptPic = MutableStateFlow<android.graphics.Bitmap?>(null)
+    /** The receipt picture being looked at (owner); null = none open. */
+    val receiptPic: StateFlow<android.graphics.Bitmap?> = _receiptPic.asStateFlow()
+
+    fun loadRenewals(status: String? = null) {
+        val keys = _owner.value ?: return
+        scope.launch {
+            _siteBusy.value = true
+            try { _renewals.value = RenewalRow.parseAll(AdminApi.call(serverBase(), keys.privateHex, "renewalList", mapOf("status" to status, "limit" to 100))) }
+            catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+        }
+    }
+
+    fun viewReceipt(id: Long) {
+        val keys = _owner.value ?: return
+        scope.launch {
+            try {
+                val b64 = AdminApi.call(serverBase(), keys.privateHex, "renewalReceipt", mapOf("oid" to id)).optString("receipt")
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bmp != null) _receiptPic.value = bmp else _message.value = Msg(R.string.renew_bad_picture)
+            } catch (e: Exception) { if (e is AdminError) serverError(e) else _message.value = Msg(R.string.renew_bad_picture) }
+        }
+    }
+
+    fun closeReceipt() { _receiptPic.value = null }
+
+    fun decideRenewal(id: Long, approve: Boolean, reply: String, reload: String?) {
+        val keys = _owner.value ?: return
+        scope.launch {
+            try {
+                AdminApi.call(serverBase(), keys.privateHex, "renewalSet", mapOf("oid" to id, "status" to if (approve) "approved" else "rejected", "reply" to reply.trim()))
+                _renewals.value = RenewalRow.parseAll(AdminApi.call(serverBase(), keys.privateHex, "renewalList", mapOf("status" to reload, "limit" to 100)))
+                _message.value = Msg(if (approve) R.string.renew_approved else R.string.renew_rejected)
+            } catch (e: AdminError) { serverError(e) }
+        }
+    }
+
     // ---- the newest version of this app ----
     data class VersionState(val busy: Boolean = false, val latest: com.sharkaawy.carlauncher.shared.AppRelease? = null, val status: com.sharkaawy.carlauncher.shared.VersionStatus = com.sharkaawy.carlauncher.shared.VersionStatus.UNKNOWN, val failed: Boolean = false)
     private val _version = MutableStateFlow(VersionState())

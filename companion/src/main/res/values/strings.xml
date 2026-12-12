@@ -330,4 +330,34 @@
     <string name="site_edited">Changed from the default</string>
     <string name="site_default">Back to the default</string>
     <string name="site_saved">Saved. The website shows it now.</string>
+
+    <string name="site_renewals">Renewals</string>
+    <string name="renew_title">Renew the licence</string>
+    <string name="renew_hint">The licence of this screen has ended. Pick a plan, pay, attach a picture of the payment receipt and send the request. The owner will renew it once the payment is checked.</string>
+    <string name="renew_offline">The plans could not be loaded. Check the internet connection.</string>
+    <string name="renew_attach">Attach the payment receipt (picture)</string>
+    <string name="renew_attached">Receipt attached: %1$s</string>
+    <string name="renew_phone">Your mobile number (optional)</string>
+    <string name="renew_note">Note (optional)</string>
+    <string name="renew_send">Send the renewal request</string>
+    <string name="renew_need_receipt">Attach the payment receipt first.</string>
+    <string name="renew_waiting">Your request was sent and is waiting for review.</string>
+    <string name="renew_done">Your last request was approved. The screen takes the new licence on its next connection.</string>
+    <string name="renew_rejected_note">Your last request was rejected. Reason: %1$s</string>
+    <string name="renew_bad_picture">That picture could not be read. Pick another one.</string>
+    <string name="renew_sent">The renewal request was sent.</string>
+    <string name="renew_pending">A request for this screen is already waiting.</string>
+    <string name="renew_nolicence">No licence is recorded for this screen. Contact the owner.</string>
+    <string name="renew_slow">Too many requests. Try again later.</string>
+    <string name="renew_failed">The request was not sent: %1$s</string>
+    <string name="renew_s_new">Waiting</string>
+    <string name="renew_s_approved">Approved</string>
+    <string name="renew_s_rejected">Rejected</string>
+    <string name="renew_none">No renewal requests.</string>
+    <string name="renew_view_receipt">Receipt</string>
+    <string name="renew_approve">Renew</string>
+    <string name="renew_reject">Reject</string>
+    <string name="renew_reason">Reason shown to the customer (optional)</string>
+    <string name="renew_approved">Renewed.</string>
+    <string name="renew_rejected">The request was rejected.</string>
 </resources>
