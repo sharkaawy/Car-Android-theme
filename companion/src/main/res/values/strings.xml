@@ -315,6 +315,7 @@
     <string name="order_whatsapp">WhatsApp</string>
     <string name="site_refresh">Refresh</string>
     <string name="site_loading">Loading…</string>
+    <string name="site_load_failed">Could not load from the server: %1$s. If this says unknown action or no such table, publish the latest worker.js and run migrate-orders.sql and migrate-renewals.sql, then tap Refresh.</string>
     <string name="site_demo">Test prices notice</string>
     <string name="site_demo_hint">Shows an orange bar on the website saying the prices are test numbers. Turn it off when the prices are real.</string>
     <string name="site_price_without">Price without the part</string>

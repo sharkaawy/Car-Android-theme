@@ -810,12 +810,16 @@ object Hub {
     val orders: StateFlow<List<OrderRow>?> = _orders.asStateFlow()
     private val _siteBusy = MutableStateFlow(false)
     val siteBusy: StateFlow<Boolean> = _siteBusy.asStateFlow()
+    private val _siteError = MutableStateFlow<String?>(null)
+    /** Why the last load of the website page failed (stays until a load works), so the page can say it instead of loading forever. */
+    val siteError: StateFlow<String?> = _siteError.asStateFlow()
+    private fun siteFail(e: AdminError) { _siteError.value = e.message ?: "?"; serverError(e) }
 
     fun loadSite() {
         val keys = _owner.value ?: return
         scope.launch {
-            _siteBusy.value = true
-            try { _site.value = SiteState.parse(AdminApi.call(serverBase(), keys.privateHex, "siteGet")) } catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+            _siteBusy.value = true; _siteError.value = null
+            try { _site.value = SiteState.parse(AdminApi.call(serverBase(), keys.privateHex, "siteGet")) } catch (e: AdminError) { siteFail(e) } finally { _siteBusy.value = false }
         }
     }
 
@@ -837,11 +841,11 @@ object Hub {
     fun loadOrders(status: String? = null) {
         val keys = _owner.value ?: return
         scope.launch {
-            _siteBusy.value = true
+            _siteBusy.value = true; _siteError.value = null
             try {
                 val j = AdminApi.call(serverBase(), keys.privateHex, "orderList", mapOf("status" to status, "limit" to 200))
                 _orders.value = OrderRow.parseAll(j)
-            } catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+            } catch (e: AdminError) { siteFail(e) } finally { _siteBusy.value = false }
         }
     }
 
@@ -938,9 +942,9 @@ object Hub {
     fun loadRenewals(status: String? = null) {
         val keys = _owner.value ?: return
         scope.launch {
-            _siteBusy.value = true
+            _siteBusy.value = true; _siteError.value = null
             try { _renewals.value = RenewalRow.parseAll(AdminApi.call(serverBase(), keys.privateHex, "renewalList", mapOf("status" to status, "limit" to 100))) }
-            catch (e: AdminError) { serverError(e) } finally { _siteBusy.value = false }
+            catch (e: AdminError) { siteFail(e) } finally { _siteBusy.value = false }
         }
     }
 

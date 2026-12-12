@@ -113,6 +113,8 @@ internal fun SiteTab() {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((i, label) in listOf(R.string.site_orders, R.string.site_renewals, R.string.site_prices, R.string.site_texts).withIndex()) FilterChip(part == i, { part = i }, label = { Text(stringResource(label)) })
         }
+        val failure by Hub.siteError.collectAsStateWithLifecycle()
+        failure?.let { Text(stringResource(R.string.site_load_failed, it), color = MaterialTheme.colorScheme.error) }
         when (part) {
             0 -> OrdersPanel()
             1 -> RenewalsPanel()

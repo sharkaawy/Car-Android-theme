@@ -315,6 +315,7 @@
     <string name="order_whatsapp">واتساب</string>
     <string name="site_refresh">تحديث</string>
     <string name="site_loading">جارٍ التحميل…</string>
+    <string name="site_load_failed">تعذّر التحميل من الخادم: %1$s. إن ظهرت «unknown action» أو «no such table» فانشر أحدث worker.js ونفّذ migrate-orders.sql وmigrate-renewals.sql ثم اضغط تحديث.</string>
     <string name="site_demo">شريط الأسعار التجريبية</string>
     <string name="site_demo_hint">يُظهر في الموقع شريطاً برتقالياً يبيّن أن الأسعار تجريبية. أوقفه عندما تصبح الأسعار حقيقية.</string>
     <string name="site_price_without">السعر بدون القطعة</string>
