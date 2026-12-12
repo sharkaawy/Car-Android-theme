@@ -450,7 +450,7 @@ const T = {
     pick: 'اطلب هذه الخطة',
     oh: 'اطلب الآن', oSub: 'اترك بياناتك وسنتواصل معك لتأكيد الطلب. لا يتم أي دفع عبر الموقع.',
     f: { name: 'الاسم', phone: 'رقم الجوال / واتساب', email: 'البريد الإلكتروني (اختياري)', city: 'المدينة (اختياري)', plan: 'الخطة', part: 'مع القطعة', device: 'رقم الشاشة (اختياري)', deviceHint: 'يظهر في التطبيق بالصيغة AB12-CD34-EF56', note: 'ملاحظات (اختياري)', send: 'إرسال الطلب', total: 'السعر' },
-    ok: 'تم استلام طلبك، ورقمه', okTail: 'وسنتواصل معك قريباً.', err: 'تعذّر إرسال الطلب. تحقّق من البيانات وأعد المحاولة.', wait: 'تحقّق من الاسم ورقم الجوال.', many: 'عدد الطلبات كبير. أعد المحاولة بعد قليل.',
+    ok: 'تم استلام طلبك، ورقمه', okTail: 'وسنتواصل معك قريباً.', err: 'تعذّر إرسال الطلب. تحقّق من البيانات وأعد المحاولة.', srv: 'الخدمة غير متاحة مؤقتاً. حاول لاحقاً أو تواصل معنا مباشرة.', wait: 'تحقّق من الاسم ورقم الجوال.', many: 'عدد الطلبات كبير. أعد المحاولة بعد قليل.',
     faqH: 'أسئلة شائعة', faq: [
       ['هل أحتاج إلى القطعة؟', 'يعمل التطبيق دونها بوصفه واجهة ولوحة قيادة وخرائط. وتضيف القطعة (قارئ OBD) القراءة المباشرة لبيانات السيارة، كالحرارة والبطارية وأكواد الأعطال.'],
       ['هل يعمل دون إنترنت؟', 'نعم، تعمل الخرائط التي تنزّلها دون إنترنت. أما التحديثات والتفعيل فيتطلبان اتصالاً.'],
@@ -519,7 +519,7 @@ const T = {
     pick: 'Order this plan',
     oh: 'Order now', oSub: 'Leave your details and we will contact you to confirm. Nothing is paid on this site.',
     f: { name: 'Name', phone: 'Mobile / WhatsApp', email: 'Email (optional)', city: 'City (optional)', plan: 'Plan', part: 'With the part', device: 'Screen ID (optional)', deviceHint: 'Shown in the app as AB12-CD34-EF56', note: 'Notes (optional)', send: 'Send order', total: 'Price' },
-    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', wait: 'Check your mobile number and name.', many: 'Too many orders, try again later.',
+    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', srv: 'The service is temporarily unavailable. Try again later or contact us directly.', wait: 'Check your mobile number and name.', many: 'Too many orders, try again later.',
     faqH: 'FAQ', faq: [
       ['Do I need the part?', 'The app works without it as a launcher, dashboard and maps. The part (an OBD reader) adds live readings such as temperature, battery and fault codes.'],
       ['Does it work offline?', 'Yes, maps you download work offline. Updates and activation need a connection.'],
@@ -712,7 +712,7 @@ function renderSite(lang, nonce, conf) {
       </article>`).join('');
   const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
     S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
-  const client = { plans: S.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  const client = { plans: S.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
 <link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}"><link rel="icon" type="image/webp" href="/img/logo.webp">
@@ -764,7 +764,7 @@ form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.te
  if(d.name.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)||!d.agree){m.className='msg bad';m.textContent=C.wait;return}
  try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
   if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
-  else{m.className='msg bad';m.textContent=r.status===429?C.many:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
+  else{m.className='msg bad';m.textContent=r.status===429?C.many:r.status>=500?C.srv:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
 fetch('/api/latest').then(r=>r.json()).then(j=>{for(const k of ['unit','link']){const a=j.apps&&j.apps[k];if(!a)continue;const b=$('[data-dl='+k+']'),v=$('[data-ver='+k+']');if(b&&/^https:\\/\\//.test(a.url)){b.href=a.url;b.hidden=false}if(v)v.textContent=C.ver+' '+a.name}}).catch(()=>{});
 </script></body></html>`;
 }
