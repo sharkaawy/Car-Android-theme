@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
@@ -150,21 +151,30 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
-    ) + (if (BuildConfig.OWNER_TOOLS) listOf(Triple(8, Icons.Rounded.Language, R.string.tab_site)) else emptyList())
+    ) + (if (BuildConfig.OWNER_TOOLS) listOf(Triple(8, Icons.Rounded.Language, R.string.tab_site)) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact)))
+    // The side menu in groups: (group title, the pages in it).
+    val groups = if (BuildConfig.OWNER_TOOLS) listOf(
+        R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8), R.string.nav_system to listOf(6, 4, 7),
+    ) else listOf(
+        R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
+    )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
             androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF161C2C)) {
                 Text(stringResource(R.string.app_name), Modifier.padding(horizontal = 24.dp, vertical = 22.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                for ((page, icon, label) in pages) {
-                    androidx.compose.material3.NavigationDrawerItem(
-                        label = { Text(stringResource(label)) },
-                        selected = tab == page,
-                        onClick = { onTab(page); scope.launch { drawer.close() } },
-                        icon = { Icon(icon, null) },
-                        badge = { if (page == 6 && newer) androidx.compose.material3.Badge() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
+                for ((title, group) in groups) {
+                    Text(stringResource(title), Modifier.padding(start = 28.dp, end = 24.dp, top = 14.dp, bottom = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    for ((page, icon, label) in group.mapNotNull { g -> pages.firstOrNull { it.first == g } }) {
+                        androidx.compose.material3.NavigationDrawerItem(
+                            label = { Text(stringResource(label)) },
+                            selected = tab == page,
+                            onClick = { onTab(page); scope.launch { drawer.close() } },
+                            icon = { Icon(icon, null) },
+                            badge = { if (page == 6 && newer) androidx.compose.material3.Badge() },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
                 }
             }
         },
@@ -200,7 +210,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
                     8 -> if (BuildConfig.OWNER_TOOLS) SiteTab()
-                    else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context)
+                    9 -> if (!BuildConfig.OWNER_TOOLS) ContactTab(context)
+                    else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context, onTab)
                 }
             }
         }

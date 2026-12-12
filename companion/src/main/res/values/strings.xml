@@ -334,14 +334,11 @@
 
     <string name="site_renewals">Renewals</string>
     <string name="renew_title">Renew the licence</string>
-    <string name="renew_hint">The licence of this screen has ended. Pick a plan, pay, attach a picture of the payment receipt and send the request. The owner will renew it once the payment is checked.</string>
+    <string name="renew_hint">The licence of this screen has ended. Open the contact page to ask for a renewal.</string>
     <string name="renew_offline">The plans could not be loaded. Check the internet connection.</string>
-    <string name="renew_attach">Attach the payment receipt (picture)</string>
-    <string name="renew_attached">Receipt attached: %1$s</string>
     <string name="renew_phone">Your mobile number (optional)</string>
     <string name="renew_note">Note (optional)</string>
     <string name="renew_send">Send the renewal request</string>
-    <string name="renew_need_receipt">Attach the payment receipt first.</string>
     <string name="renew_waiting">Your request was sent and is waiting for review.</string>
     <string name="renew_done">Your last request was approved. The screen takes the new licence on its next connection.</string>
     <string name="renew_rejected_note">Your last request was rejected. Reason: %1$s</string>
@@ -361,4 +358,30 @@
     <string name="renew_reason">Reason shown to the customer (optional)</string>
     <string name="renew_approved">Renewed.</string>
     <string name="renew_rejected">The request was rejected.</string>
+    <string name="tab_contact">Contact</string>
+    <string name="nav_main">Main</string>
+    <string name="nav_customers">Customers</string>
+    <string name="nav_site">Website</string>
+    <string name="nav_system">System</string>
+    <string name="nav_licence">Licence</string>
+    <string name="contact_title">Contact and requests</string>
+    <string name="req_title">Request a licence</string>
+    <string name="req_new">New licence</string>
+    <string name="req_renew">Renewal</string>
+    <string name="req_hint_new">Choose a plan and leave your details. The owner contacts you to agree the payment, then sends the licence.</string>
+    <string name="req_hint_renew">Choose a plan. The owner contacts you to agree the payment, then renews the licence. Nothing is paid in the app.</string>
+    <string name="req_unit">Screen ID</string>
+    <string name="req_unit_opt">Screen ID (optional)</string>
+    <string name="req_name">Your name</string>
+    <string name="req_phone">Your mobile number</string>
+    <string name="req_send_new">Send the licence request</string>
+    <string name="req_agree">By sending you agree to the policies.</string>
+    <string name="req_policies">Read the policies and privacy</string>
+    <string name="req_open">Ask for a renewal</string>
+    <string name="req_sent_new">Your request was sent. The owner will contact you.</string>
+    <string name="req_check_data">Check the details (name, phone and screen ID) and try again.</string>
+    <string name="contact_us">Contact the owner</string>
+    <string name="contact_email">E-mail</string>
+    <string name="contact_site">Open the website</string>
+    <string name="contact_none">The owner has not set contact details yet.</string>
 </resources>

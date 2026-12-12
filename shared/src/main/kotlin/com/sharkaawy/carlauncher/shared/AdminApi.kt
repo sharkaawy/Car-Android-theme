@@ -135,7 +135,7 @@ data class RenewPlans(val currencyAr: String, val currencyEn: String, val whatsa
 data class RenewState(val id: Long, val createdMs: Long, val plan: String, val status: String, val reply: String)
 
 /**
- * The customer's renewal request: the plan they want and a picture of the payment receipt, sent to the licence server for the owner to approve.
+ * The customer's requests: a renewal (the plan they want) or a new licence, sent to the licence server for the owner to answer.
  * Nothing here needs a login: the screen's own id names the licence, and the server only takes a request for a screen it has a licence for.
  */
 object RenewApi {
@@ -173,7 +173,11 @@ object RenewApi {
     fun plans(base: String): RenewPlans = parsePlans(call(base, "/api/plans", null))
     fun status(base: String, device: String): RenewState? = parseState(call(base, "/api/renew/status", JSONObject().put("dev", device)))
 
-    /** Sends the request; [receiptBase64] is a JPEG or PNG picture (no "data:" prefix). Returns the request number. */
-    fun submit(base: String, device: String, plan: String, phone: String, note: String, receiptBase64: String): Long =
-        call(base, "/api/renew", JSONObject().put("dev", device).put("plan", plan).put("phone", phone).put("note", note).put("receipt", receiptBase64)).optLong("id")
+    /** Sends a renewal request for a screen that has a licence. No picture is asked for: the owner agrees the payment by contact. Returns the request number. */
+    fun submit(base: String, device: String, plan: String, phone: String, note: String): Long =
+        call(base, "/api/renew", JSONObject().put("dev", device).put("plan", plan).put("phone", phone).put("note", note)).optLong("id")
+
+    /** Asks for a new licence: it goes in as an order, like the website's form (the sender accepts the policies by sending). Returns the order number. */
+    fun order(base: String, device: String, plan: String, name: String, phone: String, note: String, lang: String): Long =
+        call(base, "/api/order", JSONObject().put("name", name).put("phone", phone).put("plan", plan).put("part", 0).put("device", device).put("note", note).put("agree", 1).put("lang", lang)).optLong("id")
 }

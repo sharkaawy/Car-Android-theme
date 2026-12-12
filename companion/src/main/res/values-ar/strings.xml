@@ -334,14 +334,11 @@
 
     <string name="site_renewals">التجديد</string>
     <string name="renew_title">تجديد الترخيص</string>
-    <string name="renew_hint">انتهى ترخيص هذه الشاشة. اختر الخطة، وادفع، ثم أرفق صورة إيصال الدفع وأرسل الطلب. سيجدّد المالك الترخيص بعد التحقق من الدفع.</string>
+    <string name="renew_hint">انتهى ترخيص هذه الشاشة. افتح صفحة التواصل لطلب التجديد.</string>
     <string name="renew_offline">تعذّر تحميل الخطط. تحقّق من الاتصال بالإنترنت.</string>
-    <string name="renew_attach">إرفاق إيصال الدفع (صورة)</string>
-    <string name="renew_attached">تم إرفاق الإيصال: %1$s</string>
     <string name="renew_phone">رقم جوالك (اختياري)</string>
     <string name="renew_note">ملاحظة (اختياري)</string>
     <string name="renew_send">إرسال طلب التجديد</string>
-    <string name="renew_need_receipt">أرفق صورة إيصال الدفع أولاً.</string>
     <string name="renew_waiting">تم إرسال طلبك وهو قيد المراجعة.</string>
     <string name="renew_done">تمت الموافقة على طلبك الأخير. ستستلم الشاشة الترخيص الجديد عند اتصالها القادم.</string>
     <string name="renew_rejected_note">رُفض طلبك الأخير. السبب: %1$s</string>
@@ -361,4 +358,30 @@
     <string name="renew_reason">السبب الذي يظهر للعميل (اختياري)</string>
     <string name="renew_approved">تم التجديد.</string>
     <string name="renew_rejected">تم رفض الطلب.</string>
+    <string name="tab_contact">تواصل</string>
+    <string name="nav_main">الرئيسية</string>
+    <string name="nav_customers">العملاء</string>
+    <string name="nav_site">الموقع</string>
+    <string name="nav_system">النظام</string>
+    <string name="nav_licence">الترخيص</string>
+    <string name="contact_title">التواصل والطلبات</string>
+    <string name="req_title">طلب ترخيص</string>
+    <string name="req_new">ترخيص جديد</string>
+    <string name="req_renew">تجديد</string>
+    <string name="req_hint_new">اختر الخطة واترك بياناتك. سيتواصل معك المالك للاتفاق على الدفع ثم يرسل لك الترخيص.</string>
+    <string name="req_hint_renew">اختر الخطة. سيتواصل معك المالك للاتفاق على الدفع ثم يجدّد الترخيص. لا يتم أي دفع داخل التطبيق.</string>
+    <string name="req_unit">رقم الشاشة</string>
+    <string name="req_unit_opt">رقم الشاشة (اختياري)</string>
+    <string name="req_name">الاسم</string>
+    <string name="req_phone">رقم الجوال</string>
+    <string name="req_send_new">أرسل طلب الترخيص</string>
+    <string name="req_agree">بإرسال الطلب فأنت توافق على السياسات.</string>
+    <string name="req_policies">اقرأ السياسات والخصوصية</string>
+    <string name="req_open">اطلب التجديد</string>
+    <string name="req_sent_new">تم إرسال طلبك، وسيتواصل معك المالك.</string>
+    <string name="req_check_data">تحقّق من البيانات (الاسم والجوال ورقم الشاشة) وأعد المحاولة.</string>
+    <string name="contact_us">تواصل مع المالك</string>
+    <string name="contact_email">البريد الإلكتروني</string>
+    <string name="contact_site">افتح الموقع</string>
+    <string name="contact_none">لم يضف المالك بيانات التواصل بعد.</string>
 </resources>

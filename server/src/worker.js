@@ -845,8 +845,8 @@ async function renewRequest(env, req) {
   const phone = clip(b.phone, 20), note = clip(b.note, 300);
   if (!DEV_RE.test(dev) || !RENEW_PLANS.includes(plan)) return json({ error: 'bad request' }, 400);
   if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) return json({ error: 'bad request' }, 400);
-  if (!receipt) return json({ error: 'receipt needed' }, 400);
-  if (receipt.length > MAX_RECEIPT_CHARS || !/^[A-Za-z0-9+/=]+$/.test(receipt) || !(receipt.startsWith('/9j/') || receipt.startsWith('iVBOR'))) return json({ error: 'bad receipt' }, 400);
+  // The receipt picture is no longer asked for (the owner confirms the payment by contact); an older app may still send one, which is kept.
+  if (receipt && (receipt.length > MAX_RECEIPT_CHARS || !/^[A-Za-z0-9+/=]+$/.test(receipt) || !(receipt.startsWith('/9j/') || receipt.startsWith('iVBOR')))) return json({ error: 'bad receipt' }, 400);
   const lic = await env.DB.prepare("SELECT id, name FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(dev).first();
   if (!lic) return json({ error: 'no licence' }, 404);
   const now = Date.now();

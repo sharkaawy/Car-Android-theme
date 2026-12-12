@@ -282,7 +282,6 @@ const rn = (b, ip = '5.5.5.5') => handle(new Request('https://x/api/renew', { me
 const pl = await (await handle(new Request('https://x/api/plans'), env)).json();
 eq('public plans: annual and life with the without-part price', [pl.ok, pl.plans.map((p) => [p.id, p.price]), pl.currency.en], [true, [['annual', 10.5], ['life', 30]], 'OMR']);
 await adm({ action: 'create', id: 'L-REN1', device: RDEV, name: 'Renew Me', type: 'annual', exp: now - DAY / 2 });
-eq('no receipt: refused', (await rn({ dev: RDEV, plan: 'annual' })).status, 400);
 eq('not a picture: refused', (await rn({ dev: RDEV, plan: 'annual', receipt: 'aGVsbG8=' })).status, 400);
 eq('too big: refused', (await rn({ dev: RDEV, plan: 'annual', receipt: '/9j/' + 'A'.repeat(900001) })).status, 400);
 eq('unknown plan: refused', (await rn({ dev: RDEV, plan: 'free', receipt: jpeg })).status, 400);
@@ -306,7 +305,8 @@ const renAfter = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 
 ok('the licence now runs a year from today (it had ended)', renAfter.status === 'active' && renAfter.type === 'annual' && Math.abs(renAfter.exp - (Date.now() + 365 * DAY)) < 5 * 60000 && renAfter.exp > renBefore.exp);
 eq('the screen is told it is approved', (await (await post('/api/renew/status', { dev: RDEV })).json()).request.status, 'approved');
 eq('a decided request cannot be decided again', (await adm({ action: 'renewalSet', oid: r1b.id, status: 'rejected' })).status, 409);
-const r2b = await (await rn({ dev: RDEV, plan: 'life', receipt: jpeg })).json();
+const r2b = await (await rn({ dev: RDEV, plan: 'life' })).json();
+eq('a request without a receipt is accepted (none is asked for now)', [r2b.ok, sql.prepare('SELECT receipt FROM renewals WHERE id=?').get(r2b.id).receipt], [true, '']);
 eq('a new request after the old one was decided', r2b.ok, true);
 eq('reject with a reason', (await adm({ action: 'renewalSet', oid: r2b.id, status: 'rejected', reply: 'amount is short' })).status, 200);
 const st2 = await (await post('/api/renew/status', { dev: RDEV })).json();

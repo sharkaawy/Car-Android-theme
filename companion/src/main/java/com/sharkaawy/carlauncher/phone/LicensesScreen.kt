@@ -334,7 +334,7 @@ internal fun LicensesTab(context: android.content.Context) {
  * sent back (it can also be shared straight to this app from a chat). The customer cannot make a licence; the screen only accepts the owner's.
  */
 @Composable
-internal fun ActivationTab(context: android.content.Context) {
+internal fun ActivationTab(context: android.content.Context, onTab: (Int) -> Unit = {}) {
     val unit by Hub.unit.collectAsStateWithLifecycle()
     val device by Hub.device.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Hub.installLicenseUri(uri) }
@@ -372,7 +372,7 @@ internal fun ActivationTab(context: android.content.Context) {
                 }
             }
         }
-        item { val dv = device; if (dv != null && needsRenewal(dv)) RenewCard(dv) }
+        item { val dv = device; if (dv != null && needsRenewal(dv)) RenewHint(onTab) }
         item { AccountCard(unit?.name) }
         item {
             StepCard(null, stringResource(R.string.act_how)) {

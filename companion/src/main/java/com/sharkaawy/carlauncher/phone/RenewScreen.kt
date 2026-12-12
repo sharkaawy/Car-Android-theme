@@ -1,7 +1,7 @@
 package com.sharkaawy.carlauncher.phone
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -46,44 +46,92 @@ import java.util.Date
 internal fun needsRenewal(d: DeviceStatus): Boolean =
     d.status != DeviceStatus.OPEN && (d.graceReason == "expired" || (d.expiresMs in 1 until System.currentTimeMillis()) || d.status == DeviceStatus.LOCKED)
 
-/** The customer's card: choose a plan, attach the payment receipt, send. It shows the answer once the owner has decided. */
+/** A short card on the activation page when the licence has ended: it points to the contact page where the renewal is asked for. */
 @Composable
-internal fun RenewCard(d: DeviceStatus) {
+internal fun RenewHint(onTab: (Int) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.renew_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.renew_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button({ onTab(9) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.req_open)) }
+        }
+    }
+}
+
+/**
+ * The customer's contact page: ask for a new licence or a renewal (plan, name, phone), or reach the owner by WhatsApp / e-mail.
+ * No payment and no picture is sent here: the owner answers by contact and agrees the payment with the customer.
+ */
+@Composable
+internal fun ContactTab(context: android.content.Context) {
     val ui by Hub.renew.collectAsStateWithLifecycle()
-    LaunchedEffect(d.deviceId) { Hub.loadRenew(d.deviceId) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) Hub.pickReceipt(uri) }
+    val device by Hub.device.collectAsStateWithLifecycle()
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    LaunchedEffect(unit?.host) { Hub.refreshDevice() }
+    var renew by remember { mutableStateOf<Boolean?>(null) }
     var plan by remember { mutableStateOf("annual") }
+    var unitId by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    val d = device
+    LaunchedEffect(d?.deviceId) { if (d != null) { if (unitId.isBlank()) unitId = d.deviceId; Hub.loadRenew(d.deviceId) } else Hub.loadRenew("") }
+    val isRenew = renew ?: (d != null && needsRenewal(d))
     val arabic = java.util.Locale.getDefault().language == "ar"
     val st = ui.state
-    val waiting = st != null && st.status == "new"
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.renew_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            when {
-                waiting -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = Color(0xFFFFD740))
-                st != null && st.status == "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = Color(0xFF69F0AE))
-                st != null && st.status == "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = Color(0xFFFF8A80))
-            }
-            if (!waiting) {
-                Text(stringResource(R.string.renew_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val plans = ui.plans
-                if (plans == null) Text(stringResource(R.string.renew_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (p in plans.plans) {
-                        val cur = if (arabic) plans.currencyAr else plans.currencyEn
-                        val price = if (p.price % 1.0 == 0.0) p.price.toLong().toString() else p.price.toString()
-                        FilterChip(plan == p.id, { plan = p.id }, label = { Text("${if (arabic) p.ar else p.en}: $price $cur") })
+    val plans = ui.plans
+    fun open(uri: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    val phoneOk = Regex("^[+0-9 ()-]{7,20}$").matches(phone.trim())
+    val canSend = !ui.busy && plans != null && (if (isRenew) unitId.isNotBlank() && (phone.isBlank() || phoneOk) else name.trim().length >= 2 && phoneOk)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.req_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!isRenew, { renew = false }, label = { Text(stringResource(R.string.req_new)) })
+                        FilterChip(isRenew, { renew = true }, label = { Text(stringResource(R.string.req_renew)) })
                     }
+                    if (isRenew && st != null) when (st.status) {
+                        "new" -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = Color(0xFFFFD740))
+                        "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = Color(0xFF69F0AE))
+                        "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                    }
+                    Text(stringResource(if (isRenew) R.string.req_hint_renew else R.string.req_hint_new), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (plans == null) Text(stringResource(R.string.renew_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (p in plans.plans) {
+                            val cur = if (arabic) plans.currencyAr else plans.currencyEn
+                            val price = if (p.price % 1.0 == 0.0) p.price.toLong().toString() else p.price.toString()
+                            FilterChip(plan == p.id, { plan = p.id }, label = { Text("${if (arabic) p.ar else p.en}: $price $cur") })
+                        }
+                    }
+                    OutlinedTextField(unitId, { unitId = it.uppercase().take(14) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.req_unit else R.string.req_unit_opt)) }, singleLine = true)
+                    if (!isRenew) OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.req_name)) }, singleLine = true)
+                    OutlinedTextField(phone, { phone = it.take(20) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.renew_phone else R.string.req_phone)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                    OutlinedTextField(note, { note = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_note)) }, minLines = 2, maxLines = 4)
+                    Button({ if (isRenew) Hub.submitRenew(unitId.trim(), plan, phone, note) else Hub.submitNewLicence(unitId, plan, name, phone, note) }, Modifier.fillMaxWidth(), enabled = canSend) {
+                        Text(stringResource(if (isRenew) R.string.renew_send else R.string.req_send_new))
+                    }
+                    Text(stringResource(R.string.req_agree), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ open(Hub.siteUrl(if (arabic) "/policies" else "/en/policies")) }) { Text(stringResource(R.string.req_policies)) }
                 }
-                OutlinedButton({ runCatching { pick.launch("image/*") } }, Modifier.fillMaxWidth(), enabled = !ui.busy) {
-                    Text(if (ui.receipt == null) stringResource(R.string.renew_attach) else stringResource(R.string.renew_attached, ui.receiptName.ifBlank { "✓" }))
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.contact_us), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    val digits = plans?.whatsapp.orEmpty().filter { it.isDigit() }
+                    val mail = plans?.email.orEmpty().trim()
+                    if (digits.length < 8 && mail.isBlank()) Text(stringResource(R.string.contact_none), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (digits.length >= 8) Button({ open("https://wa.me/$digits") }) { Text(stringResource(R.string.order_whatsapp)) }
+                        if (mail.isNotBlank()) OutlinedButton({ open("mailto:$mail") }) { Text(stringResource(R.string.contact_email)) }
+                    }
+                    OutlinedButton({ open(Hub.siteUrl("/")) }) { Text(stringResource(R.string.contact_site)) }
                 }
-                OutlinedTextField(phone, { phone = it.take(20) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_phone)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
-                OutlinedTextField(note, { note = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_note)) }, minLines = 2, maxLines = 4)
-                Button({ Hub.submitRenew(d.deviceId, plan, phone, note) }, Modifier.fillMaxWidth(), enabled = !ui.busy && ui.receipt != null && ui.plans != null) { Text(stringResource(R.string.renew_send)) }
-                if (ui.receipt == null) Text(stringResource(R.string.renew_need_receipt), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -122,7 +170,7 @@ internal fun RenewalsPanel() {
                         Text(format.format(Date(r.created)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (r.status != "new") Text(stringResource(RENEW_STATUSES.first { it.first == r.status }.second) + if (r.reply.isNotBlank()) ": ${r.reply}" else "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({ Hub.viewReceipt(r.id) }, enabled = r.hasReceipt) { Text(stringResource(R.string.renew_view_receipt)) }
+                            if (r.hasReceipt) OutlinedButton({ Hub.viewReceipt(r.id) }) { Text(stringResource(R.string.renew_view_receipt)) }
                             if (r.status == "new") {
                                 Button({ Hub.decideRenewal(r.id, true, "", filter) }) { Text(stringResource(R.string.renew_approve)) }
                                 OutlinedButton({ reason = ""; rejecting = r }) { Text(stringResource(R.string.renew_reject)) }
