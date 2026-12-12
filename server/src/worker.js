@@ -312,6 +312,46 @@ async function admin(env, req) {
       await db.prepare("INSERT INTO meta(k,v) VALUES('notes',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(text1(b.notes, 2000)).run();
       return json({ ok: true });
     }
+    case 'siteGet': {
+      const c = await loadSite(env);
+      const texts = {}, custom = {};
+      for (const lang of ['ar', 'en']) { texts[lang] = {}; custom[lang] = Object.keys(c.ov[lang]); for (const [, path] of FIELDS) texts[lang][path] = String(getPath(c.T[lang], path) ?? ''); }
+      const plans = c.site.plans.map((p) => ({ ...p, name: T.ar.plans[p.id][0] }));
+      return json({ ok: true, site: { demo: c.site.demo, currency: c.site.currency, whatsapp: c.site.contact.whatsapp, email: c.site.contact.email, plans },
+        fields: FIELDS.map(([section, path, label, long]) => ({ section, path, label, long })), texts, custom });
+    }
+    case 'siteSet': {
+      // Only what is sent changes. A text sent empty goes back to the default wording.
+      let st = {};
+      try { st = JSON.parse((await meta(env, 'site')) || '{}') || {}; } catch { st = {}; }
+      st.site = st.site || {}; st.ov = st.ov || { ar: {}, en: {} };
+      const o = b.site || {};
+      if ('demo' in o) st.site.demo = !!o.demo;
+      if (o.currency) st.site.currency = { ar: textOf(o.currency.ar).slice(0, 12), en: textOf(o.currency.en).slice(0, 12) };
+      if ('whatsapp' in o) { const w = String(o.whatsapp || '').replace(/[\s+()-]/g, ''); if (w && !/^\d{8,15}$/.test(w)) return json({ error: 'bad whatsapp' }, 400); st.site.whatsapp = w; }
+      if ('email' in o) { const e = String(o.email || '').trim(); if (e && !/^[^\s@<>"']+@[^\s@<>"']+$/.test(e)) return json({ error: 'bad email' }, 400); st.site.email = e.slice(0, 120); }
+      if (Array.isArray(o.plans)) {
+        st.site.plans = st.site.plans || [];
+        for (const q of o.plans) {
+          const base = SITE.plans.find((x) => x.id === (q && q.id));
+          if (!base) return json({ error: 'bad plan' }, 400);
+          const sw = Number(q.software), wp = Number(q.withPart);
+          if (!(sw >= 0 && sw <= 100000) || !(wp >= 0 && wp <= 100000)) return json({ error: 'bad price' }, 400);
+          st.site.plans = st.site.plans.filter((x) => x.id !== base.id).concat([{ id: base.id, software: Math.round(sw * 1000) / 1000, withPart: Math.round(wp * 1000) / 1000 }]);
+        }
+      }
+      for (const lang of ['ar', 'en']) {
+        const t = (b.texts && b.texts[lang]) || {};
+        st.ov[lang] = st.ov[lang] || {};
+        for (const path of Object.keys(t)) {
+          if (!FIELD_PATHS.has(path)) return json({ error: 'bad field' }, 400);
+          const v = textOf(t[path]);
+          if (v) st.ov[lang][path] = v; else delete st.ov[lang][path];
+        }
+      }
+      await db.prepare("INSERT INTO meta(k,v) VALUES('site',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(st)).run();
+      return json({ ok: true });
+    }
     case 'orderList': {
       const st = ['new', 'contacted', 'done', 'cancelled'].includes(b.status) ? b.status : null;
       const rows = await db.prepare('SELECT id,created,name,phone,email,city,plan,part,price,currency,device,note,lang,status FROM orders WHERE (?1 IS NULL OR status=?1) ORDER BY id DESC LIMIT ?2').bind(st, Math.min(Math.max(int(b.limit, 100), 1), 500)).all();
@@ -346,7 +386,6 @@ export const SITE = {
     { id: 'life', software: 25, withPart: 30 },
   ],
 };
-const planPrice = (id, part) => { const p = SITE.plans.find((x) => x.id === id); return p ? (part ? p.withPart : p.software) : null; };
 
 const T = {
   ar: {
@@ -431,22 +470,81 @@ const T = {
   },
 };
 
+
+// ---- what the owner can change from the owner app (stored in D1 meta key "site"; the defaults above and in T are used for anything not changed) ----
+// [section, path into T[lang], label shown in the owner app, long?]  A path is the only way a text can be changed, so nothing else is editable.
+const FIELDS = (() => {
+  const f = [];
+  const add = (sec, path, label, long = false) => f.push([sec, path, label, long]);
+  add('الرئيسية', 'demo', 'شريط الأسعار التجريبية'); add('الرئيسية', 'hero1', 'العنوان الرئيسي'); add('الرئيسية', 'hero2', 'العنوان الملوّن');
+  add('الرئيسية', 'heroP', 'الوصف تحت العنوان', true); add('الرئيسية', 'cta', 'زر الخطط'); add('الرئيسية', 'cta2', 'زر التنزيل');
+  add('الخدمات', 'fh', 'عنوان القسم');
+  for (let i = 0; i < 8; i++) { add('الخدمات', `feats.${i}.0`, `الخدمة ${i + 1}: الرمز`); add('الخدمات', `feats.${i}.1`, `الخدمة ${i + 1}: العنوان`); add('الخدمات', `feats.${i}.2`, `الخدمة ${i + 1}: الوصف`, true); }
+  add('التطبيقات', 'ah', 'عنوان القسم'); add('التطبيقات', 'dl', 'نص زر التنزيل'); add('التطبيقات', 'ver', 'كلمة «الإصدار»');
+  for (let i = 0; i < 2; i++) { add('التطبيقات', `apps.${i}.1`, `التطبيق ${i + 1}: الاسم`); add('التطبيقات', `apps.${i}.2`, `التطبيق ${i + 1}: الوصف`, true); }
+  add('الخطط', 'ph', 'عنوان القسم'); add('الخطط', 'phSub', 'الجملة تحت العنوان'); add('الخطط', 'tWithout', 'زر «بدون القطعة»'); add('الخطط', 'tWith', 'زر «مع القطعة»');
+  add('الخطط', 'noPartNote', 'شرح «بدون القطعة»', true); add('الخطط', 'partNote', 'شرح «مع القطعة» (الطراز والتفاصيل)', true);
+  for (const id of ['annual', 'life']) { add('الخطط', `plans.${id}.0`, `الخطة ${id === 'annual' ? 'السنوية' : 'مدى الحياة'}: الاسم`); add('الخطط', `plans.${id}.1`, `الخطة ${id === 'annual' ? 'السنوية' : 'مدى الحياة'}: الوصف`, true); add('الخطط', `per.${id}`, `الخطة ${id === 'annual' ? 'السنوية' : 'مدى الحياة'}: نص بجانب السعر`); }
+  for (let i = 0; i < 4; i++) add('الخطط', `incl.${i}`, `ما تشمله الخطط: البند ${i + 1}`);
+  add('الخطط', 'pick', 'زر طلب الخطة');
+  add('الطلب', 'oh', 'عنوان القسم'); add('الطلب', 'oSub', 'الجملة تحت العنوان', true);
+  add('الأسئلة', 'faqH', 'عنوان القسم');
+  for (let i = 0; i < 4; i++) { add('الأسئلة', `faq.${i}.0`, `السؤال ${i + 1}`); add('الأسئلة', `faq.${i}.1`, `الجواب ${i + 1}`, true); }
+  add('أخرى', 'foot', 'سطر أسفل الصفحة'); add('أخرى', 'title', 'عنوان الصفحة في المتصفح'); add('أخرى', 'desc', 'وصف الصفحة لمحركات البحث', true);
+  return f;
+})();
+const FIELD_PATHS = new Set(FIELDS.map((x) => x[1]));
+const textOf = (v) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 600);
+const getPath = (o, path) => path.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
+function setPath(o, path, val) {
+  const ks = path.split('.');
+  const last = ks.pop();
+  const parent = ks.reduce((a, k) => (a == null ? undefined : a[k]), o);
+  if (parent && typeof parent === 'object' && last in parent) parent[last] = val;
+}
+const priceOf = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n * 1000) / 1000 : d; };
+
+/** The site as it is now: SITE and T with whatever the owner changed laid over them. Always safe to render: every value is re-checked here. */
+async function loadSite(env) {
+  let st = {};
+  try { st = JSON.parse((await meta(env, 'site')) || '{}') || {}; } catch { st = {}; }
+  const o = st.site || {};
+  const site = {
+    demo: 'demo' in o ? !!o.demo : SITE.demo,
+    currency: { ar: textOf(o.currency && o.currency.ar).slice(0, 12) || SITE.currency.ar, en: textOf(o.currency && o.currency.en).slice(0, 12) || SITE.currency.en },
+    contact: {
+      whatsapp: 'whatsapp' in o ? (/^\d{8,15}$/.test(String(o.whatsapp)) ? String(o.whatsapp) : '') : SITE.contact.whatsapp,
+      email: 'email' in o ? (/^[^\s@<>"']+@[^\s@<>"']+$/.test(String(o.email)) ? String(o.email).slice(0, 120) : '') : SITE.contact.email,
+    },
+    plans: SITE.plans.map((p) => { const q = (o.plans || []).find((x) => x && x.id === p.id) || {}; return { id: p.id, software: priceOf(q.software, p.software), withPart: priceOf(q.withPart, p.withPart) }; }),
+  };
+  const ov = { ar: {}, en: {} };
+  const tx = {};
+  for (const lang of ['ar', 'en']) {
+    tx[lang] = structuredClone(T[lang]);
+    const mine = (st.ov && st.ov[lang]) || {};
+    for (const path of Object.keys(mine)) if (FIELD_PATHS.has(path) && textOf(mine[path])) { ov[lang][path] = textOf(mine[path]); setPath(tx[lang], path, ov[lang][path]); }
+  }
+  return { site, ov, T: tx };
+}
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(3));
 
-function renderSite(lang, nonce) {
-  const t = T[lang] || T.ar;
-  const cur = SITE.currency[t.lang];
-  const priceBlock = (part) => SITE.plans.map((p) => `
+function renderSite(lang, nonce, conf) {
+  const t = conf.T[lang] || conf.T.ar;
+  const S = conf.site;
+  const cur = S.currency[t.lang];
+  const priceBlock = (part) => S.plans.map((p) => `
       <article class="plan" data-plan="${p.id}">
         <h3>${esc(t.plans[p.id][0])}</h3><p class="muted">${esc(t.plans[p.id][1])}</p>
         <div class="price"><b>${money(part ? p.withPart : p.software)}</b> <span>${esc(cur)}</span> <small>${esc(t.per[p.id])}</small></div>
         <ul>${t.incl.map((x) => `<li>${esc(x)}</li>`).join('')}${part ? `<li>${esc(t.tWith)}</li>` : ''}</ul>
         <a class="btn" href="#order" data-pick="${p.id}" data-part="${part ? 1 : 0}">${esc(t.pick)}</a>
       </article>`).join('');
-  const contact = [SITE.contact.whatsapp && /^\d{8,15}$/.test(SITE.contact.whatsapp) ? `<a href="https://wa.me/${SITE.contact.whatsapp}">${esc(t.wa)}</a>` : '',
-    SITE.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(SITE.contact.email) ? `<a href="mailto:${esc(SITE.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
-  const client = { plans: SITE.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
+    S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
+  const client = { plans: S.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
 <link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}">
@@ -483,7 +581,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc)}small.h{col
 details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--mut);margin-top:8px}
 footer{padding:30px 0 50px;color:var(--mut);text-align:center;border-top:1px solid var(--line);margin-top:30px}
 </style></head><body>
-${SITE.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
+${S.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
 <div class="wrap"><header><div class="logo">Car <span>Launcher</span></div>
 <nav><a href="#features">${esc(t.nav[0])}</a><a href="#apps">${esc(t.nav[1])}</a><a href="#plans">${esc(t.nav[2])}</a><a href="#order">${esc(t.nav[3])}</a><a href="${t.other}">${esc(t.otherName)}</a></nav></header>
 <div class="hero"><h1>${esc(t.hero1)}<em>${esc(t.hero2)}</em></h1><p>${esc(t.heroP)}</p>
@@ -498,7 +596,7 @@ ${SITE.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
 <form id="f" novalidate><div id="msg" role="status"></div>
 <div class="row"><label>${esc(t.f.name)}<input name="name" required maxlength="80" autocomplete="name"></label><label>${esc(t.f.phone)}<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" dir="ltr"></label></div>
 <div class="row"><label>${esc(t.f.email)}<input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr"></label><label>${esc(t.f.city)}<input name="city" maxlength="60"></label></div>
-<div class="row"><label>${esc(t.f.plan)}<select name="plan">${SITE.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
+<div class="row"><label>${esc(t.f.plan)}<select name="plan">${S.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
 <label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
 <label class="chk"><input type="checkbox" name="part" value="1"> ${esc(t.f.part)}</label>
 <label>${esc(t.f.note)}<textarea name="note" rows="3" maxlength="500"></textarea></label>
@@ -527,9 +625,9 @@ fetch('/api/latest').then(r=>r.json()).then(j=>{for(const k of ['unit','link']){
 </script></body></html>`;
 }
 
-function sitePage(lang) {
+async function sitePage(env, lang) {
   const nonce = hex(crypto.getRandomValues(new Uint8Array(12)));
-  return new Response(renderSite(lang, nonce), { headers: {
+  return new Response(renderSite(lang, nonce, await loadSite(env)), { headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
     'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
@@ -546,7 +644,9 @@ async function order(env, req) {
   const name = clip(b.name, 80), phone = clip(b.phone, 20), email = clip(b.email, 120), city = clip(b.city, 60), note = clip(b.note, 500);
   const device = clip(b.device, 14).toUpperCase();
   const part = b.part ? 1 : 0;
-  const price = planPrice(String(b.plan), part);
+  const conf = await loadSite(env);
+  const pl = conf.site.plans.find((x) => x.id === String(b.plan));
+  const price = pl ? (part ? pl.withPart : pl.software) : null;
   if (name.length < 2 || !/^[+0-9 ()-]{7,20}$/.test(phone) || price == null) return json({ error: 'bad request' }, 400);
   if (email && !/^[^\s@<>"']+@[^\s@<>"']+$/.test(email)) return json({ error: 'bad request' }, 400);
   if (device && !DEV_RE.test(device)) return json({ error: 'bad request' }, 400);
@@ -555,7 +655,7 @@ async function order(env, req) {
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
   if (recent.n >= MAX_ORDERS_PER_HOUR) return json({ error: 'slow down' }, 429);
   await env.DB.prepare("INSERT INTO orders(created,name,phone,email,city,plan,part,price,currency,device,note,lang,status,ip) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'new',?13)")
-    .bind(now, name, phone, email, city, String(b.plan), part, price, SITE.currency.en, device, note, b.lang === 'en' ? 'en' : 'ar', ip).run();
+    .bind(now, name, phone, email, city, String(b.plan), part, price, conf.site.currency.en, device, note, b.lang === 'en' ? 'en' : 'ar', ip).run();
   const row = await env.DB.prepare('SELECT id FROM orders WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first();
   return json({ ok: true, id: row ? row.id : 0 });
 }
@@ -564,8 +664,8 @@ export async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/api/ping') return json({ ok: true, service: 'carlink' });
   // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
-  if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? sitePage('ar') : json({ ok: true, service: 'carlink' });
-  if (request.method === 'GET' && url.pathname === '/en') return sitePage('en');
+  if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? await sitePage(env, 'ar') : json({ ok: true, service: 'carlink' });
+  if (request.method === 'GET' && url.pathname === '/en') return sitePage(env, 'en');
   if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
   if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);

@@ -237,6 +237,32 @@ eq('bad status refused', (await adm({ action: 'orderSet', oid: o1b.id, status: '
 eq('missing order', (await adm({ action: 'orderSet', oid: 99999, status: 'done' })).status, 404);
 eq('orders are not public', (await post('/api/admin', JSON.stringify({ action: 'orderList' }))).status, 401);
 
+
+// the owner edits the site (prices, contact, texts) from the owner app
+const sg = await adm({ action: 'siteGet' });
+eq('siteGet works', [sg.status, sg.body.ok, sg.body.site.plans.map((x) => [x.id, x.software, x.withPart]), sg.body.site.demo], [200, true, [['annual', 9, 14], ['life', 25, 30]], true]);
+ok('siteGet lists every editable field with a label', sg.body.fields.length > 60 && sg.body.fields.every((f) => f.section && f.path && f.label) && sg.body.texts.ar.hero1 && sg.body.texts.en.hero1);
+eq('not signed: refused', (await post('/api/admin', JSON.stringify({ action: 'siteGet' }))).status, 401);
+eq('set prices, contact and the demo flag', (await adm({ action: 'siteSet', site: { demo: false, whatsapp: '+968 9000 1234', email: 'a@b.om', plans: [{ id: 'annual', software: 10.5, withPart: 16 }, { id: 'life', software: 30, withPart: 35 }] } })).status, 200);
+const page2 = await (await getPage('/')).text();
+ok('page shows the new price and WhatsApp link, no test banner', page2.includes('<b>10.500</b>') && page2.includes('https://wa.me/96890001234') && page2.includes('mailto:a@b.om') && !page2.includes('class="demo"'));
+const o2 = await (await ord({ ...good, plan: 'annual', part: 1 }, '7.7.7.7')).json();
+eq('a new order uses the new price', sql.prepare('SELECT price FROM orders WHERE id=?').get(o2.id).price, 16);
+eq('bad price refused', (await adm({ action: 'siteSet', site: { plans: [{ id: 'annual', software: -1, withPart: 3 }] } })).status, 400);
+eq('unknown plan refused', (await adm({ action: 'siteSet', site: { plans: [{ id: 'free', software: 1, withPart: 1 }] } })).status, 400);
+eq('bad whatsapp refused', (await adm({ action: 'siteSet', site: { whatsapp: 'abc' } })).status, 400);
+eq('bad email refused', (await adm({ action: 'siteSet', site: { email: 'x y' } })).status, 400);
+eq('edit a text in Arabic', (await adm({ action: 'siteSet', texts: { ar: { hero1: 'عنوان جديد <b>x</b>', 'feats.0.1': 'خدمة جديدة' } } })).status, 200);
+const page3 = await (await getPage('/')).text();
+ok('the text changed and is escaped', page3.includes('عنوان جديد &lt;b&gt;x&lt;/b&gt;') && page3.includes('خدمة جديدة') && !page3.includes('<b>x</b>'));
+ok('English page is untouched', (await (await getPage('/en')).text()).includes('Is your car screen plain and boring?'));
+eq('a path that is not a field is refused', (await adm({ action: 'siteSet', texts: { ar: { '__proto__.x': 'y' } } })).status, 400);
+eq('another bad path', (await adm({ action: 'siteSet', texts: { ar: { 'faq.9.0': 'y' } } })).status, 400);
+const sg2 = await adm({ action: 'siteGet' });
+eq('custom texts are listed', sg2.body.custom.ar.sort(), ['feats.0.1', 'hero1']);
+eq('empty text resets to the default', (await adm({ action: 'siteSet', texts: { ar: { hero1: '' } } })).status, 200);
+ok('default wording is back', (await (await getPage('/')).text()).includes('شاشة سيارتك عادية ومملة؟'));
+
 // a fixture the Kotlin tests verify (so both sides agree on the format)
 const fx = await reply(DEV2, '0123456789abcdef');
 writeFileSync(new URL('./fixture.json', import.meta.url), JSON.stringify({ serverPublicKey: srvPub, device: DEV2, nonce: '0123456789abcdef', reply: fx.text }, null, 1) + '\n');
