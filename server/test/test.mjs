@@ -263,6 +263,51 @@ eq('custom texts are listed', sg2.body.custom.ar.sort(), ['feats.0.1', 'hero1'])
 eq('empty text resets to the default', (await adm({ action: 'siteSet', texts: { ar: { hero1: '' } } })).status, 200);
 ok('default wording is back', (await (await getPage('/')).text()).includes('شاشة سيارتك عادية ومملة؟'));
 
+
+// renewal requests with a payment receipt
+const RDEV = 'EEEE-1111-2222';
+const jpeg = '/9j/4AAQSkZJRgABAQ' + 'A'.repeat(400);
+const rn = (b, ip = '5.5.5.5') => handle(new Request('https://x/api/renew', { method: 'POST', body: JSON.stringify(b), headers: { 'cf-connecting-ip': ip } }), env);
+const pl = await (await handle(new Request('https://x/api/plans'), env)).json();
+eq('public plans: annual and life with the without-part price', [pl.ok, pl.plans.map((p) => [p.id, p.price]), pl.currency.en], [true, [['annual', 10.5], ['life', 30]], 'OMR']);
+await adm({ action: 'create', id: 'L-REN1', device: RDEV, name: 'Renew Me', type: 'annual', exp: now - DAY / 2 });
+eq('no receipt: refused', (await rn({ dev: RDEV, plan: 'annual' })).status, 400);
+eq('not a picture: refused', (await rn({ dev: RDEV, plan: 'annual', receipt: 'aGVsbG8=' })).status, 400);
+eq('too big: refused', (await rn({ dev: RDEV, plan: 'annual', receipt: '/9j/' + 'A'.repeat(900001) })).status, 400);
+eq('unknown plan: refused', (await rn({ dev: RDEV, plan: 'free', receipt: jpeg })).status, 400);
+eq('a screen with no licence: refused', (await rn({ dev: 'ABCD-ABCD-ABCD', plan: 'annual', receipt: jpeg })).status, 404);
+const r1 = await rn({ dev: RDEV, plan: 'annual', receipt: jpeg, phone: '+968 9000 0000', note: 'paid' });
+const r1b = await r1.json();
+eq('renewal request accepted', [r1.status, r1b.ok, r1b.id > 0], [200, true, true]);
+eq('price comes from the server', sql.prepare('SELECT price, plan, status FROM renewals WHERE id=?').get(r1b.id), { price: 10.5, plan: 'annual', status: 'new' });
+eq('a second one while one is waiting is refused', (await rn({ dev: RDEV, plan: 'life', receipt: jpeg })).status, 409);
+const st1 = await (await post('/api/renew/status', { dev: RDEV })).json();
+eq('customer sees it is waiting', [st1.request.status, st1.request.plan], ['new', 'annual']);
+ok('the status answer carries no receipt or phone', !('receipt' in st1.request) && !('phone' in st1.request));
+const rl = await adm({ action: 'renewalList', status: 'new' });
+eq('owner lists it without the picture', [rl.body.requests.length, rl.body.requests[0].device, 'receipt' in rl.body.requests[0], rl.body.requests[0].rsize > 100], [1, RDEV, false, true]);
+eq('owner opens the receipt', (await adm({ action: 'renewalReceipt', oid: r1b.id })).body.receipt, jpeg);
+eq('renewal list needs the owner signature', (await post('/api/admin', JSON.stringify({ action: 'renewalList' }))).status, 401);
+const renBefore = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 'L-REN1');
+const ap = await adm({ action: 'renewalSet', oid: r1b.id, status: 'approved', reply: 'thanks' });
+eq('approve', ap.status, 200);
+const renAfter = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 'L-REN1');
+ok('the licence now runs a year from today (it had ended)', renAfter.status === 'active' && renAfter.type === 'annual' && Math.abs(renAfter.exp - (Date.now() + 365 * DAY)) < 5 * 60000 && renAfter.exp > renBefore.exp);
+eq('the screen is told it is approved', (await (await post('/api/renew/status', { dev: RDEV })).json()).request.status, 'approved');
+eq('a decided request cannot be decided again', (await adm({ action: 'renewalSet', oid: r1b.id, status: 'rejected' })).status, 409);
+const r2b = await (await rn({ dev: RDEV, plan: 'life', receipt: jpeg })).json();
+eq('a new request after the old one was decided', r2b.ok, true);
+eq('reject with a reason', (await adm({ action: 'renewalSet', oid: r2b.id, status: 'rejected', reply: 'amount is short' })).status, 200);
+const st2 = await (await post('/api/renew/status', { dev: RDEV })).json();
+eq('the reason reaches the screen', [st2.request.status, st2.request.reply], ['rejected', 'amount is short']);
+const r3b = await (await rn({ dev: RDEV, plan: 'life', receipt: jpeg })).json();
+await adm({ action: 'renewalSet', oid: r3b.id, status: 'approved' });
+const lifeRow = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 'L-REN1');
+eq('lifetime approval makes it open', [lifeRow.type, lifeRow.exp], ['open', 0]);
+eq('missing request', (await adm({ action: 'renewalSet', oid: 99999, status: 'approved' })).status, 404);
+let lastR; for (let i = 0; i < 5; i++) lastR = await rn({ dev: 'ABCD-ABCD-ABCD', plan: 'annual', receipt: jpeg }, '8.8.8.8');
+ok('one address cannot spam requests', [404, 429].includes(lastR.status));
+
 // a fixture the Kotlin tests verify (so both sides agree on the format)
 const fx = await reply(DEV2, '0123456789abcdef');
 writeFileSync(new URL('./fixture.json', import.meta.url), JSON.stringify({ serverPublicKey: srvPub, device: DEV2, nonce: '0123456789abcdef', reply: fx.text }, null, 1) + '\n');

@@ -352,6 +352,37 @@ async function admin(env, req) {
       await db.prepare("INSERT INTO meta(k,v) VALUES('site',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(st)).run();
       return json({ ok: true });
     }
+    case 'renewalList': {
+      const st = ['new', 'approved', 'rejected'].includes(b.status) ? b.status : null;
+      const rows = await db.prepare('SELECT id,created,device,licence,name,plan,price,currency,phone,note,status,reply,LENGTH(receipt) AS rsize FROM renewals WHERE (?1 IS NULL OR status=?1) ORDER BY id DESC LIMIT ?2').bind(st, Math.min(Math.max(int(b.limit, 100), 1), 300)).all();
+      return json({ ok: true, requests: rows.results });
+    }
+    case 'renewalReceipt': {
+      const r = await db.prepare('SELECT receipt FROM renewals WHERE id=?1').bind(int(b.oid)).first();
+      return r ? json({ ok: true, receipt: r.receipt }) : json({ error: 'not found' }, 404);
+    }
+    case 'renewalSet': {
+      const r = await db.prepare('SELECT * FROM renewals WHERE id=?1').bind(int(b.oid)).first();
+      if (!r) return json({ error: 'not found' }, 404);
+      if (r.status !== 'new') return json({ error: 'already decided' }, 409);
+      const reply = text1(b.reply, 200);
+      if (b.status === 'rejected') {
+        await db.prepare("UPDATE renewals SET status='rejected', reply=?2 WHERE id=?1").bind(r.id, reply).run();
+        return json({ ok: true });
+      }
+      if (b.status !== 'approved') return json({ error: 'bad request' }, 400);
+      const lic = await db.prepare("SELECT id, type, exp FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(r.device).first();
+      if (!lic) return json({ error: 'not found' }, 404);
+      if (r.plan === 'life') {
+        await db.prepare("UPDATE licenses SET type='open', exp=0, status='active', revoked_at=0 WHERE id=?1").bind(lic.id).run();
+      } else {
+        // a year from the end of the current one when it still runs, otherwise a year from today
+        const exp = Math.max(now, lic.type === 'annual' ? lic.exp : 0) + 365 * DAY;
+        await db.prepare("UPDATE licenses SET type='annual', exp=?2, status='active', revoked_at=0 WHERE id=?1").bind(lic.id, exp).run();
+      }
+      await db.prepare("UPDATE renewals SET status='approved', reply=?2 WHERE id=?1").bind(r.id, reply).run();
+      return json({ ok: true });
+    }
     case 'orderList': {
       const st = ['new', 'contacted', 'done', 'cancelled'].includes(b.status) ? b.status : null;
       const rows = await db.prepare('SELECT id,created,name,phone,email,city,plan,part,price,currency,device,note,lang,status FROM orders WHERE (?1 IS NULL OR status=?1) ORDER BY id DESC LIMIT ?2').bind(st, Math.min(Math.max(int(b.limit, 100), 1), 500)).all();
@@ -635,6 +666,7 @@ async function sitePage(env, lang) {
 }
 
 const MAX_ORDERS_PER_HOUR = 5;
+
 /** A visitor's order. The price is worked out here from SITE.plans, never taken from the form. */
 async function order(env, req) {
   let b;
@@ -660,12 +692,62 @@ async function order(env, req) {
   return json({ ok: true, id: row ? row.id : 0 });
 }
 
+// ---- renewal requests: an expired customer sends the plan they want and a picture of the payment receipt; the owner approves from the owner app ----
+const MAX_RECEIPT_CHARS = 900000; // base64 text, about 670 KB of picture (the app shrinks it first)
+const RENEW_PLANS = ['annual', 'life'];
+
+/** Public: the plans and prices a renewal can be asked for, and how to reach the owner. Prices are the "without the part" ones. */
+async function publicPlans(env) {
+  const c = await loadSite(env);
+  return json({ ok: true, currency: c.site.currency, whatsapp: c.site.contact.whatsapp, email: c.site.contact.email,
+    plans: c.site.plans.map((p) => ({ id: p.id, ar: c.T.ar.plans[p.id][0], en: c.T.en.plans[p.id][0], price: p.software })) });
+}
+
+async function renewRequest(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const dev = String(b.dev || '').toUpperCase();
+  const plan = String(b.plan || '');
+  const receipt = String(b.receipt || '');
+  const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  const phone = clip(b.phone, 20), note = clip(b.note, 300);
+  if (!DEV_RE.test(dev) || !RENEW_PLANS.includes(plan)) return json({ error: 'bad request' }, 400);
+  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) return json({ error: 'bad request' }, 400);
+  if (!receipt) return json({ error: 'receipt needed' }, 400);
+  if (receipt.length > MAX_RECEIPT_CHARS || !/^[A-Za-z0-9+/=]+$/.test(receipt) || !(receipt.startsWith('/9j/') || receipt.startsWith('iVBOR'))) return json({ error: 'bad receipt' }, 400);
+  const lic = await env.DB.prepare("SELECT id, name FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(dev).first();
+  if (!lic) return json({ error: 'no licence' }, 404);
+  const now = Date.now();
+  const pending = await env.DB.prepare("SELECT id FROM renewals WHERE device=?1 AND status='new' LIMIT 1").bind(dev).first();
+  if (pending) return json({ error: 'pending', id: pending.id }, 409);
+  const ip = await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM renewals WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
+  if (recent.n >= MAX_ORDERS_PER_HOUR) return json({ error: 'slow down' }, 429);
+  const conf = await loadSite(env);
+  const pl = conf.site.plans.find((x) => x.id === plan);
+  await env.DB.prepare("INSERT INTO renewals(created,device,licence,name,plan,price,currency,phone,note,receipt,status,reply,ip) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'new','',?11)")
+    .bind(now, dev, lic.id, lic.name, plan, pl.software, conf.site.currency.en, phone, note, receipt, ip).run();
+  const row = await env.DB.prepare('SELECT id FROM renewals WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first();
+  return json({ ok: true, id: row ? row.id : 0 });
+}
+
+/** The state of the newest renewal request of a screen (only its status: nothing else is given out). */
+async function renewStatus(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const dev = String(b.dev || '').toUpperCase();
+  if (!DEV_RE.test(dev)) return json({ error: 'bad request' }, 400);
+  const r = await env.DB.prepare('SELECT id, created, plan, status, reply FROM renewals WHERE device=?1 ORDER BY id DESC LIMIT 1').bind(dev).first();
+  return json({ ok: true, request: r || null });
+}
+
 export async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/api/ping') return json({ ok: true, service: 'carlink' });
   // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
   if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? await sitePage(env, 'ar') : json({ ok: true, service: 'carlink' });
   if (request.method === 'GET' && url.pathname === '/en') return sitePage(env, 'en');
+  if (request.method === 'GET' && url.pathname === '/api/plans') return publicPlans(env);
   if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
   if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
@@ -676,6 +758,8 @@ export async function handle(request, env) {
     if (url.pathname === '/api/account/licenses') return await myLicenses(env, request);
     if (url.pathname === '/api/account/logout') return await logout(env, request);
     if (url.pathname === '/api/order') return await order(env, request);
+    if (url.pathname === '/api/renew') return await renewRequest(env, request);
+    if (url.pathname === '/api/renew/status') return await renewStatus(env, request);
   } catch (e) {
     console.error('server error', e);
     return json({ error: 'server error' }, 500);
