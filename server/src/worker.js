@@ -457,6 +457,28 @@ const T = {
       ['كيف يُفعَّل الترخيص؟', 'ترسل إلينا رقم الشاشة فنجهّز الترخيص، ثم يُثبَّت تلقائياً على الشاشة عند أول اتصال بالإنترنت.'],
       ['هل الدفع عبر الموقع؟', 'لا. تترك طلبك ونتواصل معك لتأكيده وترتيب الدفع والتسليم.'],
     ],
+    agree: 'أوافق على',
+    pol: {
+      h: 'السياسات والخصوصية', updated: 'آخر تحديث: ديسمبر 2026', termsH: 'سياسات الاستخدام', privH: 'سياسة الخصوصية', back: 'العودة إلى الرئيسية', contactH: 'للتواصل',
+      terms: [
+        ['نطاق الخدمة', 'يشمل الاشتراك تطبيقين فقط: تطبيق الشاشة (Car Launcher) وتطبيق الهاتف، بالمزايا المتاحة فيهما وقت الاشتراك.'],
+        ['المبلغ المدفوع', 'أي مبلغ يُدفع، سواء كان قيمة الاشتراك أو ثمن القطعة (إن وُجدت)، لا يحق للمشترك استرداده بعد إتمام الدفع.'],
+        ['الخدمات الإضافية', 'لا يحق للمشترك طلب خدمات أو مزايا إضافية غير الموجودة في التطبيقين، ولا طلب تطوير أو تخصيص خاص. وقد تُضاف مزايا جديدة عبر التحديثات وفق تقدير المالك.'],
+        ['خدمات يوتيوب', 'تعمل خدمات يوتيوب عبر حساب المستخدم نفسه، وتخضع لشروط يوتيوب وجوجل وسياساتهما. ولا نتحمّل مسؤولية عدم عملها أو توقفها أو تغيّر أدائها.'],
+        ['الترخيص والتجديد', 'يرتبط الترخيص برقم الشاشة. عند انتهاء الترخيص السنوي تتوقف المزايا المرتبطة به بعد مهلة السماح الظاهرة في التطبيق، ويمكن التجديد بطلب من التطبيق مع إرفاق إيصال الدفع.'],
+        ['السلامة والدقة', 'قراءات السيارة والتنبيهات والخرائط للاسترشاد فقط، وقد لا تكون دقيقة دائماً. ويظل السائق مسؤولاً عن القيادة الآمنة والالتزام بأنظمة المرور، ولا نتحمّل مسؤولية أي ضرر ناتج عن الاعتماد عليها.'],
+        ['التحديثات والتعديل', 'قد نحدّث التطبيقين أو نعدّل مزاياهما أو هذه السياسات، ويُعدّ استمرارك في الاستخدام موافقة على التعديلات.'],
+      ],
+      priv: [
+        ['البيانات التي نجمعها', 'عند طلب الاشتراك: الاسم ورقم الجوال والبريد الإلكتروني (اختياري) والمدينة (اختياري) ورقم الشاشة وملاحظاتك. وعند طلب التجديد: رقم الشاشة والخطة وصورة إيصال الدفع ورقم جوالك (اختياري). وللترخيص: رقم الشاشة واسم العميل وحالة الترخيص وتاريخ آخر اتصال ورقم إصدار التطبيق. وللحسابات: اسم المستخدم، وكلمة المرور لا تُحفظ إلا مشفّرة.'],
+        ['عنوان الإنترنت (IP)', 'لا نحفظ عنوانك كما هو، بل ناتج تشفير أحادي الاتجاه منه فقط، لتحديد عدد الطلبات المسموح بها في الساعة ومنع إساءة الاستخدام.'],
+        ['البيانات التي تبقى على جهازك', 'الموقع والرحلات وقراءات السيارة والملفات المنقولة بين الهاتف والشاشة تُعالَج على أجهزتك وعلى شبكتك المحلية، ولا تُرسَل إلى خوادمنا.'],
+        ['أطراف ثالثة', 'تُحمَّل بلاطات الخرائط من خوادم OpenStreetMap، فيعرف الموقع عنوان الإنترنت الخاص بك والمنطقة التي تعرضها على الخريطة. وتعمل خدمات يوتيوب عبر حسابك لدى جوجل. ويُستضاف خادم الترخيص والموقع لدى Cloudflare.'],
+        ['كيف نستخدم البيانات', 'نستخدمها لإصدار التراخيص وتجديدها، وللتواصل معك بشأن طلبك، وللدعم. ولا نبيع بياناتك ولا نشاركها مع أي جهة إعلانية.'],
+        ['الاحتفاظ والحذف', 'نحتفظ بالبيانات ما دام الترخيص أو الطلب قائماً. ويمكنك طلب حذف بياناتك بالتواصل معنا عبر الوسائل المذكورة في الموقع.'],
+        ['الأمان', 'تُنقل البيانات عبر اتصال مشفّر (HTTPS)، ولا تُحفظ كلمات المرور إلا بصيغة مشفّرة. ومع ذلك لا يمكن ضمان الأمان المطلق.'],
+      ],
+    },
     foot: 'Car Launcher. جميع الحقوق محفوظة.', wa: 'واتساب', mail: 'البريد الإلكتروني',
   },
   en: {
@@ -497,6 +519,28 @@ const T = {
       ['How is the licence activated?', 'You send the screen ID, we prepare the licence, and it installs itself on the screen on its first connection.'],
       ['Is payment on the site?', 'No. You leave your order and we contact you to confirm, arrange payment and delivery.'],
     ],
+    agree: 'I agree to the',
+    pol: {
+      h: 'Policies and privacy', updated: 'Last updated: December 2026', termsH: 'Terms of use', privH: 'Privacy policy', back: 'Back to the home page', contactH: 'Contact',
+      terms: [
+        ['Scope of the service', 'A subscription covers two apps only: the screen app (Car Launcher) and the phone app, with the features they offer at the time of subscribing.'],
+        ['Amount paid', 'Any amount paid, whether the subscription fee or the price of the part (if any), cannot be refunded once the payment is made.'],
+        ['Additional services', 'The subscriber has no right to ask for services or features beyond those in the two apps, nor for custom development or customisation. New features may be added through updates at the owner’s discretion.'],
+        ['YouTube services', 'YouTube services work through the user’s own account and are subject to the terms and policies of YouTube and Google. We are not responsible if they do not work, stop working, or change.'],
+        ['Licence and renewal', 'The licence is tied to the screen ID. When a yearly licence ends, the features tied to it stop after the grace period shown in the app. You can renew by sending a request from the app with the payment receipt attached.'],
+        ['Safety and accuracy', 'Car readings, alerts and maps are for guidance only and may not always be accurate. The driver remains responsible for driving safely and obeying traffic laws, and we are not liable for any harm caused by relying on them.'],
+        ['Updates and changes', 'We may update the apps or change their features or these policies. Continuing to use them means you accept the changes.'],
+      ],
+      priv: [
+        ['What we collect', 'When you ask to subscribe: name, mobile number, email (optional), city (optional), screen ID and your notes. When you ask to renew: screen ID, plan, a picture of the payment receipt and your mobile number (optional). For the licence: screen ID, customer name, licence state, last connection date and app version. For accounts: a user name, and the password is only kept encrypted.'],
+        ['Internet address (IP)', 'We do not keep your address as it is, only a one-way hash of it, to limit how many requests are allowed per hour and to prevent abuse.'],
+        ['What stays on your device', 'Location, trips, car readings and the files moved between the phone and the screen are handled on your devices and your local network, and are not sent to our servers.'],
+        ['Third parties', 'Map tiles are loaded from OpenStreetMap servers, so that service sees your internet address and the area you view on the map. YouTube services run through your own Google account. The licence server and this website are hosted on Cloudflare.'],
+        ['How we use data', 'To issue and renew licences, to contact you about your request, and for support. We do not sell your data or share it with advertisers.'],
+        ['Keeping and deleting', 'We keep data as long as the licence or request is active. You can ask us to delete your data through the contact details on the site.'],
+        ['Security', 'Data travels over an encrypted connection (HTTPS) and passwords are only stored encrypted. Still, absolute security cannot be guaranteed.'],
+      ],
+    },
     foot: 'Car Launcher. All rights reserved.', wa: 'WhatsApp', mail: 'Email',
   },
 };
@@ -521,6 +565,9 @@ const FIELDS = (() => {
   add('الطلب', 'oh', 'عنوان القسم'); add('الطلب', 'oSub', 'الجملة تحت العنوان', true);
   add('الأسئلة', 'faqH', 'عنوان القسم');
   for (let i = 0; i < 4; i++) { add('الأسئلة', `faq.${i}.0`, `السؤال ${i + 1}`); add('الأسئلة', `faq.${i}.1`, `الجواب ${i + 1}`, true); }
+  add('السياسات', 'pol.h', 'عنوان صفحة السياسات'); add('السياسات', 'pol.updated', 'سطر آخر تحديث'); add('السياسات', 'pol.termsH', 'عنوان قسم سياسات الاستخدام'); add('السياسات', 'pol.privH', 'عنوان قسم الخصوصية'); add('السياسات', 'agree', 'نص الموافقة في نموذج الطلب');
+  for (let i = 0; i < 7; i++) { add('السياسات', `pol.terms.${i}.0`, `سياسة الاستخدام ${i + 1}: العنوان`); add('السياسات', `pol.terms.${i}.1`, `سياسة الاستخدام ${i + 1}: النص`, true); }
+  for (let i = 0; i < 7; i++) { add('السياسات', `pol.priv.${i}.0`, `الخصوصية ${i + 1}: العنوان`); add('السياسات', `pol.priv.${i}.1`, `الخصوصية ${i + 1}: النص`, true); }
   add('أخرى', 'foot', 'سطر أسفل الصفحة'); add('أخرى', 'title', 'عنوان الصفحة في المتصفح'); add('أخرى', 'desc', 'وصف الصفحة لمحركات البحث', true);
   return f;
 })();
@@ -562,24 +609,7 @@ async function loadSite(env) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(3));
 
-function renderSite(lang, nonce, conf) {
-  const t = conf.T[lang] || conf.T.ar;
-  const S = conf.site;
-  const cur = S.currency[t.lang];
-  const priceBlock = (part) => S.plans.map((p) => `
-      <article class="plan" data-plan="${p.id}">
-        <h3>${esc(t.plans[p.id][0])}</h3><p class="muted">${esc(t.plans[p.id][1])}</p>
-        <div class="price"><b>${money(part ? p.withPart : p.software)}</b> <span>${esc(cur)}</span> <small>${esc(t.per[p.id])}</small></div>
-        <ul>${t.incl.map((x) => `<li>${esc(x)}</li>`).join('')}${part ? `<li>${esc(t.tWith)}</li>` : ''}</ul>
-        <a class="btn" href="#order" data-pick="${p.id}" data-part="${part ? 1 : 0}">${esc(t.pick)}</a>
-      </article>`).join('');
-  const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
-    S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
-  const client = { plans: S.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
-  return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
-<link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}">
-<style nonce="${nonce}">
+const SITE_CSS = `
 :root{--bg1:#2a2a6e;--bg2:#1a2b52;--ink:#f3f5fb;--mut:#b9c1d9;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.16);--acc:#ff9330;--accInk:#1a1200}
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}html{scroll-behavior:smooth}
 html{background:var(--bg2);overflow-x:hidden}body{font:16px/1.7 system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:linear-gradient(160deg,#4a2a63,var(--bg1) 35%,var(--bg2));min-height:100vh;overflow-x:hidden;position:relative}
@@ -611,7 +641,27 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc)}small.h{col
 .hp{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);opacity:0;pointer-events:none}.msg{padding:12px 16px;border-radius:12px;font-weight:600}.msg.ok{background:#1f6b46}.msg.bad{background:#7a2b2b}
 details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--mut);margin-top:8px}
 footer{padding:30px 0 50px;color:var(--mut);text-align:center;border-top:1px solid var(--line);margin-top:30px}
-</style></head><body>
+
+.doc{max-width:780px;margin:0 auto}.doc h1{font-size:34px;margin:30px 0 4px}.doc h2{margin-top:34px}.doc article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:12px}.doc h3{font-size:18px;margin-bottom:4px}.doc p{color:var(--mut)}.doc a{color:var(--acc)}.chk a{color:var(--acc)}`;
+
+function renderSite(lang, nonce, conf) {
+  const t = conf.T[lang] || conf.T.ar;
+  const S = conf.site;
+  const cur = S.currency[t.lang];
+  const priceBlock = (part) => S.plans.map((p) => `
+      <article class="plan" data-plan="${p.id}">
+        <h3>${esc(t.plans[p.id][0])}</h3><p class="muted">${esc(t.plans[p.id][1])}</p>
+        <div class="price"><b>${money(part ? p.withPart : p.software)}</b> <span>${esc(cur)}</span> <small>${esc(t.per[p.id])}</small></div>
+        <ul>${t.incl.map((x) => `<li>${esc(x)}</li>`).join('')}${part ? `<li>${esc(t.tWith)}</li>` : ''}</ul>
+        <a class="btn" href="#order" data-pick="${p.id}" data-part="${part ? 1 : 0}">${esc(t.pick)}</a>
+      </article>`).join('');
+  const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
+    S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
+  const client = { plans: S.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
+<link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}">
+<style nonce="${nonce}">${SITE_CSS}</style></head><body>
 ${S.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
 <div class="wrap"><header><div class="logo">Car <span>Launcher</span></div>
 <nav><a href="#features">${esc(t.nav[0])}</a><a href="#apps">${esc(t.nav[1])}</a><a href="#plans">${esc(t.nav[2])}</a><a href="#order">${esc(t.nav[3])}</a><a href="${t.other}">${esc(t.otherName)}</a></nav></header>
@@ -630,13 +680,14 @@ ${S.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
 <div class="row"><label>${esc(t.f.plan)}<select name="plan">${S.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
 <label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
 <label class="chk"><input type="checkbox" name="part" value="1"> ${esc(t.f.part)}</label>
+<label class="chk"><input type="checkbox" name="agree" required> <span>${esc(t.agree)} <a href="${t.lang === 'ar' ? '/policies' : '/en/policies'}" target="_blank" rel="noopener">${esc(t.pol.h)}</a></span></label>
 <label>${esc(t.f.note)}<textarea name="note" rows="3" maxlength="500"></textarea></label>
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 <div class="total">${esc(t.f.total)}: <b id="total"></b></div>
 <button class="btn" type="submit">${esc(t.f.send)}</button></form>
 ${contact ? `<p class="muted" style="margin-top:16px">${contact}</p>` : ''}</section>
 <section><h2>${esc(t.faqH)}</h2>${t.faq.map((q) => `<details><summary>${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('')}</section>
-<footer>${esc(t.foot)}</footer></div>
+<footer><a href="${t.lang === 'ar' ? '/policies' : '/en/policies'}">${esc(t.pol.h)}</a> · ${esc(t.foot)}</footer></div>
 <script nonce="${nonce}">
 const C=${JSON.stringify(client).replace(/</g, '\\u003c')};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -647,8 +698,8 @@ $$('.toggle button').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $$('[data-pick]').forEach(a=>a.onclick=()=>{form.plan.value=a.dataset.pick;form.part.checked=a.dataset.part==1;total()});
 form.plan.onchange=total;form.part.onchange=()=>setPart(form.part.checked?1:0);total();
 form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.textContent='';
- const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:form.part.checked?1:0,device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,lang:C.lang};
- if(d.name.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)){m.className='msg bad';m.textContent=C.wait;return}
+ const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:form.part.checked?1:0,device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
+ if(d.name.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)||!d.agree){m.className='msg bad';m.textContent=C.wait;return}
  try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
   if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
   else{m.className='msg bad';m.textContent=r.status===429?C.many:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
@@ -656,9 +707,27 @@ fetch('/api/latest').then(r=>r.json()).then(j=>{for(const k of ['unit','link']){
 </script></body></html>`;
 }
 
-async function sitePage(env, lang) {
+
+function renderPolicies(lang, nonce, conf) {
+  const t = conf.T[lang] || conf.T.ar;
+  const S = conf.site;
+  const home = t.lang === 'ar' ? '/' : '/en';
+  const sec = (h, list) => `<h2>${esc(h)}</h2>${list.map((x, i) => `<article><h3>${i + 1}. ${esc(x[0])}</h3><p>${esc(x[1])}</p></article>`).join('')}`;
+  const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
+    S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
+  return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(t.pol.h)} | Car Launcher</title><meta name="robots" content="index,follow"><meta name="theme-color" content="#2f2f78">
+<style nonce="${nonce}">${SITE_CSS}</style></head><body><div class="wrap doc">
+<header><div class="logo">Car <span>Launcher</span></div><nav><a href="${home}">${esc(t.pol.back)}</a><a href="${t.lang === 'ar' ? '/en/policies' : '/policies'}">${esc(t.otherName)}</a></nav></header>
+<h1>${esc(t.pol.h)}</h1><p class="muted">${esc(t.pol.updated)}</p>
+${sec(t.pol.termsH, t.pol.terms)}${sec(t.pol.privH, t.pol.priv)}
+${contact ? `<h2>${esc(t.pol.contactH)}</h2><p>${contact}</p>` : ''}
+<footer>${esc(t.foot)}</footer></div></body></html>`;
+}
+
+async function sitePage(env, lang, page) {
   const nonce = hex(crypto.getRandomValues(new Uint8Array(12)));
-  return new Response(renderSite(lang, nonce, await loadSite(env)), { headers: {
+  return new Response((page === 'policies' ? renderPolicies : renderSite)(lang, nonce, await loadSite(env)), { headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
     'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
@@ -672,6 +741,7 @@ async function order(env, req) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
   if (b.website) return json({ ok: true, id: 0 }); // the hidden field: only a robot fills it
+  if (!(b.agree === 1 || b.agree === true)) return json({ error: 'policies not accepted' }, 400);
   const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
   const name = clip(b.name, 80), phone = clip(b.phone, 20), email = clip(b.email, 120), city = clip(b.city, 60), note = clip(b.note, 500);
   const device = clip(b.device, 14).toUpperCase();
@@ -747,6 +817,8 @@ export async function handle(request, env) {
   // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
   if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? await sitePage(env, 'ar') : json({ ok: true, service: 'carlink' });
   if (request.method === 'GET' && url.pathname === '/en') return sitePage(env, 'en');
+  if (request.method === 'GET' && (url.pathname === '/policies' || url.pathname === '/privacy')) return sitePage(env, 'ar', 'policies');
+  if (request.method === 'GET' && (url.pathname === '/en/policies' || url.pathname === '/en/privacy')) return sitePage(env, 'en', 'policies');
   if (request.method === 'GET' && url.pathname === '/api/plans') return publicPlans(env);
   if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
   if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));

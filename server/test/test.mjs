@@ -211,14 +211,21 @@ ok('a script (no html accept) still gets the JSON', (await (await getPage('/', '
 const en = await (await getPage('/en')).text();
 ok('English page is ltr', en.includes('dir="ltr"') && en.includes('Plans and prices'));
 ok('the two pages use different nonces', /nonce="([0-9a-f]+)"/.exec(homeHtml)[1] !== /nonce="([0-9a-f]+)"/.exec(en)[1]);
+
+const pol = await getPage('/policies'); const polHtml = await pol.text();
+ok('Arabic policies page: terms (no refund, no extra services, YouTube) and privacy', pol.status === 200 && polHtml.includes('dir="rtl"') && polHtml.includes('لا يحق للمشترك استرداده') && polHtml.includes('لا يحق للمشترك طلب خدمات أو مزايا إضافية') && polHtml.includes('خدمات يوتيوب') && polHtml.includes('سياسة الخصوصية'));
+ok('English policies page', (await (await getPage('/en/policies')).text()).includes('cannot be refunded'));
+ok('/privacy is the same page', (await (await getPage('/privacy')).text()).includes('سياسة الخصوصية'));
+ok('the home page links to the policies and asks for agreement', homeHtml.includes('href="/policies"') && homeHtml.includes('name="agree"'));
 const ord = (b, ip = '1.1.1.1') => handle(new Request('https://x/api/order', { method: 'POST', body: JSON.stringify(b), headers: { 'cf-connecting-ip': ip } }), env);
-const good = { name: 'Ali', phone: '+968 9000 0000', plan: 'annual', part: 1, device: 'ab12-cd34-ef56', note: 'hi', lang: 'ar', price: 0.001 };
+const good = { agree: 1, name: 'Ali', phone: '+968 9000 0000', plan: 'annual', part: 1, device: 'ab12-cd34-ef56', note: 'hi', lang: 'ar', price: 0.001 };
 let o1 = await ord(good); const o1b = await o1.json();
 eq('order accepted', [o1.status, o1b.ok, o1b.id > 0], [200, true, true]);
 const row1 = sql.prepare('SELECT * FROM orders WHERE id=?').get(o1b.id);
 eq('price is the server price, not the form price', [row1.price, row1.plan, row1.part, row1.device, row1.status], [planOf('annual', 1), 'annual', 1, 'AB12-CD34-EF56', 'new']);
 eq('no part price', sql.prepare('SELECT price FROM orders WHERE id=?').get((await (await ord({ ...good, part: 0, plan: 'life' }, '2.2.2.2')).json()).id).price, planOf('life', 0));
 eq('unknown plan refused', (await ord({ ...good, plan: 'free' }, '3.3.3.3')).status, 400);
+eq('order without accepting the policies is refused', (await ord({ ...good, agree: 0 }, '3.3.3.3')).status, 400);
 eq('bad phone refused', (await ord({ ...good, phone: 'abc' }, '3.3.3.3')).status, 400);
 eq('short name refused', (await ord({ ...good, name: 'A' }, '3.3.3.3')).status, 400);
 eq('bad screen id refused', (await ord({ ...good, device: 'nope' }, '3.3.3.3')).status, 400);
