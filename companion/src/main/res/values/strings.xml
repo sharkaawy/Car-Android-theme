@@ -384,4 +384,21 @@
     <string name="contact_email">E-mail</string>
     <string name="contact_site">Open the website</string>
     <string name="contact_none">The owner has not set contact details yet.</string>
+    <string name="order_confirmed">Confirmed</string>
+    <string name="parts_title">Parts and stock</string>
+    <string name="parts_hint">Each kind has its price (added to the plan price), stock and lead time in days. When it runs out, orders are still accepted and the customer is told how long it takes. One is taken from the stock when an order is confirmed or done, and put back if it is undone.</string>
+    <string name="part_name_ar">Name in Arabic</string>
+    <string name="part_name_en">Name in English</string>
+    <string name="part_price">Price</string>
+    <string name="part_stock">Stock</string>
+    <string name="part_lead">Lead days</string>
+    <string name="part_state_in">In stock: %1$d on the shelf</string>
+    <string name="part_state_out">Out of stock, %1$d to be supplied</string>
+    <string name="part_add">Add a part kind</string>
+    <string name="part_remove">Delete this kind</string>
+    <string name="contact_part">Part (OBD reader)</string>
+    <string name="contact_no_part">No part</string>
+    <string name="part_in_stock">In stock</string>
+    <string name="part_wait">Out of stock, arrives in about %1$d days</string>
+    <string name="req_sent_wait">Your request was sent. The part is out of stock and should reach you in about %1$d days. The owner will contact you.</string>
 </resources>

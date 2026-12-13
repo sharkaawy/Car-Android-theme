@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -23,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,9 +49,12 @@ data class SiteField(val section: String, val path: String, val label: String, v
 /** A plan's two prices (kept as text while they are typed). */
 data class SitePlan(val id: String, val name: String, val software: String, val withPart: String)
 
+/** A part that can be ordered with a licence, as typed in the owner's form (numbers kept as text while typed). id 0 = a new one the server will number. */
+data class SitePart(val id: Int, val ar: String, val en: String, val price: String, val stock: String, val lead: String)
+
 /** The website's settings now: the prices and contact, every editable text per language, and which of them were changed from the default. */
 data class SiteState(
-    val demo: Boolean, val curAr: String, val curEn: String, val whatsapp: String, val email: String, val plans: List<SitePlan>,
+    val demo: Boolean, val curAr: String, val curEn: String, val whatsapp: String, val email: String, val plans: List<SitePlan>, val parts: List<SitePart>,
     val fields: List<SiteField>, val texts: Map<String, Map<String, String>>, val custom: Map<String, Set<String>>,
 ) {
     companion object {
@@ -59,6 +64,8 @@ data class SiteState(
             val s = j.getJSONObject("site")
             val pa = s.getJSONArray("plans")
             val plans = (0 until pa.length()).map { val p = pa.getJSONObject(it); SitePlan(p.getString("id"), p.optString("name"), num(p.optDouble("software")), num(p.optDouble("withPart"))) }
+            val pta = s.optJSONArray("parts")
+            val parts = if (pta == null) emptyList() else (0 until pta.length()).map { val p = pta.getJSONObject(it); SitePart(p.optInt("id"), p.optString("ar"), p.optString("en"), num(p.optDouble("price")), p.optInt("stock").toString(), p.optInt("lead").toString()) }
             val fa = j.getJSONArray("fields")
             val fields = (0 until fa.length()).map { val f = fa.getJSONObject(it); SiteField(f.getString("section"), f.getString("path"), f.getString("label"), f.optBoolean("long")) }
             val texts = HashMap<String, Map<String, String>>()
@@ -70,20 +77,20 @@ data class SiteState(
                 custom[lang] = (0 until c.length()).map { c.getString(it) }.toSet()
             }
             val cur = s.getJSONObject("currency")
-            return SiteState(s.optBoolean("demo"), cur.optString("ar"), cur.optString("en"), s.optString("whatsapp"), s.optString("email"), plans, fields, texts, custom)
+            return SiteState(s.optBoolean("demo"), cur.optString("ar"), cur.optString("en"), s.optString("whatsapp"), s.optString("email"), plans, parts, fields, texts, custom)
         }
     }
 }
 
 /** An order that came in from the website. */
-data class OrderRow(val id: Long, val created: Long, val name: String, val phone: String, val email: String, val city: String, val plan: String, val part: Boolean, val price: Double, val currency: String, val device: String, val note: String, val status: String) {
+data class OrderRow(val id: Long, val created: Long, val name: String, val phone: String, val email: String, val city: String, val plan: String, val partName: String, val price: Double, val currency: String, val device: String, val note: String, val status: String) {
     companion object {
         fun parseAll(j: JSONObject): List<OrderRow> {
             val a = j.getJSONArray("orders")
             return (0 until a.length()).map {
                 val o = a.getJSONObject(it)
                 OrderRow(o.getLong("id"), o.optLong("created"), o.optString("name"), o.optString("phone"), o.optString("email"), o.optString("city"), o.optString("plan"),
-                    o.optInt("part") == 1, o.optDouble("price"), o.optString("currency"), o.optString("device"), o.optString("note"), o.optString("status", "new"))
+                    o.optString("partName"), o.optDouble("price"), o.optString("currency"), o.optString("device"), o.optString("note"), o.optString("status", "new"))
             }
         }
     }
@@ -103,7 +110,7 @@ data class RenewalRow(val id: Long, val created: Long, val device: String, val l
     }
 }
 
-private val ORDER_STATUSES = listOf("new" to R.string.order_new, "contacted" to R.string.order_contacted, "done" to R.string.order_done, "cancelled" to R.string.order_cancelled)
+private val ORDER_STATUSES = listOf("new" to R.string.order_new, "contacted" to R.string.order_contacted, "confirmed" to R.string.order_confirmed, "done" to R.string.order_done, "cancelled" to R.string.order_cancelled)
 
 /** One of the owner's website pages, chosen in the side menu: 0 orders, 1 renewals, 2 prices and contact, 3 page texts. */
 @Composable
@@ -142,7 +149,7 @@ private fun OrdersPanel() {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("#${o.id}  ${o.name}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text(o.phone, fontSize = 15.sp)
-                        Text("${o.plan}${if (o.part) " + " + stringResource(R.string.order_with_part) else ""}  ·  ${o.price} ${o.currency}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${o.plan}${if (o.partName.isNotBlank()) " + " + o.partName else ""}  ·  ${o.price} ${o.currency}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         listOf(o.city, o.email, o.device, o.note).filter { it.isNotBlank() }.forEach { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Text(format.format(Date(o.created)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ChipFlow {
@@ -172,7 +179,8 @@ private fun PricesPanel() {
     var curEn by remember(s) { mutableStateOf(s.curEn) }
     var wa by remember(s) { mutableStateOf(s.whatsapp) }
     var mail by remember(s) { mutableStateOf(s.email) }
-    val prices = remember(s) { mutableStateMapOf<String, String>().also { m -> s.plans.forEach { m[it.id + ".s"] = it.software; m[it.id + ".p"] = it.withPart } } }
+    val prices = remember(s) { mutableStateMapOf<String, String>().also { m -> s.plans.forEach { m[it.id + ".s"] = it.software } } }
+    val parts = remember(s) { mutableStateListOf<SitePart>().also { it.addAll(s.parts) } }
     val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -191,10 +199,28 @@ private fun PricesPanel() {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(prices[p.id + ".s"].orEmpty(), { prices[p.id + ".s"] = it.take(10) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.site_price_without)) }, keyboardOptions = decimal, singleLine = true)
-                    OutlinedTextField(prices[p.id + ".p"].orEmpty(), { prices[p.id + ".p"] = it.take(10) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.site_price_with)) }, keyboardOptions = decimal, singleLine = true)
                 }
             }
         }
+        item { Text(stringResource(R.string.parts_title), fontSize = 18.sp, fontWeight = FontWeight.Bold); Text(stringResource(R.string.parts_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        itemsIndexed(parts) { i, x ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(x.ar, { parts[i] = x.copy(ar = it.take(60)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.part_name_ar)) }, singleLine = true)
+                    OutlinedTextField(x.en, { parts[i] = x.copy(en = it.take(60)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.part_name_en)) }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(x.price, { parts[i] = x.copy(price = it.take(10)) }, Modifier.weight(1f), label = { Text(stringResource(R.string.part_price)) }, keyboardOptions = decimal, singleLine = true)
+                        OutlinedTextField(x.stock, { parts[i] = x.copy(stock = it.take(6)) }, Modifier.weight(1f), label = { Text(stringResource(R.string.part_stock)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                        OutlinedTextField(x.lead, { parts[i] = x.copy(lead = it.take(3)) }, Modifier.weight(1f), label = { Text(stringResource(R.string.part_lead)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    }
+                    val n = x.stock.toIntOrNull()
+                    if (n != null) Text(stringResource(if (n > 0) R.string.part_state_in else R.string.part_state_out, if (n > 0) n else -n), fontSize = 13.sp,
+                        color = if (n > 0) Color(0xFF69F0AE) else Color(0xFFFFD740))
+                    TextButton({ parts.removeAt(i) }) { Text(stringResource(R.string.part_remove)) }
+                }
+            }
+        }
+        item { OutlinedButton({ if (parts.size < 12) parts.add(SitePart(0, "", "", "0", "0", "7")) }, Modifier.fillMaxWidth(), enabled = parts.size < 12) { Text(stringResource(R.string.part_add)) } }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,13 +234,17 @@ private fun PricesPanel() {
             }
         }
         item {
-            val bad = s.plans.any { p -> listOf(prices[p.id + ".s"], prices[p.id + ".p"]).any { it?.toDoubleOrNull()?.let { v -> v < 0 } != false } }
+            val badParts = parts.any { x -> (x.ar.isBlank() && x.en.isBlank()) || x.price.toDoubleOrNull()?.let { it < 0 } != false || x.stock.toIntOrNull() == null || x.lead.toIntOrNull()?.let { it in 0..365 } != true }
+            val bad = badParts || s.plans.any { p -> prices[p.id + ".s"]?.toDoubleOrNull()?.let { v -> v < 0 } != false }
             Button({
                 val o = JSONObject().put("demo", demo).put("whatsapp", wa.trim()).put("email", mail.trim())
                     .put("currency", JSONObject().put("ar", curAr.trim()).put("en", curEn.trim()))
                 val arr = org.json.JSONArray()
-                s.plans.forEach { p -> arr.put(JSONObject().put("id", p.id).put("software", prices[p.id + ".s"]!!.toDouble()).put("withPart", prices[p.id + ".p"]!!.toDouble())) }
+                s.plans.forEach { p -> arr.put(JSONObject().put("id", p.id).put("software", prices[p.id + ".s"]!!.toDouble())) }
                 o.put("plans", arr)
+                val pa = org.json.JSONArray()
+                parts.forEach { x -> pa.put(JSONObject().put("id", x.id).put("ar", x.ar.trim()).put("en", x.en.trim()).put("price", x.price.toDouble()).put("stock", x.stock.toInt()).put("lead", x.lead.toInt())) }
+                o.put("parts", pa)
                 Hub.saveSite(o, emptyMap())
             }, Modifier.fillMaxWidth(), enabled = !busy && !bad) { Text(stringResource(R.string.site_save)) }
             if (bad) Text(stringResource(R.string.site_bad_prices), fontSize = 13.sp, color = Color(0xFFFFD740))

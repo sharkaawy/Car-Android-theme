@@ -317,7 +317,7 @@ async function admin(env, req) {
       const texts = {}, custom = {};
       for (const lang of ['ar', 'en']) { texts[lang] = {}; custom[lang] = Object.keys(c.ov[lang]); for (const [, path] of FIELDS) texts[lang][path] = String(getPath(c.T[lang], path) ?? ''); }
       const plans = c.site.plans.map((p) => ({ ...p, name: T.ar.plans[p.id][0] }));
-      return json({ ok: true, site: { demo: c.site.demo, currency: c.site.currency, whatsapp: c.site.contact.whatsapp, email: c.site.contact.email, plans },
+      return json({ ok: true, site: { demo: c.site.demo, currency: c.site.currency, whatsapp: c.site.contact.whatsapp, email: c.site.contact.email, plans, parts: c.site.parts },
         fields: FIELDS.map(([section, path, label, long]) => ({ section, path, label, long })), texts, custom });
     }
     case 'siteSet': {
@@ -335,10 +335,23 @@ async function admin(env, req) {
         for (const q of o.plans) {
           const base = SITE.plans.find((x) => x.id === (q && q.id));
           if (!base) return json({ error: 'bad plan' }, 400);
-          const sw = Number(q.software), wp = Number(q.withPart);
-          if (!(sw >= 0 && sw <= 100000) || !(wp >= 0 && wp <= 100000)) return json({ error: 'bad price' }, 400);
-          st.site.plans = st.site.plans.filter((x) => x.id !== base.id).concat([{ id: base.id, software: Math.round(sw * 1000) / 1000, withPart: Math.round(wp * 1000) / 1000 }]);
+          const sw = Number(q.software);
+          if (!(sw >= 0 && sw <= 100000)) return json({ error: 'bad price' }, 400);
+          st.site.plans = st.site.plans.filter((x) => x.id !== base.id).concat([{ id: base.id, software: Math.round(sw * 1000) / 1000 }]);
         }
+      }
+      if (Array.isArray(o.parts)) {
+        // The whole list is sent: a part left out is removed; a new one (id 0) gets the next free number.
+        if (o.parts.length > 12) return json({ error: 'too many parts' }, 400);
+        let next = Math.max(0, ...o.parts.map((x) => Math.trunc(Number(x && x.id)) || 0)) + 1;
+        const list = [];
+        for (const x of o.parts) {
+          const price = Number(x && x.price), stock = Number(x && x.stock), lead = Number(x && x.lead);
+          if (!textOf(x && x.ar) && !textOf(x && x.en)) return json({ error: 'bad part' }, 400);
+          if (!(price >= 0 && price <= 100000) || !Number.isInteger(stock) || stock < -9999 || stock > 99999 || !Number.isInteger(lead) || lead < 0 || lead > 365) return json({ error: 'bad part' }, 400);
+          list.push({ id: Math.trunc(Number(x.id)) >= 1 ? Math.trunc(Number(x.id)) : next++, ar: x.ar, en: x.en, price, stock, lead });
+        }
+        st.site.parts = cleanParts(list);
       }
       for (const lang of ['ar', 'en']) {
         const t = (b.texts && b.texts[lang]) || {};
@@ -384,15 +397,21 @@ async function admin(env, req) {
       return json({ ok: true });
     }
     case 'orderList': {
-      const st = ['new', 'contacted', 'done', 'cancelled'].includes(b.status) ? b.status : null;
+      const st = ORDER_STATUS.includes(b.status) ? b.status : null;
       const rows = await db.prepare('SELECT id,created,name,phone,email,city,plan,part,price,currency,device,note,lang,status FROM orders WHERE (?1 IS NULL OR status=?1) ORDER BY id DESC LIMIT ?2').bind(st, Math.min(Math.max(int(b.limit, 100), 1), 500)).all();
-      return json({ ok: true, orders: rows.results });
+      const conf = await loadSite(env);
+      return json({ ok: true, orders: rows.results.map((o) => { const pt = conf.site.parts.find((x) => x.id === o.part); return { ...o, partName: o.part ? (pt ? pt.ar : '#' + o.part) : '' }; }) });
     }
     case 'orderSet': {
-      const st = ['new', 'contacted', 'done', 'cancelled'].includes(b.status) ? b.status : null;
+      const st = ORDER_STATUS.includes(b.status) ? b.status : null;
       if (!st || int(b.oid) <= 0) return json({ error: 'bad request' }, 400);
-      const r = await db.prepare('UPDATE orders SET status=?2 WHERE id=?1').bind(int(b.oid), st).run();
-      return r.meta.changes ? json({ ok: true }) : json({ error: 'not found' }, 404);
+      const old = await db.prepare('SELECT status, part FROM orders WHERE id=?1').bind(int(b.oid)).first();
+      if (!old) return json({ error: 'not found' }, 404);
+      await db.prepare('UPDATE orders SET status=?2 WHERE id=?1').bind(int(b.oid), st).run();
+      // One part leaves the shelf when an order is confirmed (or done), and comes back if that is undone.
+      const was = COUNTED.includes(old.status), is = COUNTED.includes(st);
+      if (old.part > 0 && was !== is) await adjustStock(env, old.part, is ? -1 : 1);
+      return json({ ok: true });
     }
     case 'setBase': {
       const base = text1(b.base, 200);
@@ -416,6 +435,8 @@ export const SITE = {
     { id: 'annual', software: 9, withPart: 14 },
     { id: 'life', software: 25, withPart: 30 },
   ],
+  // The parts that can be ordered with a plan: the price is added to the plan's price; stock counts what is on the shelf; lead = days a customer waits when it is out of stock.
+  parts: [{ id: 1, ar: 'قارئ OBD بلوتوث', en: 'Bluetooth OBD reader', price: 5, stock: 10, lead: 7 }],
 };
 
 const T = {
@@ -443,6 +464,7 @@ const T = {
     dl: 'تنزيل', ver: 'الإصدار',
     ph: 'الخطط والأسعار', phSub: 'اختر الخطة المناسبة، مع القطعة أو بدونها.',
     tWith: 'مع القطعة', tWithout: 'بدون القطعة',
+    partH: 'نوع القطعة', noPartOpt: 'بدون قطعة', inStock: 'متوفرة', outStock: 'غير متوفرة حالياً، تصل خلال {n} يوم', waitNote: 'القطعة غير متوفرة حالياً، وتصلك خلال {n} يوم تقريباً.',
     partNote: 'القطعة: قارئ OBD يعمل بالبلوتوث، جاهز للربط بالشاشة. (سيُؤكَّد الطراز والتفاصيل لاحقاً.)',
     noPartNote: 'بدون القطعة: مناسبة لمن يملك قارئ OBD يعمل بالبلوتوث، أو لا يحتاج إلى قراءة بيانات السيارة.',
     plans: { annual: ['سنوية', 'ترخيص لمدة سنة، قابل للتجديد عند الحاجة.'], life: ['مدى الحياة', 'دفعة واحدة دون تجديد.'] },
@@ -512,6 +534,7 @@ const T = {
     dl: 'Download', ver: 'Version',
     ph: 'Plans and prices', phSub: 'Pick a plan, with the part or without it.',
     tWith: 'With the part', tWithout: 'Without the part',
+    partH: 'Part type', noPartOpt: 'No part', inStock: 'In stock', outStock: 'Out of stock, arrives in about {n} days', waitNote: 'The part is out of stock; it should reach you in about {n} days.',
     partNote: 'The part: a Bluetooth OBD reader, ready to pair with the screen. (Model and details to be confirmed.)',
     noPartNote: 'Without the part: if you already have a Bluetooth OBD reader, or do not need car readings.',
     plans: { annual: ['Annual', 'A one-year licence, renewable when you need it.'], life: ['Lifetime', 'Pay once, no renewals.'] },
@@ -577,7 +600,7 @@ const FIELDS = (() => {
   add('الخطط', 'noPartNote', 'شرح «بدون القطعة»', true); add('الخطط', 'partNote', 'شرح «مع القطعة» (الطراز والتفاصيل)', true);
   for (const id of ['annual', 'life']) { add('الخطط', `plans.${id}.0`, `الخطة ${id === 'annual' ? 'السنوية' : 'مدى الحياة'}: الاسم`); add('الخطط', `plans.${id}.1`, `الخطة ${id === 'annual' ? 'السنوية' : 'مدى الحياة'}: الوصف`, true); add('الخطط', `per.${id}`, `الخطة ${id === 'annual' ? 'السنوية' : 'مدى الحياة'}: نص بجانب السعر`); }
   for (let i = 0; i < 4; i++) add('الخطط', `incl.${i}`, `ما تشمله الخطط: البند ${i + 1}`);
-  add('الخطط', 'pick', 'زر طلب الخطة');
+  add('الخطط', 'pick', 'زر طلب الخطة'); add('الخطط', 'partH', 'عنوان اختيار نوع القطعة'); add('الخطط', 'noPartOpt', 'خيار «بدون قطعة»'); add('الخطط', 'inStock', 'عبارة «متوفرة»'); add('الخطط', 'outStock', 'عبارة غير المتوفرة ({n} = عدد الأيام)'); add('الخطط', 'waitNote', 'رسالة بعد الطلب عند نفاذ القطعة ({n} = عدد الأيام)', true);
   add('الطلب', 'oh', 'عنوان القسم'); add('الطلب', 'oSub', 'الجملة تحت العنوان', true);
   add('الأسئلة', 'faqH', 'عنوان القسم');
   for (let i = 0; i < 4; i++) { add('الأسئلة', `faq.${i}.0`, `السؤال ${i + 1}`); add('الأسئلة', `faq.${i}.1`, `الجواب ${i + 1}`, true); }
@@ -596,6 +619,21 @@ function setPath(o, path, val) {
   const parent = ks.reduce((a, k) => (a == null ? undefined : a[k]), o);
   if (parent && typeof parent === 'object' && last in parent) parent[last] = val;
 }
+/** The parts list, always safe to use: whole ids, names, price, stock (may be below 0 when more are confirmed than were in stock) and lead days. */
+function cleanParts(list) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : []) {
+    const id = Math.trunc(Number(x && x.id));
+    if (!(id >= 1 && id <= 999) || out.some((y) => y.id === id) || out.length >= 12) continue;
+    const ar = textOf(x.ar).slice(0, 60), en = textOf(x.en).slice(0, 60);
+    const price = Number(x.price), stock = Math.trunc(Number(x.stock)), lead = Math.trunc(Number(x.lead));
+    out.push({ id, ar: ar || en || ('#' + id), en: en || ar || ('#' + id),
+      price: Number.isFinite(price) && price >= 0 && price <= 100000 ? Math.round(price * 1000) / 1000 : 0,
+      stock: Number.isFinite(stock) && stock >= -9999 && stock <= 99999 ? stock : 0,
+      lead: Number.isFinite(lead) && lead >= 0 && lead <= 365 ? lead : 7 });
+  }
+  return out;
+}
 const priceOf = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n * 1000) / 1000 : d; };
 
 /** The site as it is now: SITE and T with whatever the owner changed laid over them. Always safe to render: every value is re-checked here. */
@@ -610,8 +648,12 @@ async function loadSite(env) {
       whatsapp: 'whatsapp' in o ? (/^\d{8,15}$/.test(String(o.whatsapp)) ? String(o.whatsapp) : '') : SITE.contact.whatsapp,
       email: 'email' in o ? (/^[^\s@<>"']+@[^\s@<>"']+$/.test(String(o.email)) ? String(o.email).slice(0, 120) : '') : SITE.contact.email,
     },
-    plans: SITE.plans.map((p) => { const q = (o.plans || []).find((x) => x && x.id === p.id) || {}; return { id: p.id, software: priceOf(q.software, p.software), withPart: priceOf(q.withPart, p.withPart) }; }),
+    plans: [],
+    parts: cleanParts('parts' in o ? o.parts : SITE.parts),
   };
+  // "with the part" costs the plan plus the part: the page shows the cheapest part's price
+  const cheapest = site.parts.length ? Math.min(...site.parts.map((x) => x.price)) : 0;
+  site.plans = SITE.plans.map((p) => { const q = (o.plans || []).find((x) => x && x.id === p.id) || {}; const software = priceOf(q.software, p.software); return { id: p.id, software, withPart: Math.round((software + cheapest) * 1000) / 1000 }; });
   const ov = { ar: {}, en: {} };
   const tx = {};
   for (const lang of ['ar', 'en']) {
@@ -697,6 +739,7 @@ footer{padding:30px 0 50px;color:var(--mut);text-align:center;border-top:1px sol
 @keyframes float{0%,100%{transform:translateY(0) rotate(-.4deg)}50%{transform:translateY(-14px) rotate(.4deg)}}
 @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(26px,-22px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+.parts{display:grid;gap:10px;margin:14px 0}.pcard{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}.pcard small{display:block;color:var(--mut)}.badge{border-radius:99px;padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}.badge.ok{background:rgba(23,195,160,.18);color:#17c3a0}.badge.wait{background:rgba(255,147,48,.18);color:#ff9330}
 .doc{max-width:780px;margin:0 auto}.doc h1{font-size:34px;margin:30px 0 4px}.doc h2{margin-top:34px}.doc article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:12px}.doc h3{font-size:18px;margin-bottom:4px}.doc p{color:var(--mut)}.doc a{color:var(--acc)}.chk a{color:var(--acc)}`;
 
 function renderSite(lang, nonce, conf) {
@@ -712,7 +755,11 @@ function renderSite(lang, nonce, conf) {
       </article>`).join('');
   const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
     S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
-  const client = { plans: S.plans, cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  const pname = (x) => (t.lang === 'ar' ? x.ar : x.en);
+  const pstate = (x) => (x.stock > 0 ? t.inStock : t.outStock.replace('{n}', x.lead));
+  const hasParts = S.parts.length > 0;
+  const partList = hasParts ? `<div class="parts">${S.parts.map((x) => `<div class="pcard"><div><b>${esc(pname(x))}</b><small>+ ${money(x.price)} ${esc(cur)}</small></div><span class="badge ${x.stock > 0 ? 'ok' : 'wait'}">${esc(pstate(x))}</span></div>`).join('')}</div>` : '';
+  const client = { plans: S.plans, parts: S.parts.map((x) => ({ id: x.id, price: x.price, wait: x.stock > 0 ? 0 : x.lead, text: pstate(x) })), waitNote: t.waitNote, cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
 <link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}"><link rel="icon" type="image/webp" href="/img/logo.webp">
@@ -731,16 +778,16 @@ ${[['look', 'look'], ['map', 'map'], ['alert', 'alert']].map(([k], i) => `<figur
 </div></section>
 <section id="apps" class="apps"><h2>${esc(t.ah)}</h2><div class="grid">${t.apps.map((a) => `<div class="card"><h3>${esc(a[1])}</h3><p>${esc(a[2])}</p><span class="muted" data-ver="${a[0]}"></span><a class="btn" data-dl="${a[0]}" href="#apps" hidden>${esc(t.dl)}</a></div>`).join('')}</div></section>
 <section id="plans"><h2>${esc(t.ph)}</h2><p class="sub">${esc(t.phSub)}</p>
-<div class="toggle" role="group"><button type="button" data-part="0" aria-pressed="true">${esc(t.tWithout)}</button><button type="button" data-part="1" aria-pressed="false">${esc(t.tWith)}</button></div>
+${hasParts ? `<div class="toggle" role="group"><button type="button" data-part="0" aria-pressed="true">${esc(t.tWithout)}</button><button type="button" data-part="1" aria-pressed="false">${esc(t.tWith)}</button></div>` : ''}
 <div class="panel" data-panel="0"><p class="muted">${esc(t.noPartNote)}</p><div class="plans">${priceBlock(false)}</div></div>
-<div class="panel" data-panel="1" hidden><p class="muted">${esc(t.partNote)}</p><div class="plans">${priceBlock(true)}</div></div></section>
+${hasParts ? `<div class="panel" data-panel="1" hidden><p class="muted">${esc(t.partNote)}</p>${partList}<div class="plans">${priceBlock(true)}</div></div>` : ''}</section>
 <section id="order"><h2>${esc(t.oh)}</h2><p class="sub">${esc(t.oSub)}</p>
 <form id="f" novalidate><div id="msg" role="status"></div>
 <div class="row"><label>${esc(t.f.name)}<input name="name" required maxlength="80" autocomplete="name"></label><label>${esc(t.f.phone)}<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" dir="ltr"></label></div>
 <div class="row"><label>${esc(t.f.email)}<input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr"></label><label>${esc(t.f.city)}<input name="city" maxlength="60"></label></div>
 <div class="row"><label>${esc(t.f.plan)}<select name="plan">${S.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
 <label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
-<label class="chk"><input type="checkbox" name="part" value="1"> ${esc(t.f.part)}</label>
+<label>${esc(t.partH)}<select name="part"><option value="0">${esc(t.noPartOpt)}</option>${S.parts.map((x) => `<option value="${x.id}">${esc(pname(x))} (+${money(x.price)} ${esc(cur)}) - ${esc(pstate(x))}</option>`).join('')}</select></label>
 <label class="chk"><input type="checkbox" name="agree" required> <span>${esc(t.agree)} <a href="${t.lang === 'ar' ? '/policies' : '/en/policies'}" target="_blank" rel="noopener">${esc(t.pol.h)}</a></span></label>
 <label>${esc(t.f.note)}<textarea name="note" rows="3" maxlength="500"></textarea></label>
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -754,16 +801,17 @@ const C=${JSON.stringify(client).replace(/</g, '\\u003c')};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12}):null;$$('.reveal').forEach(x=>io?io.observe(x):x.classList.add('in'));
 const form=$('#f');
-function setPart(p){$$('.toggle button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part==p)));$$('.panel').forEach(x=>x.hidden=x.dataset.panel!=p);form.part.checked=p==1;total()}
-function total(){const pl=C.plans.find(x=>x.id===form.plan.value);if(!pl)return;const v=form.part.checked?pl.withPart:pl.software;$('#total').textContent=v+' '+C.cur+' '+C.per[pl.id]}
+function show(p){$$('.toggle button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part==p)));$$('.panel').forEach(x=>x.hidden=x.dataset.panel!=p)}
+function setPart(p){show(p);form.part.value=p==1&&C.parts.length?String(C.parts[0].id):'0';total()}
+function total(){const pl=C.plans.find(x=>x.id===form.plan.value);if(!pl)return;const pt=C.parts.find(x=>String(x.id)===form.part.value);const v=Math.round((pl.software+(pt?pt.price:0))*1000)/1000;$('#total').textContent=v+' '+C.cur+' '+C.per[pl.id]}
 $$('.toggle button').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
-$$('[data-pick]').forEach(a=>a.onclick=()=>{form.plan.value=a.dataset.pick;form.part.checked=a.dataset.part==1;total()});
-form.plan.onchange=total;form.part.onchange=()=>setPart(form.part.checked?1:0);total();
+$$('[data-pick]').forEach(a=>a.onclick=()=>{form.plan.value=a.dataset.pick;setPart(a.dataset.part)});
+form.plan.onchange=total;form.part.onchange=()=>{show(form.part.value==='0'?0:1);total()};total();
 form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.textContent='';
- const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:form.part.checked?1:0,device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
+ const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:+form.part.value||0,device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
  if(d.name.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)||!d.agree){m.className='msg bad';m.textContent=C.wait;return}
  try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
-  if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
+  if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+(j.wait?C.waitNote.replace('{n}',j.wait)+' ':'')+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
   else{m.className='msg bad';m.textContent=r.status===429?C.many:r.status>=500?C.srv:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
 fetch('/api/latest').then(r=>r.json()).then(j=>{for(const k of ['unit','link']){const a=j.apps&&j.apps[k];if(!a)continue;const b=$('[data-dl='+k+']'),v=$('[data-ver='+k+']');if(b&&/^https:\\/\\//.test(a.url)){b.href=a.url;b.hidden=false}if(v)v.textContent=C.ver+' '+a.name}}).catch(()=>{});
 </script></body></html>`;
@@ -797,6 +845,18 @@ async function sitePage(env, lang, page) {
 }
 
 const MAX_ORDERS_PER_HOUR = 5;
+const ORDER_STATUS = ['new', 'contacted', 'confirmed', 'done', 'cancelled'];
+const COUNTED = ['confirmed', 'done']; // the statuses in which an ordered part is taken from the stock
+
+/** Adds delta to a part's stock in the saved site settings. */
+async function adjustStock(env, partId, delta) {
+  const conf = await loadSite(env);
+  let st = {};
+  try { st = JSON.parse((await meta(env, 'site')) || '{}') || {}; } catch { st = {}; }
+  st.site = st.site || {};
+  st.site.parts = conf.site.parts.map((x) => (x.id === partId ? { ...x, stock: x.stock + delta } : x));
+  await env.DB.prepare("INSERT INTO meta(k,v) VALUES('site',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(st)).run();
+}
 
 /** A visitor's order. The price is worked out here from SITE.plans, never taken from the form. */
 async function order(env, req) {
@@ -807,10 +867,15 @@ async function order(env, req) {
   const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
   const name = clip(b.name, 80), phone = clip(b.phone, 20), email = clip(b.email, 120), city = clip(b.city, 60), note = clip(b.note, 500);
   const device = clip(b.device, 14).toUpperCase();
-  const part = b.part ? 1 : 0;
   const conf = await loadSite(env);
+  // part: the number of a part type; an old form sends 1 / true, meaning "the part" (the first one); 0 / false = none
+  const want = b.part === true ? 1 : Math.trunc(Number(b.part)) || 0;
+  const pt = want > 0 ? (conf.site.parts.find((x) => x.id === want) || (want === 1 ? conf.site.parts[0] : null)) : null;
+  if (want > 0 && !pt) return json({ error: 'bad request' }, 400);
+  const part = pt ? pt.id : 0;
   const pl = conf.site.plans.find((x) => x.id === String(b.plan));
-  const price = pl ? (part ? pl.withPart : pl.software) : null;
+  const price = pl ? Math.round((pl.software + (pt ? pt.price : 0)) * 1000) / 1000 : null;
+  const waits = pt && pt.stock <= 0 ? pt.lead : 0;
   if (name.length < 2 || !/^[+0-9 ()-]{7,20}$/.test(phone) || price == null) return json({ error: 'bad request' }, 400);
   if (email && !/^[^\s@<>"']+@[^\s@<>"']+$/.test(email)) return json({ error: 'bad request' }, 400);
   if (device && !DEV_RE.test(device)) return json({ error: 'bad request' }, 400);
@@ -819,9 +884,9 @@ async function order(env, req) {
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
   if (recent.n >= MAX_ORDERS_PER_HOUR) return json({ error: 'slow down' }, 429);
   await env.DB.prepare("INSERT INTO orders(created,name,phone,email,city,plan,part,price,currency,device,note,lang,status,ip) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'new',?13)")
-    .bind(now, name, phone, email, city, String(b.plan), part, price, conf.site.currency.en, device, note, b.lang === 'en' ? 'en' : 'ar', ip).run();
+    .bind(now, name, phone, email, city, String(b.plan), part, price, conf.site.currency.en, device, waits ? `[out of stock: ${waits} days] ${note}`.trim() : note, b.lang === 'en' ? 'en' : 'ar', ip).run();
   const row = await env.DB.prepare('SELECT id FROM orders WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first();
-  return json({ ok: true, id: row ? row.id : 0 });
+  return json({ ok: true, id: row ? row.id : 0, wait: waits });
 }
 
 // ---- renewal requests: an expired customer sends the plan they want and a picture of the payment receipt; the owner approves from the owner app ----
@@ -832,7 +897,8 @@ const RENEW_PLANS = ['annual', 'life'];
 async function publicPlans(env) {
   const c = await loadSite(env);
   return json({ ok: true, currency: c.site.currency, whatsapp: c.site.contact.whatsapp, email: c.site.contact.email,
-    plans: c.site.plans.map((p) => ({ id: p.id, ar: c.T.ar.plans[p.id][0], en: c.T.en.plans[p.id][0], price: p.software })) });
+    plans: c.site.plans.map((p) => ({ id: p.id, ar: c.T.ar.plans[p.id][0], en: c.T.en.plans[p.id][0], price: p.software })),
+    parts: c.site.parts.map((x) => ({ id: x.id, ar: x.ar, en: x.en, price: x.price, inStock: x.stock > 0, lead: x.lead })) });
 }
 
 async function renewRequest(env, req) {

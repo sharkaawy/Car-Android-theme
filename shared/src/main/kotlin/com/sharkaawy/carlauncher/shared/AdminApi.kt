@@ -129,7 +129,13 @@ object AccountApi {
 data class RenewPlan(val id: String, val ar: String, val en: String, val price: Double)
 
 /** The plans and prices the owner set on the website, and how to reach the owner. */
-data class RenewPlans(val currencyAr: String, val currencyEn: String, val whatsapp: String, val email: String, val plans: List<RenewPlan>)
+data class RenewPlans(val currencyAr: String, val currencyEn: String, val whatsapp: String, val email: String, val plans: List<RenewPlan>, val parts: List<RenewPart> = emptyList())
+
+/** A part (a kind of OBD reader) that can be ordered with a licence: its price is added to the plan's; when it is out of stock the customer can still order and waits [lead] days. */
+data class RenewPart(val id: Int, val ar: String, val en: String, val price: Double, val inStock: Boolean, val lead: Int)
+
+/** The result of an order: its number, and the days the customer will wait when the part is out of stock (0 = no wait). */
+data class OrderResult(val id: Long, val wait: Int)
 
 /** The newest renewal request of a screen: "new" (waiting), "approved" or "rejected" (with the owner's reason). */
 data class RenewState(val id: Long, val createdMs: Long, val plan: String, val status: String, val reply: String)
@@ -162,7 +168,8 @@ object RenewApi {
         val a = o.getJSONArray("plans")
         val cur = o.optJSONObject("currency")
         return RenewPlans(cur?.optString("ar").orEmpty(), cur?.optString("en").orEmpty(), o.optString("whatsapp"), o.optString("email"),
-            (0 until a.length()).map { a.getJSONObject(it).let { p -> RenewPlan(p.getString("id"), p.optString("ar"), p.optString("en"), p.optDouble("price")) } })
+            (0 until a.length()).map { a.getJSONObject(it).let { p -> RenewPlan(p.getString("id"), p.optString("ar"), p.optString("en"), p.optDouble("price")) } },
+            o.optJSONArray("parts")?.let { pa -> (0 until pa.length()).map { pa.getJSONObject(it).let { p -> RenewPart(p.optInt("id"), p.optString("ar"), p.optString("en"), p.optDouble("price"), p.optBoolean("inStock"), p.optInt("lead")) } } } ?: emptyList())
     }
 
     fun parseState(o: JSONObject): RenewState? {
@@ -178,6 +185,6 @@ object RenewApi {
         call(base, "/api/renew", JSONObject().put("dev", device).put("plan", plan).put("phone", phone).put("note", note)).optLong("id")
 
     /** Asks for a new licence: it goes in as an order, like the website's form (the sender accepts the policies by sending). Returns the order number. */
-    fun order(base: String, device: String, plan: String, name: String, phone: String, note: String, lang: String): Long =
-        call(base, "/api/order", JSONObject().put("name", name).put("phone", phone).put("plan", plan).put("part", 0).put("device", device).put("note", note).put("agree", 1).put("lang", lang)).optLong("id")
+    fun order(base: String, device: String, plan: String, name: String, phone: String, note: String, lang: String, part: Int = 0): OrderResult =
+        call(base, "/api/order", JSONObject().put("name", name).put("phone", phone).put("plan", plan).put("part", part).put("device", device).put("note", note).put("agree", 1).put("lang", lang)).let { OrderResult(it.optLong("id"), it.optInt("wait")) }
 }

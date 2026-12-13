@@ -889,14 +889,14 @@ object Hub {
     }
 
     /** A request for a new licence (the screen has none yet): sent as an order the owner sees under "Orders". */
-    fun submitNewLicence(deviceId: String, plan: String, name: String, phone: String, note: String) {
+    fun submitNewLicence(deviceId: String, plan: String, name: String, phone: String, note: String, part: Int = 0) {
         if (_renew.value.busy) return
         _renew.update { it.copy(busy = true) }
         scope.launch {
             try {
-                com.sharkaawy.carlauncher.shared.RenewApi.order(serverBase(), deviceId.trim().uppercase(), plan, name.trim(), phone.trim(), note.trim(), java.util.Locale.getDefault().language)
+                val r = com.sharkaawy.carlauncher.shared.RenewApi.order(serverBase(), deviceId.trim().uppercase(), plan, name.trim(), phone.trim(), note.trim(), java.util.Locale.getDefault().language, part)
                 _renew.update { it.copy(busy = false) }
-                _message.value = Msg(R.string.req_sent_new)
+                _message.value = if (r.wait > 0) Msg(R.string.req_sent_wait, listOf(r.wait)) else Msg(R.string.req_sent_new)
             } catch (e: AdminError) { requestFailed(e) }
         }
     }

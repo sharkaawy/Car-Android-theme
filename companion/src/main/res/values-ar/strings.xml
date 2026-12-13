@@ -384,4 +384,21 @@
     <string name="contact_email">البريد الإلكتروني</string>
     <string name="contact_site">افتح الموقع</string>
     <string name="contact_none">لم يضف المالك بيانات التواصل بعد.</string>
+    <string name="order_confirmed">مؤكد</string>
+    <string name="parts_title">القطع والمخزون</string>
+    <string name="parts_hint">كل نوع بسعره (يُضاف إلى سعر الخطة) وكميته ومدة توريده بالأيام. عند نفاذه يظل الطلب مقبولاً ويُخبَر العميل بمدة الوصول. تُخصم قطعة من المخزون عند تأكيد الطلب أو إتمامه، وتعود إن أُلغي.</string>
+    <string name="part_name_ar">الاسم بالعربية</string>
+    <string name="part_name_en">الاسم بالإنجليزية</string>
+    <string name="part_price">السعر</string>
+    <string name="part_stock">المخزون</string>
+    <string name="part_lead">أيام التوريد</string>
+    <string name="part_state_in">متوفرة: %1$d في المخزون</string>
+    <string name="part_state_out">غير متوفرة، مطلوب توريد %1$d قطعة</string>
+    <string name="part_add">إضافة نوع قطعة</string>
+    <string name="part_remove">حذف هذا النوع</string>
+    <string name="contact_part">القطعة (قارئ OBD)</string>
+    <string name="contact_no_part">بدون قطعة</string>
+    <string name="part_in_stock">متوفرة</string>
+    <string name="part_wait">غير متوفرة حالياً، تصل خلال %1$d يوم تقريباً</string>
+    <string name="req_sent_wait">تم إرسال طلبك. القطعة غير متوفرة حالياً وتصلك خلال %1$d يوم تقريباً، وسيتواصل معك المالك.</string>
 </resources>

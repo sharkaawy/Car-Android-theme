@@ -2289,4 +2289,9 @@ fun ownerKeysTests() {
     check("with only the new key the old licence is refused", License.verify(License.publicHex(newK), byOld, id) == null)
     check("a stranger's licence is refused", License.verify(both, License.sign(License.privateHex(License.generateKeyPair()), id, 3, "X"), id) == null)
     eq("the code shown is the first key's", License.fingerprint(both), License.fingerprint(License.publicHex(newK)))
+    // the customer's plans and the parts that can be ordered with them
+    val pj = org.json.JSONObject("""{"ok":true,"currency":{"ar":"ر.ع","en":"OMR"},"whatsapp":"","email":"","plans":[{"id":"annual","ar":"سنوية","en":"Annual","price":9}],"parts":[{"id":1,"ar":"قارئ","en":"Reader","price":5,"inStock":true,"lead":7},{"id":2,"ar":"واي فاي","en":"WiFi","price":8,"inStock":false,"lead":4}]}""")
+    val rp = RenewApi.parsePlans(pj)
+    eq("plans carry the parts", rp.parts.map { Triple(it.id, it.inStock, it.lead) }, listOf(Triple(1, true, 7), Triple(2, false, 4)))
+    eq("an old server without parts gives none", RenewApi.parsePlans(org.json.JSONObject("""{"plans":[],"currency":{}}""")).parts.size, 0)
 }
