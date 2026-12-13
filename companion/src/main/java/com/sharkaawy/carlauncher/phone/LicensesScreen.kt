@@ -615,7 +615,7 @@ private fun CustomersPanel(context: android.content.Context, pairedId: String?, 
             OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.cust_search)) })
             OutlinedButton({ Hub.refreshCustomers() }, enabled = hasKey && !busy) { Text(stringResource(R.string.cust_refresh)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        ChipFlow {
             for ((f, label) in listOf(
                 CustFilter.All to R.string.cust_f_all, CustFilter.Soon to R.string.cust_f_soon,
                 CustFilter.Ended to R.string.cust_f_ended, CustFilter.Open to R.string.cust_f_open,

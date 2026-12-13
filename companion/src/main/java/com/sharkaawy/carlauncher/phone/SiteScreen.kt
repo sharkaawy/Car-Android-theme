@@ -105,14 +105,10 @@ data class RenewalRow(val id: Long, val created: Long, val device: String, val l
 
 private val ORDER_STATUSES = listOf("new" to R.string.order_new, "contacted" to R.string.order_contacted, "done" to R.string.order_done, "cancelled" to R.string.order_cancelled)
 
-/** The owner's website page: the orders, the prices and contact, and the texts. */
+/** One of the owner's website pages, chosen in the side menu: 0 orders, 1 renewals, 2 prices and contact, 3 page texts. */
 @Composable
-internal fun SiteTab() {
-    var part by remember { mutableStateOf(0) }
+internal fun SiteTab(part: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((i, label) in listOf(R.string.site_orders, R.string.site_renewals, R.string.site_prices, R.string.site_texts).withIndex()) FilterChip(part == i, { part = i }, label = { Text(stringResource(label)) })
-        }
         val failure by Hub.siteError.collectAsStateWithLifecycle()
         failure?.let { Text(stringResource(R.string.site_load_failed, it), color = MaterialTheme.colorScheme.error) }
         when (part) {
@@ -133,10 +129,9 @@ private fun OrdersPanel() {
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     LaunchedEffect(filter) { Hub.loadOrders(filter) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilterBar(busy, { Hub.loadOrders(filter) }) {
             FilterChip(filter == null, { filter = null }, label = { Text(stringResource(R.string.order_all)) })
             for ((code, label) in ORDER_STATUSES) FilterChip(filter == code, { filter = code }, label = { Text(stringResource(label)) })
-            TextButton({ Hub.loadOrders(filter) }, enabled = !busy) { Text(stringResource(R.string.site_refresh)) }
         }
         val list = orders
         if (list == null) Text(stringResource(R.string.site_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -150,7 +145,7 @@ private fun OrdersPanel() {
                         Text("${o.plan}${if (o.part) " + " + stringResource(R.string.order_with_part) else ""}  ·  ${o.price} ${o.currency}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         listOf(o.city, o.email, o.device, o.note).filter { it.isNotBlank() }.forEach { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Text(format.format(Date(o.created)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChipFlow {
                             for ((code, label) in ORDER_STATUSES) FilterChip(o.status == code, { if (o.status != code) Hub.setOrderStatus(o.id, code, filter) }, label = { Text(stringResource(label)) })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,10 +235,10 @@ private fun TextsPanel() {
     // What was typed and not saved yet: "ar|hero1" -> text. A box that matches what the server has is not a change.
     val edits = remember(s) { mutableStateMapOf<String, String>() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipFlow {
             for ((code, label) in listOf("ar" to "العربية", "en" to "English")) FilterChip(lang == code, { lang = code }, label = { Text(label) })
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipFlow {
             for (sec in sections) FilterChip(section == sec, { section = sec }, label = { Text(sec) })
         }
         val changed = edits.filter { (k, v) -> s.texts[k.substringBefore('|')]?.get(k.substringAfter('|')) != v }

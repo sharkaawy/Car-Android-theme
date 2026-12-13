@@ -17,6 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.AttachMoney
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
@@ -151,10 +155,13 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
-    ) + (if (BuildConfig.OWNER_TOOLS) listOf(Triple(8, Icons.Rounded.Language, R.string.tab_site)) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact)))
+    ) + (if (BuildConfig.OWNER_TOOLS) listOf(
+        Triple(8, Icons.Rounded.ShoppingCart, R.string.site_orders), Triple(10, Icons.Rounded.Autorenew, R.string.site_renewals),
+        Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
+    ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact)))
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
         R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
     )
@@ -209,7 +216,10 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     4 -> LogTab(context)
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
-                    8 -> if (BuildConfig.OWNER_TOOLS) SiteTab()
+                    8 -> if (BuildConfig.OWNER_TOOLS) SiteTab(0)
+                    10 -> if (BuildConfig.OWNER_TOOLS) SiteTab(1)
+                    11 -> if (BuildConfig.OWNER_TOOLS) SiteTab(2)
+                    12 -> if (BuildConfig.OWNER_TOOLS) SiteTab(3)
                     9 -> if (!BuildConfig.OWNER_TOOLS) ContactTab(context)
                     else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context, onTab)
                 }

@@ -100,7 +100,7 @@ internal fun ContactTab(context: android.content.Context) {
                     }
                     Text(stringResource(if (isRenew) R.string.req_hint_renew else R.string.req_hint_new), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (plans == null) Text(stringResource(R.string.renew_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    else ChipFlow {
                         for (p in plans.plans) {
                             val cur = if (arabic) plans.currencyAr else plans.currencyEn
                             val price = if (p.price % 1.0 == 0.0) p.price.toLong().toString() else p.price.toString()
@@ -151,10 +151,9 @@ internal fun RenewalsPanel() {
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     LaunchedEffect(filter) { Hub.loadRenewals(filter) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterBar(busy, { Hub.loadRenewals(filter) }) {
             FilterChip(filter == null, { filter = null }, label = { Text(stringResource(R.string.order_all)) })
             for ((code, label) in RENEW_STATUSES) FilterChip(filter == code, { filter = code }, label = { Text(stringResource(label)) })
-            TextButton({ Hub.loadRenewals(filter) }, enabled = !busy) { Text(stringResource(R.string.site_refresh)) }
         }
         val rows = list
         if (rows == null) Text(stringResource(R.string.site_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
