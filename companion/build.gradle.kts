@@ -12,8 +12,8 @@ android {
         applicationId = "com.sharkaawy.carlauncher.phone"
         minSdk = 23
         targetSdk = 34
-        versionCode = 37
-        versionName = "1.38.0"
+        versionCode = 38
+        versionName = "1.39.0"
     }
 
     // The same fixed key as the launcher app (see app/build.gradle.kts), so updates install over older builds.
