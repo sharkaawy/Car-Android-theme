@@ -488,24 +488,31 @@ const T = {
     ],
     agree: 'أوافق على',
     pol: {
-      h: 'السياسات والخصوصية', updated: 'آخر تحديث: ديسمبر 2026', termsH: 'سياسات الاستخدام', privH: 'سياسة الخصوصية', back: 'العودة إلى الرئيسية', contactH: 'للتواصل',
+      h: 'السياسات والخصوصية', updated: 'آخر تحديث: ديسمبر 2026', intro: "باستعمالك لتطبيق الشاشة (Car Launcher) أو تطبيق الهاتف المرافق، أو إتمامك لعملية الدفع، فإنك تقرّ بأهليتك القانونية وموافقتك الكاملة على هذه السياسات.", termsH: 'سياسات الاستخدام', privH: 'سياسة الخصوصية', back: 'العودة إلى الرئيسية', contactH: 'للتواصل',
       terms: [
-        ['نطاق الخدمة', 'يشمل الاشتراك تطبيقين فقط: تطبيق الشاشة (Car Launcher) وتطبيق الهاتف، بالمزايا المتاحة فيهما وقت الاشتراك.'],
-        ['المبلغ المدفوع', 'أي مبلغ يُدفع، سواء كان قيمة الاشتراك أو ثمن القطعة (إن وُجدت)، لا يحق للمشترك استرداده بعد إتمام الدفع.'],
-        ['الخدمات الإضافية', 'لا يحق للمشترك طلب خدمات أو مزايا إضافية غير الموجودة في التطبيقين، ولا طلب تطوير أو تخصيص خاص. وقد تُضاف مزايا جديدة عبر التحديثات وفق تقدير المالك.'],
-        ['خدمات يوتيوب', 'تعمل خدمات يوتيوب عبر حساب المستخدم نفسه، وتخضع لشروط يوتيوب وجوجل وسياساتهما. ولا نتحمّل مسؤولية عدم عملها أو توقفها أو تغيّر أدائها.'],
-        ['الترخيص والتجديد', 'يرتبط الترخيص برقم الشاشة. عند انتهاء الترخيص السنوي تتوقف المزايا المرتبطة به بعد مهلة السماح الظاهرة في التطبيق، ويمكن التجديد بطلب من التطبيق مع إرفاق إيصال الدفع.'],
-        ['السلامة والدقة', 'قراءات السيارة والتنبيهات والخرائط للاسترشاد فقط، وقد لا تكون دقيقة دائماً. ويظل السائق مسؤولاً عن القيادة الآمنة والالتزام بأنظمة المرور، ولا نتحمّل مسؤولية أي ضرر ناتج عن الاعتماد عليها.'],
-        ['التحديثات والتعديل', 'قد نحدّث التطبيقين أو نعدّل مزاياهما أو هذه السياسات، ويُعدّ استمرارك في الاستخدام موافقة على التعديلات.'],
+        ["نطاق الخدمة والتوافق", "يشمل الاشتراك تطبيقين فقط: تطبيق الشاشة (Car Launcher) وتطبيق الهاتف المرافق، بالمزايا المتاحة فيهما وقت الاشتراك، ويعملان كمنظومة مرتبطة بشاشة واحدة محددة. يعتمد أداء التطبيقين وتوافق قراءات المركبة على إصدار نظام Android، ومواصفات عتاد الشاشة (الذاكرة والمعالج)، وسنة صنع السيارة وبروتوكول OBD2 المدعوم فيها. ولا يُعدّ عدم دعم مركبة معينة لبعض الحساسات أو ضعف أداء الشاشات ذات المواصفات المحدودة خللاً في التطبيق."],
+        ["مصدر التحميل الرسمي", "يجب تحميل التطبيقين وتحديثاتهما من القنوات الرسمية المعتمدة لدينا فقط. ولا نتحمّل أي مسؤولية عن الأعطال أو المخاطر الأمنية الناتجة عن تثبيت نسخ معدّلة أو محمّلة من مصادر خارجية غير موثوقة."],
+        ["المبلغ المدفوع وسياسة الاسترجاع", "أي مبلغ يُدفع، سواء كان قيمة الاشتراك أو ثمن القطعة (إن وُجدت)، لا يحق للمشترك استرداده بعد إتمام الدفع أو شحن القطعة، باستثناء حالات تعذّر تفعيل الترخيص لسبب تقني يعود للتطبيق خلال أول 3 أيام من الدفع."],
+        ["القطعة المادية (OBD2) والضمان", "في حال شراء قطعة الفحص من خلالنا، يقتصر الضمان على العيوب المصنعية فقط عند الاستلام (خلال 7 أيام من تاريخ الوصول)، ولا يشمل سوء الاستخدام أو الكسر أو الأعطال الناتجة عن توصيلها بطريقة خاطئة أو تعرّضها للسوائل والحرارة العالية. وإن كانت القطعة غير متوفرة وقت الطلب فتُعرض مدة التوريد المتوقعة، وهي تقديرية وقد تتغير."],
+        ["الخدمات الإضافية", "لا يحق للمشترك طلب خدمات أو مزايا إضافية غير الموجودة في التطبيقين، ولا طلب تطوير أو تخصيص خاص. وقد تُضاف مزايا جديدة عبر التحديثات وفق تقدير المالك."],
+        ["خدمات يوتيوب والمحتوى", "تعمل خدمات يوتيوب عبر حساب المستخدم نفسه، وتخضع لشروط يوتيوب وجوجل وسياساتهما. ولا نتحمّل مسؤولية عدم عملها أو توقفها أو تغيّر أدائها نتيجة تحديثات الطرف الثالث. كما يتحمّل المستخدم وحده المسؤولية القانونية عن أي محتوى صوتي أو مرئي يشغّله أو ينقله عبر التطبيق."],
+        ["الترخيص والتجديد ونقل الخدمة", "يرتبط الترخيص بالمعرّف الفريد للشاشة. عند انتهاء الترخيص السنوي تتوقف المزايا المرتبطة به بعد مهلة السماح الظاهرة في التطبيق، ويمكن التجديد بطلب من التطبيق بإدخال رقم الشاشة واسم المستخدم المسجل في الترخيص. وتُراجع طلبات التفعيل والتجديد وتُنفّذ خلال مدة أقصاها 48 ساعة. في حال استبدال الشاشة أو تغيّر معرّفها نتيجة ضبط المصنع أو تحديث النظام، يخضع نقل الترخيص لتقديرنا وقد يتطلب إثبات ملكية."],
+        ["الاستخدام المصرّح به", "يُحظر محاولة فك تشفير التطبيق، أو إجراء هندسة عكسية له، أو تجاوز أنظمة الترخيص والحماية، أو مشاركة بيانات الحساب مع أطراف أخرى. ويحق لنا إيقاف الترخيص فوراً دون تعويض عند ثبوت أي محاولة تلاعب أو إساءة استخدام."],
+        ["السلامة والتركيب والدقة", "قراءات السيارة (OBD2) والتنبيهات والخرائط للاسترشاد فقط، وقد لا تكون دقيقة دائماً. ويظل السائق مسؤولاً عن القيادة الآمنة والالتزام بأنظمة المرور، والتأكد من تركيب قطعة الفحص بشكل آمن لا يعيق حركة القدمين أو دواسات القيادة. ولا نتحمّل مسؤولية أي ضرر مروري أو أعطال كهربائية أو استهلاك لبطارية السيارة ناتج عن استخدام التطبيق أو تعديل إعدادات المصنع للشاشة أو ترك قطعة الفحص موصولة لفترات طويلة."],
+        ["القوة القاهرة وتوافر الخدمة", "لا نتحمّل مسؤولية أي انقطاع مؤقت في خدمات الترخيص أو الخرائط أو يوتيوب ناتج عن ظروف خارجة عن إرادتنا، مثل انقطاع الإنترنت العام أو تعطل خوادم الاستضافة والخدمات السحابية الخارجية."],
+        ["التحديثات والقانون الواجب التطبيق", "قد نحدّث التطبيقين أو نعدّل مزاياهما أو هذه السياسات في أي وقت، ويُعدّ استمرارك في الاستخدام موافقة على التعديلات. وتخضع هذه السياسات وتُفسّر وفقاً للأنظمة والقوانين المعمول بها في بلد المالك."],
       ],
       priv: [
-        ['البيانات التي نجمعها', 'عند طلب الاشتراك: الاسم ورقم الجوال والبريد الإلكتروني (اختياري) والمدينة (اختياري) ورقم الشاشة وملاحظاتك. وعند طلب التجديد: رقم الشاشة والخطة وصورة إيصال الدفع ورقم جوالك (اختياري). وللترخيص: رقم الشاشة واسم العميل وحالة الترخيص وتاريخ آخر اتصال ورقم إصدار التطبيق. وللحسابات: اسم المستخدم، وكلمة المرور لا تُحفظ إلا مشفّرة.'],
-        ['عنوان الإنترنت (IP)', 'لا نحفظ عنوانك كما هو، بل ناتج تشفير أحادي الاتجاه منه فقط، لتحديد عدد الطلبات المسموح بها في الساعة ومنع إساءة الاستخدام.'],
-        ['البيانات التي تبقى على جهازك', 'الموقع والرحلات وقراءات السيارة والملفات المنقولة بين الهاتف والشاشة تُعالَج على أجهزتك وعلى شبكتك المحلية، ولا تُرسَل إلى خوادمنا.'],
-        ['أطراف ثالثة', 'تُحمَّل بلاطات الخرائط من خوادم OpenStreetMap، فيعرف الموقع عنوان الإنترنت الخاص بك والمنطقة التي تعرضها على الخريطة. وتعمل خدمات يوتيوب عبر حسابك لدى جوجل. ويُستضاف خادم الترخيص والموقع لدى Cloudflare.'],
-        ['كيف نستخدم البيانات', 'نستخدمها لإصدار التراخيص وتجديدها، وللتواصل معك بشأن طلبك، وللدعم. ولا نبيع بياناتك ولا نشاركها مع أي جهة إعلانية.'],
-        ['الاحتفاظ والحذف', 'نحتفظ بالبيانات ما دام الترخيص أو الطلب قائماً. ويمكنك طلب حذف بياناتك بالتواصل معنا عبر الوسائل المذكورة في الموقع.'],
-        ['الأمان', 'تُنقل البيانات عبر اتصال مشفّر (HTTPS)، ولا تُحفظ كلمات المرور إلا بصيغة مشفّرة. ومع ذلك لا يمكن ضمان الأمان المطلق.'],
+        ["البيانات التي نجمعها", "• عند طلب الاشتراك: الاسم، رقم الجوال، البريد الإلكتروني (اختياري)، المدينة، رقم الشاشة (اختياري)، وملاحظاتك. وعند طلب قطعة: المحافظة والولاية وعنوان التوصيل.\n• عند طلب التجديد: رقم الشاشة، اسم المستخدم المسجل، الخطة، ورقم جوالك (اختياري).\n• لإدارة الترخيص والحسابات: رقم الشاشة، اسم العميل، حالة الترخيص، تاريخ آخر اتصال، رقم إصدار التطبيق، واسم المستخدم (وتُحفظ كلمة المرور بصيغة مجزّأة ومشفّرة)."],
+        ["البيانات المالية وإيصالات الدفع", "لا نجمع أو نخزّن أي بيانات بطاقات بنكية أو حسابات دفع إلكترونية. وإن أُرفقت صورة إيصال دفع (في إصدار سابق من التطبيق) فتُستخدم حصرياً للتحقق المالي من عملية الاشتراك أو التجديد، وتُحفظ بصورة آمنة ومقيّدة الوصول."],
+        ["عنوان الإنترنت (IP)", "لا نحفظ عنوان الإنترنت الخاص بك بصيغته الأصلية، بل نحتفظ بناتج تجزئة أحادية الاتجاه (One-way Hash) منه فقط، وذلك لتنظيم معدل الطلبات في الساعة ومنع إساءة الاستخدام."],
+        ["البيانات والأذونات التي تبقى على جهازك", "الموقع الجغرافي، سجل الرحلات، قراءات السيارة الحية، والملفات المنقولة عبر البلوتوث أو الشبكة المحلية تُعالَج بالكامل على أجهزتك ولا تُرسَل إلى خوادمنا ولا نملك أي وصول تقني إليها."],
+        ["أطراف ثالثة", "تُحمَّل بيانات الخرائط من خوادم OpenStreetMap (مما يتيح لها رؤية عنوان الإنترنت والمنطقة المعروضة على الخريطة)، وتعمل خدمات يوتيوب عبر حسابك لدى Google، كما يُستضاف خادم الترخيص والموقع لدى Cloudflare. وتخضع هذه الخدمات لسياسات الخصوصية المستقلة الخاصة بكل طرف."],
+        ["كيف نستخدم البيانات", "نستخدم بياناتك حصرياً لإصدار التراخيص وتجديدها، والتواصل معك بشأن طلبك، وتقديم الدعم الفني. ولا نبيع بياناتك أو نشاركها مع أي جهة إعلانية أو تسويقية."],
+        ["خصوصية القُصّر", "هذه الخدمة موجّهة للبالغين ومالكي المركبات فقط، ولا نجمع عن قصد أي بيانات شخصية لمن هم دون السن القانوني للقيادة."],
+        ["الاحتفاظ بالبيانات وحذفها", "نحتفظ ببيانات الطلب والترخيص ما دام الاشتراك قائماً ولمدة تصل إلى 12 شهراً بعد انتهائه لتسهيل عملية التجديد. ويمكنك طلب حذف بياناتك نهائياً في أي وقت عبر التواصل معنا."],
+        ["الأمان", "تُنقل جميع البيانات بين التطبيق وخوادمنا عبر اتصال مشفّر (HTTPS)، وتُحفظ كلمات المرور بصيغة مجزّأة غير قابلة للاسترجاع. ومع ذلك، لا يمكن ضمان الأمان المطلق لأي نقل بيانات عبر الإنترنت."],
+        ["التواصل", "لأي استفسار يتعلق بالسياسات أو الخصوصية أو طلب حذف البيانات، يُرجى التواصل معنا عبر وسائل التواصل المذكورة أدناه."],
       ],
     },
     foot: 'Car Launcher. جميع الحقوق محفوظة.', wa: 'واتساب', mail: 'البريد الإلكتروني',
@@ -558,24 +565,31 @@ const T = {
     ],
     agree: 'I agree to the',
     pol: {
-      h: 'Policies and privacy', updated: 'Last updated: December 2026', termsH: 'Terms of use', privH: 'Privacy policy', back: 'Back to the home page', contactH: 'Contact',
+      h: 'Policies and privacy', updated: 'Last updated: December 2026', intro: "By using the screen app (Car Launcher) or the companion phone app, or by completing a payment, you confirm that you are legally eligible and that you fully agree to these policies.", termsH: 'Terms of use', privH: 'Privacy policy', back: 'Back to the home page', contactH: 'Contact',
       terms: [
-        ['Scope of the service', 'A subscription covers two apps only: the screen app (Car Launcher) and the phone app, with the features they offer at the time of subscribing.'],
-        ['Amount paid', 'Any amount paid, whether the subscription fee or the price of the part (if any), cannot be refunded once the payment is made.'],
-        ['Additional services', 'The subscriber has no right to ask for services or features beyond those in the two apps, nor for custom development or customisation. New features may be added through updates at the owner’s discretion.'],
-        ['YouTube services', 'YouTube services work through the user’s own account and are subject to the terms and policies of YouTube and Google. We are not responsible if they do not work, stop working, or change.'],
-        ['Licence and renewal', 'The licence is tied to the screen ID. When a yearly licence ends, the features tied to it stop after the grace period shown in the app. You can renew by sending a request from the app with the payment receipt attached.'],
-        ['Safety and accuracy', 'Car readings, alerts and maps are for guidance only and may not always be accurate. The driver remains responsible for driving safely and obeying traffic laws, and we are not liable for any harm caused by relying on them.'],
-        ['Updates and changes', 'We may update the apps or change their features or these policies. Continuing to use them means you accept the changes.'],
+        ["Scope of the service and compatibility", "A subscription covers two apps only: the screen app (Car Launcher) and the companion phone app, with the features available in them at the time of subscribing; they work together as a system tied to one specific screen. Performance and the compatibility of vehicle readings depend on the Android version, the screen hardware (memory and processor), the car’s model year and the OBD2 protocol it supports. A vehicle that does not support some sensors, or a screen with limited specifications performing slowly, is not a defect in the apps."],
+        ["Official download source", "The two apps and their updates must be downloaded only from our approved official channels. We accept no responsibility for faults or security risks caused by installing modified copies or copies downloaded from untrusted outside sources."],
+        ["Amount paid and refund policy", "Any amount paid, whether the subscription fee or the price of the part (if any), cannot be refunded once the payment is made or the part is shipped, except where the licence cannot be activated for a technical reason on the app’s side within the first 3 days after payment."],
+        ["The physical part (OBD2) and warranty", "If you buy the diagnostic part through us, the warranty covers manufacturing defects only, found on receipt (within 7 days of arrival). It does not cover misuse, breakage, faults caused by connecting it wrongly, or exposure to liquids or high heat. If the part is out of stock when you order, the expected lead time is shown; it is an estimate and may change."],
+        ["Additional services", "The subscriber has no right to ask for services or features beyond those in the two apps, nor for custom development or customisation. New features may be added through updates at the owner’s discretion."],
+        ["YouTube services and content", "YouTube services work through the user’s own account and are subject to the terms and policies of YouTube and Google. We accept no responsibility if they do not work, stop, or change behaviour because of third-party updates. The user alone is legally responsible for any audio or video content they play or transfer through the app."],
+        ["Licence, renewal and moving the service", "The licence is tied to the screen’s unique ID. When an annual licence ends, its features stop after the grace period shown in the app. You can renew by a request from the app, entering the screen ID and the user name registered on the licence. Activation and renewal requests are reviewed and carried out within 48 hours at most. If the screen is replaced or its ID changes because of a factory reset or a system update, moving the licence is at our discretion and may need proof of ownership."],
+        ["Authorised use", "It is forbidden to try to decrypt the apps, reverse-engineer them, bypass the licensing and protection systems, or share account details with others. We may stop the licence immediately and without compensation if any tampering or misuse is proven."],
+        ["Safety, installation and accuracy", "Car readings (OBD2), alerts and maps are for guidance only and may not always be accurate. The driver remains responsible for driving safely and obeying traffic rules, and for making sure the diagnostic part is fitted safely so that it does not obstruct the feet or the pedals. We accept no responsibility for any traffic damage, electrical faults or car-battery drain caused by using the apps, changing the screen’s factory settings, or leaving the diagnostic part plugged in for long periods."],
+        ["Force majeure and availability", "We accept no responsibility for any temporary interruption of the licensing, maps or YouTube services caused by circumstances beyond our control, such as a general internet outage or the failure of hosting servers and outside cloud services."],
+        ["Updates and governing law", "We may update the apps, change their features or change these policies at any time, and your continued use counts as agreement to the changes. These policies are governed by and interpreted under the laws in force in the owner’s country."],
       ],
       priv: [
-        ['What we collect', 'When you ask to subscribe: name, mobile number, email (optional), city (and the delivery address if you order the part), screen ID and your notes. When you ask to renew: screen ID, plan, a picture of the payment receipt and your mobile number (optional). For the licence: screen ID, customer name, licence state, last connection date and app version. For accounts: a user name, and the password is only kept encrypted.'],
-        ['Internet address (IP)', 'We do not keep your address as it is, only a one-way hash of it, to limit how many requests are allowed per hour and to prevent abuse.'],
-        ['What stays on your device', 'Location, trips, car readings and the files moved between the phone and the screen are handled on your devices and your local network, and are not sent to our servers.'],
-        ['Third parties', 'Map tiles are loaded from OpenStreetMap servers, so that service sees your internet address and the area you view on the map. YouTube services run through your own Google account. The licence server and this website are hosted on Cloudflare.'],
-        ['How we use data', 'To issue and renew licences, to contact you about your request, and for support. We do not sell your data or share it with advertisers.'],
-        ['Keeping and deleting', 'We keep data as long as the licence or request is active. You can ask us to delete your data through the contact details on the site.'],
-        ['Security', 'Data travels over an encrypted connection (HTTPS) and passwords are only stored encrypted. Still, absolute security cannot be guaranteed.'],
+        ["The data we collect", "• When you ask to subscribe: name, mobile number, email (optional), city, screen ID (optional) and your notes. When you order a part: governorate, wilayat and delivery address.\n• When you ask to renew: screen ID, the registered user name, the plan, and your mobile number (optional).\n• To manage licences and accounts: screen ID, customer name, licence status, date of last contact, app version number, and the user name (passwords are stored hashed and encrypted)."],
+        ["Financial data and payment receipts", "We do not collect or store any bank card or electronic payment account details. If a payment receipt picture was attached (in an earlier version of the app), it is used only for the financial check of the subscription or renewal and is kept securely with restricted access."],
+        ["Internet address (IP)", "We do not keep your internet address as it is; we keep only the result of a one-way hash of it, to limit the number of requests per hour and prevent misuse."],
+        ["Data and permissions that stay on your device", "Location, trip history, live car readings and files moved over Bluetooth or the local network are processed entirely on your devices and are not sent to our servers; we have no technical access to them."],
+        ["Third parties", "Map data is loaded from OpenStreetMap servers (so they can see your internet address and the area shown on the map), YouTube services work through your own Google account, and the licence server and the website are hosted by Cloudflare. These services are covered by each party’s own privacy policy."],
+        ["How we use the data", "We use your data only to issue and renew licences, to contact you about your request, and to give technical support. We do not sell your data or share it with any advertising or marketing party."],
+        ["Children’s privacy", "This service is for adults and vehicle owners only, and we do not knowingly collect personal data from anyone under the legal driving age."],
+        ["Keeping and deleting data", "We keep order and licence data while the subscription lasts, and for up to 12 months after it ends to make renewal easier. You can ask for your data to be deleted permanently at any time by contacting us."],
+        ["Security", "All data between the app and our servers is sent over an encrypted connection (HTTPS), and passwords are stored hashed and cannot be recovered. Even so, absolute security of any data sent over the internet cannot be guaranteed."],
+        ["Contact", "For any question about the policies or privacy, or to ask for your data to be deleted, please contact us through the contact options below."],
       ],
     },
     foot: 'Car Launcher. All rights reserved.', wa: 'WhatsApp', mail: 'Email',
@@ -605,8 +619,9 @@ const FIELDS = (() => {
   add('الأسئلة', 'faqH', 'عنوان القسم');
   for (let i = 0; i < 4; i++) { add('الأسئلة', `faq.${i}.0`, `السؤال ${i + 1}`); add('الأسئلة', `faq.${i}.1`, `الجواب ${i + 1}`, true); }
   add('السياسات', 'pol.h', 'عنوان صفحة السياسات'); add('السياسات', 'pol.updated', 'سطر آخر تحديث'); add('السياسات', 'pol.termsH', 'عنوان قسم سياسات الاستخدام'); add('السياسات', 'pol.privH', 'عنوان قسم الخصوصية'); add('السياسات', 'agree', 'نص الموافقة في نموذج الطلب');
-  for (let i = 0; i < 7; i++) { add('السياسات', `pol.terms.${i}.0`, `سياسة الاستخدام ${i + 1}: العنوان`); add('السياسات', `pol.terms.${i}.1`, `سياسة الاستخدام ${i + 1}: النص`, true); }
-  for (let i = 0; i < 7; i++) { add('السياسات', `pol.priv.${i}.0`, `الخصوصية ${i + 1}: العنوان`); add('السياسات', `pol.priv.${i}.1`, `الخصوصية ${i + 1}: النص`, true); }
+  add('السياسات', 'pol.intro', 'فقرة الموافقة في أول الصفحة', true);
+  for (let i = 0; i < 11; i++) { add('السياسات', `pol.terms.${i}.0`, `سياسة الاستخدام ${i + 1}: العنوان`); add('السياسات', `pol.terms.${i}.1`, `سياسة الاستخدام ${i + 1}: النص`, true); }
+  for (let i = 0; i < 10; i++) { add('السياسات', `pol.priv.${i}.0`, `الخصوصية ${i + 1}: العنوان`); add('السياسات', `pol.priv.${i}.1`, `الخصوصية ${i + 1}: النص`, true); }
   add('أخرى', 'foot', 'سطر أسفل الصفحة'); add('أخرى', 'title', 'عنوان الصفحة في المتصفح'); add('أخرى', 'desc', 'وصف الصفحة لمحركات البحث', true);
   return f;
 })();
@@ -740,7 +755,7 @@ footer{padding:30px 0 50px;color:var(--mut);text-align:center;border-top:1px sol
 @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(26px,-22px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
 .parts{display:grid;gap:10px;margin:14px 0}.pcard{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}.pcard small{display:block;color:var(--mut)}.badge{border-radius:99px;padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}.badge.ok{background:rgba(23,195,160,.18);color:#17c3a0}.badge.wait{background:rgba(255,147,48,.18);color:#ff9330}
-.doc{max-width:780px;margin:0 auto}.doc h1{font-size:34px;margin:30px 0 4px}.doc h2{margin-top:34px}.doc article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:12px}.doc h3{font-size:18px;margin-bottom:4px}.doc p{color:var(--mut)}.doc a{color:var(--acc)}.chk a{color:var(--acc)}`;
+.doc{max-width:780px;margin:0 auto}.doc h1{font-size:34px;margin:30px 0 4px}.doc h2{margin-top:34px}.doc article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:12px}.doc h3{font-size:18px;margin-bottom:4px}.doc p{color:var(--mut)}.doc a{color:var(--acc)}.doc ul{margin:6px 0;padding-inline-start:22px;color:var(--mut)}.doc li{margin:4px 0}.doc .intro{margin-top:12px;font-weight:600}.chk a{color:var(--acc)}`;
 
 function renderSite(lang, nonce, conf) {
   const t = conf.T[lang] || conf.T.ar;
@@ -828,7 +843,10 @@ function renderPolicies(lang, nonce, conf) {
   const t = conf.T[lang] || conf.T.ar;
   const S = conf.site;
   const home = t.lang === 'ar' ? '/' : '/en';
-  const sec = (h, list) => `<h2>${esc(h)}</h2>${list.map((x, i) => `<article><h3>${i + 1}. ${esc(x[0])}</h3><p>${esc(x[1])}</p></article>`).join('')}`;
+  // a text may hold several lines; lines starting with a bullet become a list
+  const body = (txt) => { const out = []; let list = []; const flush = () => { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } };
+    for (const line of String(txt).split('\n')) { const m = /^\s*[•*-]\s*(.*)$/.exec(line); if (m) list.push(`<li>${esc(m[1])}</li>`); else { flush(); if (line.trim()) out.push(`<p>${esc(line)}</p>`); } } flush(); return out.join(''); };
+  const sec = (h, list) => `<h2>${esc(h)}</h2>${list.map((x, i) => `<article><h3>${i + 1}. ${esc(x[0])}</h3>${body(x[1])}</article>`).join('')}`;
   const contact = [S.contact.whatsapp && /^\d{8,15}$/.test(S.contact.whatsapp) ? `<a href="https://wa.me/${S.contact.whatsapp}">${esc(t.wa)}</a>` : '',
     S.contact.email && /^[^\s@<>"']+@[^\s@<>"']+$/.test(S.contact.email) ? `<a href="mailto:${esc(S.contact.email)}">${esc(t.mail)}</a>` : ''].filter(Boolean).join(' · ');
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -836,6 +854,7 @@ function renderPolicies(lang, nonce, conf) {
 <style nonce="${nonce}">${SITE_CSS}</style></head><body><div class="wrap doc">
 <header><a class="logo" href="${home}"><img src="/img/logo.webp" alt="" width="40" height="40"><span>Car <b>Launcher</b></span></a><nav><a href="${home}">${esc(t.pol.back)}</a><a href="${t.lang === 'ar' ? '/en/policies' : '/policies'}">${esc(t.otherName)}</a></nav></header>
 <h1>${esc(t.pol.h)}</h1><p class="muted">${esc(t.pol.updated)}</p>
+<p class="intro">${esc(t.pol.intro)}</p>
 ${sec(t.pol.termsH, t.pol.terms)}${sec(t.pol.privH, t.pol.priv)}
 ${contact ? `<h2>${esc(t.pol.contactH)}</h2><p>${contact}</p>` : ''}
 <footer>${esc(t.foot)}</footer></div></body></html>`;

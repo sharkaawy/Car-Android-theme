@@ -214,6 +214,7 @@ ok('the two pages use different nonces', /nonce="([0-9a-f]+)"/.exec(homeHtml)[1]
 
 const pol = await getPage('/policies'); const polHtml = await pol.text();
 ok('Arabic policies page: terms (no refund, no extra services, YouTube) and privacy', pol.status === 200 && polHtml.includes('dir="rtl"') && polHtml.includes('لا يحق للمشترك استرداده') && polHtml.includes('لا يحق للمشترك طلب خدمات أو مزايا إضافية') && polHtml.includes('خدمات يوتيوب') && polHtml.includes('سياسة الخصوصية'));
+ok('policies: 11 terms, 10 privacy items, a bullet list, the warranty and the intro', (polHtml.match(/<article>/g) || []).length === 21 && polHtml.includes('<ul><li>') && polHtml.includes('القطعة المادية (OBD2) والضمان') && polHtml.includes('class="intro"'));
 ok('English policies page', (await (await getPage('/en/policies')).text()).includes('cannot be refunded'));
 ok('/privacy is the same page', (await (await getPage('/privacy')).text()).includes('سياسة الخصوصية'));
 ok('the home page links to the policies and asks for agreement', homeHtml.includes('href="/policies"') && homeHtml.includes('name="agree"'));
