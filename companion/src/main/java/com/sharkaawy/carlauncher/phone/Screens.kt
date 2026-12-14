@@ -3,7 +3,12 @@ package com.sharkaawy.carlauncher.phone
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -326,6 +331,8 @@ private fun HomeTab(onTab: (Int) -> Unit) {
     val history by Hub.history.collectAsStateWithLifecycle()
     val u = unit
     val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740)
+    // The connection is checked quietly every 20 seconds while the home page is open.
+    LaunchedEffect(u?.host) { while (unit != null) { kotlinx.coroutines.delay(20_000); Hub.ping(silent = true) } }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (u == null) {
             item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
@@ -333,16 +340,26 @@ private fun HomeTab(onTab: (Int) -> Unit) {
         } else {
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(u.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("${u.host}:${u.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            stringResource(when (reachable) { true -> R.string.home_online; false -> R.string.home_offline; null -> R.string.unit_checking }),
-                            color = if (reachable == false) warn else good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // The car's name with how it stands beside it: connected, connecting or not connected.
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(u.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                            val stateColor = when (reachable) { true -> good; false -> warn; null -> MaterialTheme.colorScheme.onSurfaceVariant }
+                            Box(Modifier.size(10.dp).background(stateColor, androidx.compose.foundation.shape.CircleShape))
+                            Text(
+                                stringResource(when (reachable) { true -> R.string.home_state_on; false -> R.string.home_state_off; null -> R.string.home_state_connecting }),
+                                color = stateColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            )
+                        }
+                        if (reachable == false) Text(stringResource(R.string.home_offline), fontSize = 13.sp, color = warn)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button({ Hub.findCar() }, Modifier.weight(1f)) { Text(stringResource(R.string.car_find), maxLines = 1) }
-                            OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
+                            // The circular arrow turns while a connection is being tried.
+                            val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
+                            val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
+                            OutlinedButton({ Hub.ping() }, enabled = reachable != null) {
+                                Icon(Icons.Rounded.Autorenew, stringResource(R.string.home_reconnect), Modifier.rotate(if (reachable == null) angle else 0f))
+                            }
                         }
                     }
                 }
@@ -350,10 +367,15 @@ private fun HomeTab(onTab: (Int) -> Unit) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val d = device
+                    // The same state as the Activation page: activated (yearly with the days left, or for life), in a trial with its days, or in grace after a cancel or an expiry.
                     val licText: Triple<String, String?, Color> = when {
                         d == null -> Triple("—", null, MaterialTheme.colorScheme.onSurfaceVariant)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> Triple(stringResource(R.string.home_licensed), null, good)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> Triple(stringResource(R.string.home_trial), stringResource(R.string.lic_badge_trial, d.daysLeft), warn)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.graceDaysLeft >= 0 ->
+                            Triple(stringResource(if (d.graceReason == "revoked") R.string.home_lic_revoked else R.string.home_lic_expired), stringResource(R.string.home_lic_days, d.graceDaysLeft), warn)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.expiresMs > 0 ->
+                            Triple(stringResource(R.string.home_licensed), stringResource(R.string.home_lic_days, ((d.expiresMs - System.currentTimeMillis()) / 86_400_000L + 1).toInt().coerceAtLeast(0)), good)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> Triple(stringResource(R.string.home_licensed), stringResource(R.string.home_lic_life), good)
+                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> Triple(stringResource(R.string.home_trial), stringResource(R.string.home_lic_days, d.daysLeft), warn)
                         d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN -> Triple(stringResource(R.string.lic_badge_open), null, good)
                         else -> Triple(stringResource(R.string.lic_badge_off), null, warn)
                     }
@@ -380,6 +402,20 @@ private fun HomeTab(onTab: (Int) -> Unit) {
                 }
             }
             item { Button({ onTab(1) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.files_send), fontSize = 17.sp) } }
+            // The trips' statistics, the same figures as the Trips page.
+            trips?.let { t ->
+                item {
+                    val minKm by Hub.minKm.collectAsStateWithLifecycle()
+                    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+                    val currency by Hub.currency.collectAsStateWithLifecycle()
+                    val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
+                    val summary = remember(shown) { TripsCsv.summary(shown) }
+                    Column(Modifier.clickable { onTab(3) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.home_trip_stats), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        SummaryCards(summary, price, currency)
+                    }
+                }
+            }
         }
     }
 }

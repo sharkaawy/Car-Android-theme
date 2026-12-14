@@ -356,10 +356,24 @@ object Hub {
 
     fun stopDiscovery() = discovery.stop()
 
-    fun ping() {
+    /** [silent]: check in the background without showing "connecting" (used by the home page's periodic check). */
+    fun ping(silent: Boolean = false) {
         val u = _unit.value ?: run { _reachable.value = null; return }
-        _reachable.value = null
-        scope.launch { _reachable.value = UnitClient.info(u.host, u.port) != null }
+        if (!silent) _reachable.value = null
+        scope.launch {
+            val ok = UnitClient.info(u.host, u.port) != null
+            _reachable.value = ok
+            // The first time the unit answers (after the app opens or the connection comes back) the phone and the unit catch up with each other.
+            if (ok && !syncedThisConnection) { syncedThisConnection = true; syncOnConnect() } else if (!ok) syncedThisConnection = false
+        }
+    }
+
+    private var syncedThisConnection = false
+
+    /** Everything that should happen by itself the moment the unit is reachable. */
+    private fun syncOnConnect() {
+        refreshDevice()
+        loadTripsFromUnit(quiet = true)
     }
 
     private fun save(u: SavedUnit?) {
@@ -384,6 +398,7 @@ object Hub {
                 _reachable.value = true
                 _message.value = Msg(R.string.msg_paired, listOf(info.unitName))
                 refreshItems()
+                syncedThisConnection = true; syncOnConnect()
             } catch (e: Exception) { _message.value = explain(e) }
         }
     }
@@ -534,29 +549,29 @@ object Hub {
         }
     }
 
-    private fun showTrips(text: String, source: String): Boolean {
+    private fun showTrips(text: String, source: String, quiet: Boolean = false): Boolean {
         val parsed = TripsCsv.parse(text)
-        if (parsed.isEmpty()) { _message.value = Msg(R.string.trips_bad_file); return false }
+        if (parsed.isEmpty()) { if (!quiet) _message.value = Msg(R.string.trips_bad_file); return false }
         _trips.value = TripsData(source, parsed)
         runCatching { tripsFile.writeText(text); app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply() }
-        _message.value = Msg(R.string.trips_loaded, listOf(parsed.size))
+        if (!quiet) _message.value = Msg(R.string.trips_loaded, listOf(parsed.size))
         return true
     }
 
     /** Downloads trips.csv from the paired unit (it is always among the files the unit offers) and shows it. */
-    fun loadTripsFromUnit() {
-        val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
+    fun loadTripsFromUnit(quiet: Boolean = false) {
+        val u = _unit.value ?: run { if (!quiet) _message.value = Msg(R.string.files_not_paired); return }
         _tripsLoading.value = true
         scope.launch {
             try {
                 val item = UnitClient.list(u.host, u.port, u.token).firstOrNull { it.name.equals("trips.csv", ignoreCase = true) }
-                    ?: run { _message.value = Msg(R.string.trips_none_on_unit); return@launch }
+                    ?: run { if (!quiet) _message.value = Msg(R.string.trips_none_on_unit); return@launch }
                 val out = java.io.ByteArrayOutputStream()
                 UnitClient.download(u.host, u.port, u.token, item.id, out)
                 _reachable.value = true
-                showTrips(out.toString("UTF-8"), u.name)
+                showTrips(out.toString("UTF-8"), u.name, quiet)
             } catch (e: Exception) {
-                _message.value = explain(e)
+                if (!quiet) _message.value = explain(e)
                 if (e is IOException && e !is UnitException) _reachable.value = false
             } finally { _tripsLoading.value = false }
         }

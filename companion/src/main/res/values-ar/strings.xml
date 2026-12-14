@@ -285,6 +285,15 @@
     <string name="menu_open">القائمة</string>
     <string name="home_online">متصلة الآن</string>
     <string name="home_offline">غير متاحة: افتح الإعدادات ← استقبال ملفات من الهاتف في الشاشة، واتصل بشبكة الواي فاي نفسها.</string>
+    <string name="home_state_on">متصلة</string>
+    <string name="home_state_connecting">جارٍ الاتصال…</string>
+    <string name="home_state_off">غير متصلة</string>
+    <string name="home_reconnect">إعادة الاتصال</string>
+    <string name="home_lic_days">متبقٍ %1$d يوم</string>
+    <string name="home_lic_life">مدى الحياة</string>
+    <string name="home_lic_revoked">ملغاة</string>
+    <string name="home_lic_expired">منتهية</string>
+    <string name="home_trip_stats">إحصائيات الرحلات</string>
     <string name="home_licence">التفعيل</string>
     <string name="home_licensed">مفعّلة</string>
     <string name="home_trial">تجريبي</string>
