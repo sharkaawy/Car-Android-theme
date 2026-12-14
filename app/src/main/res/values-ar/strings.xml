@@ -13,6 +13,12 @@
     <string name="tile_battery">البطارية</string>
     <string name="tile_load">حمل المحرك</string>
     <string name="tile_intake">حرارة الهواء</string>
+    <string name="tile_map">ضغط الهواء</string>
+    <string name="tile_ltft">تعديل الوقود</string>
+    <string name="tile_maf">تدفق الهواء</string>
+    <string name="settings_tiles">مربعات الصفحة الرئيسية</string>
+    <string name="settings_tiles_hint">اختر ما يعرضه كل مربع من المربعات الستة أسفل الصفحة الرئيسية. القيمة التي لا تبلّغ بها السيارة تظهر شرطتين.</string>
+    <string name="settings_tile_slot">المربع %1$d</string>
     <string name="tile_oil">حرارة الزيت</string>
 
     <string name="obd_connected">OBD متصل</string>

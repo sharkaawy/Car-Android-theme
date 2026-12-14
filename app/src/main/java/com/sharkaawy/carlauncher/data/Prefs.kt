@@ -268,6 +268,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("gauge_style", 0)
         set(v) = sp.edit().putInt("gauge_style", v).apply()
 
+    /** The six dashboard tiles, as comma-separated ids (see DashTiles). */
+    var dashTiles: String
+        get() = sp.getString("dash_tiles", "") ?: ""
+        set(v) = sp.edit().putString("dash_tiles", v).apply()
+
     var batteryWarn: Int
         get() = sp.getInt("battery_warn", 118)
         set(v) = sp.edit().putInt("battery_warn", v).apply()

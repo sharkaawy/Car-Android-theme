@@ -1014,6 +1014,11 @@ fun prefsTests() {
     eq("default thresholds", p.thresholds(), Thresholds())
     p.coolantWarn = 92; p.fuelDanger = 6
     eq("thresholds saved", Prefs(ctx).thresholds().let { it.coolantWarn to it.fuelDanger }, 92 to 6)
+    eq("default dash tiles", DashTiles.parse(p.dashTiles), DashTiles.DEFAULT)
+    eq("junk dash tiles", DashTiles.parse("fuel,bogus"), listOf("fuel") + DashTiles.DEFAULT.drop(1))
+    p.dashTiles = DashTiles.encode(DashTiles.with(DashTiles.DEFAULT, 5, "voltage"))
+    eq("dash tile saved", DashTiles.parse(Prefs(ctx).dashTiles)[5], "voltage")
+    eq("dash tile bad slot", DashTiles.with(DashTiles.DEFAULT, 9, "fuel"), DashTiles.DEFAULT)
     eq("default wifi", p.wifiHost to p.wifiPort, "192.168.0.10" to 35000)
     eq("presets padded", p.presets("x", 6), List(6) { 0f })
     p.savePresets("x", listOf(91.5f, 0f, 100.6f, 0f, 0f, 0f))

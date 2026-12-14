@@ -522,6 +522,25 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                     }
                 }
             }
+            Text(stringResource(R.string.settings_tiles), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            val dashTiles by vm.dashTiles.collectAsStateWithLifecycle()
+            val tileNames = mapOf(
+                "coolant" to R.string.tile_coolant, "instant" to R.string.tile_instant, "tripavg" to R.string.tile_trip_use,
+                "load" to R.string.tile_load, "trip" to R.string.tile_trip, "oil" to R.string.tile_oil, "intake" to R.string.tile_intake,
+                "fuel" to R.string.tile_fuel, "voltage" to R.string.tile_battery, "map" to R.string.tile_map,
+                "ltft" to R.string.tile_ltft, "maf" to R.string.tile_maf,
+            )
+            dashTiles.forEachIndexed { slot, cur ->
+                Text(stringResource(R.string.settings_tile_slot, slot + 1), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.sharkaawy.carlauncher.data.DashTiles.ids.forEach { id ->
+                        GlassChip(cur == id, { vm.setDashTile(slot, id) }) {
+                            Text(stringResource(tileNames.getValue(id)), fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+            }
+            Text(stringResource(R.string.settings_tiles_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             val lite by vm.liteMode.collectAsStateWithLifecycle()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(lite, { vm.setLiteMode(it) })

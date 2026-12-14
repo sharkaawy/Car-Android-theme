@@ -1284,6 +1284,13 @@ class CarCore(private val app: Application) {
     private val _gaugeStyle = MutableStateFlow(prefs.gaugeStyle)
     val gaugeStyle: StateFlow<Int> = _gaugeStyle.asStateFlow()
     fun setGaugeStyle(v: Int) { val c = v.coerceIn(0, 3); prefs.gaugeStyle = c; _gaugeStyle.value = c }
+    private val _dashTiles = MutableStateFlow(com.sharkaawy.carlauncher.data.DashTiles.parse(prefs.dashTiles))
+    /** Which stat each of the six dashboard tiles shows. */
+    val dashTiles: StateFlow<List<String>> = _dashTiles.asStateFlow()
+    fun setDashTile(slot: Int, id: String) {
+        val n = com.sharkaawy.carlauncher.data.DashTiles.with(_dashTiles.value, slot, id)
+        prefs.dashTiles = com.sharkaawy.carlauncher.data.DashTiles.encode(n); _dashTiles.value = n
+    }
     private val _fuelPrice = MutableStateFlow(prefs.fuelPrice)
     /** The price of a litre, set once in the settings: fill-ups use it instead of asking every time. 0 = not set. */
     val fuelPrice: StateFlow<Float> = _fuelPrice.asStateFlow()

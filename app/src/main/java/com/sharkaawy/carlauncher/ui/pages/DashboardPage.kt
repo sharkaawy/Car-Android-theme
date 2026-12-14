@@ -123,49 +123,59 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
             }
         }
 
-        if (restricted) LockedStrip(onActivate, Modifier.height(84.dp)) else Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (restricted) LockedStrip(onActivate, Modifier.height(84.dp)) else Row(Modifier.fillMaxWidth().height(136.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val tile = Modifier.weight(1f).fillMaxHeight()
-            StatTile(
-                stringResource(R.string.tile_coolant), obd.coolant.fmt(), "°C", tile,
-                level = when {
-                    (obd.coolant ?: 0f) >= th.coolantDanger -> Level.Danger
-                    (obd.coolant ?: 0f) >= th.coolantWarn -> Level.Warn
-                    // Blue while the engine is still warming up: go easy on it.
-                    obd.coolant != null && obd.coolant!! < COLD_ENGINE_C -> Level.Cold
-                    else -> Level.Normal
-                },
-            )
-            // Live consumption (the fuel level and the battery voltage are in the top bar now).
             val engineTenths by vm.engineTenths.collectAsStateWithLifecycle()
+            val slots by vm.dashTiles.collectAsStateWithLifecycle()
             val flow = fuelFlowLph(obd.maf, obd.map, obd.rpm, obd.intake, engineTenths / 10f)
-            when (val use = consumptionFromFlow(flow, speed)) {
-                is Consumption.PerHundredKm -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/100", tile, onClick = { fuelPopup = true })
-                is Consumption.PerHour -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/h", tile, onClick = { fuelPopup = true })
-                null -> StatTile(stringResource(R.string.tile_instant), "--", "L/100", tile, onClick = { fuelPopup = true })
-            }
-            // This trip's average, with the distance the fuel left should cover at that rate.
             val tripUse = trip?.avgConsumptionL100(tank)
-            StatTile(
-                stringResource(R.string.tile_trip_use), tripUse.fmt(1), "L/100", tile,
-                sub = estimatedRangeKm(obd.fuel, tank, tripUse ?: fuelSummary.averageL100)?.let { stringResource(R.string.tile_range, it) },
-            )
-            StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile)
-            StatTile(
-                stringResource(R.string.tile_trip), "%.1f".format(trip?.distanceKm ?: 0f), "km", tile,
-                sub = trip?.takeIf { it.movingSeconds > 0 }?.let { stringResource(R.string.tile_trip_avg, it.avgSpeed.roundToInt()) },
-            )
-            // Many cars never report oil temperature: show intake air instead of a tile full of dashes.
-            if (obd.oil != null) {
-                StatTile(
-                    stringResource(R.string.tile_oil), obd.oil.fmt(), "°C", tile,
-                    level = when {
-                        (obd.oil ?: 0f) >= th.oilDanger -> Level.Danger
-                        (obd.oil ?: 0f) >= th.oilWarn -> Level.Warn
-                        else -> Level.Normal
-                    },
-                )
-            } else {
-                StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile)
+            slots.forEach { id ->
+                when (id) {
+                    "coolant" -> StatTile(
+                        stringResource(R.string.tile_coolant), obd.coolant.fmt(), "°C", tile,
+                        level = when {
+                            (obd.coolant ?: 0f) >= th.coolantDanger -> Level.Danger
+                            (obd.coolant ?: 0f) >= th.coolantWarn -> Level.Warn
+                            // Blue while the engine is still warming up: go easy on it.
+                            obd.coolant != null && obd.coolant!! < COLD_ENGINE_C -> Level.Cold
+                            else -> Level.Normal
+                        },
+                    )
+                    "instant" -> when (val use = consumptionFromFlow(flow, speed)) {
+                        is Consumption.PerHundredKm -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/100", tile, onClick = { fuelPopup = true })
+                        is Consumption.PerHour -> StatTile(stringResource(R.string.tile_instant), use.value.fmt(1), "L/h", tile, onClick = { fuelPopup = true })
+                        null -> StatTile(stringResource(R.string.tile_instant), "--", "L/100", tile, onClick = { fuelPopup = true })
+                    }
+                    // This trip's average, with the distance the fuel left should cover at that rate.
+                    "tripavg" -> StatTile(
+                        stringResource(R.string.tile_trip_use), tripUse.fmt(1), "L/100", tile,
+                        sub = estimatedRangeKm(obd.fuel, tank, tripUse ?: fuelSummary.averageL100)?.let { stringResource(R.string.tile_range, it) },
+                    )
+                    "load" -> StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile)
+                    "trip" -> StatTile(
+                        stringResource(R.string.tile_trip), "%.1f".format(trip?.distanceKm ?: 0f), "km", tile,
+                        sub = trip?.takeIf { it.movingSeconds > 0 }?.let { stringResource(R.string.tile_trip_avg, it.avgSpeed.roundToInt()) },
+                    )
+                    // Many cars never report oil temperature: show intake air instead of a tile full of dashes.
+                    "oil" -> if (obd.oil != null) {
+                        StatTile(
+                            stringResource(R.string.tile_oil), obd.oil.fmt(), "°C", tile,
+                            level = when {
+                                (obd.oil ?: 0f) >= th.oilDanger -> Level.Danger
+                                (obd.oil ?: 0f) >= th.oilWarn -> Level.Warn
+                                else -> Level.Normal
+                            },
+                        )
+                    } else {
+                        StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile)
+                    }
+                    "intake" -> StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile)
+                    "fuel" -> StatTile(stringResource(R.string.tile_fuel), obd.fuel.fmt(), "%", tile)
+                    "voltage" -> StatTile(stringResource(R.string.tile_battery), obd.voltage.fmt(1), "V", tile)
+                    "map" -> StatTile(stringResource(R.string.tile_map), obd.map.fmt(), "kPa", tile)
+                    "ltft" -> StatTile(stringResource(R.string.tile_ltft), obd.ltft.fmt(1), "%", tile)
+                    "maf" -> StatTile(stringResource(R.string.tile_maf), obd.maf.fmt(1), "g/s", tile)
+                }
             }
         }
     }

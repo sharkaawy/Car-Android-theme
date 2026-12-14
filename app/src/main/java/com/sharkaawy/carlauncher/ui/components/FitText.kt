@@ -17,6 +17,6 @@ fun fitValueSp(widthDp: Float, valueChars: Int, unitChars: Int, fontScale: Float
  * (16 sp) each need about 1.6 line heights in the Cairo font. Never above [maxSp] or below [minSp].
  */
 fun fitValueHeightSp(heightDp: Float, fontScale: Float, hasSub: Boolean, maxSp: Float = 46f, minSp: Float = 20f): Float {
-    val sp = heightDp / (1.6f * fontScale) - 18f - (if (hasSub) 16f else 0f)
+    val sp = heightDp / (1.75f * fontScale) - 18f - (if (hasSub) 16f else 0f)
     return sp.coerceIn(minSp, maxSp)
 }
