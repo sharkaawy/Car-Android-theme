@@ -323,6 +323,7 @@ object Hub {
         loadLicenseState()
         loadSavedTrips()
         loadMaint()
+        loadMusicSets()
         _account.value = AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null })
         _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
         _currency.value = tripPrefs.getString("currency", "") ?: ""
@@ -376,6 +377,7 @@ object Hub {
         refreshDevice()
         loadTripsFromUnit(quiet = true)
         syncMaintenance()
+        flushMusicQueue()
     }
 
     // ---- the service list, kept the same on the phone and the unit ----
@@ -530,7 +532,8 @@ object Hub {
         return name to size
     }
 
-    private fun sendOne(u: SavedUnit, uri: Uri, play: String = "") {
+    /** True when the file reached the unit. */
+    private fun sendOne(u: SavedUnit, uri: Uri, play: String = ""): Boolean {
         val id = nextId++
         val (name, knownSize) = nameAndSize(uri)
         try {
@@ -549,10 +552,128 @@ object Hub {
                 record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, size, u.name, true))
                 _message.value = Msg(R.string.msg_done, listOf(name))
             } finally { temp?.delete() }
+            return true
         } catch (e: Exception) {
             record(TransferEntry(System.currentTimeMillis(), Direction.SENT, name, 0, u.name, false, (e as? UnitException)?.code ?: (e.message ?: "error")))
             _message.value = explain(e)
+            return false
         } finally { untrack(id) }
+    }
+
+    // ---- the songs on this phone: a small player, and a "like" that sends the song to the screen (by itself when it is connected, otherwise at the next connection) ----
+    data class PhoneSong(val id: Long, val uri: Uri, val title: String, val artist: String, val durationMs: Long)
+    data class LocalPlay(val songId: Long? = null, val playing: Boolean = false, val posMs: Long = 0, val durMs: Long = 0)
+    private val _songs = MutableStateFlow<List<PhoneSong>>(emptyList())
+    val songs: StateFlow<List<PhoneSong>> = _songs.asStateFlow()
+    private val _local = MutableStateFlow(LocalPlay())
+    val local: StateFlow<LocalPlay> = _local.asStateFlow()
+    private val musicPrefs get() = app.getSharedPreferences("music", 0)
+    private val _queued = MutableStateFlow<Set<String>>(emptySet())
+    /** Songs liked and waiting to be sent to the screen. */
+    val queued: StateFlow<Set<String>> = _queued.asStateFlow()
+    private val _sent = MutableStateFlow<Set<String>>(emptySet())
+    /** Songs already sent to the screen. */
+    val sentSongs: StateFlow<Set<String>> = _sent.asStateFlow()
+    private var player: android.media.MediaPlayer? = null
+
+    private fun loadMusicSets() {
+        _queued.value = musicPrefs.getStringSet("queued", emptySet()).orEmpty().toSet()
+        _sent.value = musicPrefs.getStringSet("sent", emptySet()).orEmpty().toSet()
+    }
+
+    private fun saveMusicSets() { musicPrefs.edit().putStringSet("queued", _queued.value).putStringSet("sent", _sent.value).apply() }
+
+    /** Reads the audio on the phone (needs the audio permission). */
+    fun loadSongs() {
+        scope.launch {
+            val list = ArrayList<PhoneSong>()
+            runCatching {
+                val coll = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                val cols = arrayOf(android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE, android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.DURATION)
+                app.contentResolver.query(coll, cols, android.provider.MediaStore.Audio.Media.IS_MUSIC + " != 0", null, android.provider.MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")?.use { c ->
+                    while (c.moveToNext() && list.size < 3000) {
+                        val id = c.getLong(0)
+                        val artist = c.getString(2)?.takeIf { it != "<unknown>" } ?: ""
+                        list += PhoneSong(id, android.content.ContentUris.withAppendedId(coll, id), c.getString(1) ?: "?", artist, c.getLong(3))
+                    }
+                }
+            }
+            _songs.value = list
+        }
+    }
+
+    fun playLocal(song: PhoneSong) {
+        stopLocal()
+        runCatching {
+            val p = android.media.MediaPlayer()
+            p.setAudioAttributes(android.media.AudioAttributes.Builder().setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
+            p.setDataSource(app, song.uri)
+            p.setOnCompletionListener { nextLocal() }
+            p.setOnErrorListener { _, _, _ -> stopLocal(); true }
+            p.prepare(); p.start()
+            player = p
+            _local.value = LocalPlay(song.id, true, 0, p.duration.toLong())
+        }.onFailure { stopLocal() }
+    }
+
+    fun stopLocal() {
+        runCatching { player?.release() }
+        player = null
+        _local.value = LocalPlay()
+    }
+
+    fun toggleLocal() {
+        val p = player ?: return
+        runCatching { if (p.isPlaying) p.pause() else p.start() }
+        refreshLocal()
+    }
+
+    fun seekLocal(ms: Long) { runCatching { player?.seekTo(ms.toInt()) }; refreshLocal() }
+
+    /** Called a few times a second while the player page is open: the position and whether it is playing. */
+    fun refreshLocal() {
+        val p = player ?: return
+        runCatching { _local.value = _local.value.copy(playing = p.isPlaying, posMs = p.currentPosition.toLong(), durMs = p.duration.toLong()) }
+    }
+
+    fun nextLocal(step: Int = 1) {
+        val list = _songs.value
+        val i = list.indexOfFirst { it.id == _local.value.songId }
+        if (i < 0 || list.isEmpty()) { stopLocal(); return }
+        playLocal(list[(i + step + list.size) % list.size])
+    }
+
+    /** Liking a song queues it for the screen: it is sent at once when connected, otherwise by itself at the next connection. */
+    fun likeSong(song: PhoneSong) {
+        val key = song.uri.toString()
+        if (key in _sent.value) return
+        _queued.value = _queued.value + key
+        saveMusicSets()
+        if (_reachable.value == true) flushMusicQueue()
+    }
+
+    fun unlikeSong(song: PhoneSong) { _queued.value = _queued.value - song.uri.toString(); saveMusicSets() }
+
+    private var flushing = false
+
+    /** Sends every liked song that is still waiting, one after another. */
+    fun flushMusicQueue() {
+        val u = _unit.value ?: return
+        if (flushing || _queued.value.isEmpty()) return
+        flushing = true
+        scope.launch {
+            try {
+                for (key in _queued.value.toList()) {
+                    if (key !in _queued.value) continue
+                    val ok = sendOne(u, Uri.parse(key))
+                    if (!ok) break
+                    _queued.value = _queued.value - key
+                    _sent.value = _sent.value + key
+                    saveMusicSets()
+                }
+                refreshItems()
+            } finally { flushing = false }
+        }
     }
 
     // ---- the unit's trips.csv, read on the phone ----
