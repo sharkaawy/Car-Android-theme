@@ -580,10 +580,32 @@ object Hub {
     private val _shuffle = MutableStateFlow(false)
     val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
     fun toggleShuffle() { _shuffle.value = !_shuffle.value }
+    private val _repeat = MutableStateFlow(0)
+    /** 0 = no repeat, 1 = repeat the whole list, 2 = repeat this song. */
+    val repeat: StateFlow<Int> = _repeat.asStateFlow()
+    private val _autoNext = MutableStateFlow(true)
+    /** On: when a song ends the next one starts; off: it stops there. */
+    val autoNext: StateFlow<Boolean> = _autoNext.asStateFlow()
+    fun cycleRepeat() { _repeat.value = (_repeat.value + 1) % 3; musicPrefs.edit().putInt("repeat", _repeat.value).apply() }
+    fun toggleAutoNext() { _autoNext.value = !_autoNext.value; musicPrefs.edit().putBoolean("autoNext", _autoNext.value).apply() }
+
+    /** A song reached its end: repeat it, stop, or move on, as the repeat and auto-next buttons say. */
+    private fun onLocalCompleted() {
+        val list = localQueue.ifEmpty { _songs.value }
+        val i = list.indexOfFirst { it.id == _local.value.songId }
+        when {
+            _repeat.value == 2 -> runCatching { player?.seekTo(0); player?.start(); refreshLocal() }
+            !_autoNext.value -> runCatching { player?.pause(); player?.seekTo(0); refreshLocal() }
+            _repeat.value == 0 && !_shuffle.value && i == list.lastIndex -> stopLocal()
+            else -> nextLocal(1)
+        }
+    }
 
     private fun loadMusicSets() {
         _queued.value = musicPrefs.getStringSet("queued", emptySet()).orEmpty().toSet()
         _sent.value = musicPrefs.getStringSet("sent", emptySet()).orEmpty().toSet()
+        _repeat.value = musicPrefs.getInt("repeat", 0)
+        _autoNext.value = musicPrefs.getBoolean("autoNext", true)
     }
 
     private fun saveMusicSets() { musicPrefs.edit().putStringSet("queued", _queued.value).putStringSet("sent", _sent.value).apply() }
@@ -621,7 +643,7 @@ object Hub {
             val p = android.media.MediaPlayer()
             p.setAudioAttributes(android.media.AudioAttributes.Builder().setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
             p.setDataSource(app, song.uri)
-            p.setOnCompletionListener { nextLocal() }
+            p.setOnCompletionListener { onLocalCompleted() }
             p.setOnErrorListener { _, _, _ -> stopLocal(); true }
             p.prepare(); p.start()
             player = p

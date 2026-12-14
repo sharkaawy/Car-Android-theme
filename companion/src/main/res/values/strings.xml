@@ -340,6 +340,10 @@
     <string name="pm_shuffle">Shuffle</string>
     <string name="pm_permission">Allow access to the music on this phone to play it here and send what you like to the screen.</string>
     <string name="pm_from_phone">From this phone</string>
+    <string name="pm_repeat">Repeat: off</string>
+    <string name="pm_repeat_all">Repeat the list</string>
+    <string name="pm_repeat_one">Repeat this song</string>
+    <string name="pm_auto_next">Play the next one automatically</string>
     <string name="home_licence">Activation</string>
     <string name="home_licensed">Activated</string>
     <string name="home_trial">Trial</string>

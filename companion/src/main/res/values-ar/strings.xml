@@ -340,6 +340,10 @@
     <string name="pm_shuffle">عشوائي</string>
     <string name="pm_permission">اسمح بالوصول إلى الموسيقى على الهاتف لتشغيلها هنا وإرسال ما يعجبك إلى الشاشة.</string>
     <string name="pm_from_phone">من الهاتف</string>
+    <string name="pm_repeat">تكرار: متوقف</string>
+    <string name="pm_repeat_all">تكرار القائمة</string>
+    <string name="pm_repeat_one">تكرار الأغنية</string>
+    <string name="pm_auto_next">تشغيل التالي تلقائياً</string>
     <string name="home_licence">التفعيل</string>
     <string name="home_licensed">مفعّلة</string>
     <string name="home_trial">تجريبي</string>

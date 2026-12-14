@@ -28,6 +28,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
@@ -311,22 +314,34 @@ private fun FullPlayer(song: Hub.PhoneSong, onClose: () -> Unit) {
                     Text(clock(local.durMs), fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ Hub.toggleShuffle() }) { Icon(Icons.Rounded.Shuffle, stringResource(R.string.pm_shuffle), tint = if (shuffle) Gold else Color.White.copy(alpha = 0.7f)) }
-                    Box(Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(-1) }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev), Modifier.size(30.dp), tint = Color.White)
+                // Every control is an icon: the ones that are on are orange, the ones that are off are grey.
+                val repeat by Hub.repeat.collectAsStateWithLifecycle()
+                val autoNext by Hub.autoNext.collectAsStateWithLifecycle()
+                val off = Color.White.copy(alpha = 0.6f)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ Hub.toggleShuffle() }, Modifier.size(42.dp)) { Icon(Icons.Rounded.Shuffle, stringResource(R.string.pm_shuffle), Modifier.size(24.dp), tint = if (shuffle) Gold else off) }
+                    IconButton({ Hub.cycleRepeat() }, Modifier.size(42.dp)) {
+                        Icon(
+                            if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            stringResource(when (repeat) { 2 -> R.string.pm_repeat_one; 1 -> R.string.pm_repeat_all; else -> R.string.pm_repeat }),
+                            Modifier.size(24.dp), tint = if (repeat > 0) Gold else off,
+                        )
                     }
-                    Box(Modifier.size(78.dp).clip(CircleShape).background(Gold).clickable { Hub.toggleLocal() }, contentAlignment = Alignment.Center) {
-                        Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle), Modifier.size(42.dp), tint = Color(0xFF1B1B1B))
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(-1) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev), Modifier.size(28.dp), tint = Color.White)
                     }
-                    Box(Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(1) }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(30.dp), tint = Color.White)
+                    Box(Modifier.size(72.dp).clip(CircleShape).background(Gold).clickable { Hub.toggleLocal() }, contentAlignment = Alignment.Center) {
+                        Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle), Modifier.size(40.dp), tint = Color(0xFF1B1B1B))
                     }
-                    // Send to the screen: an icon beside the arrows (green once sent, orange while it waits for the connection; tapping an orange one cancels it).
-                    IconButton({ if (key in queued) Hub.unlikeSong(song) else if (key !in sent) Hub.likeSong(song) }) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(1) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(28.dp), tint = Color.White)
+                    }
+                    IconButton({ Hub.toggleAutoNext() }, Modifier.size(42.dp)) { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(R.string.pm_auto_next), Modifier.size(26.dp), tint = if (autoNext) Gold else off) }
+                    // Send to the screen: green once sent, orange while it waits for the connection (tapping an orange one cancels it).
+                    IconButton({ if (key in queued) Hub.unlikeSong(song) else if (key !in sent) Hub.likeSong(song) }, Modifier.size(42.dp)) {
                         Icon(
                             if (key in sent) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Send, stringResource(R.string.pm_send),
-                            Modifier.size(28.dp), tint = if (key in sent) Color(0xFF69F0AE) else if (key in queued) Gold else Color.White,
+                            Modifier.size(24.dp), tint = if (key in sent) Color(0xFF69F0AE) else if (key in queued) Gold else Color.White,
                         )
                     }
                 }
