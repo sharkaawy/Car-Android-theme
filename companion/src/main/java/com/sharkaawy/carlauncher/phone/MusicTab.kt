@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -269,7 +271,6 @@ private fun FullPlayer(song: Hub.PhoneSong, onClose: () -> Unit) {
     val shuffle by Hub.shuffle.collectAsStateWithLifecycle()
     val queued by Hub.queued.collectAsStateWithLifecycle()
     val sent by Hub.sentSongs.collectAsStateWithLifecycle()
-    val unit by Hub.unit.collectAsStateWithLifecycle()
     val key = song.uri.toString()
     val cover by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -321,21 +322,17 @@ private fun FullPlayer(song: Hub.PhoneSong, onClose: () -> Unit) {
                     Box(Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(1) }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(30.dp), tint = Color.White)
                     }
-                    Spacer(Modifier.size(48.dp))
-                }
-                Spacer(Modifier.height(18.dp))
-                // Sending to the screen.
-                when {
-                    key in sent -> Text(stringResource(R.string.pm_sent), color = Color(0xFF69F0AE), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    key in queued -> {
-                        Text(stringResource(R.string.pm_queued), fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
-                        androidx.compose.material3.TextButton({ Hub.unlikeSong(song) }) { Text(stringResource(R.string.pm_unqueue), color = Gold) }
-                    }
-                    else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button({ Hub.likeSong(song) }, Modifier.weight(1f)) { Text(stringResource(R.string.pm_send), maxLines = 1, fontSize = 14.sp) }
-                        if (unit != null) androidx.compose.material3.OutlinedButton({ Hub.sendAndPlay(song) }, Modifier.weight(1f)) { Text(stringResource(R.string.pm_play_on_screen), maxLines = 1, fontSize = 13.sp, color = Color.White) }
+                    // Send to the screen: an icon beside the arrows (green once sent, orange while it waits for the connection; tapping an orange one cancels it).
+                    IconButton({ if (key in queued) Hub.unlikeSong(song) else if (key !in sent) Hub.likeSong(song) }) {
+                        Icon(
+                            if (key in sent) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Send, stringResource(R.string.pm_send),
+                            Modifier.size(28.dp), tint = if (key in sent) Color(0xFF69F0AE) else if (key in queued) Gold else Color.White,
+                        )
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                if (key in sent) Text(stringResource(R.string.pm_sent), color = Color(0xFF69F0AE), fontSize = 13.sp)
+                else if (key in queued) Text(stringResource(R.string.pm_queued), fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
                 Spacer(Modifier.height(16.dp))
             }
         }
