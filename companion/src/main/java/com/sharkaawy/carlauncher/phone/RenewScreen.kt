@@ -73,6 +73,10 @@ internal fun ContactTab(context: android.content.Context) {
     var part by remember { mutableStateOf(0) }
     var unitId by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf("") }
+    var gov by remember { mutableStateOf(-1) }
+    var wil by remember { mutableStateOf(-1) }
+    var address by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val d = device
@@ -83,7 +87,9 @@ internal fun ContactTab(context: android.content.Context) {
     val plans = ui.plans
     fun open(uri: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     val phoneOk = Regex("^[+0-9 ()-]{7,20}$").matches(phone.trim())
-    val canSend = !ui.busy && plans != null && (if (isRenew) unitId.isNotBlank() && (phone.isBlank() || phoneOk) else name.trim().length >= 2 && phoneOk)
+    val shipping = !isRenew && part != 0
+    val shipOk = !shipping || (gov >= 0 && wil >= 0 && address.trim().length >= 5)
+    val canSend = !ui.busy && plans != null && (if (isRenew) unitId.isNotBlank() && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         item {
@@ -124,10 +130,18 @@ internal fun ContactTab(context: android.content.Context) {
                         }
                     }
                     OutlinedTextField(unitId, { unitId = it.uppercase().take(14) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.req_unit else R.string.req_unit_opt)) }, singleLine = true)
-                    if (!isRenew) OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.req_name)) }, singleLine = true)
+                    OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.renew_name else R.string.req_name)) }, singleLine = true)
+                    if (!isRenew) OutlinedTextField(city, { city = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.req_city)) }, singleLine = true)
+                    if (shipping && plans != null && plans.places.isNotEmpty()) {
+                        Text(stringResource(R.string.req_ship), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        PickBox(stringResource(R.string.req_gov), plans.places.getOrNull(gov)?.let { if (arabic) it.ar else it.en }.orEmpty(), plans.places.map { if (arabic) it.ar else it.en }) { gov = it; wil = -1 }
+                        PickBox(stringResource(R.string.req_wil), plans.places.getOrNull(gov)?.wilayats?.getOrNull(wil)?.let { if (arabic) it.first else it.second }.orEmpty(),
+                            plans.places.getOrNull(gov)?.wilayats?.map { if (arabic) it.first else it.second }.orEmpty()) { wil = it }
+                        OutlinedTextField(address, { address = it.take(200) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.req_address)) }, minLines = 2, maxLines = 4)
+                    }
                     OutlinedTextField(phone, { phone = it.take(20) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.renew_phone else R.string.req_phone)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
                     OutlinedTextField(note, { note = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_note)) }, minLines = 2, maxLines = 4)
-                    Button({ if (isRenew) Hub.submitRenew(unitId.trim(), plan, phone, note) else Hub.submitNewLicence(unitId, plan, name, phone, note, part) }, Modifier.fillMaxWidth(), enabled = canSend) {
+                    Button({ if (isRenew) Hub.submitRenew(unitId.trim(), plan, name, phone, note) else Hub.submitNewLicence(unitId, plan, name, phone, note, part, city, gov, wil, address) }, Modifier.fillMaxWidth(), enabled = canSend) {
                         Text(stringResource(if (isRenew) R.string.renew_send else R.string.req_send_new))
                     }
                     Text(stringResource(R.string.req_agree), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -401,4 +401,11 @@
     <string name="part_in_stock">In stock</string>
     <string name="part_wait">Out of stock, arrives in about %1$d days</string>
     <string name="req_sent_wait">Your request was sent. The part is out of stock and should reach you in about %1$d days. The owner will contact you.</string>
+    <string name="renew_name">Registered user name (as on the licence)</string>
+    <string name="renew_name_wrong">The user name does not match the one registered on this screen\'s licence. Type it as it was registered.</string>
+    <string name="req_city">City</string>
+    <string name="req_ship">Delivery address (needed when you order the part)</string>
+    <string name="req_gov">Governorate</string>
+    <string name="req_wil">Wilayat</string>
+    <string name="req_address">Address (area, street, nearest landmark)</string>
 </resources>

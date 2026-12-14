@@ -876,12 +876,12 @@ object Hub {
         }
     }
 
-    fun submitRenew(deviceId: String, plan: String, phone: String, note: String) {
+    fun submitRenew(deviceId: String, plan: String, name: String, phone: String, note: String) {
         if (_renew.value.busy) return
         _renew.update { it.copy(busy = true) }
         scope.launch {
             try {
-                val id = com.sharkaawy.carlauncher.shared.RenewApi.submit(serverBase(), deviceId, plan, phone.trim(), note.trim())
+                val id = com.sharkaawy.carlauncher.shared.RenewApi.submit(serverBase(), deviceId, plan, name.trim(), phone.trim(), note.trim())
                 _renew.update { it.copy(busy = false, state = com.sharkaawy.carlauncher.shared.RenewState(id, System.currentTimeMillis(), plan, "new", "")) }
                 _message.value = Msg(R.string.renew_sent)
             } catch (e: AdminError) { requestFailed(e) }
@@ -889,12 +889,12 @@ object Hub {
     }
 
     /** A request for a new licence (the screen has none yet): sent as an order the owner sees under "Orders". */
-    fun submitNewLicence(deviceId: String, plan: String, name: String, phone: String, note: String, part: Int = 0) {
+    fun submitNewLicence(deviceId: String, plan: String, name: String, phone: String, note: String, part: Int = 0, city: String = "", gov: Int = -1, wil: Int = -1, address: String = "") {
         if (_renew.value.busy) return
         _renew.update { it.copy(busy = true) }
         scope.launch {
             try {
-                val r = com.sharkaawy.carlauncher.shared.RenewApi.order(serverBase(), deviceId.trim().uppercase(), plan, name.trim(), phone.trim(), note.trim(), java.util.Locale.getDefault().language, part)
+                val r = com.sharkaawy.carlauncher.shared.RenewApi.order(serverBase(), deviceId.trim().uppercase(), plan, name.trim(), phone.trim(), note.trim(), java.util.Locale.getDefault().language, part, city.trim(), gov, wil, address.trim())
                 _renew.update { it.copy(busy = false) }
                 _message.value = if (r.wait > 0) Msg(R.string.req_sent_wait, listOf(r.wait)) else Msg(R.string.req_sent_new)
             } catch (e: AdminError) { requestFailed(e) }
@@ -907,6 +907,7 @@ object Hub {
             "pending" -> Msg(R.string.renew_pending)
             "no licence" -> Msg(R.string.renew_nolicence)
             "slow down" -> Msg(R.string.renew_slow)
+            "name required", "name mismatch" -> Msg(R.string.renew_name_wrong)
             "bad request" -> Msg(R.string.req_check_data)
             else -> Msg(R.string.renew_failed, listOf(e.message ?: "?"))
         }

@@ -401,4 +401,11 @@
     <string name="part_in_stock">متوفرة</string>
     <string name="part_wait">غير متوفرة حالياً، تصل خلال %1$d يوم تقريباً</string>
     <string name="req_sent_wait">تم إرسال طلبك. القطعة غير متوفرة حالياً وتصلك خلال %1$d يوم تقريباً، وسيتواصل معك المالك.</string>
+    <string name="renew_name">اسم المستخدم المسجل (كما في الترخيص)</string>
+    <string name="renew_name_wrong">اسم المستخدم لا يطابق المسجل في الترخيص لهذه الشاشة. اكتبه كما سُجّل.</string>
+    <string name="req_city">المدينة</string>
+    <string name="req_ship">عنوان التوصيل (مطلوب عند طلب القطعة)</string>
+    <string name="req_gov">المحافظة</string>
+    <string name="req_wil">الولاية</string>
+    <string name="req_address">العنوان (الحي، الشارع، أقرب معلم)</string>
 </resources>

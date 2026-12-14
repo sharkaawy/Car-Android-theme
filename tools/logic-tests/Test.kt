@@ -2294,4 +2294,6 @@ fun ownerKeysTests() {
     val rp = RenewApi.parsePlans(pj)
     eq("plans carry the parts", rp.parts.map { Triple(it.id, it.inStock, it.lead) }, listOf(Triple(1, true, 7), Triple(2, false, 4)))
     eq("an old server without parts gives none", RenewApi.parsePlans(org.json.JSONObject("""{"plans":[],"currency":{}}""")).parts.size, 0)
+    val pj2 = org.json.JSONObject("""{"plans":[],"currency":{},"places":[{"ar":"مسقط","en":"Muscat","w":[{"ar":"السيب","en":"As Seeb"},{"ar":"بوشر","en":"Bawshar"}]}]}""")
+    eq("the places come with their wilayats", RenewApi.parsePlans(pj2).places.map { it.en to it.wilayats.map { w -> w.second } }, listOf("Muscat" to listOf("As Seeb", "Bawshar")))
 }

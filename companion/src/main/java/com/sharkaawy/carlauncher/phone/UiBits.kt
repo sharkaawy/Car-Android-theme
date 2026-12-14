@@ -30,3 +30,17 @@ internal fun FilterBar(busy: Boolean, onRefresh: () -> Unit, chips: @Composable 
         IconButton(onRefresh, enabled = !busy) { Icon(Icons.Rounded.Refresh, stringResource(R.string.site_refresh)) }
     }
 }
+
+/** A field that opens a list to choose from (a governorate, a wilayat); [onPick] gets the index chosen. */
+@androidx.compose.runtime.Composable
+internal fun PickBox(label: String, value: String, options: List<String>, onPick: (Int) -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth()) {
+        androidx.compose.material3.OutlinedButton({ open = true }, androidx.compose.ui.Modifier.fillMaxWidth(), enabled = options.isNotEmpty()) {
+            androidx.compose.material3.Text(if (value.isBlank()) label else "$label: $value", maxLines = 1)
+        }
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            options.forEachIndexed { i, o -> androidx.compose.material3.DropdownMenuItem({ androidx.compose.material3.Text(o) }, { open = false; onPick(i) }) }
+        }
+    }
+}

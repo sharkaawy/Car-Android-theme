@@ -129,7 +129,10 @@ object AccountApi {
 data class RenewPlan(val id: String, val ar: String, val en: String, val price: Double)
 
 /** The plans and prices the owner set on the website, and how to reach the owner. */
-data class RenewPlans(val currencyAr: String, val currencyEn: String, val whatsapp: String, val email: String, val plans: List<RenewPlan>, val parts: List<RenewPart> = emptyList())
+data class RenewPlans(val currencyAr: String, val currencyEn: String, val whatsapp: String, val email: String, val plans: List<RenewPlan>, val parts: List<RenewPart> = emptyList(), val places: List<RenewPlace> = emptyList())
+
+/** An Omani governorate with its wilayats (Arabic and English names), for the delivery address. */
+data class RenewPlace(val ar: String, val en: String, val wilayats: List<Pair<String, String>>)
 
 /** A part (a kind of OBD reader) that can be ordered with a licence: its price is added to the plan's; when it is out of stock the customer can still order and waits [lead] days. */
 data class RenewPart(val id: Int, val ar: String, val en: String, val price: Double, val inStock: Boolean, val lead: Int)
@@ -169,7 +172,8 @@ object RenewApi {
         val cur = o.optJSONObject("currency")
         return RenewPlans(cur?.optString("ar").orEmpty(), cur?.optString("en").orEmpty(), o.optString("whatsapp"), o.optString("email"),
             (0 until a.length()).map { a.getJSONObject(it).let { p -> RenewPlan(p.getString("id"), p.optString("ar"), p.optString("en"), p.optDouble("price")) } },
-            o.optJSONArray("parts")?.let { pa -> (0 until pa.length()).map { pa.getJSONObject(it).let { p -> RenewPart(p.optInt("id"), p.optString("ar"), p.optString("en"), p.optDouble("price"), p.optBoolean("inStock"), p.optInt("lead")) } } } ?: emptyList())
+            o.optJSONArray("parts")?.let { pa -> (0 until pa.length()).map { pa.getJSONObject(it).let { p -> RenewPart(p.optInt("id"), p.optString("ar"), p.optString("en"), p.optDouble("price"), p.optBoolean("inStock"), p.optInt("lead")) } } } ?: emptyList(),
+            o.optJSONArray("places")?.let { ga -> (0 until ga.length()).map { ga.getJSONObject(it).let { g -> RenewPlace(g.optString("ar"), g.optString("en"), g.optJSONArray("w")?.let { wa -> (0 until wa.length()).map { j -> wa.getJSONObject(j).let { w -> w.optString("ar") to w.optString("en") } } } ?: emptyList()) } } } ?: emptyList())
     }
 
     fun parseState(o: JSONObject): RenewState? {
@@ -181,10 +185,12 @@ object RenewApi {
     fun status(base: String, device: String): RenewState? = parseState(call(base, "/api/renew/status", JSONObject().put("dev", device)))
 
     /** Sends a renewal request for a screen that has a licence. No picture is asked for: the owner agrees the payment by contact. Returns the request number. */
-    fun submit(base: String, device: String, plan: String, phone: String, note: String): Long =
-        call(base, "/api/renew", JSONObject().put("dev", device).put("plan", plan).put("phone", phone).put("note", note)).optLong("id")
+    fun submit(base: String, device: String, plan: String, name: String, phone: String, note: String): Long =
+        call(base, "/api/renew", JSONObject().put("dev", device).put("plan", plan).put("name", name).put("phone", phone).put("note", note)).optLong("id")
 
     /** Asks for a new licence: it goes in as an order, like the website's form (the sender accepts the policies by sending). Returns the order number. */
-    fun order(base: String, device: String, plan: String, name: String, phone: String, note: String, lang: String, part: Int = 0): OrderResult =
-        call(base, "/api/order", JSONObject().put("name", name).put("phone", phone).put("plan", plan).put("part", part).put("device", device).put("note", note).put("agree", 1).put("lang", lang)).let { OrderResult(it.optLong("id"), it.optInt("wait")) }
+    fun order(base: String, device: String, plan: String, name: String, phone: String, note: String, lang: String, part: Int = 0,
+              city: String = "", gov: Int = -1, wil: Int = -1, address: String = ""): OrderResult =
+        call(base, "/api/order", JSONObject().put("name", name).put("phone", phone).put("plan", plan).put("part", part).put("device", device).put("note", note).put("agree", 1).put("lang", lang)
+            .put("v", 2).put("city", city).put("gov", gov).put("wil", wil).put("address", address)).let { OrderResult(it.optLong("id"), it.optInt("wait")) }
 }

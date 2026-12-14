@@ -229,6 +229,17 @@ const row1 = sql.prepare('SELECT * FROM orders WHERE id=?').get(o1b.id);
 eq('price is the server price, not the form price', [row1.price, row1.plan, row1.part, row1.device, row1.status], [planOf('annual', 1), 'annual', 1, 'AB12-CD34-EF56', 'new']);
 eq('no part price', sql.prepare('SELECT price FROM orders WHERE id=?').get((await (await ord({ ...good, part: 0, plan: 'life' }, '2.2.2.2')).json()).id).price, planOf('life', 0));
 eq('unknown plan refused', (await ord({ ...good, plan: 'free' }, '3.3.3.3')).status, 400);
+// ---- city and delivery address ----
+const v2 = { ...good, v: 2, city: 'Sohar', part: 0 };
+eq('v2 order needs the city', (await ord({ ...v2, city: '' }, '9.1.1.1')).status, 400);
+eq('v2 order without a part needs no address', (await ord(v2, '9.1.1.2')).status, 200);
+eq('v2 order with a part needs the address', (await ord({ ...v2, part: 1 }, '9.1.1.3')).status, 400);
+eq('a wilayat that is not in the governorate is refused', (await ord({ ...v2, part: 1, gov: 0, wil: 99, address: 'Street 1, house 2' }, '9.1.1.4')).status, 400);
+const shipO = await (await ord({ ...v2, part: 1, gov: 6, wil: 0, address: 'Street 1, house 2' }, '9.1.1.5')).json();
+ok('the delivery address is kept with the order', sql.prepare('SELECT note FROM orders WHERE id=?').get(shipO.id).note.startsWith('[التوصيل: شمال الباطنة - صحار - Street 1, house 2]'));
+eq('an old app without v is still accepted', (await ord({ ...good, part: 1 }, '9.1.1.6')).status, 200);
+ok('public plans list the places', (await (await handle(new Request('https://x/api/plans'), env)).json()).places.length === 11);
+
 // ---- parts: types, stock, lead days ----
 const pg0 = (await adm({ action: 'siteGet' })).body.site.parts;
 eq('one default part, in stock', pg0.map((x) => [x.id, x.stock, x.lead]), [[1, 10, 7]]);
@@ -312,15 +323,17 @@ const rn = (b, ip = '5.5.5.5') => handle(new Request('https://x/api/renew', { me
 const pl = await (await handle(new Request('https://x/api/plans'), env)).json();
 eq('public plans: annual and life with the without-part price', [pl.ok, pl.plans.map((p) => [p.id, p.price]), pl.currency.en], [true, [['annual', 10.5], ['life', 30]], 'OMR']);
 await adm({ action: 'create', id: 'L-REN1', device: RDEV, name: 'Renew Me', type: 'annual', exp: now - DAY / 2 });
-eq('not a picture: refused', (await rn({ dev: RDEV, plan: 'annual', receipt: 'aGVsbG8=' })).status, 400);
-eq('too big: refused', (await rn({ dev: RDEV, plan: 'annual', receipt: '/9j/' + 'A'.repeat(900001) })).status, 400);
-eq('unknown plan: refused', (await rn({ dev: RDEV, plan: 'free', receipt: jpeg })).status, 400);
+eq('not a picture: refused', (await rn({ name: 'Renew Me', dev: RDEV, plan: 'annual', receipt: 'aGVsbG8=' })).status, 400);
+eq('too big: refused', (await rn({ name: 'Renew Me', dev: RDEV, plan: 'annual', receipt: '/9j/' + 'A'.repeat(900001) })).status, 400);
+eq('unknown plan: refused', (await rn({ name: 'Renew Me', dev: RDEV, plan: 'free', receipt: jpeg })).status, 400);
 eq('a screen with no licence: refused', (await rn({ dev: 'ABCD-ABCD-ABCD', plan: 'annual', receipt: jpeg })).status, 404);
-const r1 = await rn({ dev: RDEV, plan: 'annual', receipt: jpeg, phone: '+968 9000 0000', note: 'paid' });
+const r1 = await rn({ name: 'Renew Me', dev: RDEV, plan: 'annual', receipt: jpeg, phone: '+968 9000 0000', note: 'paid' });
 const r1b = await r1.json();
 eq('renewal request accepted', [r1.status, r1b.ok, r1b.id > 0], [200, true, true]);
 eq('price comes from the server', sql.prepare('SELECT price, plan, status FROM renewals WHERE id=?').get(r1b.id), { price: 10.5, plan: 'annual', status: 'new' });
-eq('a second one while one is waiting is refused', (await rn({ dev: RDEV, plan: 'life', receipt: jpeg })).status, 409);
+eq('a renewal without the registered name is refused', (await (await rn({ dev: RDEV, plan: 'annual' }, '5.5.5.9')).json()).error, 'name required');
+eq('a wrong name is refused', (await (await rn({ name: 'Someone Else', dev: RDEV, plan: 'annual' }, '5.5.5.9')).json()).error, 'name mismatch');
+eq('a second one while one is waiting is refused', (await rn({ name: 'Renew Me', dev: RDEV, plan: 'life', receipt: jpeg })).status, 409);
 const st1 = await (await post('/api/renew/status', { dev: RDEV })).json();
 eq('customer sees it is waiting', [st1.request.status, st1.request.plan], ['new', 'annual']);
 ok('the status answer carries no receipt or phone', !('receipt' in st1.request) && !('phone' in st1.request));
@@ -335,13 +348,13 @@ const renAfter = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 
 ok('the licence now runs a year from today (it had ended)', renAfter.status === 'active' && renAfter.type === 'annual' && Math.abs(renAfter.exp - (Date.now() + 365 * DAY)) < 5 * 60000 && renAfter.exp > renBefore.exp);
 eq('the screen is told it is approved', (await (await post('/api/renew/status', { dev: RDEV })).json()).request.status, 'approved');
 eq('a decided request cannot be decided again', (await adm({ action: 'renewalSet', oid: r1b.id, status: 'rejected' })).status, 409);
-const r2b = await (await rn({ dev: RDEV, plan: 'life' })).json();
+const r2b = await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'life' })).json();
 eq('a request without a receipt is accepted (none is asked for now)', [r2b.ok, sql.prepare('SELECT receipt FROM renewals WHERE id=?').get(r2b.id).receipt], [true, '']);
 eq('a new request after the old one was decided', r2b.ok, true);
 eq('reject with a reason', (await adm({ action: 'renewalSet', oid: r2b.id, status: 'rejected', reply: 'amount is short' })).status, 200);
 const st2 = await (await post('/api/renew/status', { dev: RDEV })).json();
 eq('the reason reaches the screen', [st2.request.status, st2.request.reply], ['rejected', 'amount is short']);
-const r3b = await (await rn({ dev: RDEV, plan: 'life', receipt: jpeg })).json();
+const r3b = await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'life', receipt: jpeg })).json();
 await adm({ action: 'renewalSet', oid: r3b.id, status: 'approved' });
 const lifeRow = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 'L-REN1');
 eq('lifetime approval makes it open', [lifeRow.type, lifeRow.exp], ['open', 0]);

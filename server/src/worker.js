@@ -471,8 +471,8 @@ const T = {
     incl: ['جميع مزايا التطبيق', 'التحديثات من الخادم', 'تطبيق الهاتف', 'الدعم عبر واتساب'], per: { annual: '/ سنة', life: 'دفعة واحدة' },
     pick: 'اطلب هذه الخطة',
     oh: 'اطلب الآن', oSub: 'اترك بياناتك وسنتواصل معك لتأكيد الطلب. لا يتم أي دفع عبر الموقع.',
-    f: { name: 'الاسم', phone: 'رقم الجوال / واتساب', email: 'البريد الإلكتروني (اختياري)', city: 'المدينة (اختياري)', plan: 'الخطة', part: 'مع القطعة', device: 'رقم الشاشة (اختياري)', deviceHint: 'يظهر في التطبيق بالصيغة AB12-CD34-EF56', note: 'ملاحظات (اختياري)', send: 'إرسال الطلب', total: 'السعر' },
-    ok: 'تم استلام طلبك، ورقمه', okTail: 'وسنتواصل معك قريباً.', err: 'تعذّر إرسال الطلب. تحقّق من البيانات وأعد المحاولة.', srv: 'الخدمة غير متاحة مؤقتاً. حاول لاحقاً أو تواصل معنا مباشرة.', wait: 'تحقّق من الاسم ورقم الجوال.', many: 'عدد الطلبات كبير. أعد المحاولة بعد قليل.',
+    f: { name: 'الاسم', phone: 'رقم الجوال / واتساب', email: 'البريد الإلكتروني (اختياري)', city: 'المدينة', gov: 'المحافظة', wil: 'الولاية', addr: 'العنوان (الحي، الشارع، أقرب معلم)', pick: 'اختر', shipH: 'عنوان التوصيل (مطلوب عند طلب القطعة)', plan: 'الخطة', part: 'مع القطعة', device: 'رقم الشاشة (اختياري)', deviceHint: 'يظهر في التطبيق بالصيغة AB12-CD34-EF56', note: 'ملاحظات (اختياري)', send: 'إرسال الطلب', total: 'السعر' },
+    ok: 'تم استلام طلبك، ورقمه', okTail: 'وسنتواصل معك قريباً.', err: 'تعذّر إرسال الطلب. تحقّق من البيانات وأعد المحاولة.', srv: 'الخدمة غير متاحة مؤقتاً. حاول لاحقاً أو تواصل معنا مباشرة.', wait: 'تحقّق من الاسم ورقم الجوال والمدينة، وعنوان التوصيل عند طلب القطعة.', many: 'عدد الطلبات كبير. أعد المحاولة بعد قليل.',
     faqH: 'أسئلة شائعة', faq: [
       ['هل أحتاج إلى القطعة؟', 'يعمل التطبيق دونها بوصفه واجهة ولوحة قيادة وخرائط. وتضيف القطعة (قارئ OBD) القراءة المباشرة لبيانات السيارة، كالحرارة والبطارية وأكواد الأعطال.'],
       ['هل يعمل دون إنترنت؟', 'نعم، تعمل الخرائط التي تنزّلها دون إنترنت. أما التحديثات والتفعيل فيتطلبان اتصالاً.'],
@@ -541,8 +541,8 @@ const T = {
     incl: ['Every app feature', 'Updates from the server', 'Phone app', 'WhatsApp support'], per: { annual: '/ year', life: 'one time' },
     pick: 'Order this plan',
     oh: 'Order now', oSub: 'Leave your details and we will contact you to confirm. Nothing is paid on this site.',
-    f: { name: 'Name', phone: 'Mobile / WhatsApp', email: 'Email (optional)', city: 'City (optional)', plan: 'Plan', part: 'With the part', device: 'Screen ID (optional)', deviceHint: 'Shown in the app as AB12-CD34-EF56', note: 'Notes (optional)', send: 'Send order', total: 'Price' },
-    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', srv: 'The service is temporarily unavailable. Try again later or contact us directly.', wait: 'Check your mobile number and name.', many: 'Too many orders, try again later.',
+    f: { name: 'Name', phone: 'Mobile / WhatsApp', email: 'Email (optional)', city: 'City', gov: 'Governorate', wil: 'Wilayat', addr: 'Address (area, street, nearest landmark)', pick: 'Choose', shipH: 'Delivery address (needed when you order the part)', plan: 'Plan', part: 'With the part', device: 'Screen ID (optional)', deviceHint: 'Shown in the app as AB12-CD34-EF56', note: 'Notes (optional)', send: 'Send order', total: 'Price' },
+    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', srv: 'The service is temporarily unavailable. Try again later or contact us directly.', wait: 'Check your name, mobile number and city, and the delivery address if you order the part.', many: 'Too many orders, try again later.',
     faqH: 'FAQ', faq: [
       ['Do I need the part?', 'The app works without it as a launcher, dashboard and maps. The part (an OBD reader) adds live readings such as temperature, battery and fault codes.'],
       ['Does it work offline?', 'Yes, maps you download work offline. Updates and activation need a connection.'],
@@ -569,7 +569,7 @@ const T = {
         ['Updates and changes', 'We may update the apps or change their features or these policies. Continuing to use them means you accept the changes.'],
       ],
       priv: [
-        ['What we collect', 'When you ask to subscribe: name, mobile number, email (optional), city (optional), screen ID and your notes. When you ask to renew: screen ID, plan, a picture of the payment receipt and your mobile number (optional). For the licence: screen ID, customer name, licence state, last connection date and app version. For accounts: a user name, and the password is only kept encrypted.'],
+        ['What we collect', 'When you ask to subscribe: name, mobile number, email (optional), city (and the delivery address if you order the part), screen ID and your notes. When you ask to renew: screen ID, plan, a picture of the payment receipt and your mobile number (optional). For the licence: screen ID, customer name, licence state, last connection date and app version. For accounts: a user name, and the password is only kept encrypted.'],
         ['Internet address (IP)', 'We do not keep your address as it is, only a one-way hash of it, to limit how many requests are allowed per hour and to prevent abuse.'],
         ['What stays on your device', 'Location, trips, car readings and the files moved between the phone and the screen are handled on your devices and your local network, and are not sent to our servers.'],
         ['Third parties', 'Map tiles are loaded from OpenStreetMap servers, so that service sees your internet address and the area you view on the map. YouTube services run through your own Google account. The licence server and this website are hosted on Cloudflare.'],
@@ -759,7 +759,7 @@ function renderSite(lang, nonce, conf) {
   const pstate = (x) => (x.stock > 0 ? t.inStock : t.outStock.replace('{n}', x.lead));
   const hasParts = S.parts.length > 0;
   const partList = hasParts ? `<div class="parts">${S.parts.map((x) => `<div class="pcard"><div><b>${esc(pname(x))}</b><small>+ ${money(x.price)} ${esc(cur)}</small></div><span class="badge ${x.stock > 0 ? 'ok' : 'wait'}">${esc(pstate(x))}</span></div>`).join('')}</div>` : '';
-  const client = { plans: S.plans, parts: S.parts.map((x) => ({ id: x.id, price: x.price, wait: x.stock > 0 ? 0 : x.lead, text: pstate(x) })), waitNote: t.waitNote, cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  const client = { plans: S.plans, parts: S.parts.map((x) => ({ id: x.id, price: x.price, wait: x.stock > 0 ? 0 : x.lead, text: pstate(x) })), waitNote: t.waitNote, places: PLACES.map((g) => g.w.map((w) => (t.lang === 'ar' ? w[0] : w[1]))), cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
 <link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}"><link rel="icon" type="image/webp" href="/img/logo.webp">
@@ -784,10 +784,13 @@ ${hasParts ? `<div class="panel" data-panel="1" hidden><p class="muted">${esc(t.
 <section id="order"><h2>${esc(t.oh)}</h2><p class="sub">${esc(t.oSub)}</p>
 <form id="f" novalidate><div id="msg" role="status"></div>
 <div class="row"><label>${esc(t.f.name)}<input name="name" required maxlength="80" autocomplete="name"></label><label>${esc(t.f.phone)}<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" dir="ltr"></label></div>
-<div class="row"><label>${esc(t.f.email)}<input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr"></label><label>${esc(t.f.city)}<input name="city" maxlength="60"></label></div>
+<div class="row"><label>${esc(t.f.email)}<input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr"></label><label>${esc(t.f.city)}<input name="city" required maxlength="60"></label></div>
 <div class="row"><label>${esc(t.f.plan)}<select name="plan">${S.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
 <label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
 <label>${esc(t.partH)}<select name="part"><option value="0">${esc(t.noPartOpt)}</option>${S.parts.map((x) => `<option value="${x.id}">${esc(pname(x))} (+${money(x.price)} ${esc(cur)}) - ${esc(pstate(x))}</option>`).join('')}</select></label>
+<div id="ship" hidden><p class="muted">${esc(t.f.shipH)}</p><div class="row"><label>${esc(t.f.gov)}<select name="gov"><option value="">${esc(t.f.pick)}</option>${PLACES.map((g, i) => `<option value="${i}">${esc(t.lang === 'ar' ? g.ar : g.en)}</option>`).join('')}</select></label>
+<label>${esc(t.f.wil)}<select name="wil"><option value="">${esc(t.f.pick)}</option></select></label></div>
+<label>${esc(t.f.addr)}<textarea name="address" rows="2" maxlength="200"></textarea></label></div>
 <label class="chk"><input type="checkbox" name="agree" required> <span>${esc(t.agree)} <a href="${t.lang === 'ar' ? '/policies' : '/en/policies'}" target="_blank" rel="noopener">${esc(t.pol.h)}</a></span></label>
 <label>${esc(t.f.note)}<textarea name="note" rows="3" maxlength="500"></textarea></label>
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -802,14 +805,17 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12}):null;$$('.reveal').forEach(x=>io?io.observe(x):x.classList.add('in'));
 const form=$('#f');
 function show(p){$$('.toggle button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part==p)));$$('.panel').forEach(x=>x.hidden=x.dataset.panel!=p)}
-function setPart(p){show(p);form.part.value=p==1&&C.parts.length?String(C.parts[0].id):'0';total()}
+function setPart(p){show(p);form.part.value=p==1&&C.parts.length?String(C.parts[0].id):'0';ship();total()}
 function total(){const pl=C.plans.find(x=>x.id===form.plan.value);if(!pl)return;const pt=C.parts.find(x=>String(x.id)===form.part.value);const v=Math.round((pl.software+(pt?pt.price:0))*1000)/1000;$('#total').textContent=v+' '+C.cur+' '+C.per[pl.id]}
 $$('.toggle button').forEach(b=>b.onclick=()=>setPart(b.dataset.part));
 $$('[data-pick]').forEach(a=>a.onclick=()=>{form.plan.value=a.dataset.pick;setPart(a.dataset.part)});
-form.plan.onchange=total;form.part.onchange=()=>{show(form.part.value==='0'?0:1);total()};total();
+form.plan.onchange=total;function ship(){const on=form.part.value!=='0';$('#ship').hidden=!on}
+form.gov.onchange=()=>{const l=C.places[form.gov.value]||[];form.wil.innerHTML='<option value="">'+form.wil.dataset.p+'</option>'+l.map((n,i)=>'<option value="'+i+'">'+n.replace(/[<&"]/g,'')+'</option>').join('')};
+form.wil.dataset.p=form.wil.options[0].textContent;
+form.part.onchange=()=>{show(form.part.value==='0'?0:1);ship();total()};ship();total();
 form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.textContent='';
- const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:+form.part.value||0,device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
- if(d.name.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)||!d.agree){m.className='msg bad';m.textContent=C.wait;return}
+ const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:+form.part.value||0,v:2,gov:form.gov.value===''?-1:+form.gov.value,wil:form.wil.value===''?-1:+form.wil.value,address:form.address.value.trim(),device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
+ if(d.name.length<2||d.city.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)||!d.agree||(d.part&&(d.gov<0||d.wil<0||d.address.length<5))){m.className='msg bad';m.textContent=C.wait;return}
  try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
   if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+(j.wait?C.waitNote.replace('{n}',j.wait)+' ':'')+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
   else{m.className='msg bad';m.textContent=r.status===429?C.many:r.status>=500?C.srv:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
@@ -843,6 +849,21 @@ async function sitePage(env, lang, page) {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   } });
 }
+
+// Oman: the governorates and their wilayats [Arabic, English], for the delivery address of an order that includes a part.
+export const PLACES = [
+  { ar: 'مسقط', en: 'Muscat', w: [['مسقط', 'Muscat'], ['مطرح', 'Muttrah'], ['بوشر', 'Bawshar'], ['السيب', 'As Seeb'], ['العامرات', 'Al Amerat'], ['قريات', 'Quriyat']] },
+  { ar: 'ظفار', en: 'Dhofar', w: [['صلالة', 'Salalah'], ['طاقة', 'Taqah'], ['مرباط', 'Mirbat'], ['سدح', 'Sadah'], ['شليم وجزر الحلانيات', 'Shalim and the Hallaniyat Islands'], ['المزيونة', 'Al Mazyunah'], ['مقشن', 'Muqshin'], ['ثمريت', 'Thumrait'], ['رخيوت', 'Rakhyut'], ['ضلكوت', 'Dhalkut']] },
+  { ar: 'مسندم', en: 'Musandam', w: [['خصب', 'Khasab'], ['بخا', 'Bukha'], ['دبا', 'Dibba'], ['مدحاء', 'Madha']] },
+  { ar: 'البريمي', en: 'Al Buraimi', w: [['البريمي', 'Al Buraimi'], ['محضة', 'Mahdah'], ['السنينة', 'As Sunaynah']] },
+  { ar: 'الداخلية', en: 'Ad Dakhiliyah', w: [['نزوى', 'Nizwa'], ['سمائل', 'Samail'], ['بهلا', 'Bahla'], ['أدم', 'Adam'], ['الحمراء', 'Al Hamra'], ['منح', 'Manah'], ['إزكي', 'Izki'], ['بدبد', 'Bidbid']] },
+  { ar: 'الظاهرة', en: 'Ad Dhahirah', w: [['عبري', 'Ibri'], ['ينقل', 'Yanqul'], ['ضنك', 'Dhank']] },
+  { ar: 'شمال الباطنة', en: 'Al Batinah North', w: [['صحار', 'Sohar'], ['شناص', 'Shinas'], ['لوى', 'Liwa'], ['صحم', 'Saham'], ['الخابورة', 'Al Khaburah'], ['السويق', 'As Suwayq']] },
+  { ar: 'جنوب الباطنة', en: 'Al Batinah South', w: [['الرستاق', 'Rustaq'], ['العوابي', 'Al Awabi'], ['نخل', 'Nakhal'], ['وادي المعاول', 'Wadi Al Maawil'], ['بركاء', 'Barka'], ['المصنعة', 'Al Musannah']] },
+  { ar: 'شمال الشرقية', en: 'Ash Sharqiyah North', w: [['إبراء', 'Ibra'], ['المضيبي', 'Al Mudhaibi'], ['بدية', 'Bidiyah'], ['القابل', 'Al Qabil'], ['وادي بني خالد', 'Wadi Bani Khalid'], ['دماء والطائيين', 'Dima Wa At Taiyyin']] },
+  { ar: 'جنوب الشرقية', en: 'Ash Sharqiyah South', w: [['صور', 'Sur'], ['الكامل والوافي', 'Al Kamil Wal Wafi'], ['جعلان بني بو حسن', 'Jalan Bani Bu Hassan'], ['جعلان بني بو علي', 'Jalan Bani Bu Ali'], ['مصيرة', 'Masirah']] },
+  { ar: 'الوسطى', en: 'Al Wusta', w: [['هيماء', 'Haima'], ['محوت', 'Mahout'], ['الدقم', 'Duqm'], ['الجازر', 'Al Jazer']] },
+];
 
 const MAX_ORDERS_PER_HOUR = 5;
 const ORDER_STATUS = ['new', 'contacted', 'confirmed', 'done', 'cancelled'];
@@ -879,12 +900,23 @@ async function order(env, req) {
   if (name.length < 2 || !/^[+0-9 ()-]{7,20}$/.test(phone) || price == null) return json({ error: 'bad request' }, 400);
   if (email && !/^[^\s@<>"']+@[^\s@<>"']+$/.test(email)) return json({ error: 'bad request' }, 400);
   if (device && !DEV_RE.test(device)) return json({ error: 'bad request' }, 400);
+  // The newer form (v 2) asks for the city, and, when a part is ordered, the delivery address: governorate, wilayat and the address itself.
+  // An older app that does not send v is still accepted as before.
+  let ship = '';
+  if (int(b.v) >= 2) {
+    if (city.length < 2) return json({ error: 'bad request' }, 400);
+    if (part) {
+      const g = PLACES[int(b.gov, -1)], w = g && g.w[int(b.wil, -1)], addr = clip(b.address, 200);
+      if (!g || !w || addr.length < 5) return json({ error: 'bad request' }, 400);
+      ship = `[التوصيل: ${g.ar} - ${w[0]} - ${addr}] `;
+    }
+  }
   const now = Date.now();
   const ip = await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM orders WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
   if (recent.n >= MAX_ORDERS_PER_HOUR) return json({ error: 'slow down' }, 429);
   await env.DB.prepare("INSERT INTO orders(created,name,phone,email,city,plan,part,price,currency,device,note,lang,status,ip) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'new',?13)")
-    .bind(now, name, phone, email, city, String(b.plan), part, price, conf.site.currency.en, device, waits ? `[out of stock: ${waits} days] ${note}`.trim() : note, b.lang === 'en' ? 'en' : 'ar', ip).run();
+    .bind(now, name, phone, email, city, String(b.plan), part, price, conf.site.currency.en, device, (ship + (waits ? `[out of stock: ${waits} days] ` : '') + note).trim(), b.lang === 'en' ? 'en' : 'ar', ip).run();
   const row = await env.DB.prepare('SELECT id FROM orders WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first();
   return json({ ok: true, id: row ? row.id : 0, wait: waits });
 }
@@ -898,7 +930,8 @@ async function publicPlans(env) {
   const c = await loadSite(env);
   return json({ ok: true, currency: c.site.currency, whatsapp: c.site.contact.whatsapp, email: c.site.contact.email,
     plans: c.site.plans.map((p) => ({ id: p.id, ar: c.T.ar.plans[p.id][0], en: c.T.en.plans[p.id][0], price: p.software })),
-    parts: c.site.parts.map((x) => ({ id: x.id, ar: x.ar, en: x.en, price: x.price, inStock: x.stock > 0, lead: x.lead })) });
+    parts: c.site.parts.map((x) => ({ id: x.id, ar: x.ar, en: x.en, price: x.price, inStock: x.stock > 0, lead: x.lead })),
+    places: PLACES.map((g) => ({ ar: g.ar, en: g.en, w: g.w.map((w) => ({ ar: w[0], en: w[1] })) })) });
 }
 
 async function renewRequest(env, req) {
@@ -915,6 +948,10 @@ async function renewRequest(env, req) {
   if (receipt && (receipt.length > MAX_RECEIPT_CHARS || !/^[A-Za-z0-9+/=]+$/.test(receipt) || !(receipt.startsWith('/9j/') || receipt.startsWith('iVBOR')))) return json({ error: 'bad receipt' }, 400);
   const lic = await env.DB.prepare("SELECT id, name FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(dev).first();
   if (!lic) return json({ error: 'no licence' }, 404);
+  // A renewal needs the screen ID and the name the licence is registered under; the name has to match the licence's.
+  const norm = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!norm(b.name)) return json({ error: 'name required' }, 400);
+  if (norm(b.name) !== norm(lic.name)) return json({ error: 'name mismatch' }, 400);
   const now = Date.now();
   const pending = await env.DB.prepare("SELECT id FROM renewals WHERE device=?1 AND status='new' LIMIT 1").bind(dev).first();
   if (pending) return json({ error: 'pending', id: pending.id }, 409);
