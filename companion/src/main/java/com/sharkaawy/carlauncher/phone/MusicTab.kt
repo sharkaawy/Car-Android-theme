@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -220,40 +227,116 @@ private fun SongList(list: List<Hub.PhoneSong>) {
     }
 }
 
-/** The full player: big controls, the position, shuffle and sending the song to the screen. */
+/** A bar chart for the seek bar (the songs' real waveforms are not read, so the bars are drawn from the song's id: the same song always looks the same). Tap or drag to seek. */
+@Composable
+private fun Waveform(seed: Long, progress: Float, onSeek: (Float) -> Unit, modifier: Modifier) {
+    val bars = 72
+    val heights = remember(seed) {
+        val r = kotlin.random.Random(seed)
+        val raw = List(bars) { 0.25f + 0.75f * r.nextFloat() }
+        // smoothed so it looks like a signal and not noise, with quieter ends
+        List(bars) { i -> val a = raw.getOrElse(i - 1) { raw[i] }; val b = raw.getOrElse(i + 1) { raw[i] }; ((a + raw[i] * 2 + b) / 4f) * (0.55f + 0.45f * kotlin.math.sin(Math.PI * (i + 0.5) / bars).toFloat()) }
+    }
+    androidx.compose.foundation.Canvas(
+        modifier
+            .pointerInput(Unit) { detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) } }
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> onSeek((change.position.x / size.width).coerceIn(0f, 1f)) } },
+    ) {
+        val slot = size.width / bars
+        val w = slot * 0.62f
+        for (i in 0 until bars) {
+            val h = size.height * heights[i]
+            val played = (i + 0.5f) / bars <= progress
+            drawRoundRect(
+                if (played) Gold else Color.White.copy(alpha = 0.45f),
+                topLeft = androidx.compose.ui.geometry.Offset(i * slot + (slot - w) / 2f, (size.height - h) / 2f),
+                size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f),
+            )
+        }
+    }
+}
+
+/**
+ * The full player, a whole screen like the music apps: the cover (or a colour made from the song when it has none), the title,
+ * a waveform that is also the seek bar, big controls and the buttons that send the song to the screen. Always laid out left to right
+ * so the bar and the controls behave like every other player.
+ */
 @Composable
 private fun FullPlayer(song: Hub.PhoneSong, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val local by Hub.local.collectAsStateWithLifecycle()
     val shuffle by Hub.shuffle.collectAsStateWithLifecycle()
     val queued by Hub.queued.collectAsStateWithLifecycle()
     val sent by Hub.sentSongs.collectAsStateWithLifecycle()
+    val unit by Hub.unit.collectAsStateWithLifecycle()
     val key = song.uri.toString()
-    androidx.compose.ui.window.Dialog(onClose) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NoteBadge(local.playing, 120)
-                Text(song.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (song.artist.isNotEmpty()) Text(song.artist, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (song.album.isNotEmpty()) Text(song.album, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (local.durMs > 0) {
-                    Slider((local.posMs.toFloat() / local.durMs).coerceIn(0f, 1f), { Hub.seekLocal((it * local.durMs).toLong()) })
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(clock(local.posMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(clock(local.durMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ Hub.toggleShuffle() }) { Icon(Icons.Rounded.Shuffle, stringResource(R.string.pm_shuffle), tint = if (shuffle) Gold else MaterialTheme.colorScheme.onSurfaceVariant) }
-                    IconButton({ Hub.nextLocal(-1) }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev), Modifier.size(32.dp)) }
-                    Button({ Hub.toggleLocal() }) { Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle), Modifier.size(32.dp)) }
-                    IconButton({ Hub.nextLocal(1) }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(32.dp)) }
+    val cover by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { context.contentResolver.loadThumbnail(song.uri, android.util.Size(640, 640), null).asImageBitmap() }.getOrNull() else null
+        }
+    }
+    val hue = (kotlin.math.abs(song.title.hashCode()) % 360).toFloat()
+    val top = Color.hsv(hue, 0.55f, 0.50f)
+    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            Column(
+                Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, Color(0xFF14172B), Color(0xFF0C0E1C)))).statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClose) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.pm_back), Modifier.size(32.dp), tint = Color.White) }
+                    Spacer(Modifier.weight(1f))
+                    Text(stringResource(R.string.pm_from_phone), fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                    Spacer(Modifier.weight(1f))
                     Spacer(Modifier.size(48.dp))
                 }
-                when {
-                    key in sent -> Text(stringResource(R.string.pm_sent), color = Color(0xFF69F0AE), fontSize = 14.sp)
-                    key in queued -> Text(stringResource(R.string.pm_queued), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else -> Button({ Hub.likeSong(song) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.pm_send)) }
+                Spacer(Modifier.weight(1f))
+                // The cover: the album picture when the phone has one, otherwise a tinted square with a note.
+                Box(Modifier.fillMaxWidth(0.82f).aspectRatio(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                    val c = cover
+                    if (c != null) androidx.compose.foundation.Image(c, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    else Icon(if (local.playing) Icons.Rounded.GraphicEq else Icons.Rounded.MusicNote, null, Modifier.size(110.dp), tint = Gold)
                 }
+                Spacer(Modifier.weight(1f))
+                Text(song.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                val sub = listOf(song.artist, song.album).filter { it.isNotEmpty() }.joinToString(" · ")
+                if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                Spacer(Modifier.height(16.dp))
+                val progress = if (local.durMs > 0) (local.posMs.toFloat() / local.durMs).coerceIn(0f, 1f) else 0f
+                Waveform(song.id, progress, { Hub.seekLocal((it * local.durMs).toLong()) }, Modifier.fillMaxWidth().height(84.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(clock(local.posMs), fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                    Text(clock(local.durMs), fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ Hub.toggleShuffle() }) { Icon(Icons.Rounded.Shuffle, stringResource(R.string.pm_shuffle), tint = if (shuffle) Gold else Color.White.copy(alpha = 0.7f)) }
+                    Box(Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(-1) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev), Modifier.size(30.dp), tint = Color.White)
+                    }
+                    Box(Modifier.size(78.dp).clip(CircleShape).background(Gold).clickable { Hub.toggleLocal() }, contentAlignment = Alignment.Center) {
+                        Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle), Modifier.size(42.dp), tint = Color(0xFF1B1B1B))
+                    }
+                    Box(Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable { Hub.nextLocal(1) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(30.dp), tint = Color.White)
+                    }
+                    Spacer(Modifier.size(48.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                // Sending to the screen.
+                when {
+                    key in sent -> Text(stringResource(R.string.pm_sent), color = Color(0xFF69F0AE), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    key in queued -> {
+                        Text(stringResource(R.string.pm_queued), fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
+                        androidx.compose.material3.TextButton({ Hub.unlikeSong(song) }) { Text(stringResource(R.string.pm_unqueue), color = Gold) }
+                    }
+                    else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button({ Hub.likeSong(song) }, Modifier.weight(1f)) { Text(stringResource(R.string.pm_send), maxLines = 1, fontSize = 14.sp) }
+                        if (unit != null) androidx.compose.material3.OutlinedButton({ Hub.sendAndPlay(song) }, Modifier.weight(1f)) { Text(stringResource(R.string.pm_play_on_screen), maxLines = 1, fontSize = 13.sp, color = Color.White) }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

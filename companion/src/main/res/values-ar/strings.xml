@@ -339,6 +339,7 @@
     <string name="pm_play_on_screen">إرسال وتشغيل على الشاشة</string>
     <string name="pm_shuffle">عشوائي</string>
     <string name="pm_permission">اسمح بالوصول إلى الموسيقى على الهاتف لتشغيلها هنا وإرسال ما يعجبك إلى الشاشة.</string>
+    <string name="pm_from_phone">من الهاتف</string>
     <string name="home_licence">التفعيل</string>
     <string name="home_licensed">مفعّلة</string>
     <string name="home_trial">تجريبي</string>
