@@ -86,10 +86,11 @@ internal fun ContactTab(context: android.content.Context) {
     val st = ui.state
     val plans = ui.plans
     fun open(uri: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    val unitOk = com.sharkaawy.carlauncher.shared.License.isValidId(unitId)
     val phoneOk = Regex("^[+0-9 ()-]{7,20}$").matches(phone.trim())
     val shipping = !isRenew && part != 0
     val shipOk = !shipping || (gov >= 0 && wil >= 0 && address.trim().length >= 5)
-    val canSend = !ui.busy && plans != null && (if (isRenew) unitId.isNotBlank() && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
+    val canSend = !ui.busy && plans != null && (if (isRenew) unitOk && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else (unitId.isEmpty() || unitOk) && name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         item {
@@ -129,7 +130,7 @@ internal fun ContactTab(context: android.content.Context) {
                             else Text(stringResource(R.string.part_wait, x.lead), fontSize = 13.sp, color = Color(0xFFFFD740))
                         }
                     }
-                    OutlinedTextField(unitId, { unitId = it.uppercase().take(14) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.req_unit else R.string.req_unit_opt)) }, singleLine = true)
+                    OutlinedTextField(unitId, { unitId = com.sharkaawy.carlauncher.shared.License.maskId(it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.req_unit else R.string.req_unit_opt)) }, singleLine = true, isError = unitId.isNotEmpty() && !unitOk, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters))
                     OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.renew_name else R.string.req_name)) }, singleLine = true)
                     if (!isRenew) OutlinedTextField(city, { city = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.req_city)) }, singleLine = true)
                     if (shipping && plans != null && plans.places.isNotEmpty()) {
@@ -139,7 +140,7 @@ internal fun ContactTab(context: android.content.Context) {
                             plans.places.getOrNull(gov)?.wilayats?.map { if (arabic) it.first else it.second }.orEmpty()) { wil = it }
                         OutlinedTextField(address, { address = it.take(200) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.req_address)) }, minLines = 2, maxLines = 4)
                     }
-                    OutlinedTextField(phone, { phone = it.take(20) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.renew_phone else R.string.req_phone)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                    OutlinedTextField(phone, { phone = it.filter { c -> c in "+0123456789 ()-" }.take(20) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.renew_phone else R.string.req_phone)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
                     OutlinedTextField(note, { note = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_note)) }, minLines = 2, maxLines = 4)
                     Button({ if (isRenew) Hub.submitRenew(unitId.trim(), plan, name, phone, note) else Hub.submitNewLicence(unitId, plan, name, phone, note, part, city, gov, wil, address) }, Modifier.fillMaxWidth(), enabled = canSend) {
                         Text(stringResource(if (isRenew) R.string.renew_send else R.string.req_send_new))

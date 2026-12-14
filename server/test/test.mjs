@@ -209,6 +209,12 @@ ok('page lists both plans with and without the part', homeHtml.includes('data-pa
 ok('the test-prices notice shows while demo is on', homeHtml.includes('class="demo"'));
 ok('a script (no html accept) still gets the JSON', (await (await getPage('/', 'application/json')).json()).service === 'carlink');
 const en = await (await getPage('/en')).text();
+for (const [n, h] of [['Arabic', homeHtml], ['English', en]]) {
+  const scripts = [...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  let bad = '';
+  for (const c of scripts) { try { new Function(c); } catch (e) { bad = String(e); } }
+  ok(n + ' page scripts compile and mask the screen id', !bad && scripts.some((c) => c.includes('form.device.oninput')), () => bad);
+}
 ok('English page is ltr', en.includes('dir="ltr"') && en.includes('Plans and prices'));
 ok('the two pages use different nonces', /nonce="([0-9a-f]+)"/.exec(homeHtml)[1] !== /nonce="([0-9a-f]+)"/.exec(en)[1]);
 

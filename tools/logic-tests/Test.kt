@@ -1005,6 +1005,15 @@ fun pidTests() {
     check("all PID codes unique", Pid.entries.map { it.code }.toSet().size == Pid.entries.size)
 }
 
+fun idMaskTests() {
+    eq("mask typed", License.maskId("ab12cd34ef56"), "AB12-CD34-EF56")
+    eq("mask junk", License.maskId("Fdsr67hgvcfd"), "FD67-CFD")
+    eq("mask partial", License.maskId("ab12c"), "AB12-C")
+    eq("mask pasted dashes", License.maskId("ab12-cd34-ef56-zz"), "AB12-CD34-EF56")
+    check("valid id", License.isValidId("AB12-CD34-EF56"))
+    check("short id invalid", !License.isValidId("AB12-CD34"))
+}
+
 fun prefsTests() {
     val ctx = Context(tmpDir())
     val p = Prefs(ctx)
@@ -1129,6 +1138,7 @@ fun main() {
     lastPlayedTests()
     fuelTests()
     prefsTests()
+    idMaskTests()
     placesTests()
     elmTests()
     promptTests()

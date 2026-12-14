@@ -66,6 +66,13 @@ object License {
         return h.chunked(4).joinToString("-")
     }
 
+    /** Input mask for the unit id field: only 0-9 and A-F, upper case, at most 12 of them, with a dash after every 4 ("AB12-CD34-EF56"). */
+    fun maskId(typed: String): String =
+        typed.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(12).chunked(4).joinToString("-")
+
+    /** True for a complete unit id as the server accepts it. */
+    fun isValidId(id: String): Boolean = Regex("^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$").matches(id)
+
     /** What people type may be lower case or have spaces; the id is compared in one form. */
     fun normalizeId(typed: String): String {
         val c = typed.uppercase().filter { it.isLetterOrDigit() }

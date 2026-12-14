@@ -801,7 +801,7 @@ ${hasParts ? `<div class="panel" data-panel="1" hidden><p class="muted">${esc(t.
 <div class="row"><label>${esc(t.f.name)}<input name="name" required maxlength="80" autocomplete="name"></label><label>${esc(t.f.phone)}<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" dir="ltr"></label></div>
 <div class="row"><label>${esc(t.f.email)}<input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr"></label><label>${esc(t.f.city)}<input name="city" required maxlength="60"></label></div>
 <div class="row"><label>${esc(t.f.plan)}<select name="plan">${S.plans.map((p) => `<option value="${p.id}">${esc(t.plans[p.id][0])}</option>`).join('')}</select></label>
-<label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
+<label>${esc(t.f.device)}<input name="device" maxlength="14" placeholder="AB12-CD34-EF56" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false"><small class="h">${esc(t.f.deviceHint)}</small></label></div>
 <label>${esc(t.partH)}<select name="part"><option value="0">${esc(t.noPartOpt)}</option>${S.parts.map((x) => `<option value="${x.id}">${esc(pname(x))} (+${money(x.price)} ${esc(cur)}) - ${esc(pstate(x))}</option>`).join('')}</select></label>
 <div id="ship" hidden><p class="muted">${esc(t.f.shipH)}</p><div class="row"><label>${esc(t.f.gov)}<select name="gov"><option value="">${esc(t.f.pick)}</option>${PLACES.map((g, i) => `<option value="${i}">${esc(t.lang === 'ar' ? g.ar : g.en)}</option>`).join('')}</select></label>
 <label>${esc(t.f.wil)}<select name="wil"><option value="">${esc(t.f.pick)}</option></select></label></div>
@@ -827,6 +827,8 @@ $$('[data-pick]').forEach(a=>a.onclick=()=>{form.plan.value=a.dataset.pick;setPa
 form.plan.onchange=total;function ship(){const on=form.part.value!=='0';$('#ship').hidden=!on}
 form.gov.onchange=()=>{const l=C.places[form.gov.value]||[];form.wil.innerHTML='<option value="">'+form.wil.dataset.p+'</option>'+l.map((n,i)=>'<option value="'+i+'">'+n.replace(/[<&"]/g,'')+'</option>').join('')};
 form.wil.dataset.p=form.wil.options[0].textContent;
+form.device.oninput=()=>{const h=form.device.value.toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,12);form.device.value=(h.match(/.{1,4}/g)||[]).join('-')};
+form.phone.oninput=()=>{form.phone.value=form.phone.value.replace(/[^+0-9 ()-]/g,'')};
 form.part.onchange=()=>{show(form.part.value==='0'?0:1);ship();total()};ship();total();
 form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.textContent='';
  const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:+form.part.value||0,v:2,gov:form.gov.value===''?-1:+form.gov.value,wil:form.wil.value===''?-1:+form.wil.value,address:form.address.value.trim(),device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
