@@ -27,6 +27,8 @@ data class MaintenanceItem(
     val lastKm: Double? = null,
     val lastMs: Long? = null,
     val snoozedUntilMs: Long = 0L,
+    /** When this item was last changed (on the unit or on the phone): the newer change wins when the two sync. */
+    val modMs: Long = 0L,
 )
 
 enum class DueState { UNKNOWN, OK, SOON, OVERDUE }
@@ -98,9 +100,23 @@ class MaintenanceRepository(context: Context) {
     fun snooze(id: String, until: Long) = update(id) { it.copy(snoozedUntilMs = until) }
 
     fun update(id: String, change: (MaintenanceItem) -> MaintenanceItem) {
-        _items.value = _items.value.map { if (it.id == id) change(it) else it }
+        val now = System.currentTimeMillis()
+        _items.value = _items.value.map { if (it.id == id) change(it).copy(modMs = maxOf(now, it.modMs + 1)) else it }
         save()
     }
+
+    /** Merges the phone's list into this one (the newer change of each item wins), keeps the result and returns it for the phone to take over. */
+    fun mergeFrom(remote: JSONArray): JSONArray {
+        val merged = com.sharkaawy.carlauncher.shared.MaintSync.merge(
+            _items.value.map { rowOf(it) }, com.sharkaawy.carlauncher.shared.MaintSync.parse(remote),
+        )
+        _items.value = Maintenance.defaults.map { d -> merged.firstOrNull { it.id == d.id }?.let(::itemOf) ?: d }
+        save()
+        return com.sharkaawy.carlauncher.shared.MaintSync.toJson(merged)
+    }
+
+    private fun rowOf(i: MaintenanceItem) = com.sharkaawy.carlauncher.shared.MaintRow(i.id, i.intervalKm, i.intervalMonths, i.lastKm, i.lastMs, i.snoozedUntilMs, i.modMs)
+    private fun itemOf(r: com.sharkaawy.carlauncher.shared.MaintRow) = MaintenanceItem(r.id, r.km, r.months, r.lastKm, r.lastMs, r.snoozedUntilMs, r.mod)
 
     /** Saved items win; any default the file doesn't know yet (e.g. added in an update) is appended. */
     private fun load(): List<MaintenanceItem> {
@@ -122,6 +138,7 @@ class MaintenanceRepository(context: Context) {
         i.lastKm?.let { put("lastKm", it) }
         i.lastMs?.let { put("lastMs", it) }
         put("snooze", i.snoozedUntilMs)
+        put("mod", i.modMs)
     }
 
     private fun fromJson(o: JSONObject) = MaintenanceItem(
@@ -131,6 +148,7 @@ class MaintenanceRepository(context: Context) {
         lastKm = if (o.has("lastKm")) o.getDouble("lastKm") else null,
         lastMs = if (o.has("lastMs")) o.getLong("lastMs") else null,
         snoozedUntilMs = o.optLong("snooze", 0L),
+        modMs = o.optLong("mod", 0L),
     )
 }
 

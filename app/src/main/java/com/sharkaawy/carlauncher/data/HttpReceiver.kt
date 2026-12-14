@@ -72,6 +72,8 @@ class HttpReceiver(
         fun outbox(): List<UnitItem> = emptyList()
         /** The phone has the outbox file [id]: stop offering it. */
         fun delivered(id: String) {}
+        /** The phone sends its service list; this merges it in and returns the merged list as JSON (the car's odometer too), or null when the body is not a list. */
+        fun maintenanceSync(body: String): String? = null
 
         companion object {
             val NONE = object : Provider {
@@ -198,6 +200,7 @@ class HttpReceiver(
             req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
+            req.method == "POST" && req.path == "/api/maintenance" -> maintenance(req, input, out)
             req.method == "POST" && req.path == "/api/playurl" -> playUrl(req, out)
             req.method == "POST" && req.path == "/api/play" -> playItem(req, out)
             req.method == "GET" && req.path == "/api/device" -> { authorize(req, out)?.let { reply(out, 200, JSON, DeviceStatus.toJson(licensing.status())) } }
@@ -239,6 +242,18 @@ class HttpReceiver(
         while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
         val why = licensing.install(String(body, Charsets.UTF_8).trim(), device)
         if (why == null) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"$why"}""")
+    }
+
+    /** The phone's service list in the body; the answer is the merged list (see MaintSync). Small, so it is read like a licence. */
+    private fun maintenance(req: Request, input: InputStream, out: OutputStream) {
+        authorize(req, out) ?: return
+        val length = req.headers["content-length"]?.toIntOrNull() ?: return reply(out, 411, JSON, """{"error":"length"}""")
+        if (length !in 2..MAX_LICENSE_BYTES) return reply(out, 413, JSON, """{"error":"size"}""")
+        val body = ByteArray(length)
+        var read = 0
+        while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
+        val merged = runCatching { provider.maintenanceSync(String(body, Charsets.UTF_8)) }.getOrNull()
+        if (merged == null) reply(out, 400, JSON, """{"error":"bad"}""") else reply(out, 200, JSON, merged)
     }
 
     private fun playUrl(req: Request, out: OutputStream) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
@@ -160,15 +161,16 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
+        Triple(13, Icons.Rounded.Build, R.string.tab_maint),
     ) + (if (BuildConfig.OWNER_TOOLS) listOf(
         Triple(8, Icons.Rounded.ShoppingCart, R.string.site_orders), Triple(10, Icons.Rounded.Autorenew, R.string.site_renewals),
         Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
     ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact)))
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 13), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 13), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
     )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
@@ -219,6 +221,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     2 -> PlayerTab()
                     3 -> TripsTab()
                     4 -> LogTab(context)
+                    13 -> MaintTab()
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
                     8 -> if (BuildConfig.OWNER_TOOLS) SiteTab(0)
@@ -761,6 +764,105 @@ private fun TripsTab() {
 }
 
 private fun fmt1(v: Float) = String.format(java.util.Locale.US, "%.1f", v)
+
+private fun maintName(id: String): Int = when (id) {
+    "oil" -> R.string.maint_oil; "tires" -> R.string.maint_tires; "air_filter" -> R.string.maint_air_filter; "cabin_filter" -> R.string.maint_cabin_filter
+    "brakes" -> R.string.maint_brakes; "brake_fluid" -> R.string.maint_brake_fluid; "coolant" -> R.string.maint_coolant; else -> R.string.maint_inspection
+}
+
+/** The service list: the same eight items as on the unit, kept in step with it by itself; "done now" and the intervals can be changed here too. */
+@Composable
+private fun MaintTab() {
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val data by Hub.maint.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<com.sharkaawy.carlauncher.shared.MaintRow?>(null) }
+    // Opening the page asks the unit for its latest list.
+    LaunchedEffect(unit?.host) { Hub.syncMaintenance() }
+    val now = System.currentTimeMillis()
+    val bad = Color(0xFFFF8A80); val warn = Color(0xFFFFD740); val good = Color(0xFF69F0AE)
+    editing?.let { MaintEditDialog(it, data.odo) { editing = null } }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text(stringResource(R.string.tab_maint), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item {
+            Text(
+                if (data.odo > 0) stringResource(R.string.maint_odo, data.odo.roundToInt()) else stringResource(R.string.maint_odo_unknown),
+                fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = warn) }
+        items(data.rows, key = { it.id }) { r ->
+            val st = com.sharkaawy.carlauncher.shared.MaintSync.standing(r, data.odo, now)
+            val parts = listOfNotNull(
+                st.kmLeft?.let { stringResource(R.string.maint_km_fmt, kotlin.math.abs(it)) },
+                st.daysLeft?.let { stringResource(R.string.maint_days_fmt, kotlin.math.abs(it)) },
+            ).joinToString(" · ")
+            val color = when (st.state) {
+                com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> bad
+                com.sharkaawy.carlauncher.shared.MaintState.SOON -> warn
+                com.sharkaawy.carlauncher.shared.MaintState.OK -> good
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(maintName(r.id)), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when (st.state) {
+                            com.sharkaawy.carlauncher.shared.MaintState.UNKNOWN -> stringResource(R.string.maint_unknown)
+                            com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> stringResource(R.string.maint_overdue, parts)
+                            else -> stringResource(R.string.maint_left, parts)
+                        },
+                        fontSize = 14.sp, color = color,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button({ Hub.maintDone(r.id) }) { Text(stringResource(R.string.maint_done_now)) }
+                        OutlinedButton({ editing = r }) { Text(stringResource(R.string.maint_edit)) }
+                    }
+                }
+            }
+        }
+        item { Text(stringResource(R.string.maint_sync_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+/** The interval of one service (every N km, every N months) and, optionally, when it was last done (how many km and months ago). */
+@Composable
+private fun MaintEditDialog(row: com.sharkaawy.carlauncher.shared.MaintRow, odo: Double, onClose: () -> Unit) {
+    var km by remember { mutableStateOf(row.km?.toString() ?: "") }
+    var months by remember { mutableStateOf(row.months?.toString() ?: "") }
+    var kmAgo by remember { mutableStateOf("") }
+    var monthsAgo by remember { mutableStateOf("") }
+    val digits = KeyboardOptions(keyboardType = KeyboardType.Number)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(maintName(row.id))) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(km, { km = it.filter(Char::isDigit).take(7) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.maint_every_km)) }, suffix = { Text(stringResource(R.string.unit_km)) }, keyboardOptions = digits)
+                OutlinedTextField(months, { months = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.maint_every_months)) }, keyboardOptions = digits)
+                OutlinedTextField(kmAgo, { kmAgo = it.filter(Char::isDigit).take(7) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.maint_last_km_ago)) }, keyboardOptions = digits)
+                OutlinedTextField(monthsAgo, { monthsAgo = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.maint_last_months_ago)) }, keyboardOptions = digits)
+            }
+        },
+        confirmButton = {
+            TextButton({
+                Hub.maintChange(row.id) { r ->
+                    val ago = kmAgo.toIntOrNull(); val mAgo = monthsAgo.toIntOrNull()
+                    var n = r.copy(km = km.toIntOrNull()?.takeIf { it > 0 }, months = months.toIntOrNull()?.takeIf { it > 0 })
+                    if (ago != null || mAgo != null) {
+                        n = n.copy(
+                            lastKm = ago?.let { (odo - it).coerceAtLeast(0.0) } ?: n.lastKm,
+                            lastMs = mAgo?.let { System.currentTimeMillis() - (it * 30.44 * 86_400_000L).toLong() } ?: n.lastMs,
+                        )
+                    }
+                    n
+                }
+                onClose()
+            }) { Text(stringResource(R.string.site_save)) }
+        },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.lic_cancel)) } },
+    )
+}
 
 /** The trips settings: what a litre costs, in which currency, and whether short trips are hidden. Everything typed here is kept on the phone. */
 @Composable

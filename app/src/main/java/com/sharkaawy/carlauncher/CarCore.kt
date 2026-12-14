@@ -485,6 +485,7 @@ class CarCore(private val app: Application) {
         },
         routeFor = ::routeLinkForStart,
         spotFor = ::carSpotNow,
+        maintSync = { body -> syncMaintenance(body) },
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
@@ -1233,6 +1234,13 @@ class CarCore(private val app: Application) {
     fun setOdometer(km: Double) = odometer.set(km)
 
     private val maintenance = MaintenanceRepository(app)
+
+    /** The phone sent its service list: merge it with ours (the newer change of each item wins) and answer with the merged list and the odometer. */
+    private fun syncMaintenance(body: String): String? {
+        val o = runCatching { org.json.JSONObject(body) }.getOrNull() ?: return null
+        val merged = maintenance.mergeFrom(o.optJSONArray("items") ?: return null)
+        return org.json.JSONObject().put("items", merged).put("odo", odometer.km.value).toString()
+    }
     private val minuteClock = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }
 
     val maintenanceStatuses: StateFlow<List<MaintenanceStatus>> =

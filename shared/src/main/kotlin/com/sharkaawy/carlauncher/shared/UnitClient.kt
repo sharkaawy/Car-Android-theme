@@ -136,6 +136,17 @@ object UnitClient {
         } finally { c.disconnect() }
     }
 
+    /** Sends the phone's service list ([body], see [MaintSync.body]) and returns the unit's merged answer: the list and the odometer. */
+    fun syncMaintenance(host: String, port: Int, token: String, body: String): String {
+        val bytes = body.toByteArray()
+        val c = open(host, port, "/api/maintenance?token=${enc(token)}", "POST")
+        try {
+            c.doOutput = true; c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            return json(c)
+        } finally { c.disconnect() }
+    }
+
     private fun post(host: String, port: Int, path: String) {
         val c = open(host, port, path, "POST")
         try {

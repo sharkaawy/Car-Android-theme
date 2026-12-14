@@ -1005,6 +1005,26 @@ fun pidTests() {
     check("all PID codes unique", Pid.entries.map { it.code }.toSet().size == Pid.entries.size)
 }
 
+fun maintSyncTests() {
+    val now = 1_800_000_000_000L
+    val phone = MaintSync.defaults().map { if (it.id == "oil") MaintSync.done(it, 50_000.0, now) else it }
+    val unitOld = MaintSync.defaults().map { if (it.id == "brakes") it.copy(lastKm = 40_000.0, lastMs = now - 1000) else it }
+    val m = MaintSync.merge(unitOld, phone)
+    eq("phone's newer oil wins", m.first { it.id == "oil" }.lastKm, 50_000.0)
+    eq("unit's old data beats the phone's empty default", m.first { it.id == "brakes" }.lastKm, 40_000.0)
+    eq("all eight items", m.size, 8)
+    val edited = phone.map { if (it.id == "oil") it.copy(km = 7_500, mod = now + 5) else it }
+    eq("a later edit wins", MaintSync.merge(phone, edited).first { it.id == "oil" }.km, 7_500)
+    eq("an earlier edit loses", MaintSync.merge(edited, phone).first { it.id == "oil" }.km, 7_500)
+    eq("roundtrip", MaintSync.parse(MaintSync.toJson(m)), m)
+    val hostile = org.json.JSONArray("""[{"id":"evil","km":1},{"id":"oil","km":-5,"months":99999,"mod":-3}]""")
+    val p2 = MaintSync.parse(hostile)
+    eq("unknown id dropped, numbers clamped", p2.map { Triple(it.id, it.km, it.months) }, listOf(Triple("oil", 1, 240)))
+    val st = MaintSync.standing(MaintSync.done(MaintSync.defaults()[0], 50_000.0, now), 59_900.0, now)
+    eq("due soon by distance", st.state to st.kmLeft, MaintState.SOON to 100)
+    eq("unknown when never done", MaintSync.standing(MaintSync.defaults()[0], 1.0, now).state, MaintState.UNKNOWN)
+}
+
 fun idMaskTests() {
     eq("mask typed", License.maskId("ab12cd34ef56"), "AB12-CD34-EF56")
     eq("mask junk", License.maskId("Fdsr67hgvcfd"), "FD67-CFD")
@@ -1139,6 +1159,7 @@ fun main() {
     fuelTests()
     prefsTests()
     idMaskTests()
+    maintSyncTests()
     placesTests()
     elmTests()
     promptTests()

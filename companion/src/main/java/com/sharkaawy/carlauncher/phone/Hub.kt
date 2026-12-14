@@ -322,6 +322,7 @@ object Hub {
         _history.value = log.entries()
         loadLicenseState()
         loadSavedTrips()
+        loadMaint()
         _account.value = AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null })
         _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
         _currency.value = tripPrefs.getString("currency", "") ?: ""
@@ -374,6 +375,53 @@ object Hub {
     private fun syncOnConnect() {
         refreshDevice()
         loadTripsFromUnit(quiet = true)
+        syncMaintenance()
+    }
+
+    // ---- the service list, kept the same on the phone and the unit ----
+    /** The eight service items as the phone has them and the car's odometer as the unit last told it (0 = not known yet). */
+    data class MaintData(val rows: List<com.sharkaawy.carlauncher.shared.MaintRow>, val odo: Double)
+    private val maintPrefs get() = app.getSharedPreferences("maint", 0)
+    private val _maint = MutableStateFlow(MaintData(com.sharkaawy.carlauncher.shared.MaintSync.defaults(), 0.0))
+    val maint: StateFlow<MaintData> = _maint.asStateFlow()
+
+    private fun loadMaint() {
+        runCatching {
+            val saved = com.sharkaawy.carlauncher.shared.MaintSync.parse(org.json.JSONArray(maintPrefs.getString("items", "[]")))
+            _maint.value = MaintData(
+                com.sharkaawy.carlauncher.shared.MaintSync.merge(com.sharkaawy.carlauncher.shared.MaintSync.defaults(), saved),
+                maintPrefs.getString("odo", "0")?.toDoubleOrNull() ?: 0.0,
+            )
+        }
+    }
+
+    private fun setMaint(d: MaintData) {
+        _maint.value = d
+        maintPrefs.edit().putString("items", com.sharkaawy.carlauncher.shared.MaintSync.toJson(d.rows).toString()).putString("odo", d.odo.toString()).apply()
+    }
+
+    /** One item changed on the phone: it is stamped as the newest change and sent to the unit straight away when it is reachable (otherwise at the next connection). */
+    fun maintChange(id: String, change: (com.sharkaawy.carlauncher.shared.MaintRow) -> com.sharkaawy.carlauncher.shared.MaintRow) {
+        val now = System.currentTimeMillis()
+        val cur = _maint.value
+        setMaint(cur.copy(rows = cur.rows.map { if (it.id == id) change(it).copy(mod = maxOf(now, it.mod + 1)) else it }))
+        syncMaintenance()
+    }
+
+    fun maintDone(id: String) { val odo = _maint.value.odo; maintChange(id) { com.sharkaawy.carlauncher.shared.MaintSync.done(it, odo, System.currentTimeMillis()) } }
+
+    /** Sends the phone's list to the unit and takes over the merged answer (the newer change of each item wins on both sides). Silent when there is no unit. */
+    fun syncMaintenance() {
+        val u = _unit.value ?: return
+        scope.launch {
+            try {
+                val cur = _maint.value
+                val answer = org.json.JSONObject(UnitClient.syncMaintenance(u.host, u.port, u.token, com.sharkaawy.carlauncher.shared.MaintSync.body(cur.rows, cur.odo)))
+                val remote = com.sharkaawy.carlauncher.shared.MaintSync.parse(answer.optJSONArray("items"))
+                val now = _maint.value
+                setMaint(MaintData(com.sharkaawy.carlauncher.shared.MaintSync.merge(now.rows, remote), answer.optDouble("odo", now.odo).takeIf { it >= 0 } ?: now.odo))
+            } catch (_: Exception) { }
+        }
     }
 
     private fun save(u: SavedUnit?) {

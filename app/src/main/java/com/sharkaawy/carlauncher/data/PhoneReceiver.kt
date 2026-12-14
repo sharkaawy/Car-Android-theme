@@ -42,6 +42,8 @@ class PhoneReceiver(
     private val licensing: (record: (name: String, ok: Boolean, note: String, from: String) -> Unit) -> HttpReceiver.Licensing,
     private val routeFor: (start: String) -> String? = { null },
     private val spotFor: () -> CarSpot? = { null },
+    /** Merges the phone's service list in and answers with the merged one (JSON), or null when it is not a list. */
+    private val maintSync: (String) -> String? = { null },
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -133,6 +135,7 @@ class PhoneReceiver(
         override fun delivered(id: String) { outboxFile(id)?.let(onDelivered) }
         override fun tripRoute(start: String): String? = routeFor(start)
         override fun carSpot(): CarSpot? = spotFor()
+        override fun maintenanceSync(body: String): String? = maintSync(body)
     }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */
