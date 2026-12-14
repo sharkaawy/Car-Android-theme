@@ -472,7 +472,7 @@ const T = {
     pick: 'اطلب هذه الخطة',
     oh: 'اطلب الآن', oSub: 'اترك بياناتك وسنتواصل معك لتأكيد الطلب. لا يتم أي دفع عبر الموقع.',
     f: { name: 'الاسم', phone: 'رقم الجوال / واتساب', email: 'البريد الإلكتروني (اختياري)', city: 'المدينة', gov: 'المحافظة', wil: 'الولاية', addr: 'العنوان (الحي، الشارع، أقرب معلم)', pick: 'اختر', shipH: 'عنوان التوصيل (مطلوب عند طلب القطعة)', plan: 'الخطة', part: 'مع القطعة', device: 'رقم الشاشة (اختياري)', deviceHint: 'يظهر في التطبيق بالصيغة AB12-CD34-EF56', note: 'ملاحظات (اختياري)', send: 'إرسال الطلب', total: 'السعر' },
-    ok: 'تم استلام طلبك، ورقمه', okTail: 'وسنتواصل معك قريباً.', err: 'تعذّر إرسال الطلب. تحقّق من البيانات وأعد المحاولة.', srv: 'الخدمة غير متاحة مؤقتاً. حاول لاحقاً أو تواصل معنا مباشرة.', wait: 'تحقّق من الاسم ورقم الجوال والمدينة، وعنوان التوصيل عند طلب القطعة.', many: 'عدد الطلبات كبير. أعد المحاولة بعد قليل.',
+    ok: 'تم استلام طلبك، ورقمه', okTail: 'وسنتواصل معك قريباً.', err: 'تعذّر إرسال الطلب. تحقّق من البيانات وأعد المحاولة.', srv: 'الخدمة غير متاحة مؤقتاً. حاول لاحقاً أو تواصل معنا مباشرة.', wait: 'تحقّق من الاسم ورقم الجوال والمدينة، وعنوان التوصيل عند طلب القطعة.', badDev: 'رقم الشاشة غير صحيح. يتكون من 12 حرفاً وأرقاماً (من 0 إلى 9 ومن A إلى F فقط) بالصيغة AB12-CD34-EF56، وهو ظاهر في إعدادات الشاشة. اتركه فارغاً إن لم تعرفه.', many: 'عدد الطلبات كبير. أعد المحاولة بعد قليل.',
     faqH: 'أسئلة شائعة', faq: [
       ['هل أحتاج إلى القطعة؟', 'يعمل التطبيق دونها بوصفه واجهة ولوحة قيادة وخرائط. وتضيف القطعة (قارئ OBD) القراءة المباشرة لبيانات السيارة، كالحرارة والبطارية وأكواد الأعطال.'],
       ['هل يعمل دون إنترنت؟', 'نعم، تعمل الخرائط التي تنزّلها دون إنترنت. أما التحديثات والتفعيل فيتطلبان اتصالاً.'],
@@ -549,7 +549,7 @@ const T = {
     pick: 'Order this plan',
     oh: 'Order now', oSub: 'Leave your details and we will contact you to confirm. Nothing is paid on this site.',
     f: { name: 'Name', phone: 'Mobile / WhatsApp', email: 'Email (optional)', city: 'City', gov: 'Governorate', wil: 'Wilayat', addr: 'Address (area, street, nearest landmark)', pick: 'Choose', shipH: 'Delivery address (needed when you order the part)', plan: 'Plan', part: 'With the part', device: 'Screen ID (optional)', deviceHint: 'Shown in the app as AB12-CD34-EF56', note: 'Notes (optional)', send: 'Send order', total: 'Price' },
-    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', srv: 'The service is temporarily unavailable. Try again later or contact us directly.', wait: 'Check your name, mobile number and city, and the delivery address if you order the part.', many: 'Too many orders, try again later.',
+    ok: 'Your order was received. Number', okTail: 'We will contact you soon.', err: 'The order could not be sent. Check the details and try again.', srv: 'The service is temporarily unavailable. Try again later or contact us directly.', wait: 'Check your name, mobile number and city, and the delivery address if you order the part.', badDev: 'The screen ID is not valid. It is 12 characters, digits 0-9 and letters A-F only, written like AB12-CD34-EF56, and shown in the screen settings. Leave it empty if you do not know it.', many: 'Too many orders, try again later.',
     faqH: 'FAQ', faq: [
       ['Do I need the part?', 'The app works without it as a launcher, dashboard and maps. The part (an OBD reader) adds live readings such as temperature, battery and fault codes.'],
       ['Does it work offline?', 'Yes, maps you download work offline. Updates and activation need a connection.'],
@@ -774,7 +774,7 @@ function renderSite(lang, nonce, conf) {
   const pstate = (x) => (x.stock > 0 ? t.inStock : t.outStock.replace('{n}', x.lead));
   const hasParts = S.parts.length > 0;
   const partList = hasParts ? `<div class="parts">${S.parts.map((x) => `<div class="pcard"><div><b>${esc(pname(x))}</b><small>+ ${money(x.price)} ${esc(cur)}</small></div><span class="badge ${x.stock > 0 ? 'ok' : 'wait'}">${esc(pstate(x))}</span></div>`).join('')}</div>` : '';
-  const client = { plans: S.plans, parts: S.parts.map((x) => ({ id: x.id, price: x.price, wait: x.stock > 0 ? 0 : x.lead, text: pstate(x) })), waitNote: t.waitNote, places: PLACES.map((g) => g.w.map((w) => (t.lang === 'ar' ? w[0] : w[1]))), cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
+  const client = { plans: S.plans, parts: S.parts.map((x) => ({ id: x.id, price: x.price, wait: x.stock > 0 ? 0 : x.lead, text: pstate(x) })), waitNote: t.waitNote, places: PLACES.map((g) => g.w.map((w) => (t.lang === 'ar' ? w[0] : w[1]))), cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, badDev: t.badDev, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
 <link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}"><link rel="icon" type="image/webp" href="/img/logo.webp">
@@ -830,6 +830,7 @@ form.wil.dataset.p=form.wil.options[0].textContent;
 form.part.onchange=()=>{show(form.part.value==='0'?0:1);ship();total()};ship();total();
 form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.textContent='';
  const d={name:form.name.value.trim(),phone:form.phone.value.trim(),email:form.email.value.trim(),city:form.city.value.trim(),plan:form.plan.value,part:+form.part.value||0,v:2,gov:form.gov.value===''?-1:+form.gov.value,wil:form.wil.value===''?-1:+form.wil.value,address:form.address.value.trim(),device:form.device.value.trim().toUpperCase(),note:form.note.value.trim(),website:form.website.value,agree:form.agree.checked?1:0,lang:C.lang};
+ if(d.device&&!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(d.device)){m.className='msg bad';m.textContent=C.badDev;return}
  if(d.name.length<2||d.city.length<2||!/^[+0-9 ()-]{7,20}$/.test(d.phone)||!d.agree||(d.part&&(d.gov<0||d.wil<0||d.address.length<5))){m.className='msg bad';m.textContent=C.wait;return}
  try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
   if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+(j.wait?C.waitNote.replace('{n}',j.wait)+' ':'')+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
