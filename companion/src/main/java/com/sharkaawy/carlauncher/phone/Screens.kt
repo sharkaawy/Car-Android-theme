@@ -86,9 +86,9 @@ import java.util.Date
 /** The unit's own look: the stepped purple → blue bands behind frosted-glass cards, the Cairo font and the orange accent. */
 private val Night = Color(0xFF0A0E14)
 private val BandColors: List<Color> = listOf(
-    0xFF9B4C9E, 0xFF8A4BA2, 0xFF704AA5, 0xFF5A4BA6, 0xFF4A50A8,
-    0xFF4160B2, 0xFF3F76BE, 0xFF4083C8, 0xFF3A66B0,
-).map { androidx.compose.ui.graphics.lerp(Color(it), Night, 0.38f) }
+    0xFF7A3070, 0xFF673072, 0xFF543074, 0xFF422F76, 0xFF2F2F78,
+    0xFF2B3A7E, 0xFF274485, 0xFF234F8C, 0xFF1F5A92,
+).map { androidx.compose.ui.graphics.lerp(Color(it), Night, 0.14f) }
 
 private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),

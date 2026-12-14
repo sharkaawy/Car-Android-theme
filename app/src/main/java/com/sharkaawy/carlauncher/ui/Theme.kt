@@ -35,11 +35,11 @@ val Danger = Color(0xFFFF5252)
 
 private val Night = Color(0xFF0A0E14)
 
-/** Stepped palette taken from the reference strip (purple → blue), deepened for night driving. */
+/** Stepped palette: plum → indigo → blue (the same colours as the website and the social posts), only slightly deepened for night driving. */
 val BandColors: List<Color> = listOf(
-    0xFF9B4C9E, 0xFF8A4BA2, 0xFF704AA5, 0xFF5A4BA6, 0xFF4A50A8,
-    0xFF4160B2, 0xFF3F76BE, 0xFF4083C8, 0xFF3A66B0,
-).map { lerp(Color(it), Night, 0.38f) }
+    0xFF7A3070, 0xFF673072, 0xFF543074, 0xFF422F76, 0xFF2F2F78,
+    0xFF2B3A7E, 0xFF274485, 0xFF234F8C, 0xFF1F5A92,
+).map { lerp(Color(it), Night, 0.14f) }
 
 /** Dark-only on purpose: a bright screen is distracting and glaring when driving at night. */
 @Composable
