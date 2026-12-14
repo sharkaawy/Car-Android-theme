@@ -1,0 +1,260 @@
+package com.sharkaawy.carlauncher.phone
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/** A set of songs shown as one row in the albums / artists / folders tabs. */
+private data class MusicGroup(val key: String, val title: String, val sub: String, val songs: List<Hub.PhoneSong>)
+
+private val Gold = Color(0xFFFF9A2E)
+
+/**
+ * The player page: a music player for the songs on the phone (songs, albums, artists, folders), a mini player at the bottom that opens
+ * into the full player, a ⋮ menu on every song to send it to the screen, and the "Screen" tab with the remote for the screen's own player.
+ */
+@Composable
+internal fun PlayerTab() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val audioPermission = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
+    var allowed by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(context, audioPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    val askAudio = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed = ok; if (ok) Hub.loadSongs() }
+    val songs by Hub.songs.collectAsStateWithLifecycle()
+    val local by Hub.local.collectAsStateWithLifecycle()
+    LaunchedEffect(allowed) { if (allowed && songs.isEmpty()) Hub.loadSongs() }
+    // The position of the song playing here moves while the page is open.
+    LaunchedEffect(local.songId) { while (local.songId != null) { Hub.refreshLocal(); kotlinx.coroutines.delay(500) } }
+
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var open by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf<String?>(null) }
+    var full by remember { mutableStateOf(false) }
+    val unknown = stringResource(R.string.pm_unknown)
+    val countFmt = stringResource(R.string.pm_count)
+
+    val albums = remember(songs, unknown, countFmt) {
+        songs.groupBy { it.album.ifEmpty { unknown } }.map { (k, v) -> MusicGroup(k, k, v.map { it.artist }.filter { it.isNotEmpty() }.distinct().take(2).joinToString(", ").let { a -> if (a.isEmpty()) countFmt.format(v.size) else "$a · ${countFmt.format(v.size)}" }, v) }
+            .sortedBy { it.title.lowercase() }
+    }
+    val artists = remember(songs, unknown, countFmt) {
+        songs.groupBy { it.artist.ifEmpty { unknown } }.map { (k, v) -> MusicGroup(k, k, countFmt.format(v.size), v) }.sortedBy { it.title.lowercase() }
+    }
+    val folders = remember(songs, countFmt) {
+        songs.groupBy { it.folder }.map { (k, v) -> MusicGroup(k, v.first().folderName.ifEmpty { "/" }, countFmt.format(v.size) + " · " + k, v) }.sortedBy { it.title.lowercase() }
+    }
+    val groups = when (tab) { 1 -> albums; 2 -> artists; 3 -> folders; else -> emptyList() }
+    val openGroup = groups.firstOrNull { it.key == open }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (openGroup != null) {
+                IconButton({ open = null }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.pm_back)) }
+                Text(openGroup.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            } else {
+                Text(stringResource(R.string.tab_player), fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            }
+            if (tab == 0 && allowed) IconButton({ query = if (query == null) "" else null }) {
+                Icon(if (query == null) Icons.Rounded.Search else Icons.Rounded.Close, stringResource(R.string.pm_search))
+            }
+        }
+        ScrollableTabRow(tab, Modifier.fillMaxWidth(), containerColor = Color.Transparent, edgePadding = 0.dp) {
+            listOf(R.string.pm_songs, R.string.pm_albums, R.string.pm_artists, R.string.pm_folders, R.string.pm_screen).forEachIndexed { i, label ->
+                Tab(tab == i, { tab = i; open = null; if (i != 0) query = null }, text = { Text(stringResource(label), maxLines = 1, fontSize = 15.sp) }, selectedContentColor = Gold)
+            }
+        }
+        if (tab == 0 && query != null) {
+            OutlinedTextField(query.orEmpty(), { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(stringResource(R.string.pm_search)) })
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
+            when {
+                tab == 4 -> ScreenRemote()
+                !allowed -> Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.pm_permission), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button({ askAudio.launch(audioPermission) }) { Text(stringResource(R.string.pm_allow)) }
+                    }
+                }
+                songs.isEmpty() -> Text(stringResource(R.string.pm_empty), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                tab == 0 -> {
+                    val q = query?.trim().orEmpty().lowercase()
+                    val shown = if (q.isEmpty()) songs else songs.filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q) }
+                    SongList(shown)
+                }
+                openGroup != null -> SongList(openGroup.songs)
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(groups, key = { it.key }) { g ->
+                        Card(Modifier.fillMaxWidth().clickable { open = g.key }) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                NoteBadge(false)
+                                Column(Modifier.weight(1f)) {
+                                    Text(g.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(g.sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // The mini player: a thin progress line, the song, and previous / play / next; tapping it opens the full player.
+        val cur = songs.firstOrNull { it.id == local.songId }
+        if (cur != null && tab != 4) {
+            Card(Modifier.fillMaxWidth().clickable { full = true }) {
+                Column {
+                    LinearProgressIndicator(progress = { if (local.durMs > 0) (local.posMs.toFloat() / local.durMs).coerceIn(0f, 1f) else 0f }, Modifier.fillMaxWidth(), color = Gold)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NoteBadge(true, 40)
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(cur.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (cur.artist.isNotEmpty()) Text(cur.artist, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton({ Hub.nextLocal(-1) }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev)) }
+                        IconButton({ Hub.toggleLocal() }) { Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle)) }
+                        IconButton({ Hub.nextLocal(1) }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next)) }
+                    }
+                }
+            }
+        }
+    }
+    if (full) { val playing = songs.firstOrNull { it.id == local.songId }; if (playing != null) FullPlayer(playing) { full = false } }
+}
+
+/** The round note picture beside a song (there is no cover art here), with the moving bars while it plays. */
+@Composable
+private fun NoteBadge(playing: Boolean, size: Int = 48) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+        Icon(if (playing) Icons.Rounded.GraphicEq else Icons.Rounded.MusicNote, null, tint = if (playing) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SongList(list: List<Hub.PhoneSong>) {
+    val local by Hub.local.collectAsStateWithLifecycle()
+    val queued by Hub.queued.collectAsStateWithLifecycle()
+    val sent by Hub.sentSongs.collectAsStateWithLifecycle()
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items(list, key = { it.id }) { s ->
+            val key = s.uri.toString()
+            val isSent = key in sent
+            val isQueued = key in queued
+            val now = s.id == local.songId
+            var menu by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { Hub.playLocal(s, list) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                NoteBadge(now)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(s.title, fontSize = 16.sp, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal, color = if (now) Gold else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = listOf(s.artist, if (isSent) stringResource(R.string.pm_sent) else if (isQueued) stringResource(R.string.pm_queued) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+                    if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = if (isSent) Color(0xFF69F0AE) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.pm_more)) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text(stringResource(R.string.pm_play)) }, { menu = false; Hub.playLocal(s, list) })
+                        if (!isSent) DropdownMenuItem(
+                            { Text(stringResource(if (isQueued) R.string.pm_unqueue else R.string.pm_send)) },
+                            { menu = false; if (isQueued) Hub.unlikeSong(s) else Hub.likeSong(s) },
+                        )
+                        if (unit != null) DropdownMenuItem({ Text(stringResource(R.string.pm_play_on_screen)) }, { menu = false; Hub.sendAndPlay(s) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The full player: big controls, the position, shuffle and sending the song to the screen. */
+@Composable
+private fun FullPlayer(song: Hub.PhoneSong, onClose: () -> Unit) {
+    val local by Hub.local.collectAsStateWithLifecycle()
+    val shuffle by Hub.shuffle.collectAsStateWithLifecycle()
+    val queued by Hub.queued.collectAsStateWithLifecycle()
+    val sent by Hub.sentSongs.collectAsStateWithLifecycle()
+    val key = song.uri.toString()
+    androidx.compose.ui.window.Dialog(onClose) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NoteBadge(local.playing, 120)
+                Text(song.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (song.artist.isNotEmpty()) Text(song.artist, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (song.album.isNotEmpty()) Text(song.album, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (local.durMs > 0) {
+                    Slider((local.posMs.toFloat() / local.durMs).coerceIn(0f, 1f), { Hub.seekLocal((it * local.durMs).toLong()) })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(clock(local.posMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(clock(local.durMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ Hub.toggleShuffle() }) { Icon(Icons.Rounded.Shuffle, stringResource(R.string.pm_shuffle), tint = if (shuffle) Gold else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    IconButton({ Hub.nextLocal(-1) }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev), Modifier.size(32.dp)) }
+                    Button({ Hub.toggleLocal() }) { Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle), Modifier.size(32.dp)) }
+                    IconButton({ Hub.nextLocal(1) }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(32.dp)) }
+                    Spacer(Modifier.size(48.dp))
+                }
+                when {
+                    key in sent -> Text(stringResource(R.string.pm_sent), color = Color(0xFF69F0AE), fontSize = 14.sp)
+                    key in queued -> Text(stringResource(R.string.pm_queued), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> Button({ Hub.likeSong(song) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.pm_send)) }
+                }
+            }
+        }
+    }
+}

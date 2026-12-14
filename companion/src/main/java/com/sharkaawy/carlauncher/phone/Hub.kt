@@ -561,7 +561,7 @@ object Hub {
     }
 
     // ---- the songs on this phone: a small player, and a "like" that sends the song to the screen (by itself when it is connected, otherwise at the next connection) ----
-    data class PhoneSong(val id: Long, val uri: Uri, val title: String, val artist: String, val durationMs: Long)
+    data class PhoneSong(val id: Long, val uri: Uri, val title: String, val artist: String, val durationMs: Long, val album: String = "", val folder: String = "", val folderName: String = "")
     data class LocalPlay(val songId: Long? = null, val playing: Boolean = false, val posMs: Long = 0, val durMs: Long = 0)
     private val _songs = MutableStateFlow<List<PhoneSong>>(emptyList())
     val songs: StateFlow<List<PhoneSong>> = _songs.asStateFlow()
@@ -575,6 +575,11 @@ object Hub {
     /** Songs already sent to the screen. */
     val sentSongs: StateFlow<Set<String>> = _sent.asStateFlow()
     private var player: android.media.MediaPlayer? = null
+    /** The list the song being played came from (an album, a folder…): next and previous move inside it. */
+    private var localQueue: List<PhoneSong> = emptyList()
+    private val _shuffle = MutableStateFlow(false)
+    val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
+    fun toggleShuffle() { _shuffle.value = !_shuffle.value }
 
     private fun loadMusicSets() {
         _queued.value = musicPrefs.getStringSet("queued", emptySet()).orEmpty().toSet()
@@ -589,12 +594,18 @@ object Hub {
             val list = ArrayList<PhoneSong>()
             runCatching {
                 val coll = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                val cols = arrayOf(android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE, android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.DURATION)
+                val cols = arrayOf(
+                    android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE, android.provider.MediaStore.Audio.Media.ARTIST,
+                    android.provider.MediaStore.Audio.Media.DURATION, android.provider.MediaStore.Audio.Media.ALBUM, android.provider.MediaStore.Audio.Media.DATA,
+                )
                 app.contentResolver.query(coll, cols, android.provider.MediaStore.Audio.Media.IS_MUSIC + " != 0", null, android.provider.MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")?.use { c ->
                     while (c.moveToNext() && list.size < 3000) {
                         val id = c.getLong(0)
                         val artist = c.getString(2)?.takeIf { it != "<unknown>" } ?: ""
-                        list += PhoneSong(id, android.content.ContentUris.withAppendedId(coll, id), c.getString(1) ?: "?", artist, c.getLong(3))
+                        val album = c.getString(4)?.takeIf { it != "<unknown>" } ?: ""
+                        val path = c.getString(5) ?: ""
+                        val folder = path.substringBeforeLast('/', "")
+                        list += PhoneSong(id, android.content.ContentUris.withAppendedId(coll, id), c.getString(1) ?: "?", artist, c.getLong(3), album, folder, folder.substringAfterLast('/'))
                     }
                 }
             }
@@ -602,7 +613,9 @@ object Hub {
         }
     }
 
-    fun playLocal(song: PhoneSong) {
+    /** Plays [song]; [queue] is the list it was chosen from, so next and previous stay inside it. */
+    fun playLocal(song: PhoneSong, queue: List<PhoneSong> = _songs.value) {
+        localQueue = queue
         stopLocal()
         runCatching {
             val p = android.media.MediaPlayer()
@@ -637,10 +650,18 @@ object Hub {
     }
 
     fun nextLocal(step: Int = 1) {
-        val list = _songs.value
+        val list = localQueue.ifEmpty { _songs.value }
         val i = list.indexOfFirst { it.id == _local.value.songId }
         if (i < 0 || list.isEmpty()) { stopLocal(); return }
-        playLocal(list[(i + step + list.size) % list.size])
+        val to = if (_shuffle.value && list.size > 1) list.indices.filter { it != i }.random() else (i + step + list.size) % list.size
+        playLocal(list[to], list)
+    }
+
+    /** Sends [song] to the screen and plays it there at once; when the screen is not reachable it is queued instead and goes at the next connection. */
+    fun sendAndPlay(song: PhoneSong) {
+        val u = _unit.value
+        if (u == null || _reachable.value != true) { likeSong(song); return }
+        scope.launch { if (sendOne(u, song.uri, "1")) { _sent.value = _sent.value + song.uri.toString(); saveMusicSets(); refreshItems(); delay(800); refreshNow() } }
     }
 
     /** Liking a song queues it for the screen: it is sent at once when connected, otherwise by itself at the next connection. */

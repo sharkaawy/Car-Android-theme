@@ -22,9 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
@@ -630,27 +627,15 @@ internal fun isAudioName(name: String) = name.substringAfterLast('.', "").lowerc
  * and songs from this phone that are sent and start playing at once.
  */
 @Composable
-private fun PlayerTab() {
+internal fun ScreenRemote() {
     val unit by Hub.unit.collectAsStateWithLifecycle()
     val now by Hub.now.collectAsStateWithLifecycle()
     var link by remember { mutableStateOf("") }
     var dragging by remember { mutableStateOf<Float?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) Hub.send(uris, play = true) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val audioPermission = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
-    var allowed by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(context, audioPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val askAudio = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed = ok; if (ok) Hub.loadSongs() }
-    val songs by Hub.songs.collectAsStateWithLifecycle()
-    val local by Hub.local.collectAsStateWithLifecycle()
-    val queued by Hub.queued.collectAsStateWithLifecycle()
-    val sentSongs by Hub.sentSongs.collectAsStateWithLifecycle()
-    LaunchedEffect(allowed) { if (allowed && songs.isEmpty()) Hub.loadSongs() }
-    // The phone player's position moves while the page is open.
-    LaunchedEffect(local.songId) { while (local.songId != null) { Hub.refreshLocal(); kotlinx.coroutines.delay(500) } }
     // The unit is asked what is playing every couple of seconds while this page is open.
     LaunchedEffect(unit?.host) { while (unit != null) { Hub.refreshNow(); kotlinx.coroutines.delay(2000) } }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(stringResource(R.string.player_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -702,69 +687,10 @@ private fun PlayerTab() {
                 }
             }
         }
-        // The songs on this phone: play them here, and the heart sends the ones you like to the screen (at once if connected, otherwise at the next connection).
-        item { Text(stringResource(R.string.pm_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp)) }
-        if (!allowed) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.pm_permission), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button({ askAudio.launch(audioPermission) }) { Text(stringResource(R.string.pm_allow)) }
-                    }
-                }
-            }
-        } else if (songs.isEmpty()) {
-            item { Text(stringResource(R.string.pm_empty), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            val current = songs.firstOrNull { it.id == local.songId }
-            if (current != null) item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(current.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (current.artist.isNotEmpty()) Text(current.artist, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        if (local.durMs > 0) {
-                            androidx.compose.material3.Slider(
-                                value = (local.posMs.toFloat() / local.durMs).coerceIn(0f, 1f),
-                                onValueChange = { Hub.seekLocal((it * local.durMs).toLong()) },
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(clock(local.posMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(clock(local.durMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            OutlinedButton({ Hub.nextLocal(-1) }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_prev)) }
-                            Button({ Hub.toggleLocal() }) { Icon(if (local.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.player_toggle)) }
-                            OutlinedButton({ Hub.nextLocal(1) }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next)) }
-                        }
-                    }
-                }
-            }
-            items(songs, key = { it.id }) { s ->
-                val key = s.uri.toString()
-                val isSent = key in sentSongs
-                val isQueued = key in queued
-                Card(Modifier.fillMaxWidth().clickable { Hub.playLocal(s) }) {
-                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, fontSize = 15.sp, fontWeight = if (s.id == local.songId) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-                            val sub = listOf(s.artist, if (isSent) stringResource(R.string.pm_sent) else if (isQueued) stringResource(R.string.pm_queued) else "").filter { it.isNotEmpty() }.joinToString(" · ")
-                            if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = if (isSent) Color(0xFF69F0AE) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                        androidx.compose.material3.IconButton({ if (isQueued) Hub.unlikeSong(s) else Hub.likeSong(s) }, enabled = !isSent) {
-                            Icon(
-                                if (isSent) Icons.Rounded.CheckCircle else if (isQueued) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                stringResource(R.string.pm_like), tint = if (isSent) Color(0xFF69F0AE) else if (isQueued) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
-private fun clock(ms: Long): String {
+internal fun clock(ms: Long): String {
     val s = (ms.coerceAtLeast(0) / 1000).toInt()
     return "%d:%02d".format(s / 60, s % 60)
 }
