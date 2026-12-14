@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Autorenew
@@ -176,19 +178,25 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         drawerState = drawer,
         drawerContent = {
             androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF161C2C)) {
-                Text(stringResource(R.string.app_name), Modifier.padding(horizontal = 24.dp, vertical = 22.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                for ((title, group) in groups) {
-                    Text(stringResource(title), Modifier.padding(start = 28.dp, end = 24.dp, top = 14.dp, bottom = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    for ((page, icon, label) in group.mapNotNull { g -> pages.firstOrNull { it.first == g } }) {
-                        androidx.compose.material3.NavigationDrawerItem(
-                            label = { Text(stringResource(label)) },
-                            selected = tab == page,
-                            onClick = { onTab(page); scope.launch { drawer.close() } },
-                            icon = { Icon(icon, null) },
-                            badge = { if (page == 6 && newer) androidx.compose.material3.Badge() },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+                // The whole menu scrolls, so the last groups are reachable on a small screen.
+                Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    DrawerHeader(onTab) { scope.launch { drawer.close() } }
+                    for ((title, group) in groups) {
+                        Text(stringResource(title), Modifier.padding(start = 28.dp, end = 24.dp, top = 14.dp, bottom = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        for ((page, icon, label) in group.mapNotNull { g -> pages.firstOrNull { it.first == g } }) {
+                            androidx.compose.material3.NavigationDrawerItem(
+                                label = { Text(stringResource(label), fontSize = 15.sp) },
+                                selected = tab == page,
+                                onClick = { onTab(page); scope.launch { drawer.close() } },
+                                icon = { Icon(icon, null) },
+                                badge = { if (page == 6 && newer) androidx.compose.material3.Badge() },
+                                modifier = Modifier.padding(horizontal = 12.dp).height(48.dp),
+                            )
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.08f))
                     }
+                    Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, Modifier.padding(horizontal = 28.dp, vertical = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         },
@@ -230,6 +238,48 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     12 -> if (BuildConfig.OWNER_TOOLS) SiteTab(3)
                     9 -> if (!BuildConfig.OWNER_TOOLS) ContactTab(context)
                     else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context, onTab)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The top of the side menu: who is using the app. The owner app shows the owner key (its short code stands for the user name) or a button to
+ * make or restore it; the customer app shows the account's user name with a log-out, or a login button. Both lead to the page that holds them.
+ */
+@Composable
+private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
+    val owner by Hub.owner.collectAsStateWithLifecycle()
+    val account by Hub.account.collectAsStateWithLifecycle()
+    val isOwner = BuildConfig.OWNER_TOOLS
+    val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
+    Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7A3070), Color(0xFF2F2F78), Color(0xFF1F5A92))))) {
+        Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(56.dp).background(Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    if (!isOwner && name != null) Text(name.take(1).uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(28.dp), tint = Color.White)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when { isOwner && name != null -> stringResource(R.string.drawer_owner); name != null -> name; isOwner -> stringResource(R.string.drawer_no_key); else -> stringResource(R.string.drawer_guest) },
+                        fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                    )
+                    Text(
+                        when { isOwner && name != null -> stringResource(R.string.drawer_key_code, name); name != null -> stringResource(R.string.drawer_signed_in); else -> stringResource(R.string.app_name) },
+                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (name == null) {
+                    // Not signed in: one button to the page where the key (owner) or the account (customer) is set up.
+                    Button({ onTab(5); close() }) { Text(stringResource(if (isOwner) R.string.drawer_key_btn else R.string.acct_login), fontSize = 14.sp) }
+                } else if (!isOwner) {
+                    OutlinedButton({ Hub.logout() }) { Text(stringResource(R.string.acct_logout), fontSize = 14.sp, color = Color.White) }
+                } else {
+                    OutlinedButton({ onTab(5); close() }) { Text(stringResource(R.string.drawer_key_btn), fontSize = 14.sp, color = Color.White) }
                 }
             }
         }

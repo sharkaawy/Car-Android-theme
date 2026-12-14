@@ -344,6 +344,12 @@
     <string name="pm_repeat_all">تكرار القائمة</string>
     <string name="pm_repeat_one">تكرار الأغنية</string>
     <string name="pm_auto_next">تشغيل التالي تلقائياً</string>
+    <string name="drawer_owner">المالك</string>
+    <string name="drawer_key_code">مفتاح المالك: %1$s</string>
+    <string name="drawer_no_key">لا يوجد مفتاح للمالك</string>
+    <string name="drawer_guest">غير مسجّل الدخول</string>
+    <string name="drawer_signed_in">مسجّل الدخول</string>
+    <string name="drawer_key_btn">مفتاح المالك</string>
     <string name="home_licence">التفعيل</string>
     <string name="home_licensed">مفعّلة</string>
     <string name="home_trial">تجريبي</string>
