@@ -1,6 +1,17 @@
 package com.sharkaawy.carlauncher.phone
 
 import android.content.Intent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.LocalGasStation
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloat
@@ -43,8 +54,6 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -92,12 +101,8 @@ import java.text.DateFormat
 import kotlin.math.roundToInt
 import java.util.Date
 
-/** The unit's own look: the stepped purple → blue bands behind frosted-glass cards, the Cairo font and the orange accent. */
-private val Night = Color(0xFF0A0E14)
-private val BandColors: List<Color> = listOf(
-    0xFF7A3070, 0xFF673072, 0xFF543074, 0xFF422F76, 0xFF2F2F78,
-    0xFF2B3A7E, 0xFF274485, 0xFF234F8C, 0xFF1F5A92,
-).map { androidx.compose.ui.graphics.lerp(Color(it), Night, 0.14f) }
+/** The look of the design: a deep indigo night with a magenta glow at the top left and a blue one at the top right, frosted cards, the Cairo font and the orange accent. */
+private val Night = Color(0xFF0A0B33)
 
 private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
@@ -120,12 +125,12 @@ fun PhoneTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
-            primary = Color(0xFFFF9230), onPrimary = Color(0xFF1A0E00),
+            primary = Color(0xFFFFA62E), onPrimary = Color(0xFF1A0E00),
             background = Night, onBackground = Color.White,
             surface = glass, onSurface = Color.White,
             surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFD3D9EE),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
-            surfaceContainerHigh = Color(0xFF161C2C), surfaceContainerHighest = glass,
+            surfaceContainerHigh = Color(0xFF1B1760), surfaceContainerHighest = glass,
             secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
     ) {
@@ -135,9 +140,10 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val stops = Array(BandColors.size) { i -> (i + 0.5f) / BandColors.size to BandColors[i] }
-                    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*stops))
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1C1070), Color(0xFF120E58), Night)))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xCCC21FA8), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xAA2F5BFF), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x66FF6A2B), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
                 }
                 content()
             }
@@ -179,25 +185,29 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF161C2C)) {
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF0E0B3E), modifier = Modifier.fillMaxWidth(0.9f)) {
                 // The whole menu scrolls, so the last groups are reachable on a small screen.
                 Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     DrawerHeader(onTab) { scope.launch { drawer.close() } }
                     for ((title, group) in groups) {
-                        Text(stringResource(title), Modifier.padding(start = 28.dp, end = 24.dp, top = 14.dp, bottom = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        SectionTitle(stringResource(title), Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 4.dp))
                         for ((page, icon, label) in group.mapNotNull { g -> pages.firstOrNull { it.first == g } }) {
-                            androidx.compose.material3.NavigationDrawerItem(
-                                label = { Text(stringResource(label), fontSize = 15.sp) },
-                                selected = tab == page,
-                                onClick = { onTab(page); scope.launch { drawer.close() } },
-                                icon = { Icon(icon, null) },
-                                badge = { if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge() },
-                                modifier = Modifier.padding(horizontal = 12.dp).height(48.dp),
-                            )
+                            val on = tab == page
+                            Row(
+                                Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(52.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                                    .then(if (on) Modifier.background(OrangeBrush) else Modifier.background(Color(0x22FFFFFF)))
+                                    .clickable { onTab(page); scope.launch { drawer.close() } }.padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Icon(icon, null, Modifier.size(26.dp), tint = if (on) Color.White else Orange1)
+                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = Color.White)
+                                if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.8f))
+                            }
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.08f))
                     }
-                    Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, Modifier.padding(horizontal = 28.dp, vertical = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, Modifier.padding(horizontal = 28.dp, vertical = 14.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                 }
             }
@@ -206,19 +216,16 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (tab == 0) HomeHeader(newer) { scope.launch { drawer.open() } }
+                else Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { drawer.open() } }) {
-                        BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
+                        BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(30.dp)) }
                     }
-                    Text(stringResource(pages.firstOrNull { it.first == tab }?.third ?: R.string.tab_home), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(pages.firstOrNull { it.first == tab }?.third ?: R.string.tab_home), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
             },
             bottomBar = {
-                NavigationBar {
-                    for ((page, icon, label) in pages.filter { it.first in listOf(0, 1, 2, 3, 5) }) {
-                        NavigationBarItem(tab == page, { onTab(page) }, { Icon(icon, null) }, label = { Text(stringResource(label), maxLines = 1, fontSize = 11.sp) })
-                    }
-                }
+                PhoneNavBar(listOf(0, 1, 2, 3, 5).mapNotNull { id -> pages.firstOrNull { it.first == id }?.let { NavPage(it.first, it.second, it.third) } }, tab, onTab)
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -247,6 +254,38 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     }
 }
 
+/** The top of the home page: the user's name and round letter on the right, the menu button, and the car picture fading in on the left. */
+@Composable
+private fun HomeHeader(newer: Boolean, openMenu: () -> Unit) {
+    val account by Hub.account.collectAsStateWithLifecycle()
+    val owner by Hub.owner.collectAsStateWithLifecycle()
+    val isOwner = BuildConfig.OWNER_TOOLS
+    val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
+    Box(Modifier.fillMaxWidth().statusBarsPadding().height(130.dp)) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.hero_car), null,
+            Modifier.align(Alignment.CenterEnd).height(120.dp).padding(start = 4.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        )
+        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconButton(openMenu) { BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(30.dp)) } }
+            Box(Modifier.size(58.dp).border(2.dp, Orange1, androidx.compose.foundation.shape.CircleShape).padding(4.dp).background(Color(0xFF1E1A78), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                if (name != null && !isOwner) Text(name.take(1).uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(28.dp))
+            }
+            Column {
+                Text(
+                    when { isOwner && name != null -> stringResource(R.string.drawer_owner); name != null -> name; isOwner -> stringResource(R.string.drawer_no_key); else -> stringResource(R.string.drawer_guest) },
+                    fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                )
+                Text(
+                    when { isOwner && name != null -> stringResource(R.string.drawer_key_code, name); name != null -> stringResource(R.string.drawer_signed_in); else -> stringResource(R.string.app_name) },
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 /**
  * The top of the side menu: who is using the app. The owner app shows the owner key (its short code stands for the user name) or a button to
  * make or restore it; the customer app shows the account's user name with a log-out, or a login button. Both lead to the page that holds them.
@@ -257,7 +296,8 @@ private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
     val account by Hub.account.collectAsStateWithLifecycle()
     val isOwner = BuildConfig.OWNER_TOOLS
     val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
-    Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7A3070), Color(0xFF2F2F78), Color(0xFF1F5A92))))) {
+    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFB0209A), Color(0xFF3A2AA8), Color(0xFF2B5BFF))))) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.hero_car), null, Modifier.align(Alignment.CenterEnd).height(110.dp).alpha(0.35f), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(56.dp).background(Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
@@ -366,12 +406,15 @@ private fun LanguageRow() {
 
 /** A small tappable summary card for the home page: a label, a big value and a line under it. */
 @Composable
-private fun HomeTile(label: String, value: String, sub: String?, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun HomeTile(label: String, value: String, sub: String?, color: Color, modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Card(modifier.clickable(onClick = onClick)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
-            Text(sub ?: " ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+                Text(sub ?: " ", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            if (icon != null) Icon(icon, null, Modifier.size(34.dp), tint = Color(0xFFE6E8FF))
         }
     }
 }
@@ -392,22 +435,23 @@ private fun HomeCarLog(onTab: (Int) -> Unit) {
     val next = com.sharkaawy.carlauncher.shared.Garage.reminders(data, now).firstOrNull()
     val money = com.sharkaawy.carlauncher.shared.Garage::money
     Column(Modifier.clickable { onTab(14) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.home_carlog), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        SectionTitle(stringResource(R.string.home_carlog))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeTile(stringResource(R.string.home_cl_spent), money(spent) + " " + cur, stringResource(R.string.home_cl_this_month), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
-            HomeTile(stringResource(R.string.home_cl_fuel), money(fuel) + " " + cur, if (liters > 0) money(liters) + " L" else null, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+            HomeTile(stringResource(R.string.home_cl_spent), money(spent) + " " + cur, stringResource(R.string.home_cl_this_month), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.AttachMoney) { onTab(14) }
+            HomeTile(stringResource(R.string.home_cl_fuel), money(fuel) + " " + cur, if (liters > 0) money(liters) + " L" else null, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.LocalGasStation) { onTab(14) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeTile(stringResource(R.string.garage_cpk), cpk?.let { money(it) + " " + cur } ?: "—", stringResource(R.string.home_cl_per_km), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+            HomeTile(stringResource(R.string.garage_cpk), cpk?.let { money(it) + " " + cur } ?: "—", stringResource(R.string.home_cl_per_km), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.Route) { onTab(14) }
             val price by Hub.fuelPrice.collectAsStateWithLifecycle()
-            HomeTile(stringResource(R.string.settings_price_l), price?.let { money(it.toDouble()) + " " + cur } ?: "—", stringResource(R.string.home_cl_from_log), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+            HomeTile(stringResource(R.string.settings_price_l), price?.let { money(it.toDouble()) + " " + cur } ?: "—", stringResource(R.string.home_cl_from_log), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.Speed) { onTab(14) }
         }
         val ctx = LocalContext.current
-        Card(Modifier.fillMaxWidth().clickable { onTab(14) }) {
-            Text(
-                next?.let { reminderText(ctx, it) } ?: stringResource(R.string.garage_all_ok), Modifier.padding(14.dp), fontSize = 15.sp,
-                color = if (next != null) Color(0xFFFFD740) else Color(0xFF69F0AE),
-            )
+        val tone = if (next != null) Color(0xFFFFD740) else Color(0xFF69F0AE)
+        Card(Modifier.fillMaxWidth().clickable { onTab(14) }, tint = tone) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(next?.let { reminderText(ctx, it) } ?: stringResource(R.string.garage_all_ok), Modifier.weight(1f), fontSize = 15.sp, color = tone, fontWeight = FontWeight.SemiBold)
+                Icon(if (next != null) Icons.Rounded.NotificationsActive else Icons.Rounded.CheckCircle, null, tint = tone)
+            }
         }
     }
 }
@@ -432,11 +476,15 @@ private fun HomeTab(onTab: (Int) -> Unit) {
         } else {
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // The car's name with how it stands beside it: connected, connecting or not connected.
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val stateColor = when (reachable) { true -> good; false -> warn; null -> MaterialTheme.colorScheme.onSurfaceVariant }
+                        // The car's name on the right; on the left the connection state, and "VIP" when the licence is for life.
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(u.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                            val stateColor = when (reachable) { true -> good; false -> warn; null -> MaterialTheme.colorScheme.onSurfaceVariant }
+                            Text(u.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                            if (device?.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && (device?.expiresMs ?: 0L) <= 0L) {
+                                Icon(Icons.Rounded.Star, null, Modifier.size(20.dp), tint = Orange1)
+                                Text(stringResource(R.string.home_vip), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Orange1)
+                            }
                             Box(Modifier.size(10.dp).background(stateColor, androidx.compose.foundation.shape.CircleShape))
                             Text(
                                 stringResource(when (reachable) { true -> R.string.home_state_on; false -> R.string.home_state_off; null -> R.string.home_state_connecting }),
@@ -444,12 +492,12 @@ private fun HomeTab(onTab: (Int) -> Unit) {
                             )
                         }
                         if (reachable == false) Text(stringResource(R.string.home_offline), fontSize = 13.sp, color = warn)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Button({ Hub.findCar() }, Modifier.weight(1f)) { Text(stringResource(R.string.car_find), maxLines = 1) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Button({ Hub.findCar() }, Modifier.weight(1f)) { Text(stringResource(R.string.car_find), fontSize = 17.sp, maxLines = 1); Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
                             // The circular arrow turns while a connection is being tried.
                             val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
                             val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
-                            OutlinedButton({ Hub.ping() }, enabled = reachable != null) {
+                            OutlinedButton({ Hub.ping() }, enabled = reachable != null, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
                                 Icon(Icons.Rounded.Autorenew, stringResource(R.string.home_reconnect), Modifier.rotate(if (reachable == null) angle else 0f))
                             }
                         }
@@ -467,8 +515,9 @@ private fun HomeTab(onTab: (Int) -> Unit) {
                     val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
                     val summary = remember(shown) { TripsCsv.summary(shown) }
                     Column(Modifier.clickable { onTab(3) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.home_trip_stats), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        SectionTitle(stringResource(R.string.home_trip_stats))
                         SummaryCards(summary, price, currency)
+                        Button({ onTab(3) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_trip_details), fontSize = 16.sp); Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
                     }
                 }
             }

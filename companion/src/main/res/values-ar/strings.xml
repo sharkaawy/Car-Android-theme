@@ -549,4 +549,6 @@
     <string name="pm_choose_hint">يعرض المشغّل المجلدات التي تختارها فقط. اضغط لاختيار مكان موسيقاك.</string>
     <string name="pm_choose_done">تم</string>
     <string name="pm_choose_cancel">إلغاء</string>
+    <string name="home_vip">VIP</string>
+    <string name="home_trip_details">عرض تفاصيل الإحصائيات</string>
 </resources>

@@ -549,4 +549,6 @@
     <string name="pm_choose_hint">The player shows only the folders you choose. Tap to choose where your music is.</string>
     <string name="pm_choose_done">Done</string>
     <string name="pm_choose_cancel">Cancel</string>
+    <string name="home_vip">VIP</string>
+    <string name="home_trip_details">Show trip statistics details</string>
 </resources>

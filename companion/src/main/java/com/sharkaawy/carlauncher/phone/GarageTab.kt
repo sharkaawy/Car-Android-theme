@@ -47,7 +47,6 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -219,6 +218,8 @@ internal fun GarageTab() {
                 else entry = GEntry(GarageStore.newId(), now, if (sub == 3) "parts" else "fuel", 0.0)
             },
             Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            containerColor = androidx.compose.ui.graphics.Color(0xFF6A35FF), contentColor = androidx.compose.ui.graphics.Color.White,
         ) { Icon(Icons.Rounded.Add, stringResource(if (sub == 2) R.string.garage_add_doc else R.string.garage_add_exp)) }
     }
 }

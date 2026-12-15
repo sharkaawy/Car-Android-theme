@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -79,7 +77,7 @@ internal fun shareText(context: android.content.Context, text: String) {
 /** A card with a numbered title, so the page reads as steps. */
 @Composable
 private fun StepCard(number: Int?, title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (number != null) {
@@ -138,7 +136,7 @@ internal fun LicensesTab(context: android.content.Context) {
                 d != null -> stringResource(R.string.lic_next_activate) to Warning
                 else -> stringResource(R.string.lic_next_reach) to Warning
             }
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.16f))) {
+            Card(Modifier.fillMaxWidth(), tint = color) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(text, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     if (owner == null && tab != 1) TextButton({ tab = 1 }) { Text(stringResource(R.string.lic_go_key)) }
@@ -640,7 +638,7 @@ private fun CustomerCard(r: com.sharkaawy.carlauncher.shared.LicenseRow, format:
     val days = if (r.annual) daysTo(r.expMs, now) else Int.MAX_VALUE
     val over = r.annual && r.expMs < now
     val tone = when { r.revoked || over -> Warning; r.annual && days <= 30 -> Warning; else -> Good }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(r.name.ifBlank { r.device }, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
