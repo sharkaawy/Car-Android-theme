@@ -412,6 +412,7 @@
     <string name="garage_notif_left">%1$s: متبقٍّ %2$d يومًا</string>
     <string name="garage_notif_today">%1$s ينتهي اليوم</string>
     <string name="garage_notif_expired">%1$s انتهى منذ %2$d يومًا</string>
+    <string name="trips_all_years">كل السنوات</string>
     <string name="home_licence">التفعيل</string>
     <string name="home_licensed">مفعّلة</string>
     <string name="home_trial">تجريبي</string>

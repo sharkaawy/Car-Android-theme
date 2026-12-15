@@ -764,9 +764,11 @@ object Hub {
     private fun showTrips(text: String, source: String, quiet: Boolean = false): Boolean {
         val parsed = TripsCsv.parse(text)
         if (parsed.isEmpty()) { if (!quiet) _message.value = Msg(R.string.trips_bad_file); return false }
-        _trips.value = TripsData(source, parsed)
-        runCatching { tripsFile.writeText(text); app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply() }
-        if (!quiet) _message.value = Msg(R.string.trips_loaded, listOf(parsed.size))
+        // Trips are only ever added: the unit keeps its last 1000, the phone keeps every trip it has seen.
+        val all = TripsCsv.merge(_trips.value.trips, parsed)
+        _trips.value = TripsData(source, all)
+        runCatching { tripsFile.writeText(TripsCsv.toCsv(all)); app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply() }
+        if (!quiet) _message.value = Msg(R.string.trips_loaded, listOf(all.size))
         return true
     }
 

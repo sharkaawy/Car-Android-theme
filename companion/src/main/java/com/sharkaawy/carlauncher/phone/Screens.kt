@@ -762,9 +762,16 @@ private fun TripsTab() {
     val currency by Hub.currency.collectAsStateWithLifecycle()
     val all = data?.trips.orEmpty()
     val shown = remember(all, minKm) { TripsCsv.withoutTiny(all, minKm) }
-    val summary = remember(shown) { TripsCsv.summary(shown) }
-    val days = remember(shown) { TripsCsv.byDay(shown) }
     val months = remember(shown) { TripsCsv.byMonth(shown) }
+    // Trips are kept for good, so they are shown by year, then month (tap a month to open its days): the newest month is open at first.
+    val years = remember(months) { months.map { it.month.take(4) }.distinct() }
+    var yearSel by remember { mutableStateOf<String?>(null) }
+    var openMonths by remember { mutableStateOf<Set<String>?>(null) }
+    val ys = yearSel?.takeIf { it in years }
+    val inYear = remember(shown, ys) { if (ys == null) shown else shown.filter { it.start.startsWith(ys) } }
+    val summary = remember(inYear) { TripsCsv.summary(inYear) }
+    val monthsShown = remember(months, ys) { if (ys == null) months else months.filter { it.month.startsWith(ys) } }
+    val openNow = openMonths ?: setOfNotNull(monthsShown.firstOrNull()?.month)
     // Opening the tab with a unit paired loads the latest trips by itself, once.
     LaunchedEffect(unit?.host) { if (unit != null && data == null) Hub.loadTripsFromUnit() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -789,30 +796,49 @@ private fun TripsTab() {
         } else {
             item { Text(stringResource(R.string.trips_source, d.source.ifEmpty { "?" }) + "  ·  " + stringResource(R.string.trips_tap_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item { SummaryCards(summary, price, currency) }
-            item { Text(stringResource(R.string.trips_months), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
-            items(months, key = { "m" + it.month }) { m ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(m.month, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.trips_month_line, m.trips, fmt1(m.km), fmt1(m.liters)) + costSuffix(TripsCsv.cost(m.liters, price), currency), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            if (years.size > 1) item {
+                ChipFlow {
+                    androidx.compose.material3.FilterChip(ys == null, { yearSel = null }, { Text(stringResource(R.string.trips_all_years)) })
+                    years.forEach { y -> androidx.compose.material3.FilterChip(ys == y, { yearSel = y }, { Text(y) }) }
                 }
             }
-            for (day in days) {
-                item(key = "d" + day.day) {
-                    Column(Modifier.padding(top = 8.dp)) {
-                        Text(day.day, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(
-                            stringResource(R.string.trips_day_line, day.trips.size, fmt1(day.km), day.minutes, fmt1(day.liters)) + costSuffix(TripsCsv.cost(day.liters, price), currency),
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            item { Text(stringResource(R.string.trips_months), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
+            for (m in monthsShown) {
+                val isOpen = m.month in openNow
+                item(key = "m" + m.month) {
+                    Card(Modifier.fillMaxWidth().clickable { openMonths = if (isOpen) openNow - m.month else openNow + m.month }) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(monthTitle(m.month), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.trips_month_line, m.trips, fmt1(m.km), fmt1(m.liters)) + costSuffix(TripsCsv.cost(m.liters, price), currency), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(if (isOpen) "▲" else "▼", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
-                items(day.trips, key = { it.start + it.end }) { TripRow(it, price, currency) { Hub.openTripRoute(it) } }
+                if (isOpen) for (day in TripsCsv.byDay(shown.filter { it.start.startsWith(m.month) })) {
+                    item(key = "d" + day.day) {
+                        Column(Modifier.padding(top = 6.dp)) {
+                            Text(day.day, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                stringResource(R.string.trips_day_line, day.trips.size, fmt1(day.km), day.minutes, fmt1(day.liters)) + costSuffix(TripsCsv.cost(day.liters, price), currency),
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    items(day.trips, key = { it.start + it.end }) { TripRow(it, price, currency) { Hub.openTripRoute(it) } }
+                }
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
     }
+}
+
+/** "2026-11" as "November 2026" (in the language of the phone). */
+private fun monthTitle(ym: String): String {
+    val y = ym.take(4); val m = ym.drop(5).take(2).toIntOrNull() ?: return ym
+    val names = java.text.DateFormatSymbols(java.util.Locale.getDefault()).months
+    return (names.getOrNull(m - 1)?.takeIf { it.isNotBlank() } ?: ym.drop(5)) + " " + y
 }
 
 private fun fmt1(v: Float) = String.format(java.util.Locale.US, "%.1f", v)

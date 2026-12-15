@@ -1161,6 +1161,7 @@ fun main() {
     idMaskTests()
     maintSyncTests()
     garageTests()
+    tripsKeepTests()
     placesTests()
     elmTests()
     promptTests()
@@ -2335,6 +2336,17 @@ fun ownerKeysTests() {
     eq("the places come with their wilayats", RenewApi.parsePlans(pj2).places.map { it.en to it.wilayats.map { w -> w.second } }, listOf("Muscat" to listOf("As Seeb", "Bawshar")))
 }
 
+
+fun tripsKeepTests() {
+    val a = PhoneTrip("2026-11-01 08:00", "2026-11-01 08:30", 30, 12.5f, 25, 80, 90, 3000, 7.1f, 0.9f, 82, 1, 2)
+    val b = PhoneTrip("2026-11-02 08:00", "2026-11-02 08:20", 20, 5f, 15, 60, null, null, null, null)
+    val b2 = b.copy(km = 5.5f)
+    val c = PhoneTrip("2026-11-03 09:00", "2026-11-03 09:10", 10, 3f, 18, 50, null, null, null, null)
+    val m = TripsCsv.merge(listOf(a, b), listOf(b2, c))
+    eq("kept trip survives", m.map { it.start }, listOf(c.start, b.start, a.start))
+    eq("unit copy wins", m.first { it.start == b.start }.km, 5.5f)
+    eq("csv round trip", TripsCsv.parse(TripsCsv.toCsv(m)), m)
+}
 
 fun garageTests() {
     val d = 86_400_000L

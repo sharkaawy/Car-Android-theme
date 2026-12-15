@@ -62,7 +62,7 @@ class TrackStore(context: Context) {
     @Synchronized
     fun delete(tripId: Long) { runCatching { file(tripId).delete() } }
 
-    /** Removes the routes of trips that are no longer in the list (the list keeps only the newest 200). */
+    /** Removes the routes of trips that are no longer in the list (the list keeps only the newest 1000). */
     @Synchronized
     fun keepOnly(tripIds: Set<Long>) {
         dir.listFiles()?.forEach { f ->

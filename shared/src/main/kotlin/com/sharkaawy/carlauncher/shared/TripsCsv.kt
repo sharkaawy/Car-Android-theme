@@ -78,6 +78,23 @@ object TripsCsv {
         return out.sortedByDescending { it.start }
     }
 
+    /**
+     * The trips kept on the phone plus the ones the unit sent now. A trip is the same trip when it starts at the same minute; the unit's
+     * copy wins (it may have more details), and a trip the unit no longer has (it keeps only its newest 1000) stays on the phone.
+     */
+    fun merge(kept: List<PhoneTrip>, fresh: List<PhoneTrip>): List<PhoneTrip> =
+        (kept.associateBy { it.start } + fresh.associateBy { it.start }).values.sortedByDescending { it.start }
+
+    /** The phone's own copy of the trips, in the same columns [parse] reads. */
+    fun toCsv(trips: List<PhoneTrip>): String {
+        val sb = StringBuilder("start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,unused,l_per_100km,used_liters,eco_score,hard_brakes,hard_accels\n")
+        for (t in trips) sb.append(listOf(
+            t.start, t.end, t.minutes, t.km, t.avgKmh, t.maxKmh, t.maxCoolantC ?: "", t.maxRpm ?: "", "", t.lPer100 ?: "", t.liters ?: "",
+            t.ecoScore ?: "", t.hardBrakes ?: "", t.hardAccels ?: "",
+        ).joinToString(",")).append('\n')
+        return sb.toString()
+    }
+
     private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$")
 
     /** The trips of at least [minKm] kilometres (0 keeps every trip). */

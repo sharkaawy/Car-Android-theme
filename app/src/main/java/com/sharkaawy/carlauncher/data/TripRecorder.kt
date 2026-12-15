@@ -181,7 +181,7 @@ class TripRecorder(
         const val SLEEP_GAP_MS = 60_000L
         const val SAVE_EVERY_SECONDS = 15
         const val MIN_TRIP_KM = 0.3f
-        const val MAX_TRIPS = 200
+        const val MAX_TRIPS = 1000
         const val WRITE_EVERY_POINTS = 10
     }
 }
