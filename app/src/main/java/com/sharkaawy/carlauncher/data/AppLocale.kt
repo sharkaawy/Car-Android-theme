@@ -28,7 +28,7 @@ object AppLocale {
     @Suppress("DEPRECATION")
     private fun withOwnWords(ctx: Context, base: Context): Context {
         val language = ctx.resources.configuration.locale.language
-        val named = StringOverrides(base).load()[language].orEmpty()
+        val named = OverridesDbStorage(base).load()[language].orEmpty()
         if (named.isEmpty()) return ctx
         val byId = named.mapNotNull { (name, text) ->
             ctx.resources.getIdentifier(name, "string", base.packageName).takeIf { it != 0 }?.let { it to text }

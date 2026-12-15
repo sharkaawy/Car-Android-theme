@@ -32,9 +32,34 @@ fun SavedPlace.geoPoint(): GeoPoint? {
 /** Always uses '.' and Latin digits, whatever the device language is — Maps would not parse "٣٠٫٠٤". */
 fun formatCoordinates(lat: Double, lng: Double): String = String.format(Locale.US, "%.6f,%.6f", lat, lng)
 
-class PlacesRepository(context: Context) {
+/** Where the saved places are kept: a JSON file ([FilePlacesStorage], used by tests) or the database. */
+interface PlacesStorage {
+    fun load(): List<SavedPlace>
+    fun save(places: List<SavedPlace>): Boolean
+}
+
+class FilePlacesStorage(context: Context) : PlacesStorage {
     private val file = File(context.filesDir, "places.json")
-    private val _places = MutableStateFlow(load())
+    override fun load(): List<SavedPlace> = runCatching { decode(file.readText()) }.getOrDefault(emptyList())
+    override fun save(places: List<SavedPlace>): Boolean = runCatching { file.writeText(encode(places)) }.isSuccess
+
+    companion object {
+        fun decode(text: String): List<SavedPlace> = runCatching {
+            val arr = JSONArray(text)
+            List(arr.length()) {
+                val o = arr.getJSONObject(it)
+                SavedPlace(o.getLong("id"), o.getString("name"), o.getString("query"), o.optBoolean("auto", false))
+            }
+        }.getOrDefault(emptyList())
+
+        fun encode(places: List<SavedPlace>): String =
+            JSONArray(places.map { JSONObject().put("id", it.id).put("name", it.name).put("query", it.query).put("auto", it.auto) }).toString()
+    }
+}
+
+class PlacesRepository(private val storage: PlacesStorage) {
+    constructor(context: Context) : this(FilePlacesStorage(context))
+    private val _places = MutableStateFlow(storage.load())
     val places: StateFlow<List<SavedPlace>> = _places.asStateFlow()
 
     @Synchronized
@@ -57,19 +82,5 @@ class PlacesRepository(context: Context) {
         save()
     }
 
-    private fun load(): List<SavedPlace> = runCatching {
-        val arr = JSONArray(file.readText())
-        List(arr.length()) {
-            val o = arr.getJSONObject(it)
-            SavedPlace(o.getLong("id"), o.getString("name"), o.getString("query"), o.optBoolean("auto", false))
-        }
-    }.getOrDefault(emptyList())
-
-    private fun save() {
-        runCatching {
-            file.writeText(
-                JSONArray(_places.value.map { JSONObject().put("id", it.id).put("name", it.name).put("query", it.query).put("auto", it.auto) }).toString()
-            )
-        }
-    }
+    private fun save() = storage.save(_places.value)
 }

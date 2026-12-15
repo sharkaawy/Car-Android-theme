@@ -14,23 +14,31 @@ import java.io.File
 /** A scan kept in the history. [id] is when it was made. */
 data class SavedScan(val id: Long, val data: ScanData)
 
+/** Where the scan history is kept: a JSON file ([ScanStore], used by tests) or the database. */
+interface ScanStorage {
+    fun load(): List<SavedScan>
+    fun save(scans: List<SavedScan>): Boolean
+}
+
 /** Past scans, newest first, in one small JSON file (a scan is a few KB; the last [MAX] are kept). */
-class ScanStore(context: Context) {
+class ScanStore(context: Context) : ScanStorage {
     private val file = File(context.filesDir, "scans.json")
 
     @Synchronized
-    fun load(): List<SavedScan> = runCatching {
-        val arr = JSONArray(file.readText())
-        List(arr.length()) { fromJson(arr.getJSONObject(it)) }
-    }.getOrDefault(emptyList())
+    override fun load(): List<SavedScan> = runCatching { decode(file.readText()) }.getOrDefault(emptyList())
 
     @Synchronized
-    fun save(scans: List<SavedScan>) {
-        runCatching { file.writeText(JSONArray(scans.take(MAX).map(::toJson)).toString()) }
-    }
+    override fun save(scans: List<SavedScan>): Boolean = runCatching { file.writeText(encode(scans)) }.isSuccess
 
     companion object {
         const val MAX = 30
+
+        fun decode(text: String): List<SavedScan> = runCatching {
+            val arr = JSONArray(text)
+            List(arr.length()) { fromJson(arr.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
+
+        fun encode(scans: List<SavedScan>): String = JSONArray(scans.take(MAX).map(::toJson)).toString()
 
         private fun strings(list: List<String>) = JSONArray(list)
         private fun readStrings(a: JSONArray?) = if (a == null) emptyList() else List(a.length()) { a.getString(it) }

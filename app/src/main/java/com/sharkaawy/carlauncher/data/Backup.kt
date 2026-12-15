@@ -15,15 +15,17 @@ object Backup {
     private const val VERSION = 1
     private val FILES = listOf("trips.json", "fuel.json", "maintenance.json", "places.json", "scans.json", StringOverrides.FILE_NAME)
 
-    /** Where the trips live when they are in the database: the app sets these so the backup carries them (same JSON as the old trips.json). */
-    var tripsOut: (() -> String)? = null
-    var tripsIn: ((String?) -> Unit)? = null
+    /** A data file that lives in the database: how to write it out as the JSON the backup carries, and how to put it back (null = none). */
+    class Source(val out: () -> String?, val into: (String?) -> Unit)
+
+    /** Set by the app, by file name ("trips.json", "fuel.json"…); a name without a source is read from and written to its file. */
+    val sources = mutableMapOf<String, Source>()
 
     fun create(context: Context, prefs: Prefs, nowMs: Long): String {
         val files = JSONObject()
         for (name in FILES) {
-            val out = tripsOut
-            val text = if (name == "trips.json" && out != null) out() else File(context.filesDir, name).takeIf { it.exists() }?.readText()
+            val src = sources[name]
+            val text = if (src != null) src.out() else File(context.filesDir, name).takeIf { it.exists() }?.readText()
             if (text != null) files.put(name, text)
         }
         return JSONObject().put("app", "car-launcher").put("version", VERSION).put("time", nowMs)
@@ -58,8 +60,8 @@ object Backup {
         for (name in FILES) {
             val target = File(context.filesDir, name)
             val body = parsed.files[name]
-            val into = tripsIn
-            if (name == "trips.json" && into != null) { into(body); continue }
+            val src = sources[name]
+            if (src != null) { src.into(body); continue }
             // A file the backup does not have means "none yet" for that page.
             if (body == null) { target.delete(); continue }
             val tmp = File(context.filesDir, "$name.restore")

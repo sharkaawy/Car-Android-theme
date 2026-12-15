@@ -89,8 +89,49 @@ object Maintenance {
     }
 }
 
-class MaintenanceRepository(context: Context) {
+/** Where the service list is kept: a JSON file ([FileMaintenanceStorage], used by tests) or the database. */
+interface MaintenanceStorage {
+    fun load(): List<MaintenanceItem>
+    fun save(items: List<MaintenanceItem>): Boolean
+}
+
+class FileMaintenanceStorage(context: Context) : MaintenanceStorage {
     private val file = File(context.filesDir, "maintenance.json")
+    override fun load(): List<MaintenanceItem> = runCatching { decode(file.readText()) }.getOrDefault(emptyList())
+    override fun save(items: List<MaintenanceItem>): Boolean = runCatching { file.writeText(encode(items)) }.isSuccess
+
+    companion object {
+        fun decode(text: String): List<MaintenanceItem> = runCatching {
+            val arr = JSONArray(text)
+            List(arr.length()) { fromJson(arr.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
+
+        fun encode(items: List<MaintenanceItem>): String = JSONArray(items.map(::toJson)).toString()
+
+        private fun toJson(i: MaintenanceItem) = JSONObject().apply {
+            put("id", i.id)
+            i.intervalKm?.let { put("km", it) }
+            i.intervalMonths?.let { put("months", it) }
+            i.lastKm?.let { put("lastKm", it) }
+            i.lastMs?.let { put("lastMs", it) }
+            put("snooze", i.snoozedUntilMs)
+            put("mod", i.modMs)
+        }
+
+        private fun fromJson(o: JSONObject) = MaintenanceItem(
+            id = o.getString("id"),
+            intervalKm = if (o.has("km")) o.getInt("km") else null,
+            intervalMonths = if (o.has("months")) o.getInt("months") else null,
+            lastKm = if (o.has("lastKm")) o.getDouble("lastKm") else null,
+            lastMs = if (o.has("lastMs")) o.getLong("lastMs") else null,
+            snoozedUntilMs = o.optLong("snooze", 0L),
+            modMs = o.optLong("mod", 0L),
+        )
+    }
+}
+
+class MaintenanceRepository(private val storage: MaintenanceStorage) {
+    constructor(context: Context) : this(FileMaintenanceStorage(context))
     private val _items = MutableStateFlow(load())
     val items: StateFlow<List<MaintenanceItem>> = _items.asStateFlow()
 
@@ -118,38 +159,13 @@ class MaintenanceRepository(context: Context) {
     private fun rowOf(i: MaintenanceItem) = com.sharkaawy.carlauncher.shared.MaintRow(i.id, i.intervalKm, i.intervalMonths, i.lastKm, i.lastMs, i.snoozedUntilMs, i.modMs)
     private fun itemOf(r: com.sharkaawy.carlauncher.shared.MaintRow) = MaintenanceItem(r.id, r.km, r.months, r.lastKm, r.lastMs, r.snoozedUntilMs, r.mod)
 
-    /** Saved items win; any default the file doesn't know yet (e.g. added in an update) is appended. */
+    /** Saved items win; any default the store doesn't know yet (e.g. added in an update) is appended. */
     private fun load(): List<MaintenanceItem> {
-        val saved = runCatching {
-            val arr = JSONArray(file.readText())
-            List(arr.length()) { fromJson(arr.getJSONObject(it)) }
-        }.getOrDefault(emptyList())
+        val saved = storage.load()
         return Maintenance.defaults.map { d -> saved.firstOrNull { it.id == d.id } ?: d }
     }
 
-    private fun save() {
-        runCatching { file.writeText(JSONArray(_items.value.map(::toJson)).toString()) }
-    }
-
-    private fun toJson(i: MaintenanceItem) = JSONObject().apply {
-        put("id", i.id)
-        i.intervalKm?.let { put("km", it) }
-        i.intervalMonths?.let { put("months", it) }
-        i.lastKm?.let { put("lastKm", it) }
-        i.lastMs?.let { put("lastMs", it) }
-        put("snooze", i.snoozedUntilMs)
-        put("mod", i.modMs)
-    }
-
-    private fun fromJson(o: JSONObject) = MaintenanceItem(
-        id = o.getString("id"),
-        intervalKm = if (o.has("km")) o.getInt("km") else null,
-        intervalMonths = if (o.has("months")) o.getInt("months") else null,
-        lastKm = if (o.has("lastKm")) o.getDouble("lastKm") else null,
-        lastMs = if (o.has("lastMs")) o.getLong("lastMs") else null,
-        snoozedUntilMs = o.optLong("snooze", 0L),
-        modMs = o.optLong("mod", 0L),
-    )
+    private fun save() = storage.save(_items.value)
 }
 
 /**

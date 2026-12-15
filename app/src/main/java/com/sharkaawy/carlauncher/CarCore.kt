@@ -64,6 +64,16 @@ import com.sharkaawy.carlauncher.data.group
 import com.sharkaawy.carlauncher.data.resolveTone
 import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
+import com.sharkaawy.carlauncher.data.FileFuelStorage
+import com.sharkaawy.carlauncher.data.FileMaintenanceStorage
+import com.sharkaawy.carlauncher.data.FilePlacesStorage
+import com.sharkaawy.carlauncher.data.FuelDbStorage
+import com.sharkaawy.carlauncher.data.MaintenanceDbStorage
+import com.sharkaawy.carlauncher.data.OverridesDbStorage
+import com.sharkaawy.carlauncher.data.OverridesStorage
+import com.sharkaawy.carlauncher.data.PlacesDbStorage
+import com.sharkaawy.carlauncher.data.ScanDbStorage
+import com.sharkaawy.carlauncher.data.ScanStorage
 import com.sharkaawy.carlauncher.data.TripDbArchive
 import com.sharkaawy.carlauncher.data.TripDbStore
 import com.sharkaawy.carlauncher.data.TripRecorder
@@ -288,7 +298,7 @@ class CarCore(private val app: Application) {
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     // ---- Maps ----
-    private val placesRepo = PlacesRepository(app)
+    private val placesRepo = PlacesRepository(PlacesDbStorage(app))
     val places = placesRepo.places
     val lastFix = gps.lastFix
 
@@ -712,7 +722,7 @@ class CarCore(private val app: Application) {
     private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
     val scan: StateFlow<ScanState> = _scan.asStateFlow()
 
-    private val scanStore = ScanStore(app)
+    private val scanStore: ScanStorage = ScanDbStorage(app)
     private val _scanHistory = MutableStateFlow(scanStore.load())
     /** Every scan made, newest first, so one can be compared with the last. */
     val scanHistory: StateFlow<List<SavedScan>> = _scanHistory.asStateFlow()
@@ -928,8 +938,13 @@ class CarCore(private val app: Application) {
     ).also {
         it.start(scope)
         // The trips are in the database now, so the backup file takes them from there (and puts them back there).
-        Backup.tripsOut = { TripStore.encode(it.allTrips()) }
-        Backup.tripsIn = { body -> it.replaceAll(body?.let(TripStore::decode).orEmpty()) }
+        Backup.sources["trips.json"] = Backup.Source({ TripStore.encode(it.allTrips()) }, { body -> it.replaceAll(body?.let(TripStore::decode).orEmpty()) })
+        val fuelDb = FuelDbStorage(app); val placesDb = PlacesDbStorage(app); val maintDb = MaintenanceDbStorage(app); val scanDb = ScanDbStorage(app); val textDb = OverridesDbStorage(app)
+        Backup.sources["fuel.json"] = Backup.Source({ FileFuelStorage.encode(fuelDb.load()) }, { body -> fuelDb.save(body?.let(FileFuelStorage::decode).orEmpty()) })
+        Backup.sources["places.json"] = Backup.Source({ FilePlacesStorage.encode(placesDb.load()) }, { body -> placesDb.save(body?.let(FilePlacesStorage::decode).orEmpty()) })
+        Backup.sources["maintenance.json"] = Backup.Source({ FileMaintenanceStorage.encode(maintDb.load()) }, { body -> maintDb.save(body?.let(FileMaintenanceStorage::decode).orEmpty()) })
+        Backup.sources["scans.json"] = Backup.Source({ ScanStore.encode(scanDb.load()) }, { body -> scanDb.save(body?.let(ScanStore::decode).orEmpty()) })
+        Backup.sources[StringOverrides.FILE_NAME] = Backup.Source({ StringOverrides.encode(textDb.load()) }, { body -> textDb.save(body?.let(StringOverrides::decode).orEmpty()) })
     }
 
     /** The archived months ("2026-09", newest first) and the trips of one of them. They read files: call them off the main thread. */
@@ -963,7 +978,7 @@ class CarCore(private val app: Application) {
     fun setEngineTenths(v: Int) { prefs.engineTenths = v; _engineTenths.value = prefs.engineTenths }
 
     // ---- Fuel log & export ----
-    private val fuelRepo = FuelRepository(app)
+    private val fuelRepo = FuelRepository(FuelDbStorage(app))
     val fuelEntries = fuelRepo.entries
     val fuelSummary: StateFlow<FuelSummary> = fuelRepo.entries.map { FuelStats.summarize(it) }
         .stateIn(scope, SharingStarted.Eagerly, FuelStats.summarize(emptyList()))
@@ -1049,7 +1064,7 @@ class CarCore(private val app: Application) {
     fun resetCarImage() { runCatching { carFile.delete() }; _carImage.value = null }
 
     // ---- The app's own words, editable by the user ----
-    private val textStore = StringOverrides(app)
+    private val textStore: OverridesStorage = OverridesDbStorage(app)
     private val _textOverrides = MutableStateFlow(textStore.load())
     /** Changed texts: language -> string name -> text. They take effect when the app restarts ([applyTexts]). */
     val textOverrides: StateFlow<Map<String, Map<String, String>>> = _textOverrides.asStateFlow()
@@ -1253,7 +1268,7 @@ class CarCore(private val app: Application) {
     val odometerKm: StateFlow<Double> = odometer.km
     fun setOdometer(km: Double) = odometer.set(km)
 
-    private val maintenance = MaintenanceRepository(app)
+    private val maintenance = MaintenanceRepository(MaintenanceDbStorage(app))
 
     /** The phone sent its service list: merge it with ours (the newer change of each item wins) and answer with the merged list and the odometer. */
     private fun syncMaintenance(body: String): String? {

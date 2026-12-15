@@ -11,16 +11,24 @@ import java.io.File
  * archived months (arch = 1) are the same rows, told apart by that column. The routes stay as files (tracks/), named by trip id. The old files
  * (trips.json and trip-archive/) are read once into the table and kept next to it with a ".bak" ending.
  */
-class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 1) {
-    override fun onCreate(db: SQLiteDatabase) {
+class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 2) {
+    override fun onCreate(db: SQLiteDatabase) = createAll(db)
+
+    // Version 2 added the tables after "trips"; every statement is "if not exists", so both a new and an upgraded database end up the same.
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createAll(db)
+
+    private fun createAll(db: SQLiteDatabase) {
         db.execSQL(
-            "CREATE TABLE trips(id INTEGER PRIMARY KEY, minute INTEGER NOT NULL UNIQUE, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, km REAL, max_speed REAL, " +
+            "CREATE TABLE IF NOT EXISTS trips(id INTEGER PRIMARY KEY, minute INTEGER NOT NULL UNIQUE, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, km REAL, max_speed REAL, " +
                 "moving INTEGER, coolant REAL, rpm REAL, fuel_start REAL, fuel_end REAL, liters REAL, arch INTEGER NOT NULL DEFAULT 0, month TEXT NOT NULL)",
         )
-        db.execSQL("CREATE INDEX trips_arch_month ON trips(arch, month)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS trips_arch_month ON trips(arch, month)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS fuel(id INTEGER PRIMARY KEY, date_ms INTEGER NOT NULL, odo REAL, liters REAL, price REAL, full INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS places(id INTEGER PRIMARY KEY, name TEXT NOT NULL, place_query TEXT NOT NULL, auto INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS maintenance(id TEXT PRIMARY KEY, km INTEGER, months INTEGER, last_km REAL, last_ms INTEGER, snooze INTEGER NOT NULL, mod_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS scans(id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS text_overrides(lang TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(lang, name))")
     }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { }
 
     /** Writes [t] as a row (a trip that starts in the same minute as another one replaces it: they are the same trip). */
     internal fun put(db: SQLiteDatabase, t: Trip, arch: Int) {
@@ -49,25 +57,43 @@ class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx
         return try { block(db); db.setTransactionSuccessful(); true } catch (_: Exception) { false } finally { db.endTransaction() }
     }
 
-    /** Reads the old files once. If anything fails they are left alone and it is tried again at the next start. */
+    /** Replaces all the rows of [table] with [rows] in one step. */
+    internal fun replaceAll(table: String, rows: List<ContentValues>): Boolean = inTransaction { d ->
+        d.delete(table, null, null)
+        rows.forEach { d.insert(table, null, it) }
+    }
+
+    /**
+     * Reads the old data files once: each is imported (in one step) and renamed with a ".bak" ending. A file that fails is left alone and is
+     * tried again at the next start.
+     */
     private fun migrate() {
         val sp = ctx.getSharedPreferences("db", 0)
-        if (sp.getBoolean("trips_migrated", false)) return
-        val json = File(ctx.filesDir, "trips.json")
-        val dir = File(ctx.filesDir, "trip-archive")
-        val ok = inTransaction { db ->
-            if (json.isFile) TripStore(json).load().forEach { put(db, it, 0) }
-            if (dir.isDirectory) TripArchive(ctx).all().forEach { put(db, it, 1) }
+        fun once(flag: String, run: () -> Boolean) {
+            if (sp.getBoolean(flag, false)) return
+            if (run()) sp.edit().putBoolean(flag, true).apply()
         }
-        if (!ok) return
-        json.takeIf { it.isFile }?.renameTo(File(ctx.filesDir, "trips.json.bak"))
-        dir.takeIf { it.isDirectory }?.renameTo(File(ctx.filesDir, "trip-archive.bak"))
-        sp.edit().putBoolean("trips_migrated", true).apply()
+        fun bak(name: String) { File(ctx.filesDir, name).takeIf { it.exists() }?.renameTo(File(ctx.filesDir, "$name.bak")) }
+        once("trips_migrated") {
+            val json = File(ctx.filesDir, "trips.json")
+            val dir = File(ctx.filesDir, "trip-archive")
+            val ok = inTransaction { db ->
+                if (json.isFile) TripStore(json).load().forEach { put(db, it, 0) }
+                if (dir.isDirectory) TripArchive(ctx).all().forEach { put(db, it, 1) }
+            }
+            if (ok) { bak("trips.json"); bak("trip-archive") }
+            ok
+        }
+        once("fuel_migrated") { val f = File(ctx.filesDir, "fuel.json"); (!f.isFile || FuelDbStorage(this).save(FileFuelStorage(ctx).load()).also { if (it) bak("fuel.json") }) }
+        once("places_migrated") { val f = File(ctx.filesDir, "places.json"); (!f.isFile || PlacesDbStorage(this).save(FilePlacesStorage(ctx).load()).also { if (it) bak("places.json") }) }
+        once("maintenance_migrated") { val f = File(ctx.filesDir, "maintenance.json"); (!f.isFile || MaintenanceDbStorage(this).save(FileMaintenanceStorage(ctx).load()).also { if (it) bak("maintenance.json") }) }
+        once("scans_migrated") { val f = File(ctx.filesDir, "scans.json"); (!f.isFile || ScanDbStorage(this).save(ScanStore(ctx).load()).also { if (it) bak("scans.json") }) }
+        once("overrides_migrated") { val f = File(ctx.filesDir, StringOverrides.FILE_NAME); (!f.isFile || OverridesDbStorage(this).save(StringOverrides(ctx).load()).also { if (it) bak(StringOverrides.FILE_NAME) }) }
     }
 
     companion object {
         @Volatile private var instance: CarDb? = null
-        fun get(c: Context): CarDb = instance ?: synchronized(this) { instance ?: CarDb(c.applicationContext).also { it.migrate(); instance = it } }
+        fun get(c: Context): CarDb = instance ?: synchronized(this) { instance ?: CarDb(c.applicationContext ?: c).also { it.migrate(); instance = it } }
     }
 }
 

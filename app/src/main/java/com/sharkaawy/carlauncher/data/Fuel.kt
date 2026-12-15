@@ -92,43 +92,53 @@ fun parseDecimal(text: String): Float? {
     return normalized.toFloatOrNull()?.takeIf { it > 0f && it.isFinite() }
 }
 
-class FuelRepository(context: Context) {
+/** Where the fuel log is kept: a JSON file ([FileFuelStorage], the plain-Java version used by tests) or the database. */
+interface FuelStorage {
+    fun load(): List<FuelEntry>
+    fun save(entries: List<FuelEntry>): Boolean
+}
+
+class FileFuelStorage(context: Context) : FuelStorage {
     private val file = File(context.filesDir, "fuel.json")
-    private val _entries = MutableStateFlow(load())
+    override fun load(): List<FuelEntry> = runCatching { decode(file.readText()) }.getOrDefault(emptyList())
+    override fun save(entries: List<FuelEntry>): Boolean = runCatching { file.writeText(encode(entries)) }.isSuccess
+
+    companion object {
+        fun decode(text: String): List<FuelEntry> = runCatching {
+            val arr = JSONArray(text)
+            List(arr.length()) {
+                val o = arr.getJSONObject(it)
+                FuelEntry(
+                    o.getLong("id"), o.getLong("date"), o.getDouble("odo"), o.getDouble("liters").toFloat(),
+                    if (o.has("price")) o.getDouble("price").toFloat() else null, o.getBoolean("full"),
+                )
+            }
+        }.getOrDefault(emptyList())
+
+        fun encode(entries: List<FuelEntry>): String = JSONArray(entries.map {
+            JSONObject().put("id", it.id).put("date", it.dateMs).put("odo", it.odometerKm)
+                .put("liters", it.liters.toDouble()).put("full", it.full)
+                .also { o -> it.pricePerLiter?.let { p -> o.put("price", p.toDouble()) } }
+        }).toString()
+    }
+}
+
+class FuelRepository(private val storage: FuelStorage) {
+    constructor(context: Context) : this(FileFuelStorage(context))
+    private val _entries = MutableStateFlow(storage.load())
     val entries: StateFlow<List<FuelEntry>> = _entries.asStateFlow()
 
     @Synchronized
     fun add(odometerKm: Double, liters: Float, pricePerLiter: Float?, full: Boolean, now: Long) {
         val id = (_entries.value.maxOfOrNull { it.id } ?: 0L) + 1
         _entries.value = (_entries.value + FuelEntry(id, now, odometerKm, liters, pricePerLiter, full)).takeLast(MAX_ENTRIES)
-        save()
+        storage.save(_entries.value)
     }
 
     @Synchronized
     fun remove(id: Long) {
         _entries.value = _entries.value.filter { it.id != id }
-        save()
-    }
-
-    private fun load(): List<FuelEntry> = runCatching {
-        val arr = JSONArray(file.readText())
-        List(arr.length()) {
-            val o = arr.getJSONObject(it)
-            FuelEntry(
-                o.getLong("id"), o.getLong("date"), o.getDouble("odo"), o.getDouble("liters").toFloat(),
-                if (o.has("price")) o.getDouble("price").toFloat() else null, o.getBoolean("full"),
-            )
-        }
-    }.getOrDefault(emptyList())
-
-    private fun save() {
-        runCatching {
-            file.writeText(JSONArray(_entries.value.map {
-                JSONObject().put("id", it.id).put("date", it.dateMs).put("odo", it.odometerKm)
-                    .put("liters", it.liters.toDouble()).put("full", it.full)
-                    .also { o -> it.pricePerLiter?.let { p -> o.put("price", p.toDouble()) } }
-            }).toString())
-        }
+        storage.save(_entries.value)
     }
 
     private companion object { const val MAX_ENTRIES = 500 }
