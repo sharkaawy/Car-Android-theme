@@ -64,7 +64,8 @@ import com.sharkaawy.carlauncher.data.group
 import com.sharkaawy.carlauncher.data.resolveTone
 import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
-import com.sharkaawy.carlauncher.data.TripArchive
+import com.sharkaawy.carlauncher.data.TripDbArchive
+import com.sharkaawy.carlauncher.data.TripDbStore
 import com.sharkaawy.carlauncher.data.TripRecorder
 import com.sharkaawy.carlauncher.data.TripStore
 import com.sharkaawy.carlauncher.media.LocalPlayer
@@ -920,11 +921,16 @@ class CarCore(private val app: Application) {
 
     // ---- Trips ----
     private val trackStore = TrackStore(app)
-    private val tripArchive = TripArchive(app)
+    private val tripArchive = TripDbArchive(app)
     private val recorder = TripRecorder(
-        TripStore(app), serviceSpeed, serviceObd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
+        TripDbStore(app), serviceSpeed, serviceObd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
         position = { gps.lastFix.value }, tracks = trackStore, archive = tripArchive,
-    ).also { it.start(scope) }
+    ).also {
+        it.start(scope)
+        // The trips are in the database now, so the backup file takes them from there (and puts them back there).
+        Backup.tripsOut = { TripStore.encode(it.allTrips()) }
+        Backup.tripsIn = { body -> it.replaceAll(body?.let(TripStore::decode).orEmpty()) }
+    }
 
     /** The archived months ("2026-09", newest first) and the trips of one of them. They read files: call them off the main thread. */
     fun archiveMonths(): List<String> = tripArchive.months()

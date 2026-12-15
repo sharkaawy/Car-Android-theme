@@ -44,18 +44,36 @@ data class Trip(
     }
 }
 
-/** Trips are kept as a small JSON file — no database needed for a few hundred rows. */
-class TripStore(private val file: File) {
+/** Where the recorder keeps the trips of the list (the JSON file [TripStore] here, the database on the unit) and the archived months. */
+interface TripStorage {
+    fun load(): List<Trip>
+    fun save(trips: List<Trip>): Boolean
+}
+
+interface TripArchiveStore {
+    fun add(trips: List<Trip>): Boolean
+    fun months(): List<String>
+    fun load(month: String): List<Trip>
+    fun all(): List<Trip>
+    fun clear()
+}
+
+/** Trips as a small JSON file: the plain-Java version, used by the tests and to read what older versions wrote. */
+class TripStore(private val file: File) : TripStorage {
     constructor(context: Context) : this(File(context.filesDir, "trips.json"))
 
     @Synchronized
-    fun load(): List<Trip> = runCatching {
+    override fun load(): List<Trip> = runCatching {
         val arr = JSONArray(file.readText())
         List(arr.length()) { fromJson(arr.getJSONObject(it)) }
     }.getOrDefault(emptyList())
 
     @Synchronized
-    fun save(trips: List<Trip>): Boolean = runCatching { file.parentFile?.mkdirs(); file.writeText(JSONArray(trips.map(::toJson)).toString()) }.isSuccess
+    override fun save(trips: List<Trip>): Boolean = runCatching { file.parentFile?.mkdirs(); file.writeText(JSONArray(trips.map(::toJson)).toString()) }.isSuccess
+
+    companion object {
+        fun encode(trips: List<Trip>): String = JSONArray(trips.map(::toJson)).toString()
+        fun decode(text: String): List<Trip> = runCatching { JSONArray(text).let { a -> List(a.length()) { fromJson(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
 
     private fun toJson(t: Trip) = JSONObject().apply {
         put("id", t.id); put("start", t.startMs); put("end", t.endMs)
@@ -77,19 +95,20 @@ class TripStore(private val file: File) {
     )
 
     private fun JSONObject.optF(key: String) = if (has(key)) getDouble(key).toFloat() else null
+    }
 }
 
 /**
  * Finished months. The trip list on the screen keeps the current and the previous month; older trips move here by themselves, one file per
  * month ("2026-09"), so the list stays small and fast while no trip is ever deleted. They are read only when someone opens a month.
  */
-class TripArchive(context: Context) {
+class TripArchive(context: Context) : TripArchiveStore {
     private val dir = File(context.filesDir, "trip-archive")
     private fun store(month: String) = TripStore(File(dir, "$month.json"))
 
     /** Adds [trips] to the files of their months (a trip that starts in the same minute as one already there is the same trip). False when something could not be written. */
     @Synchronized
-    fun add(trips: List<Trip>): Boolean {
+    override fun add(trips: List<Trip>): Boolean {
         var ok = true
         for ((month, group) in trips.groupBy { monthOf(it.startMs) }) {
             val st = store(month)
@@ -101,15 +120,15 @@ class TripArchive(context: Context) {
 
     /** The months that have trips, newest first ("2026-09"). */
     @Synchronized
-    fun months(): List<String> = dir.listFiles().orEmpty().map { it.name.removeSuffix(".json") }.filter { MONTH.matches(it) }.sortedDescending()
+    override fun months(): List<String> = dir.listFiles().orEmpty().map { it.name.removeSuffix(".json") }.filter { MONTH.matches(it) }.sortedDescending()
 
     @Synchronized
-    fun load(month: String): List<Trip> = if (MONTH.matches(month)) store(month).load().sortedByDescending { it.startMs } else emptyList()
+    override fun load(month: String): List<Trip> = if (MONTH.matches(month)) store(month).load().sortedByDescending { it.startMs } else emptyList()
 
-    fun all(): List<Trip> = months().flatMap { load(it) }
+    override fun all(): List<Trip> = months().flatMap { load(it) }
 
     @Synchronized
-    fun clear() { dir.listFiles()?.forEach { runCatching { it.delete() } } }
+    override fun clear() { dir.listFiles()?.forEach { runCatching { it.delete() } } }
 
     companion object {
         private val MONTH = Regex("^\\d{4}-\\d{2}$")

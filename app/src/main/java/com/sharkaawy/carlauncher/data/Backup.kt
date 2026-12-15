@@ -15,11 +15,16 @@ object Backup {
     private const val VERSION = 1
     private val FILES = listOf("trips.json", "fuel.json", "maintenance.json", "places.json", "scans.json", StringOverrides.FILE_NAME)
 
+    /** Where the trips live when they are in the database: the app sets these so the backup carries them (same JSON as the old trips.json). */
+    var tripsOut: (() -> String)? = null
+    var tripsIn: ((String?) -> Unit)? = null
+
     fun create(context: Context, prefs: Prefs, nowMs: Long): String {
         val files = JSONObject()
         for (name in FILES) {
-            val f = File(context.filesDir, name)
-            if (f.exists()) files.put(name, f.readText())
+            val out = tripsOut
+            val text = if (name == "trips.json" && out != null) out() else File(context.filesDir, name).takeIf { it.exists() }?.readText()
+            if (text != null) files.put(name, text)
         }
         return JSONObject().put("app", "car-launcher").put("version", VERSION).put("time", nowMs)
             .put("prefs", prefs.snapshot()).put("files", files).toString()
@@ -53,6 +58,8 @@ object Backup {
         for (name in FILES) {
             val target = File(context.filesDir, name)
             val body = parsed.files[name]
+            val into = tripsIn
+            if (name == "trips.json" && into != null) { into(body); continue }
             // A file the backup does not have means "none yet" for that page.
             if (body == null) { target.delete(); continue }
             val tmp = File(context.filesDir, "$name.restore")

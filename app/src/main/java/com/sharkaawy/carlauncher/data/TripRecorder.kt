@@ -22,7 +22,7 @@ private fun Float?.maxWith(other: Float?): Float? = when {
  * [END_IDLE_SECONDS] of standing still. Distance is integrated from speed once a second.
  */
 class TripRecorder(
-    private val store: TripStore,
+    private val store: TripStorage,
     private val speed: StateFlow<Float?>,
     private val obd: StateFlow<ObdData>,
     /** Litres per hour the engine is burning right now, or null when the car gives nothing to work it out from. */
@@ -32,7 +32,7 @@ class TripRecorder(
     private val position: () -> Pair<Double, Double>? = { null },
     private val tracks: TrackStore? = null,
     /** Where trips older than the previous month go (kept for good, opened on demand); without it the list is simply cut at [MAX_TRIPS]. */
-    private val archive: TripArchive? = null,
+    private val archive: TripArchiveStore? = null,
 ) {
     private val _trips = MutableStateFlow(store.load().let { l -> rollover(l).also { if (it.size != l.size) store.save(it) } })
     val trips: StateFlow<List<Trip>> = _trips.asStateFlow()
@@ -174,6 +174,14 @@ class TripRecorder(
 
     /** Every trip, the archived months too (reads files: not for the main thread). */
     fun allTrips(): List<Trip> = (_trips.value + archive?.all().orEmpty()).distinctBy { it.id }.sortedByDescending { it.startMs }
+
+    /** Puts exactly [list] in place of everything recorded (a restored backup); the older ones move to the archive when the app starts again. */
+    fun replaceAll(list: List<Trip>) {
+        archive?.clear()
+        val sorted = list.sortedByDescending { it.startMs }
+        store.save(sorted)
+        _trips.value = sorted
+    }
 
     fun clear() {
         archive?.clear()
