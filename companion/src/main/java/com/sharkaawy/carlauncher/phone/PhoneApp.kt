@@ -6,5 +6,6 @@ class PhoneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Hub.init(this)
+        GarageStore.init(this)
     }
 }

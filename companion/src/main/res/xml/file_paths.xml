@@ -2,4 +2,6 @@
 <!-- Where a licence file is made before it is shared (WhatsApp, Telegram, e-mail…). -->
 <paths>
     <cache-path name="share" path="share/" />
+    <!-- The picture the camera app takes for an invoice or a document. -->
+    <cache-path name="cam" path="cam/" />
 </paths>

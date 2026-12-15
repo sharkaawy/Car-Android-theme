@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
@@ -155,6 +156,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(5000); Hub.clearMessage() } }
     LaunchedEffect(Unit) { Hub.checkLatest() }
     val newer = version.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE
+    val garageDue = garageReminderCount()
     val licenceIcon = if (BuildConfig.OWNER_TOOLS) Icons.Rounded.VpnKey else Icons.Rounded.VerifiedUser
     val licenceLabel = if (BuildConfig.OWNER_TOOLS) R.string.tab_licenses else R.string.tab_activation
     // Every page, in the side menu: (page number, icon, name). The bottom bar keeps the five used most.
@@ -163,16 +165,16 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
-        Triple(13, Icons.Rounded.Build, R.string.tab_maint),
+        Triple(13, Icons.Rounded.Build, R.string.tab_maint), Triple(14, Icons.Rounded.ReceiptLong, R.string.tab_garage),
     ) + (if (BuildConfig.OWNER_TOOLS) listOf(
         Triple(8, Icons.Rounded.ShoppingCart, R.string.site_orders), Triple(10, Icons.Rounded.Autorenew, R.string.site_renewals),
         Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
     ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact)))
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 13), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 13), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
     )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
@@ -189,7 +191,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                                 selected = tab == page,
                                 onClick = { onTab(page); scope.launch { drawer.close() } },
                                 icon = { Icon(icon, null) },
-                                badge = { if (page == 6 && newer) androidx.compose.material3.Badge() },
+                                badge = { if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge() },
                                 modifier = Modifier.padding(horizontal = 12.dp).height(48.dp),
                             )
                         }
@@ -230,6 +232,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     3 -> TripsTab()
                     4 -> LogTab(context)
                     13 -> MaintTab()
+                    14 -> GarageTab()
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
                     8 -> if (BuildConfig.OWNER_TOOLS) SiteTab(0)

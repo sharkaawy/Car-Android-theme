@@ -1160,6 +1160,7 @@ fun main() {
     prefsTests()
     idMaskTests()
     maintSyncTests()
+    garageTests()
     placesTests()
     elmTests()
     promptTests()
@@ -2332,4 +2333,47 @@ fun ownerKeysTests() {
     eq("an old server without parts gives none", RenewApi.parsePlans(org.json.JSONObject("""{"plans":[],"currency":{}}""")).parts.size, 0)
     val pj2 = org.json.JSONObject("""{"plans":[],"currency":{},"places":[{"ar":"مسقط","en":"Muscat","w":[{"ar":"السيب","en":"As Seeb"},{"ar":"بوشر","en":"Bawshar"}]}]}""")
     eq("the places come with their wilayats", RenewApi.parsePlans(pj2).places.map { it.en to it.wilayats.map { w -> w.second } }, listOf("Muscat" to listOf("As Seeb", "Bawshar")))
+}
+
+
+fun garageTests() {
+    val d = 86_400_000L
+    val now = 1_800_000_000_000L
+    eq("days today", Garage.daysLeft(now, now), 0)
+    eq("days ahead", Garage.daysLeft(now + 10 * d, now), 10)
+    eq("days past", Garage.daysLeft(now - 3 * d, now), -3)
+    check("state ok", Garage.state(40, 30) == GState.OK)
+    check("state soon", Garage.state(30, 30) == GState.SOON)
+    check("state today", Garage.state(0, 30) == GState.SOON)
+    check("state expired", Garage.state(-1, 30) == GState.EXPIRED)
+    val es = listOf(
+        GEntry("a", now - 2 * d, "fuel", 10.0, 1000, 40.0), GEntry("b", now - d, "fuel", 12.0, 1500, 30.0),
+        GEntry("c", now - d, "maint", 50.5, 1500), GEntry("e", now - 400 * d, "fuel", 99.0),
+    )
+    eq("by cat order", Garage.byCategory(es).map { it.first }, listOf("fuel", "maint"))
+    eq("by cat window", Garage.byCategory(es, now - 5 * d, now).map { it.first }, listOf("maint", "fuel"))
+    check("total", Garage.total(es, now - 5 * d, now) == 72.5)
+    check("l100 uses litres after the first fill", Garage.litersPer100(es)?.let { abs(it - 6.0) < 1e-9 } == true)
+    check("l100 needs two", Garage.litersPer100(es.take(1)) == null)
+    check("cost per km", Garage.costPerKm(es)?.let { abs(it - 171.5 / 500.0) < 1e-9 } == true)
+    eq("money 2", Garage.money(12.5), "12.50")
+    eq("money 3", Garage.money(3.125), "3.125")
+    eq("money big", Garage.money(290.75), "290.75")
+    val data = GData(
+        listOf(GEntry("w1", now, "parts", 20.0, note = "Battery", warrantyEnd = now + 10 * d), GEntry("w2", now, "parts", 20.0, warrantyEnd = now + 90 * d), GEntry("w3", now, "parts", 1.0, warrantyEnd = now - d)),
+        listOf(GDoc("i", "insurance", "Ins", now + 5 * d), GDoc("r", "registration", "Reg", now + 200 * d), GDoc("l", "license", "Lic", now - 2 * d, remindDays = 14)),
+    )
+    val rs = Garage.reminders(data, now)
+    eq("reminder order", rs.map { it.key }, listOf("dl", "di", "ww1"))
+    check("expired flagged", rs.first().state == GState.EXPIRED)
+    val today = now / d
+    eq("all due first time", Garage.dueNow(rs, emptyMap(), today).size, 3)
+    eq("week-away waits 7 days", Garage.dueNow(rs, mapOf("ww1" to today - 3), today).map { it.key }, listOf("dl", "di"))
+    eq("last week is daily", Garage.dueNow(rs, mapOf("di" to today), today).map { it.key }, listOf("dl", "ww1"))
+    val back = Garage.parse(Garage.toJson(data))
+    eq("json round trip", back, data)
+    eq("junk json", Garage.parse("{not json"), GData())
+    val hostile = Garage.parse("""{"entries":[{"id":"x","cat":"zzz","amount":-5,"photo":"../etc/passwd"},{"id":"","amount":1}],"docs":[{"id":"y","kind":"?","expiry":-9,"remind":99999}]}""")
+    eq("hostile entry kept clean", hostile.entries, listOf(GEntry("x", 0L, "other", 0.0)))
+    eq("hostile doc kept clean", hostile.docs, listOf(GDoc("y", "other", "", 0L, null, 365)))
 }
