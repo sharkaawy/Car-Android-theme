@@ -1162,6 +1162,7 @@ fun main() {
     maintSyncTests()
     garageTests()
     tripsKeepTests()
+    tripArchiveTests()
     placesTests()
     elmTests()
     promptTests()
@@ -2336,6 +2337,24 @@ fun ownerKeysTests() {
     eq("the places come with their wilayats", RenewApi.parsePlans(pj2).places.map { it.en to it.wilayats.map { w -> w.second } }, listOf("Muscat" to listOf("As Seeb", "Bawshar")))
 }
 
+
+fun tripArchiveTests() {
+    val ctx = Context(tmpDir())
+    val cal = java.util.Calendar.getInstance().apply { set(2026, 11, 15, 10, 0, 0); set(java.util.Calendar.MILLISECOND, 0) }
+    val now = cal.timeInMillis
+    fun trip(monthsAgo: Int): Trip { val st = java.util.Calendar.getInstance().apply { timeInMillis = now; add(java.util.Calendar.MONTH, -monthsAgo) }.timeInMillis; return Trip(st, st, st + 600_000, 10f, 80f, 600) }
+    val store = TripStore(ctx)
+    store.save(listOf(trip(0), trip(1), trip(2), trip(5), trip(5).copy(id = 1, startMs = trip(5).startMs + 3_600_000)))
+    val rec = TripRecorder(store, MutableStateFlow<Float?>(0f), MutableStateFlow(ObdData()), clock = { now }, archive = TripArchive(ctx))
+    eq("list keeps this and last month", rec.trips.value.size, 2)
+    eq("older months archived", TripArchive(ctx).months().size, 2)
+    eq("nothing lost", rec.allTrips().size, 5)
+    eq("reload keeps the same split", TripRecorder(TripStore(ctx), MutableStateFlow<Float?>(0f), MutableStateFlow(ObdData()), clock = { now }, archive = TripArchive(ctx)).trips.value.size, 2)
+    rec.import(listOf(trip(2)))
+    eq("importing a known old trip adds nothing", rec.allTrips().size, 5)
+    rec.clear()
+    eq("clear empties the archive", rec.allTrips().size, 0)
+}
 
 fun tripsKeepTests() {
     val a = PhoneTrip("2026-11-01 08:00", "2026-11-01 08:30", 30, 12.5f, 25, 80, 90, 3000, 7.1f, 0.9f, 82, 1, 2)

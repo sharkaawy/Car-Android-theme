@@ -88,6 +88,9 @@
     <string name="trips_total_distance">إجمالي المسافة</string>
     <string name="trips_total_time">إجمالي وقت القيادة</string>
     <string name="trips_empty">لا توجد رحلات بعد. تُسجَّل الرحلات تلقائياً أثناء القيادة.</string>
+    <string name="trips_archive">الأرشيف</string>
+    <string name="trips_archive_line">%1$d رحلة · %2$d كم</string>
+    <string name="trips_archive_hint">تُؤرشَف الأشهر الأقدم تلقائياً وتبقى محفوظة. اضغط على شهر لفتحه.</string>
     <string name="trips_clear">مسح السجل</string>
     <string name="trips_clear_confirm">اضغط مرة أخرى لحذف كل الرحلات</string>
     <string name="trip_live">جارية الآن</string>

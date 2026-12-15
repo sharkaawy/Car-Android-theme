@@ -64,6 +64,7 @@ import com.sharkaawy.carlauncher.data.group
 import com.sharkaawy.carlauncher.data.resolveTone
 import com.sharkaawy.carlauncher.data.CarAlertMonitor
 import com.sharkaawy.carlauncher.data.Thresholds
+import com.sharkaawy.carlauncher.data.TripArchive
 import com.sharkaawy.carlauncher.data.TripRecorder
 import com.sharkaawy.carlauncher.data.TripStore
 import com.sharkaawy.carlauncher.media.LocalPlayer
@@ -377,12 +378,20 @@ class CarCore(private val app: Application) {
         return com.sharkaawy.carlauncher.data.MapLinks.routeLink(loadTrack(trip.id).map { com.sharkaawy.carlauncher.data.GeoPoint(it.lat, it.lon) })
     }
 
+    /** Every trip, the archive included, as CSV; the driving score is worked out only for the trips still in the list (it reads each route). */
+    private fun allTripsCsv(withEco: Boolean): String {
+        val active = trips.value.map { it.id }.toSet()
+        val score: ((com.sharkaawy.carlauncher.data.Trip) -> com.sharkaawy.carlauncher.data.EcoScore.Result?)? =
+            if (withEco) ({ t -> if (t.id in active) com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id)) else null }) else null
+        return tripsToCsv(recorder.allTrips(), tankLiters.value, eco = score)
+    }
+
     /** The reports the unit offers to a phone (and can share from the screen): file name -> content. */
     private fun exportsNow(): Map<String, String> {
         val arabic = Locale.getDefault().language == "ar"
         val now = com.sharkaawy.carlauncher.data.MonthKey.of(System.currentTimeMillis())
         return buildMap {
-            put("trips.csv", tripsToCsv(trips.value, tankLiters.value, eco = { t -> com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id)) }))
+            put("trips.csv", allTripsCsv(withEco = true))
             put("backup.json", Backup.create(app, prefs, System.currentTimeMillis()))
             put("monthly-report.txt", reportToText(monthlyReport(trips.value, fuelEntries.value, now), monthlyReport(trips.value, fuelEntries.value, now.previous()), arabic))
             scanHistory.value.firstOrNull()?.let { put("last-scan.txt", scanToText(it.data, it.id, arabic)) }
@@ -911,10 +920,15 @@ class CarCore(private val app: Application) {
 
     // ---- Trips ----
     private val trackStore = TrackStore(app)
+    private val tripArchive = TripArchive(app)
     private val recorder = TripRecorder(
         TripStore(app), serviceSpeed, serviceObd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
-        position = { gps.lastFix.value }, tracks = trackStore,
+        position = { gps.lastFix.value }, tracks = trackStore, archive = tripArchive,
     ).also { it.start(scope) }
+
+    /** The archived months ("2026-09", newest first) and the trips of one of them. They read files: call them off the main thread. */
+    fun archiveMonths(): List<String> = tripArchive.months()
+    fun archiveTrips(month: String): List<com.sharkaawy.carlauncher.data.Trip> = tripArchive.load(month)
 
     /** The route of a trip (empty for trips recorded before routes existed). Reads a file: call it off the main thread. */
     fun loadTrack(tripId: Long): List<TrackPoint> = trackStore.load(tripId)
@@ -954,7 +968,7 @@ class CarCore(private val app: Application) {
 
     /** Writes every trip as CSV to the document the user picked (e.g. on a USB stick). */
     fun exportTrips(uri: android.net.Uri): Boolean = runCatching {
-        val csv = tripsToCsv(trips.value, tankLiters.value)
+        val csv = allTripsCsv(withEco = false)
         app.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } != null
     }.getOrDefault(false)
 

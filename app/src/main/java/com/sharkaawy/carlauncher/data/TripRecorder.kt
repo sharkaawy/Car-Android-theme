@@ -31,8 +31,10 @@ class TripRecorder(
     /** Where the car is now (latitude, longitude), or null without a GPS fix; with [tracks] it gives each trip a route. */
     private val position: () -> Pair<Double, Double>? = { null },
     private val tracks: TrackStore? = null,
+    /** Where trips older than the previous month go (kept for good, opened on demand); without it the list is simply cut at [MAX_TRIPS]. */
+    private val archive: TripArchive? = null,
 ) {
-    private val _trips = MutableStateFlow(store.load())
+    private val _trips = MutableStateFlow(store.load().let { l -> rollover(l).also { if (it.size != l.size) store.save(it) } })
     val trips: StateFlow<List<Trip>> = _trips.asStateFlow()
 
     private val _live = MutableStateFlow<Trip?>(null)
@@ -49,7 +51,7 @@ class TripRecorder(
     private val pendingPoints = ArrayList<TrackPoint>()
 
     fun start(scope: CoroutineScope) {
-        tracks?.keepOnly(_trips.value.map { it.id }.toSet())
+        tracks?.keepOnly((_trips.value.map { it.id } + archive?.all().orEmpty().map { it.id }).toSet())
         scope.launch(Dispatchers.Default) {
             while (isActive) {
                 tick()
@@ -149,20 +151,39 @@ class TripRecorder(
         val known = _trips.value
         val fresh = incoming.filter { n -> known.none { kotlin.math.abs(it.startMs - n.startMs) < 60_000 } }.distinctBy { it.startMs }
         if (fresh.isEmpty()) return 0
-        val list = (known + fresh).sortedByDescending { it.startMs }.take(MAX_TRIPS)
+        val list = rollover((known + fresh).sortedByDescending { it.startMs })
         _trips.value = list
         store.save(list)
         return fresh.size
     }
 
+    /**
+     * Trips from before the start of the previous month go to the archive (the list keeps this month and the last). They are dropped from the
+     * list only once the archive has them safely written.
+     */
+    private fun rollover(list: List<Trip>): List<Trip> {
+        val a = archive ?: return list.take(MAX_TRIPS)
+        val cut = java.util.Calendar.getInstance().apply {
+            timeInMillis = clock(); set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0); add(java.util.Calendar.MONTH, -1)
+        }.timeInMillis
+        val old = list.filter { it.startMs < cut }
+        if (old.isEmpty() || !a.add(old)) return list
+        return list.filter { it.startMs >= cut }
+    }
+
+    /** Every trip, the archived months too (reads files: not for the main thread). */
+    fun allTrips(): List<Trip> = (_trips.value + archive?.all().orEmpty()).distinctBy { it.id }.sortedByDescending { it.startMs }
+
     fun clear() {
+        archive?.clear()
         _trips.value = emptyList()
         store.save(emptyList())
         tracks?.keepOnly(emptySet())
     }
 
     private fun persist(t: Trip) {
-        val list = (_trips.value.filter { it.id != t.id } + t).sortedByDescending { it.startMs }.take(MAX_TRIPS)
+        val list = rollover((_trips.value.filter { it.id != t.id } + t).sortedByDescending { it.startMs })
         _trips.value = list
         store.save(list)
     }

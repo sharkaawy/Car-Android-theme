@@ -83,8 +83,20 @@ private fun TripsTab(vm: CarCore) {
     }
 
     val all = listOfNotNull(live) + saved.filter { it.id != live?.id }
+    // The archived months (older than the previous month): their totals count in the figures above, and a tapped month opens its trips.
+    val archived by androidx.compose.runtime.produceState<List<ArchivedMonth>>(emptyList(), saved.size) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            vm.archiveMonths().map { m -> vm.archiveTrips(m).let { l -> ArchivedMonth(m, l.size, l.sumOf { it.distanceKm.toDouble() }.toFloat(), l.sumOf { it.movingSeconds }) } }
+        }
+    }
+    var openMonth by remember { mutableStateOf<String?>(null) }
+    var monthTrips by remember { mutableStateOf<List<Trip>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(openMonth) {
+        val m = openMonth
+        monthTrips = if (m == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.archiveTrips(m) }
+    }
     // A tapped trip shows its route instead of the list.
-    val shownTrip = all.firstOrNull { it.id == openTrip }
+    val shownTrip = (all + monthTrips).firstOrNull { it.id == openTrip }
     if (shownTrip != null) {
         val points by androidx.compose.runtime.produceState<List<com.sharkaawy.carlauncher.data.TrackPoint>?>(null, shownTrip.id) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.loadTrack(shownTrip.id) }
@@ -92,20 +104,21 @@ private fun TripsTab(vm: CarCore) {
         TripRoute(shownTrip, points) { openTrip = null }
         return
     }
-    val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat()
-    val totalSeconds = all.sumOf { it.movingSeconds }
+    val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat() + archived.sumOf { it.km.toDouble() }.toFloat()
+    val totalSeconds = all.sumOf { it.movingSeconds } + archived.sumOf { it.seconds }
+    val totalCount = all.size + archived.sumOf { it.count }
 
     // The totals and the buttons are the first things of the list, so they scroll away and the trips get the whole screen.
     val stats: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val tile = Modifier.weight(1f).fillMaxHeight()
-            StatTile(stringResource(R.string.trips_count), all.size.toString(), "", tile)
+            StatTile(stringResource(R.string.trips_count), totalCount.toString(), "", tile)
             StatTile(stringResource(R.string.trips_total_distance), "%.0f".format(totalKm), stringResource(R.string.unit_km), tile)
             StatTile(stringResource(R.string.trips_total_time), "%.1f".format(totalSeconds / 3600f), stringResource(R.string.unit_h), tile)
         }
     }
     val importAction = { runCatching { importLauncher.launch(arrayOf("*/*")) }.onFailure { exportMessage = context.getString(R.string.trips_import_failed) }; Unit }
-    if (all.isEmpty()) {
+    if (all.isEmpty() && archived.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             stats()
             Text(
@@ -145,8 +158,30 @@ private fun TripsTab(vm: CarCore) {
             }
         }
         items(all, key = { it.id }) { TripCard(it, isLive = it.id == live?.id, tank = tank) { openTrip = it.id } }
+        if (archived.isNotEmpty()) {
+            item(key = "archive-title") {
+                Column(Modifier.padding(top = 8.dp)) {
+                    Text(stringResource(R.string.trips_archive), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.trips_archive_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            for (m in archived) {
+                item(key = "am" + m.month) {
+                    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), onClick = { openMonth = if (openMonth == m.month) null else m.month }) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.month, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.trips_archive_line, m.count, m.km.toInt()), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (openMonth == m.month) "  ▲" else "  ▼", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (openMonth == m.month) items(monthTrips, key = { "at" + it.id }) { TripCard(it, isLive = false, tank = tank) { openTrip = it.id } }
+            }
+        }
     }
 }
+
+private data class ArchivedMonth(val month: String, val count: Int, val km: Float, val seconds: Int)
 
 @Composable
 private fun ImportChip(onClick: () -> Unit) {

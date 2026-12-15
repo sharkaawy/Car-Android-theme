@@ -45,8 +45,8 @@ data class Trip(
 }
 
 /** Trips are kept as a small JSON file — no database needed for a few hundred rows. */
-class TripStore(context: Context) {
-    private val file = File(context.filesDir, "trips.json")
+class TripStore(private val file: File) {
+    constructor(context: Context) : this(File(context.filesDir, "trips.json"))
 
     @Synchronized
     fun load(): List<Trip> = runCatching {
@@ -55,9 +55,7 @@ class TripStore(context: Context) {
     }.getOrDefault(emptyList())
 
     @Synchronized
-    fun save(trips: List<Trip>) {
-        runCatching { file.writeText(JSONArray(trips.map(::toJson)).toString()) }
-    }
+    fun save(trips: List<Trip>): Boolean = runCatching { file.parentFile?.mkdirs(); file.writeText(JSONArray(trips.map(::toJson)).toString()) }.isSuccess
 
     private fun toJson(t: Trip) = JSONObject().apply {
         put("id", t.id); put("start", t.startMs); put("end", t.endMs)
@@ -79,4 +77,42 @@ class TripStore(context: Context) {
     )
 
     private fun JSONObject.optF(key: String) = if (has(key)) getDouble(key).toFloat() else null
+}
+
+/**
+ * Finished months. The trip list on the screen keeps the current and the previous month; older trips move here by themselves, one file per
+ * month ("2026-09"), so the list stays small and fast while no trip is ever deleted. They are read only when someone opens a month.
+ */
+class TripArchive(context: Context) {
+    private val dir = File(context.filesDir, "trip-archive")
+    private fun store(month: String) = TripStore(File(dir, "$month.json"))
+
+    /** Adds [trips] to the files of their months (a trip that starts in the same minute as one already there is the same trip). False when something could not be written. */
+    @Synchronized
+    fun add(trips: List<Trip>): Boolean {
+        var ok = true
+        for ((month, group) in trips.groupBy { monthOf(it.startMs) }) {
+            val st = store(month)
+            val merged = (st.load() + group).associateBy { it.startMs / 60_000 }.values.sortedByDescending { it.startMs }
+            if (!st.save(merged)) ok = false
+        }
+        return ok
+    }
+
+    /** The months that have trips, newest first ("2026-09"). */
+    @Synchronized
+    fun months(): List<String> = dir.listFiles().orEmpty().map { it.name.removeSuffix(".json") }.filter { MONTH.matches(it) }.sortedDescending()
+
+    @Synchronized
+    fun load(month: String): List<Trip> = if (MONTH.matches(month)) store(month).load().sortedByDescending { it.startMs } else emptyList()
+
+    fun all(): List<Trip> = months().flatMap { load(it) }
+
+    @Synchronized
+    fun clear() { dir.listFiles()?.forEach { runCatching { it.delete() } } }
+
+    companion object {
+        private val MONTH = Regex("^\\d{4}-\\d{2}$")
+        fun monthOf(ms: Long): String = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date(ms))
+    }
 }

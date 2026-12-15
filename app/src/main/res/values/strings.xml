@@ -88,6 +88,9 @@
     <string name="trips_total_distance">Total distance</string>
     <string name="trips_total_time">Total driving</string>
     <string name="trips_empty">No trips yet. Trips are recorded automatically while you drive.</string>
+    <string name="trips_archive">Archive</string>
+    <string name="trips_archive_line">%1$d trips · %2$d km</string>
+    <string name="trips_archive_hint">Older months are archived automatically and kept for good. Tap a month to open it.</string>
     <string name="trips_clear">Clear history</string>
     <string name="trips_clear_confirm">Tap again to delete all trips</string>
     <string name="trip_live">In progress</string>
