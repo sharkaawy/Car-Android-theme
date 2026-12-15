@@ -28,46 +28,40 @@ import java.io.File
 import java.util.Calendar
 import java.util.UUID
 
-/** The car's book on the phone: expenses, documents and their photos. Everything stays in the app's private folder; nothing is sent anywhere. */
+/** The car's book on the phone: expenses and documents live in the database ([PhoneDb]), their photos in the app's private folder; nothing is sent anywhere. */
 object GarageStore {
     private lateinit var app: Application
     private val _data = MutableStateFlow(GData())
     val data: StateFlow<GData> = _data.asStateFlow()
 
-    private fun file(c: Context) = File(c.filesDir, "garage.json")
     private fun photoDir(c: Context) = File(c.filesDir, "garage").also { it.mkdirs() }
 
     fun init(a: Application) {
         app = a
-        _data.value = runCatching { Garage.parse(file(a).takeIf { it.exists() }?.readText()) }.getOrDefault(GData())
+        _data.value = runCatching { PhoneDb.get(a).garage() }.getOrDefault(GData())
         GarageAlarm.schedule(a)
         GarageAlarm.notifyDue(a)
     }
 
     fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
 
-    private fun save(d: GData) {
-        _data.value = d
-        runCatching { file(app).writeText(Garage.toJson(d)) }
-    }
+    private fun refresh() { _data.value = runCatching { PhoneDb.get(app).garage() }.getOrDefault(_data.value) }
 
     fun upsert(e: GEntry) {
-        val cur = _data.value
-        val old = cur.entries.firstOrNull { it.id == e.id }
-        save(cur.copy(entries = (if (old == null) cur.entries + e else cur.entries.map { if (it.id == e.id) e else it }).sortedByDescending { it.ts }))
+        val old = _data.value.entries.firstOrNull { it.id == e.id }
+        PhoneDb.get(app).put(e); refresh()
         if (old?.photo != null && old.photo != e.photo) deletePhoto(old.photo)
     }
 
-    fun remove(e: GEntry) { save(_data.value.copy(entries = _data.value.entries.filter { it.id != e.id })); deletePhoto(e.photo) }
+    fun remove(e: GEntry) { PhoneDb.get(app).deleteEntry(e.id); refresh(); deletePhoto(e.photo) }
 
     fun upsert(d: GDoc) {
-        val cur = _data.value
-        val old = cur.docs.firstOrNull { it.id == d.id }
-        save(cur.copy(docs = (if (old == null) cur.docs + d else cur.docs.map { if (it.id == d.id) d else it }).sortedBy { it.expiry }))
+        val old = _data.value.docs.firstOrNull { it.id == d.id }
+        PhoneDb.get(app).put(d); refresh()
         if (old?.photo != null && old.photo != d.photo) deletePhoto(old.photo)
     }
 
-    fun remove(d: GDoc) { save(_data.value.copy(docs = _data.value.docs.filter { it.id != d.id })); deletePhoto(d.photo) }
+    fun remove(d: GDoc) { PhoneDb.get(app).deleteDoc(d.id); refresh(); deletePhoto(d.photo) }
 
     fun deletePhoto(name: String?) { if (name != null) runCatching { File(photoDir(app), name).delete() } }
 
@@ -148,15 +142,13 @@ internal object GarageAlarm {
 
     fun notifyDue(c: Context) {
         runCatching {
-            val f = File(c.filesDir, "garage.json")
-            if (!f.exists()) return
             val nm = NotificationManagerCompat.from(c)
             if (!nm.areNotificationsEnabled()) return
             val now = System.currentTimeMillis()
             val sp = c.getSharedPreferences("garage_n", 0)
             val last = sp.all.mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap()
             val today = now / Garage.DAY
-            val rs = Garage.reminders(Garage.parse(f.readText()), now)
+            val rs = Garage.reminders(PhoneDb.get(c).garage(), now)
             val due = Garage.dueNow(rs, last, today)
             if (due.isEmpty()) return
             if (Build.VERSION.SDK_INT >= 26) {

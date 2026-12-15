@@ -749,25 +749,21 @@ object Hub {
     fun fuelPriceText(): String = tripPrefs.getString("price", "") ?: ""
     private val _tripsLoading = MutableStateFlow(false)
     val tripsLoading: StateFlow<Boolean> = _tripsLoading.asStateFlow()
-    private val tripsFile get() = File(app.filesDir, "trips.csv")
-
-    /** The last trips that were loaded, so the tab has something to show with no unit around. */
+    /** The trips kept on the phone (the database), so the tab has something to show with no unit around. */
     private fun loadSavedTrips() {
         runCatching {
-            val f = tripsFile
-            if (!f.isFile) return
-            val parsed = TripsCsv.parse(f.readText())
-            if (parsed.isNotEmpty()) _trips.value = TripsData(app.getSharedPreferences("unit", 0).getString("tripsSource", "") ?: "", parsed)
+            val saved = PhoneDb.get(app).trips()
+            if (saved.isNotEmpty()) _trips.value = TripsData(app.getSharedPreferences("unit", 0).getString("tripsSource", "") ?: "", saved)
         }
     }
 
     private fun showTrips(text: String, source: String, quiet: Boolean = false): Boolean {
         val parsed = TripsCsv.parse(text)
         if (parsed.isEmpty()) { if (!quiet) _message.value = Msg(R.string.trips_bad_file); return false }
-        // Trips are only ever added: the unit keeps its last 1000, the phone keeps every trip it has seen.
-        val all = TripsCsv.merge(_trips.value?.trips.orEmpty(), parsed)
+        // Trips are only ever added: the unit keeps its newest ones, the phone keeps every trip it has seen (same start minute = same trip).
+        val all = try { PhoneDb.get(app).let { it.putTrips(parsed); it.trips() } } catch (_: Exception) { TripsCsv.merge(_trips.value?.trips.orEmpty(), parsed) }
         _trips.value = TripsData(source, all)
-        runCatching { tripsFile.writeText(TripsCsv.toCsv(all)); app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply() }
+        app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply()
         if (!quiet) _message.value = Msg(R.string.trips_loaded, listOf(all.size))
         return true
     }
