@@ -294,6 +294,16 @@ class Prefs(context: Context) {
         get() = sp.getString("odometer_km", null)?.toDoubleOrNull() ?: 0.0
         set(v) = sp.edit().putString("odometer_km", v.toString()).apply()
 
+    /** The odometer reading the car had when the app started counting (fixed). Null until set: then the saved reading is taken as the start. */
+    var odometerStartKm: Double?
+        get() = sp.getString("odometer_start_km", null)?.toDoubleOrNull()
+        set(v) = sp.edit().putString("odometer_start_km", v?.toString()).apply()
+
+    /** The distance the app has counted since [odometerStartKm]. */
+    var odometerDrivenKm: Double
+        get() = sp.getString("odometer_driven_km", null)?.toDoubleOrNull() ?: 0.0
+        set(v) = sp.edit().putString("odometer_driven_km", v.toString()).apply()
+
     var speedLimit: Int
         get() = sp.getInt("speed_limit", 0)
         set(v) = sp.edit().putInt("speed_limit", v).apply()

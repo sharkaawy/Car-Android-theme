@@ -66,6 +66,10 @@ class HttpReceiver(
         fun fileFor(id: String): File?
         /** A Google Maps link that draws the route of the trip that started at [start] ("2026-11-22 07:38"), or null when there is no route. */
         fun tripRoute(start: String): String? = null
+        /** The route of the trip that started at [start] as JSON {"pts":[[lat,lon],...]} (about 60 spread points), or null when there is none. */
+        fun tripTrack(start: String): String? = null
+        /** The phone's fuel entry (JSON liters, price, odo, full, date): adds it to the unit's fuel log. False when the body is not an entry. */
+        fun addFuel(body: String): Boolean = false
         /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
         fun carSpot(): CarSpot? = null
         /** What the user sent to the phone from the unit's screen and the phone has not taken yet. */
@@ -198,6 +202,8 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/api/navigate" -> { authorize(req, out)?.let { if (player.navigate(req.query["text"].orEmpty().take(1500))) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"place"}""") } }
             req.method == "GET" && req.path == "/api/car/location" -> { authorize(req, out)?.let { carLocation(out) } }
             req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
+            req.method == "GET" && req.path == "/api/trip/track" -> { authorize(req, out)?.let { tripTrack(req, out) } }
+            req.method == "POST" && req.path == "/api/fuel" -> fuel(req, input, out)
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
             req.method == "POST" && req.path == "/api/maintenance" -> maintenance(req, input, out)
@@ -270,6 +276,19 @@ class HttpReceiver(
         reply(out, 200, JSON, JSONObject().put("url", spot.url).put("when", spot.whenMs).put("parked", spot.parked).toString())
     }
 
+    private fun tripTrack(req: Request, out: OutputStream) {
+        val json = provider.tripTrack(req.query["start"].orEmpty()) ?: return reply(out, 404, JSON, """{"error":"noroute"}""")
+        reply(out, 200, JSON, json)
+    }
+    private fun fuel(req: Request, input: InputStream, out: OutputStream) {
+        authorize(req, out) ?: return
+        val length = req.headers["content-length"]?.toIntOrNull() ?: return reply(out, 411, JSON, """{"error":"length"}""")
+        if (length !in 2..4096) return reply(out, 413, JSON, """{"error":"size"}""")
+        val body = ByteArray(length)
+        var read = 0
+        while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
+        if (runCatching { provider.addFuel(String(body, Charsets.UTF_8)) }.getOrDefault(false)) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"bad"}""")
+    }
     private fun tripRoute(req: Request, out: OutputStream) {
         val url = provider.tripRoute(req.query["start"].orEmpty())
             ?: return reply(out, 404, JSON, """{"error":"noroute"}""")

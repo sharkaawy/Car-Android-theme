@@ -51,6 +51,8 @@ object GarageStore {
         val old = _data.value.entries.firstOrNull { it.id == e.id }
         PhoneDb.get(app).put(e); refresh()
         if (old?.photo != null && old.photo != e.photo) deletePhoto(old.photo)
+        // A new fuel entry also sets the price used for the trips' cost and goes to the unit's fuel log.
+        if (old == null && e.cat == "fuel") Hub.onFuelEntry(e)
     }
 
     fun remove(e: GEntry) { PhoneDb.get(app).deleteEntry(e.id); refresh(); deletePhoto(e.photo) }

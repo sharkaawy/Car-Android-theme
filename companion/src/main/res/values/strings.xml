@@ -536,4 +536,13 @@
     <string name="req_gov">Governorate</string>
     <string name="req_wil">Wilayat</string>
     <string name="req_address">Address (area, street, nearest landmark)</string>
+    <string name="trips_route_not_saved">The route is not on this phone yet. Connect to the unit once so the phone can keep it.</string>
+    <string name="home_carlog">Car log</string>
+    <string name="home_cl_spent">Spent</string>
+    <string name="home_cl_this_month">This month</string>
+    <string name="home_cl_fuel">Fuel</string>
+    <string name="home_cl_per_km">Per km</string>
+    <string name="settings_price_l">Fuel price per litre</string>
+    <string name="home_cl_from_log">From your last fill-up</string>
+    <string name="trips_actual_fuel">Fuel bought, from the car log (%1$d fill-ups) — the real figure beside the estimate above</string>
 </resources>

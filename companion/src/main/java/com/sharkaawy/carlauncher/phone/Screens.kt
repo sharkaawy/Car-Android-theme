@@ -376,6 +376,42 @@ private fun HomeTile(label: String, value: String, sub: String?, color: Color, m
     }
 }
 
+/** The car log's figures for the home page: this month's spending, the fuel bought this month, the cost per km and the nearest reminder; a tap opens the car log. */
+@Composable
+private fun HomeCarLog(onTab: (Int) -> Unit) {
+    val data by GarageStore.data.collectAsStateWithLifecycle()
+    val curSetting by Hub.currency.collectAsStateWithLifecycle()
+    val cur = curSetting.ifBlank { stringResource(R.string.garage_cur_default) }
+    val now = System.currentTimeMillis()
+    val monthStart = remember(now / 3_600_000L) { java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
+    val month = data.entries.filter { it.ts >= monthStart }
+    val spent = com.sharkaawy.carlauncher.shared.Garage.total(month)
+    val fuel = com.sharkaawy.carlauncher.shared.Garage.total(month.filter { it.cat == "fuel" })
+    val liters = month.filter { it.cat == "fuel" }.sumOf { it.liters ?: 0.0 }
+    val cpk = com.sharkaawy.carlauncher.shared.Garage.costPerKm(data.entries)
+    val next = com.sharkaawy.carlauncher.shared.Garage.reminders(data, now).firstOrNull()
+    val money = com.sharkaawy.carlauncher.shared.Garage::money
+    Column(Modifier.clickable { onTab(14) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.home_carlog), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeTile(stringResource(R.string.home_cl_spent), money(spent) + " " + cur, stringResource(R.string.home_cl_this_month), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+            HomeTile(stringResource(R.string.home_cl_fuel), money(fuel) + " " + cur, if (liters > 0) money(liters) + " L" else null, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeTile(stringResource(R.string.garage_cpk), cpk?.let { money(it) + " " + cur } ?: "—", stringResource(R.string.home_cl_per_km), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+            val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+            HomeTile(stringResource(R.string.settings_price_l), price?.let { money(it.toDouble()) + " " + cur } ?: "—", stringResource(R.string.home_cl_from_log), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(14) }
+        }
+        val ctx = LocalContext.current
+        Card(Modifier.fillMaxWidth().clickable { onTab(14) }) {
+            Text(
+                next?.let { reminderText(ctx, it) } ?: stringResource(R.string.garage_all_ok), Modifier.padding(14.dp), fontSize = 15.sp,
+                color = if (next != null) Color(0xFFFFD740) else Color(0xFF69F0AE),
+            )
+        }
+    }
+}
+
 /** The home page: how the car unit stands, then a summary of everything (licence, update, trips, files) with a tap to open each. */
 @Composable
 private fun HomeTab(onTab: (Int) -> Unit) {
@@ -420,6 +456,35 @@ private fun HomeTab(onTab: (Int) -> Unit) {
                     }
                 }
             }
+            // The car log in numbers: this month's spending, the fuel bought, the cost per km and the nearest reminder.
+            item { HomeCarLog(onTab) }
+            // The trips' statistics, the same figures as the Trips page.
+            trips?.let { t ->
+                item {
+                    val minKm by Hub.minKm.collectAsStateWithLifecycle()
+                    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+                    val currency by Hub.currency.collectAsStateWithLifecycle()
+                    val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
+                    val summary = remember(shown) { TripsCsv.summary(shown) }
+                    Column(Modifier.clickable { onTab(3) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.home_trip_stats), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        SummaryCards(summary, price, currency)
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val t = trips
+                    HomeTile(
+                        stringResource(R.string.tab_trips), t?.trips?.size?.toString() ?: "—",
+                        t?.let { stringResource(R.string.home_trips_km, it.trips.sumOf { x -> x.km.toDouble() }.roundToInt()) } ?: stringResource(R.string.home_trips_none),
+                        MaterialTheme.colorScheme.onSurface, Modifier.weight(1f),
+                    ) { onTab(3) }
+                    val got = history.count { it.direction == Direction.RECEIVED && it.ok }
+                    val sent = history.count { it.direction == Direction.SENT && it.ok }
+                    HomeTile(stringResource(R.string.tab_files), "⬆ $sent   ⬇ $got", stringResource(R.string.home_files_sub), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(1) }
+                }
+            }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val d = device
@@ -444,34 +509,7 @@ private fun HomeTab(onTab: (Int) -> Unit) {
                     ) { onTab(6) }
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val t = trips
-                    HomeTile(
-                        stringResource(R.string.tab_trips), t?.trips?.size?.toString() ?: "—",
-                        t?.let { stringResource(R.string.home_trips_km, it.trips.sumOf { x -> x.km.toDouble() }.roundToInt()) } ?: stringResource(R.string.home_trips_none),
-                        MaterialTheme.colorScheme.onSurface, Modifier.weight(1f),
-                    ) { onTab(3) }
-                    val got = history.count { it.direction == Direction.RECEIVED && it.ok }
-                    val sent = history.count { it.direction == Direction.SENT && it.ok }
-                    HomeTile(stringResource(R.string.tab_files), "⬆ $sent   ⬇ $got", stringResource(R.string.home_files_sub), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(1) }
-                }
-            }
             item { Button({ onTab(1) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.files_send), fontSize = 17.sp) } }
-            // The trips' statistics, the same figures as the Trips page.
-            trips?.let { t ->
-                item {
-                    val minKm by Hub.minKm.collectAsStateWithLifecycle()
-                    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
-                    val currency by Hub.currency.collectAsStateWithLifecycle()
-                    val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
-                    val summary = remember(shown) { TripsCsv.summary(shown) }
-                    Column(Modifier.clickable { onTab(3) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.home_trip_stats), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        SummaryCards(summary, price, currency)
-                    }
-                }
-            }
         }
     }
 }
@@ -1012,6 +1050,22 @@ private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary, price
             Stat(R.string.trips_stat_eco, s.avgEco?.toString() ?: "—", Modifier.weight(1f))
             // Three decimals for small figures: a currency with three (the Omani rial) would otherwise show 0.03 for 0.034.
             Stat(R.string.trips_stat_cost_km, if (cost == null || s.km <= 0f) "—" else (cost / s.km).let { String.format(java.util.Locale.US, if (it < 0.1f) "%.3f" else "%.2f", it) }, Modifier.weight(1f))
+        }
+        // What the car log says was really bought, beside the trips' estimate above.
+        val log by GarageStore.data.collectAsStateWithLifecycle()
+        val fills = log.entries.filter { it.cat == "fuel" }
+        if (fills.isNotEmpty()) {
+            val liters = fills.sumOf { it.liters ?: 0.0 }
+            val paid = fills.sumOf { it.amount }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        com.sharkaawy.carlauncher.shared.Garage.money(liters) + " L  •  " + com.sharkaawy.carlauncher.shared.Garage.money(paid) + (if (currency.isBlank()) "" else " $currency"),
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    )
+                    Text(stringResource(R.string.trips_actual_fuel, fills.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

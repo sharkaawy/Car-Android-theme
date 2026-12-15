@@ -177,8 +177,15 @@ class Odometer(
     private val prefs: Prefs,
     private val speed: StateFlow<Float?>,
 ) {
-    private val _km = MutableStateFlow(prefs.odometerKm)
+    // The reading is always start + driven: the start is fixed in the settings, the driven part is counted from speed.
+    // A unit that only had a saved reading (older versions) takes it as its start.
+    private var start: Double = prefs.odometerStartKm ?: prefs.odometerKm.also { prefs.odometerStartKm = it; prefs.odometerDrivenKm = 0.0 }
+    private var driven: Double = prefs.odometerDrivenKm
+    private val _km = MutableStateFlow(start + driven)
     val km: StateFlow<Double> = _km.asStateFlow()
+    private val _start = MutableStateFlow(start)
+    /** The reading the car had when counting began (editable in the settings). */
+    val startKm: StateFlow<Double> = _start.asStateFlow()
     private var sinceSave = 0
 
     fun start(scope: CoroutineScope) {
@@ -193,18 +200,32 @@ class Odometer(
     internal fun tick() {
         val v = speed.value ?: 0f
         if (v >= 3f) {
-            _km.value += v / 3600.0
+            driven += v / 3600.0
+            _km.value = start + driven
             if (++sinceSave >= 15) flush()
         }
     }
 
+    /** The dashboard now shows [km]: the start is moved so that start + driven equals it. */
     fun set(km: Double) {
+        start = km - driven
+        _start.value = start
         _km.value = km
+        flush()
+    }
+
+    /** The reading at the beginning is [km]; the reading now follows (start + driven). */
+    fun setStart(km: Double) {
+        start = km
+        _start.value = km
+        _km.value = start + driven
         flush()
     }
 
     fun flush() {
         sinceSave = 0
+        prefs.odometerStartKm = start
+        prefs.odometerDrivenKm = driven
         prefs.odometerKm = _km.value
     }
 }

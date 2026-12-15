@@ -192,6 +192,26 @@ object UnitClient {
         try { return JSONObject(json(c)).getString("url") } finally { c.disconnect() }
     }
 
+    /** The route of the unit's trip that started at [start] (any trip, archived too), about 60 points. Throws [UnitException] "noroute" when it has none. */
+    fun tripTrack(host: String, port: Int, token: String, start: String): List<RoutePoint> {
+        val c = open(host, port, "/api/trip/track?token=${enc(token)}&start=${enc(start)}", "GET")
+        try {
+            val a = JSONObject(json(c)).getJSONArray("pts")
+            return (0 until a.length()).map { val p = a.getJSONArray(it); RoutePoint(p.getDouble(0), p.getDouble(1)) }
+        } finally { c.disconnect() }
+    }
+
+    /** Adds a fuel entry from the phone's car log to the unit's fuel log ([body] = JSON liters, price, odo, full, date). */
+    fun postFuel(host: String, port: Int, token: String, body: String) {
+        val bytes = body.toByteArray()
+        val c = open(host, port, "/api/fuel?token=${enc(token)}", "POST")
+        try {
+            c.doOutput = true; c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            if (c.responseCode != 200) fail(c)
+        } finally { c.disconnect() }
+    }
+
     /** Plays one of the audio files the unit listed (see [list]). */
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }

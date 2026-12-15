@@ -536,4 +536,13 @@
     <string name="req_gov">المحافظة</string>
     <string name="req_wil">الولاية</string>
     <string name="req_address">العنوان (الحي، الشارع، أقرب معلم)</string>
+    <string name="trips_route_not_saved">المسار لم يُحفظ على الهاتف بعد. اتصل بالشاشة مرة واحدة ليحتفظ الهاتف به.</string>
+    <string name="home_carlog">سجل السيارة</string>
+    <string name="home_cl_spent">المصروفات</string>
+    <string name="home_cl_this_month">هذا الشهر</string>
+    <string name="home_cl_fuel">الوقود</string>
+    <string name="home_cl_per_km">للكيلومتر</string>
+    <string name="settings_price_l">سعر لتر الوقود</string>
+    <string name="home_cl_from_log">من آخر تعبئة</string>
+    <string name="trips_actual_fuel">الوقود المشترى فعلاً من سجل السيارة (%1$d تعبئة) — الرقم الحقيقي بجانب التقدير أعلاه</string>
 </resources>

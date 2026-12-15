@@ -385,15 +385,47 @@ class CarCore(private val app: Application) {
     /** The Google Maps link for the trip that started at [start] ("2026-11-22 07:38", the way trips.csv writes it); null when it has no route. Runs on the receiver's thread. */
     private fun routeLinkForStart(start: String): String? {
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        val trip = trips.value.firstOrNull { fmt.format(Date(it.startMs)) == start } ?: return null
+        val trip = recorder.allTrips().firstOrNull { fmt.format(Date(it.startMs)) == start } ?: return null
         return com.sharkaawy.carlauncher.data.MapLinks.routeLink(loadTrack(trip.id).map { com.sharkaawy.carlauncher.data.GeoPoint(it.lat, it.lon) })
     }
 
-    /** Every trip, the archive included, as CSV; the driving score is worked out only for the trips still in the list (it reads each route). */
+    private val ecoCache = java.util.concurrent.ConcurrentHashMap<Long, com.sharkaawy.carlauncher.data.EcoScore.Result>()
+    private fun tripByStart(start: String): com.sharkaawy.carlauncher.data.Trip? {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        return recorder.allTrips().firstOrNull { fmt.format(Date(it.startMs)) == start }
+    }
+
+    /** The route of any trip (archived too) as about 60 spread points, for the phone to keep and open in its own maps. */
+    private fun trackJsonForStart(start: String): String? {
+        val trip = tripByStart(start) ?: return null
+        val pts = com.sharkaawy.carlauncher.data.MapLinks.sample(loadTrack(trip.id).map { com.sharkaawy.carlauncher.data.GeoPoint(it.lat, it.lon) }, 60)
+        if (pts.size < 2) return null
+        val arr = org.json.JSONArray()
+        pts.forEach { arr.put(org.json.JSONArray().put(it.lat).put(it.lon)) }
+        return org.json.JSONObject().put("pts", arr).toString()
+    }
+
+    /** A fuel entry written on the phone (the car log): added to the unit's fuel log unless it is already there. */
+    private fun addFuelFromPhone(body: String): Boolean {
+        val o = runCatching { org.json.JSONObject(body) }.getOrNull() ?: return false
+        val liters = o.optDouble("liters", 0.0).toFloat()
+        if (liters <= 0f) return false
+        val date = o.optLong("date", System.currentTimeMillis())
+        if (fuelRepo.entries.value.any { it.dateMs == date && it.liters == liters }) return true
+        val price = o.optDouble("price", 0.0).toFloat().takeIf { it > 0f }
+        val odo = o.optDouble("odo", 0.0).takeIf { it > 0.0 } ?: odometer.km.value
+        fuelRepo.add(odo, liters, price, o.optBoolean("full", true), date)
+        if (price != null) setFuelPrice(price)
+        return true
+    }
+
+    /** Every trip, the archive included, as CSV, each with its driving score (read from its route; kept in memory once worked out). */
     private fun allTripsCsv(withEco: Boolean): String {
         val active = trips.value.map { it.id }.toSet()
         val score: ((com.sharkaawy.carlauncher.data.Trip) -> com.sharkaawy.carlauncher.data.EcoScore.Result?)? =
-            if (withEco) ({ t -> if (t.id in active) com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id)) else null }) else null
+            if (withEco) ({ t ->
+                ecoCache[t.id] ?: com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id))?.also { if (t.id !in active) ecoCache[t.id] = it }
+            }) else null
         return tripsToCsv(recorder.allTrips(), tankLiters.value, eco = score)
     }
 
@@ -506,6 +538,8 @@ class CarCore(private val app: Application) {
         routeFor = ::routeLinkForStart,
         spotFor = ::carSpotNow,
         maintSync = { body -> syncMaintenance(body) },
+        trackFor = ::trackJsonForStart,
+        fuelFrom = ::addFuelFromPhone,
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
@@ -1267,6 +1301,9 @@ class CarCore(private val app: Application) {
     private val odometer = Odometer(prefs, serviceSpeed).also { it.start(scope) }
     val odometerKm: StateFlow<Double> = odometer.km
     fun setOdometer(km: Double) = odometer.set(km)
+    /** The reading the car had when counting began (settings). */
+    val odometerStartKm: StateFlow<Double> = odometer.startKm
+    fun setOdometerStart(km: Double) = odometer.setStart(km)
 
     private val maintenance = MaintenanceRepository(MaintenanceDbStorage(app))
 

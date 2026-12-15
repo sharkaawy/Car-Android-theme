@@ -674,4 +674,6 @@
     <string name="maps_tiles_progress">جارٍ التنزيل %1$d من %2$d</string>
     <string name="maps_tiles_stored">المخزّن على الشاشة: %1$d قطعة، %2$d ميغابايت</string>
     <string name="maps_tiles_too_big">المنطقة كبيرة جداً. اختر نصف قطر أصغر.</string>
+    <string name="settings_odo_start">قراءة العدّاد عند البداية (كم)</string>
+    <string name="settings_odo_start_hint">القراءة الثابتة التي كانت على عدّاد السيارة عند بدء الحساب. المقطوع منذ ذلك الحين: %1$d كم، فالقراءة الحالية %2$d كم، ومنها تُؤخذ كل القراءات في التطبيق.</string>
 </resources>

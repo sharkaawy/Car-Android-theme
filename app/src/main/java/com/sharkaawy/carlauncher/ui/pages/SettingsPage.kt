@@ -430,6 +430,16 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
             )
             Text(stringResource(R.string.settings_fuel_price_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            val odoStart by vm.odometerStartKm.collectAsStateWithLifecycle()
+            val odoNow by vm.odometerKm.collectAsStateWithLifecycle()
+            var odoStartText by remember(odoStart) { mutableStateOf(odoStart.toLong().toString()) }
+            androidx.compose.material3.OutlinedTextField(
+                odoStartText, { t -> odoStartText = t.filter(Char::isDigit).take(7); odoStartText.toLongOrNull()?.let { vm.setOdometerStart(it.toDouble()) } },
+                Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.settings_odo_start)) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            )
+            Text(stringResource(R.string.settings_odo_start_hint, (odoNow - odoStart).toLong(), odoNow.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             val engine by vm.engineTenths.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_engine), engine, " L", format = { "%.1f L".format(it / 10f) }) { vm.setEngineTenths(it) }
             Text(stringResource(R.string.settings_engine_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)

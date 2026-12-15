@@ -18,14 +18,16 @@ import java.io.File
  * documents). A write is atomic, so a crash or a full disk in the middle never leaves a half-written file. Pictures stay as files; the rows
  * hold their names. The old files (trips.csv, garage.json) are read once into the tables and kept next to them with a ".bak" ending.
  */
-class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 2) {
+class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) = createAll(db)
 
-    // Version 2 added the service list, the music queue and the transfer log; every statement is "if not exists", so a new and an upgraded database end up the same.
+    // Version 3 added the routes and the fuel entries waiting for the unit. Version 2 added the service list, the music queue and the transfer log; every statement is "if not exists", so a new and an upgraded database end up the same.
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createAll(db)
 
     private fun createAll(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS maint(id TEXT PRIMARY KEY, km INTEGER, months INTEGER, last_km REAL, last_ms INTEGER, snooze INTEGER NOT NULL, mod_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS routes(start TEXT PRIMARY KEY, pts TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS fuel_sync(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS music_sets(song_id TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(song_id, kind))")
         db.execSQL("CREATE TABLE IF NOT EXISTS transfers(seq INTEGER PRIMARY KEY AUTOINCREMENT, time_ms INTEGER NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER, peer TEXT, ok INTEGER NOT NULL, note TEXT)")
         db.execSQL(
@@ -62,6 +64,27 @@ class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(c
         )
         out
     }
+
+    // ---- the routes of the trips: kept so a trip opens on the map without the screen ("" = the unit has no route for it) ----
+    fun route(start: String): String? = readableDatabase.rawQuery("SELECT pts FROM routes WHERE start = ?", arrayOf(start)).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun putRoute(start: String, pts: String) {
+        writableDatabase.insertWithOnConflict("routes", null, ContentValues().apply { put("start", start); put("pts", pts) }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** The newest [limit] trips (not shorter than 0.2 km) that have no stored route yet. */
+    fun tripsWithoutRoute(limit: Int): List<String> = readableDatabase.rawQuery(
+        "SELECT start FROM trips WHERE km >= 0.2 AND start NOT IN (SELECT start FROM routes) ORDER BY start DESC LIMIT ?", arrayOf(limit.toString()),
+    ).use { c -> val l = ArrayList<String>(); while (c.moveToNext()) l += c.getString(0); l }
+
+    // ---- fuel entries from the car log that the unit has not received yet ----
+    fun queueFuel(body: String) { writableDatabase.insert("fuel_sync", null, ContentValues().apply { put("body", body) }) }
+
+    fun queuedFuel(): List<Pair<Long, String>> = readableDatabase.rawQuery("SELECT id, body FROM fuel_sync ORDER BY id", null).use { c ->
+        val l = ArrayList<Pair<Long, String>>(); while (c.moveToNext()) l += c.getLong(0) to c.getString(1); l
+    }
+
+    fun unqueueFuel(id: Long) { writableDatabase.delete("fuel_sync", "id=?", arrayOf(id.toString())) }
 
     // ---- the car log ----
     fun garage(): GData {

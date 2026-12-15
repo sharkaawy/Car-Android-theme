@@ -260,6 +260,35 @@ fun odometerTests() {
 
     odo.flush()
     near("persisted", Prefs(ctx).odometerKm, before, 1e-9)
+
+    // fixed start + distance driven
+    val c2 = Context(tmpDir()); val p2 = Prefs(c2)
+    p2.odometerKm = 50_000.0                       // an older version saved only the reading: it becomes the start
+    val sp2 = MutableStateFlow<Float?>(36f)
+    val o2 = Odometer(p2, sp2)
+    near("old reading is the start", o2.startKm.value, 50_000.0, 1e-9)
+    repeat(100) { o2.tick() }
+    near("reading = start + driven", o2.km.value, 50_001.0, 1e-6)
+    o2.setStart(40_000.0)
+    near("changing the start moves the reading", o2.km.value, 40_001.0, 1e-6)
+    o2.set(45_000.0)
+    near("setting the reading keeps the driven part", o2.startKm.value, 44_999.0, 1e-6)
+    o2.flush()
+    val o3 = Odometer(Prefs(c2), sp2)
+    near("start survives a restart", o3.startKm.value, 44_999.0, 1e-6)
+    near("reading survives a restart", o3.km.value, 45_000.0, 1e-6)
+}
+
+fun routeLinkTests() {
+    val a = RoutePoint(23.5880, 58.3829); val b = RoutePoint(23.6000, 58.4000)
+    check("route under 2 points has no link", RouteLink.link(listOf(a)) == null)
+    check("route under 150 m has no link", RouteLink.link(listOf(a, RoutePoint(23.58801, 58.38291))) == null)
+    val pts = (0..59).map { RoutePoint(23.5880 + it * 0.0003, 58.3829 + it * 0.0003) }
+    val link = RouteLink.link(pts)!!
+    check("link has origin and destination", link.contains("origin=23.588000,58.382900") && link.contains("destination=23.605700,58.400600"))
+    check("link has at most 8 waypoints", link.substringAfter("waypoints=").split("%7C").size == 8)
+    eq("encode/decode", RouteLink.decode(RouteLink.encode(listOf(a, b))), listOf(a, b))
+    check("two points make a link", RouteLink.link(listOf(a, b))?.contains("waypoints") == false)
 }
 
 // ------------------------------------------------------------------ trips
@@ -1115,6 +1144,7 @@ fun main() {
     maintenanceTests()
     maintenanceRepoTests()
     odometerTests()
+    routeLinkTests()
     tripTests()
     pidTests()
     adapterNameTests()

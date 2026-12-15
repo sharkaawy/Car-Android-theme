@@ -674,4 +674,6 @@
     <string name="maps_tiles_progress">Downloading %1$d of %2$d</string>
     <string name="maps_tiles_stored">Stored on the unit: %1$d pieces, %2$d MB</string>
     <string name="maps_tiles_too_big">That area is too big. Choose a smaller radius.</string>
+    <string name="settings_odo_start">Odometer at the start (km)</string>
+    <string name="settings_odo_start_hint">The fixed reading the car showed when counting began. Driven since then: %1$d km, so the reading now is %2$d km. Every reading in the app comes from it.</string>
 </resources>

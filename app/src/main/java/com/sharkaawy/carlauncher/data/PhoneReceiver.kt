@@ -44,6 +44,8 @@ class PhoneReceiver(
     private val spotFor: () -> CarSpot? = { null },
     /** Merges the phone's service list in and answers with the merged one (JSON), or null when it is not a list. */
     private val maintSync: (String) -> String? = { null },
+    private val trackFor: (start: String) -> String? = { null },
+    private val fuelFrom: (String) -> Boolean = { false },
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -136,6 +138,8 @@ class PhoneReceiver(
         override fun tripRoute(start: String): String? = routeFor(start)
         override fun carSpot(): CarSpot? = spotFor()
         override fun maintenanceSync(body: String): String? = maintSync(body)
+        override fun tripTrack(start: String): String? = trackFor(start)
+        override fun addFuel(body: String): Boolean = fuelFrom(body)
     }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */

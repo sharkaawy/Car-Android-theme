@@ -378,6 +378,7 @@ object Hub {
         loadTripsFromUnit(quiet = true)
         syncMaintenance()
         flushMusicQueue()
+        flushFuelQueue()
     }
 
     // ---- the service list, kept the same on the phone and the unit ----
@@ -719,6 +720,37 @@ object Hub {
         }
     }
 
+    // ---- a fuel entry in the car log: it sets the fuel price of the trips and is sent to the unit's fuel log ----
+    /** A new fuel entry: the price per litre (amount ÷ litres) becomes the price the trips are costed with, and the entry waits to be sent to the unit. */
+    fun onFuelEntry(e: com.sharkaawy.carlauncher.shared.GEntry) {
+        val liters = e.liters ?: return
+        if (liters <= 0.0 || e.amount <= 0.0) return
+        val price = e.amount / liters
+        setFuelPrice(com.sharkaawy.carlauncher.shared.Garage.money(price))
+        val body = org.json.JSONObject().put("liters", liters).put("price", price).put("odo", (e.odo ?: 0).toDouble()).put("full", true).put("date", e.ts).toString()
+        runCatching { PhoneDb.get(app).queueFuel(body) }
+        flushFuelQueue()
+    }
+
+    private var fuelFlushing = false
+    /** Sends the fuel entries that wait (offline or not yet sent); each leaves the queue only when the unit confirmed it. */
+    fun flushFuelQueue() {
+        val u = _unit.value ?: return
+        if (fuelFlushing) return
+        val db = runCatching { PhoneDb.get(app) }.getOrNull() ?: return
+        if (db.queuedFuel().isEmpty()) return
+        fuelFlushing = true
+        scope.launch {
+            try {
+                for ((id, body) in db.queuedFuel()) {
+                    try { UnitClient.postFuel(u.host, u.port, u.token, body); db.unqueueFuel(id) }
+                    catch (e: UnitException) { if (e.status == 400) db.unqueueFuel(id) else if (e.status == 404) break else break }
+                    catch (_: Exception) { break }
+                }
+            } finally { fuelFlushing = false }
+        }
+    }
+
     // ---- the unit's trips.csv, read on the phone ----
     /** Where the trips on screen came from (the unit's name, or the file's name) and the trips, newest first. */
     data class TripsData(val source: String, val trips: List<PhoneTrip>)
@@ -780,6 +812,7 @@ object Hub {
                 UnitClient.download(u.host, u.port, u.token, item.id, out)
                 _reachable.value = true
                 showTrips(out.toString("UTF-8"), u.name, quiet)
+                fetchRoutes(u)
             } catch (e: Exception) {
                 if (!quiet) _message.value = explain(e)
                 if (e is IOException && e !is UnitException) _reachable.value = false
@@ -837,14 +870,39 @@ object Hub {
         }
     }
 
-    /** Opens the route of [trip] in Google Maps: the unit holds the GPS track and makes the link; this phone opens it. */
+    /** Takes the routes of the trips that have none on the phone yet (newest first, a batch at a time) so every trip can open on the map later without the screen. */
+    private suspend fun fetchRoutes(u: SavedUnit, limit: Int = 40) {
+        val db = runCatching { PhoneDb.get(app) }.getOrNull() ?: return
+        for (start in db.tripsWithoutRoute(limit)) {
+            try {
+                val pts = UnitClient.tripTrack(u.host, u.port, u.token, start)
+                db.putRoute(start, com.sharkaawy.carlauncher.shared.RouteLink.encode(pts))
+            } catch (e: UnitException) {
+                if (e.code == "noroute") db.putRoute(start, "") else return   // an older unit has no such request: the link comes from the unit at the tap
+            } catch (_: Exception) { return }
+        }
+    }
+
+    /** Opens the trip's route in Google Maps: from the route kept on the phone, so it works with no connection to the screen; otherwise the unit is asked. */
     fun openTripRoute(trip: PhoneTrip) {
-        val u = _unit.value ?: run { _message.value = Msg(R.string.trips_pair_for_route); return }
+        val stored = runCatching { PhoneDb.get(app).route(trip.start) }.getOrNull()
+        if (stored != null) {
+            val link = com.sharkaawy.carlauncher.shared.RouteLink.link(com.sharkaawy.carlauncher.shared.RouteLink.decode(stored))
+            if (link != null) openInMaps(link) else _message.value = Msg(R.string.trips_no_route)
+            return
+        }
+        val u = _unit.value ?: run { _message.value = Msg(R.string.trips_route_not_saved); return }
         scope.launch {
             try {
-                val url = UnitClient.tripRoute(u.host, u.port, u.token, trip.start)
+                val link = try {
+                    val pts = UnitClient.tripTrack(u.host, u.port, u.token, trip.start)
+                    runCatching { PhoneDb.get(app).putRoute(trip.start, com.sharkaawy.carlauncher.shared.RouteLink.encode(pts)) }
+                    com.sharkaawy.carlauncher.shared.RouteLink.link(pts)
+                } catch (e: UnitException) {
+                    if (e.status == 404 && e.code != "noroute") UnitClient.tripRoute(u.host, u.port, u.token, trip.start) else throw e
+                }
                 _reachable.value = true
-                openInMaps(url)
+                if (link != null) openInMaps(link) else _message.value = Msg(R.string.trips_no_route)
             } catch (e: UnitException) {
                 _message.value = when {
                     e.code == "noroute" -> Msg(R.string.trips_no_route)

@@ -405,7 +405,7 @@ private fun EntryDialog(start: GEntry, existing: Boolean, cur: String, onView: (
     var ts by remember { mutableStateOf(start.ts) }
     var amount by remember { mutableStateOf(if (existing) Garage.money(start.amount) else "") }
     var liters by remember { mutableStateOf(start.liters?.let { Garage.money(it) } ?: "") }
-    var odo by remember { mutableStateOf(start.odo?.toString() ?: "") }
+    var odo by remember { mutableStateOf(start.odo?.toString() ?: if (!existing) Hub.maint.value.odo.toLong().takeIf { it > 0 }?.toString().orEmpty() else "") }
     var note by remember { mutableStateOf(start.note) }
     var photo by remember { mutableStateOf(start.photo) }
     var war by remember { mutableStateOf(start.warrantyEnd) }
