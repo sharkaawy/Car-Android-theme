@@ -317,7 +317,7 @@ object Hub {
     fun init(a: Application) {
         if (this::app.isInitialized) return
         app = a
-        log = TransferLog(File(a.filesDir, "transfers.json"))
+        log = TransferLog(TransferDbStore(PhoneDb.get(a)))
         discovery = Discovery(a)
         _history.value = log.entries()
         loadLicenseState()
@@ -389,7 +389,7 @@ object Hub {
 
     private fun loadMaint() {
         runCatching {
-            val saved = com.sharkaawy.carlauncher.shared.MaintSync.parse(org.json.JSONArray(maintPrefs.getString("items", "[]")))
+            val saved = PhoneDb.get(app).maint()
             _maint.value = MaintData(
                 com.sharkaawy.carlauncher.shared.MaintSync.merge(com.sharkaawy.carlauncher.shared.MaintSync.defaults(), saved),
                 maintPrefs.getString("odo", "0")?.toDoubleOrNull() ?: 0.0,
@@ -399,7 +399,8 @@ object Hub {
 
     private fun setMaint(d: MaintData) {
         _maint.value = d
-        maintPrefs.edit().putString("items", com.sharkaawy.carlauncher.shared.MaintSync.toJson(d.rows).toString()).putString("odo", d.odo.toString()).apply()
+        runCatching { PhoneDb.get(app).putMaint(d.rows) }
+        maintPrefs.edit().putString("odo", d.odo.toString()).apply()
     }
 
     /** One item changed on the phone: it is stamped as the newest change and sent to the unit straight away when it is reachable (otherwise at the next connection). */
@@ -602,13 +603,12 @@ object Hub {
     }
 
     private fun loadMusicSets() {
-        _queued.value = musicPrefs.getStringSet("queued", emptySet()).orEmpty().toSet()
-        _sent.value = musicPrefs.getStringSet("sent", emptySet()).orEmpty().toSet()
+        runCatching { PhoneDb.get(app).let { _queued.value = it.musicSet("queued"); _sent.value = it.musicSet("sent") } }
         _repeat.value = musicPrefs.getInt("repeat", 0)
         _autoNext.value = musicPrefs.getBoolean("autoNext", true)
     }
 
-    private fun saveMusicSets() { musicPrefs.edit().putStringSet("queued", _queued.value).putStringSet("sent", _sent.value).apply() }
+    private fun saveMusicSets() { runCatching { PhoneDb.get(app).putMusicSets(_queued.value, _sent.value) } }
 
     /** Reads the audio on the phone (needs the audio permission). */
     fun loadSongs() {

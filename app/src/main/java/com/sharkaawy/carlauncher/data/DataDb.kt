@@ -110,3 +110,30 @@ class OverridesDbStorage(private val db: CarDb) : OverridesStorage {
         texts.map { (name, text) -> ContentValues().apply { put("lang", lang); put("name", name); put("text", text) } }
     })
 }
+
+/** The log of files exchanged with phones: one row per transfer; "save" keeps the order the log gives (newest first). */
+class TransferDbStore(private val db: CarDb) : com.sharkaawy.carlauncher.shared.TransferStore {
+    constructor(context: Context) : this(CarDb.get(context))
+
+    @Synchronized
+    override fun load(): List<com.sharkaawy.carlauncher.shared.TransferEntry> = runCatching {
+        db.readableDatabase.rawQuery("SELECT time_ms, direction, name, bytes, peer, ok, note FROM transfers ORDER BY seq", null).use { c ->
+            val l = ArrayList<com.sharkaawy.carlauncher.shared.TransferEntry>()
+            while (c.moveToNext()) l += com.sharkaawy.carlauncher.shared.TransferEntry(
+                c.getLong(0), runCatching { com.sharkaawy.carlauncher.shared.Direction.valueOf(c.getString(1)) }.getOrDefault(com.sharkaawy.carlauncher.shared.Direction.RECEIVED),
+                c.getString(2), c.getLong(3), c.getString(4) ?: "", c.getInt(5) != 0, c.getString(6) ?: "",
+            )
+            l
+        }
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    override fun save(list: List<com.sharkaawy.carlauncher.shared.TransferEntry>) {
+        db.replaceAll("transfers", list.map {
+            ContentValues().apply { put("time_ms", it.timeMs); put("direction", it.direction.name); put("name", it.name); put("bytes", it.bytes); put("peer", it.peer); put("ok", if (it.ok) 1 else 0); put("note", it.note) }
+        })
+    }
+
+    @Synchronized
+    override fun clear() { runCatching { db.writableDatabase.delete("transfers", null, null) } }
+}

@@ -11,7 +11,7 @@ import java.io.File
  * archived months (arch = 1) are the same rows, told apart by that column. The routes stay as files (tracks/), named by trip id. The old files
  * (trips.json and trip-archive/) are read once into the table and kept next to it with a ".bak" ending.
  */
-class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 2) {
+class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) = createAll(db)
 
     // Version 2 added the tables after "trips"; every statement is "if not exists", so both a new and an upgraded database end up the same.
@@ -27,6 +27,7 @@ class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx
         db.execSQL("CREATE TABLE IF NOT EXISTS places(id INTEGER PRIMARY KEY, name TEXT NOT NULL, place_query TEXT NOT NULL, auto INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS maintenance(id TEXT PRIMARY KEY, km INTEGER, months INTEGER, last_km REAL, last_ms INTEGER, snooze INTEGER NOT NULL, mod_ms INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS scans(id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS transfers(seq INTEGER PRIMARY KEY AUTOINCREMENT, time_ms INTEGER NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER, peer TEXT, ok INTEGER NOT NULL, note TEXT)")
         db.execSQL("CREATE TABLE IF NOT EXISTS text_overrides(lang TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(lang, name))")
     }
 
@@ -88,6 +89,7 @@ class CarDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx
         once("places_migrated") { val f = File(ctx.filesDir, "places.json"); (!f.isFile || PlacesDbStorage(this).save(FilePlacesStorage(ctx).load()).also { if (it) bak("places.json") }) }
         once("maintenance_migrated") { val f = File(ctx.filesDir, "maintenance.json"); (!f.isFile || MaintenanceDbStorage(this).save(FileMaintenanceStorage(ctx).load()).also { if (it) bak("maintenance.json") }) }
         once("scans_migrated") { val f = File(ctx.filesDir, "scans.json"); (!f.isFile || ScanDbStorage(this).save(ScanStore(ctx).load()).also { if (it) bak("scans.json") }) }
+        once("transfers_migrated") { val f = File(ctx.filesDir, "transfers.json"); (!f.isFile || TransferDbStore(this).let { st -> val list = com.sharkaawy.carlauncher.shared.FileTransferStore(f).load(); st.save(list); st.load().size == list.size }.also { if (it) bak("transfers.json") }) }
         once("overrides_migrated") { val f = File(ctx.filesDir, StringOverrides.FILE_NAME); (!f.isFile || OverridesDbStorage(this).save(StringOverrides(ctx).load()).also { if (it) bak(StringOverrides.FILE_NAME) }) }
     }
 

@@ -56,7 +56,7 @@ class PhoneReceiver(
         val paired: List<String> = emptyList(),
     )
 
-    private val log = TransferLog(File(app.filesDir, "transfers.json"))
+    private val log = TransferLog(TransferDbStore(app))
     private val _log = MutableStateFlow(log.entries())
     /** Every file that went between the unit and a phone, newest first. */
     val history: StateFlow<List<TransferEntry>> = _log.asStateFlow()

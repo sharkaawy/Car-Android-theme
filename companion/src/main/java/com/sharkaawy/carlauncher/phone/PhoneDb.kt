@@ -18,18 +18,24 @@ import java.io.File
  * documents). A write is atomic, so a crash or a full disk in the middle never leaves a half-written file. Pictures stay as files; the rows
  * hold their names. The old files (trips.csv, garage.json) are read once into the tables and kept next to them with a ".bak" ending.
  */
-class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 1) {
-    override fun onCreate(db: SQLiteDatabase) {
+class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "car.db", null, 2) {
+    override fun onCreate(db: SQLiteDatabase) = createAll(db)
+
+    // Version 2 added the service list, the music queue and the transfer log; every statement is "if not exists", so a new and an upgraded database end up the same.
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createAll(db)
+
+    private fun createAll(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS maint(id TEXT PRIMARY KEY, km INTEGER, months INTEGER, last_km REAL, last_ms INTEGER, snooze INTEGER NOT NULL, mod_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS music_sets(song_id TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(song_id, kind))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS transfers(seq INTEGER PRIMARY KEY AUTOINCREMENT, time_ms INTEGER NOT NULL, direction TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER, peer TEXT, ok INTEGER NOT NULL, note TEXT)")
         db.execSQL(
-            "CREATE TABLE trips(start TEXT PRIMARY KEY, end_ TEXT NOT NULL, minutes INTEGER, km REAL, avg INTEGER, max INTEGER, cool INTEGER, rpm INTEGER, " +
+            "CREATE TABLE IF NOT EXISTS trips(start TEXT PRIMARY KEY, end_ TEXT NOT NULL, minutes INTEGER, km REAL, avg INTEGER, max INTEGER, cool INTEGER, rpm INTEGER, " +
                 "l100 REAL, liters REAL, eco INTEGER, brakes INTEGER, accels INTEGER)",
         )
-        db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY, ts INTEGER NOT NULL, cat TEXT NOT NULL, amount REAL, odo INTEGER, liters REAL, note TEXT, photo TEXT, war INTEGER)")
-        db.execSQL("CREATE INDEX entries_ts ON entries(ts)")
-        db.execSQL("CREATE TABLE docs(id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, expiry INTEGER NOT NULL, photo TEXT, remind INTEGER)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS entries(id TEXT PRIMARY KEY, ts INTEGER NOT NULL, cat TEXT NOT NULL, amount REAL, odo INTEGER, liters REAL, note TEXT, photo TEXT, war INTEGER)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS entries_ts ON entries(ts)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, expiry INTEGER NOT NULL, photo TEXT, remind INTEGER)")
     }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { }
 
     // ---- trips ----
     /** Adds the trips, replacing one that starts at the same minute (the newer copy may have more details). Nothing is ever deleted. */
@@ -90,9 +96,45 @@ class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(c
 
     fun deleteDoc(id: String) { writableDatabase.delete("docs", "id=?", arrayOf(id)) }
 
+    // ---- the service list (the odometer reading stays in the preferences with the other single values) ----
+    fun maint(): List<com.sharkaawy.carlauncher.shared.MaintRow> = readableDatabase.rawQuery("SELECT id, km, months, last_km, last_ms, snooze, mod_ms FROM maint", null).use { c ->
+        val l = ArrayList<com.sharkaawy.carlauncher.shared.MaintRow>()
+        while (c.moveToNext()) l += com.sharkaawy.carlauncher.shared.MaintRow(c.getString(0), c.int("km"), c.int("months"), c.dbl("last_km"), c.lng("last_ms"), c.getLong(5), c.getLong(6))
+        l
+    }
+
+    fun putMaint(rows: List<com.sharkaawy.carlauncher.shared.MaintRow>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("maint", null, null)
+            for (r in rows) db.insert("maint", null, ContentValues().apply {
+                put("id", r.id); put("km", r.km); put("months", r.months); put("last_km", r.lastKm); put("last_ms", r.lastMs); put("snooze", r.snoozedUntilMs); put("mod_ms", r.mod)
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    // ---- the music queue: songs waiting to be sent to the screen ("queued") and songs already sent ("sent") ----
+    fun musicSet(kind: String): Set<String> = readableDatabase.rawQuery("SELECT song_id FROM music_sets WHERE kind = ?", arrayOf(kind)).use { c ->
+        val s = HashSet<String>(); while (c.moveToNext()) s += c.getString(0); s
+    }
+
+    fun putMusicSets(queued: Set<String>, sent: Set<String>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("music_sets", null, null)
+            for (id in queued) db.insert("music_sets", null, ContentValues().apply { put("song_id", id); put("kind", "queued") })
+            for (id in sent) db.insert("music_sets", null, ContentValues().apply { put("song_id", id); put("kind", "sent") })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     /** Reads the old files once, then renames them (".bak"). If anything fails the files are left alone and it is tried again at the next start. */
     private fun migrate() {
         val sp = ctx.getSharedPreferences("db", 0)
+        migratePrefs(sp)
         if (sp.getBoolean("migrated", false)) return
         try {
             val csv = File(ctx.filesDir, "trips.csv")
@@ -110,6 +152,33 @@ class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(c
         } catch (_: Exception) { }
     }
 
+    /** The service list and the music queue used to sit in the preferences: moved once into their tables. */
+    private fun migratePrefs(sp: android.content.SharedPreferences) {
+        if (!sp.getBoolean("maint_migrated", false)) runCatching {
+            val m = ctx.getSharedPreferences("maint", 0)
+            val saved = com.sharkaawy.carlauncher.shared.MaintSync.parse(org.json.JSONArray(m.getString("items", "[]")))
+            if (saved.isNotEmpty()) putMaint(saved)
+            m.edit().remove("items").apply()
+            sp.edit().putBoolean("maint_migrated", true).apply()
+        }
+        if (!sp.getBoolean("music_migrated", false)) runCatching {
+            val m = ctx.getSharedPreferences("music", 0)
+            val q = m.getStringSet("queued", emptySet()).orEmpty(); val s = m.getStringSet("sent", emptySet()).orEmpty()
+            if (q.isNotEmpty() || s.isNotEmpty()) putMusicSets(q, s)
+            m.edit().remove("queued").remove("sent").apply()
+            sp.edit().putBoolean("music_migrated", true).apply()
+        }
+        if (!sp.getBoolean("transfers_migrated", false)) runCatching {
+            val f = File(ctx.filesDir, "transfers.json")
+            if (f.isFile) {
+                val list = com.sharkaawy.carlauncher.shared.FileTransferStore(f).load()
+                TransferDbStore(this).save(list)
+                f.renameTo(File(ctx.filesDir, "transfers.json.bak"))
+            }
+            sp.edit().putBoolean("transfers_migrated", true).apply()
+        }
+    }
+
     companion object {
         @Volatile private var instance: PhoneDb? = null
 
@@ -125,3 +194,31 @@ private fun Cursor.str(n: String): String? = col(n).let { if (isNull(it)) null e
 private fun Cursor.int(n: String): Int? = col(n).let { if (isNull(it)) null else getInt(it) }
 private fun Cursor.lng(n: String): Long? = col(n).let { if (isNull(it)) null else getLong(it) }
 private fun Cursor.dbl(n: String): Double? = col(n).let { if (isNull(it)) null else getDouble(it) }
+
+/** The log of files exchanged with the unit: one row per transfer, in the order the log gives (newest first). */
+class TransferDbStore(private val db: PhoneDb) : com.sharkaawy.carlauncher.shared.TransferStore {
+    override fun load(): List<com.sharkaawy.carlauncher.shared.TransferEntry> = runCatching {
+        db.readableDatabase.rawQuery("SELECT time_ms, direction, name, bytes, peer, ok, note FROM transfers ORDER BY seq", null).use { c ->
+            val l = ArrayList<com.sharkaawy.carlauncher.shared.TransferEntry>()
+            while (c.moveToNext()) l += com.sharkaawy.carlauncher.shared.TransferEntry(
+                c.getLong(0), runCatching { com.sharkaawy.carlauncher.shared.Direction.valueOf(c.getString(1)) }.getOrDefault(com.sharkaawy.carlauncher.shared.Direction.RECEIVED),
+                c.getString(2), c.getLong(3), c.getString(4) ?: "", c.getInt(5) != 0, c.getString(6) ?: "",
+            )
+            l
+        }
+    }.getOrDefault(emptyList())
+
+    override fun save(list: List<com.sharkaawy.carlauncher.shared.TransferEntry>) {
+        val d = db.writableDatabase
+        d.beginTransaction()
+        try {
+            d.delete("transfers", null, null)
+            for (it in list) d.insert("transfers", null, ContentValues().apply {
+                put("time_ms", it.timeMs); put("direction", it.direction.name); put("name", it.name); put("bytes", it.bytes); put("peer", it.peer); put("ok", if (it.ok) 1 else 0); put("note", it.note)
+            })
+            d.setTransactionSuccessful()
+        } finally { d.endTransaction() }
+    }
+
+    override fun clear() { runCatching { db.writableDatabase.delete("transfers", null, null) } }
+}

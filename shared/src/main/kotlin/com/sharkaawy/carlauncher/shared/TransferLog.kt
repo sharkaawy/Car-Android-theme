@@ -21,29 +21,16 @@ data class TransferEntry(
     val note: String = "",
 )
 
-/** The history of everything exchanged, kept in a small JSON file (newest [limit] entries). Both the unit and the phone keep one. */
-class TransferLog(private val file: File, private val limit: Int = 500) {
-    private var cache: List<TransferEntry>? = null
+/** Where the log is kept (newest first): a JSON file ([FileTransferStore], used by tests) or the app's database. */
+interface TransferStore {
+    fun load(): List<TransferEntry>
+    fun save(list: List<TransferEntry>)
+    fun clear()
+}
 
-    /** Newest first. */
-    @Synchronized
-    fun entries(): List<TransferEntry> = cache ?: load().also { cache = it }
-
-    @Synchronized
-    fun add(entry: TransferEntry): List<TransferEntry> {
-        val next = (listOf(entry) + entries()).take(limit)
-        cache = next
-        save(next)
-        return next
-    }
-
-    @Synchronized
-    fun clear() {
-        cache = emptyList()
-        runCatching { file.delete() }
-    }
-
-    private fun load(): List<TransferEntry> = runCatching {
+/** The plain-file version: one small JSON file, written whole and swapped in so a stop in the middle keeps the old one. */
+class FileTransferStore(private val file: File) : TransferStore {
+    override fun load(): List<TransferEntry> = runCatching {
         if (!file.exists()) return emptyList()
         val arr = JSONArray(file.readText())
         (0 until arr.length()).mapNotNull {
@@ -55,7 +42,7 @@ class TransferLog(private val file: File, private val limit: Int = 500) {
         }
     }.getOrDefault(emptyList())
 
-    private fun save(list: List<TransferEntry>) {
+    override fun save(list: List<TransferEntry>) {
         runCatching {
             file.parentFile?.mkdirs()
             val arr = JSONArray(list.map { JSONObject().put("t", it.timeMs).put("d", it.direction.name).put("n", it.name).put("b", it.bytes).put("p", it.peer).put("ok", it.ok).put("note", it.note) })
@@ -63,6 +50,33 @@ class TransferLog(private val file: File, private val limit: Int = 500) {
             tmp.writeText(arr.toString())
             if (!tmp.renameTo(file)) { file.writeText(arr.toString()); tmp.delete() }
         }
+    }
+
+    override fun clear() { runCatching { file.delete() } }
+}
+
+/** The history of everything exchanged (newest [limit] entries). Both the unit and the phone keep one. */
+class TransferLog(private val store: TransferStore, private val limit: Int = 500) {
+    constructor(file: File, limit: Int = 500) : this(FileTransferStore(file), limit)
+
+    private var cache: List<TransferEntry>? = null
+
+    /** Newest first. */
+    @Synchronized
+    fun entries(): List<TransferEntry> = cache ?: store.load().also { cache = it }
+
+    @Synchronized
+    fun add(entry: TransferEntry): List<TransferEntry> {
+        val next = (listOf(entry) + entries()).take(limit)
+        cache = next
+        store.save(next)
+        return next
+    }
+
+    @Synchronized
+    fun clear() {
+        cache = emptyList()
+        store.clear()
     }
 
     companion object {
