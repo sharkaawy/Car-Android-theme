@@ -566,7 +566,25 @@ object Hub {
     data class PhoneSong(val id: Long, val uri: Uri, val title: String, val artist: String, val durationMs: Long, val album: String = "", val folder: String = "", val folderName: String = "")
     data class LocalPlay(val songId: Long? = null, val playing: Boolean = false, val posMs: Long = 0, val durMs: Long = 0)
     private val _songs = MutableStateFlow<List<PhoneSong>>(emptyList())
+    /** The songs of the folders the user chose (nothing until a folder is chosen). */
     val songs: StateFlow<List<PhoneSong>> = _songs.asStateFlow()
+    private val _allSongs = MutableStateFlow<List<PhoneSong>>(emptyList())
+    /** Every song found on the phone: only used to list the folders to choose from. */
+    val allSongs: StateFlow<List<PhoneSong>> = _allSongs.asStateFlow()
+    private val _musicFolders = MutableStateFlow<Set<String>>(emptySet())
+    /** The folders the player shows (their sub-folders too). */
+    val musicFolders: StateFlow<Set<String>> = _musicFolders.asStateFlow()
+
+    private fun applyFolders() {
+        val chosen = _musicFolders.value
+        _songs.value = _allSongs.value.filter { s -> chosen.any { s.folder == it || s.folder.startsWith("$it/") } }
+    }
+
+    fun setMusicFolders(folders: Set<String>) {
+        _musicFolders.value = folders
+        musicPrefs.edit().putStringSet("folders", folders).apply()
+        applyFolders()
+    }
     private val _local = MutableStateFlow(LocalPlay())
     val local: StateFlow<LocalPlay> = _local.asStateFlow()
     private val musicPrefs get() = app.getSharedPreferences("music", 0)
@@ -632,7 +650,9 @@ object Hub {
                     }
                 }
             }
-            _songs.value = list
+            _allSongs.value = list
+            _musicFolders.value = musicPrefs.getStringSet("folders", emptySet()).orEmpty().toSet()
+            applyFolders()
         }
     }
 

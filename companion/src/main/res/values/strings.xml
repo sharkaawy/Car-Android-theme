@@ -545,4 +545,8 @@
     <string name="settings_price_l">Fuel price per litre</string>
     <string name="home_cl_from_log">From your last fill-up</string>
     <string name="trips_actual_fuel">Fuel bought, from the car log (%1$d fill-ups) — the real figure beside the estimate above</string>
+    <string name="pm_choose_folders">Choose folders</string>
+    <string name="pm_choose_hint">The player shows only the folders you choose. Tap to choose where your music is.</string>
+    <string name="pm_choose_done">Done</string>
+    <string name="pm_choose_cancel">Cancel</string>
 </resources>

@@ -545,4 +545,8 @@
     <string name="settings_price_l">سعر لتر الوقود</string>
     <string name="home_cl_from_log">من آخر تعبئة</string>
     <string name="trips_actual_fuel">الوقود المشترى فعلاً من سجل السيارة (%1$d تعبئة) — الرقم الحقيقي بجانب التقدير أعلاه</string>
+    <string name="pm_choose_folders">اختيار المجلدات</string>
+    <string name="pm_choose_hint">يعرض المشغّل المجلدات التي تختارها فقط. اضغط لاختيار مكان موسيقاك.</string>
+    <string name="pm_choose_done">تم</string>
+    <string name="pm_choose_cancel">إلغاء</string>
 </resources>

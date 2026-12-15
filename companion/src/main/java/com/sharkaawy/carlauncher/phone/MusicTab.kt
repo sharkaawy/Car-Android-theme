@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -90,7 +91,10 @@ internal fun PlayerTab() {
     val askAudio = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed = ok; if (ok) Hub.loadSongs() }
     val songs by Hub.songs.collectAsStateWithLifecycle()
     val local by Hub.local.collectAsStateWithLifecycle()
-    LaunchedEffect(allowed) { if (allowed && songs.isEmpty()) Hub.loadSongs() }
+    val allSongs by Hub.allSongs.collectAsStateWithLifecycle()
+    val chosenFolders by Hub.musicFolders.collectAsStateWithLifecycle()
+    var picking by remember { mutableStateOf(false) }
+    LaunchedEffect(allowed) { if (allowed && allSongs.isEmpty()) Hub.loadSongs() }
     // The position of the song playing here moves while the page is open.
     LaunchedEffect(local.songId) { while (local.songId != null) { Hub.refreshLocal(); kotlinx.coroutines.delay(500) } }
 
@@ -122,6 +126,7 @@ internal fun PlayerTab() {
             } else {
                 Text(stringResource(R.string.tab_player), fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
+            if (allowed && tab != 4) IconButton({ picking = true }) { Icon(Icons.Rounded.FolderOpen, stringResource(R.string.pm_choose_folders)) }
             if (tab == 0 && allowed) IconButton({ query = if (query == null) "" else null }) {
                 Icon(if (query == null) Icons.Rounded.Search else Icons.Rounded.Close, stringResource(R.string.pm_search))
             }
@@ -141,6 +146,12 @@ internal fun PlayerTab() {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.pm_permission), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button({ askAudio.launch(audioPermission) }) { Text(stringResource(R.string.pm_allow)) }
+                    }
+                }
+                chosenFolders.isEmpty() -> Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.pm_choose_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button({ picking = true }) { Text(stringResource(R.string.pm_choose_folders)) }
                     }
                 }
                 songs.isEmpty() -> Text(stringResource(R.string.pm_empty), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -185,6 +196,7 @@ internal fun PlayerTab() {
             }
         }
     }
+    if (picking) FolderPicker(allSongs, chosenFolders) { picking = false; if (it != null) Hub.setMusicFolders(it) }
     if (full) { val playing = songs.firstOrNull { it.id == local.songId }; if (playing != null) FullPlayer(playing) { full = false } }
 }
 
@@ -352,4 +364,30 @@ private fun FullPlayer(song: Hub.PhoneSong, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** Lists every folder that holds music on the phone, with its song count, and lets the user tick the ones the player should show. */
+@Composable
+private fun FolderPicker(all: List<Hub.PhoneSong>, chosen: Set<String>, onDone: (Set<String>?) -> Unit) {
+    var picked by remember { mutableStateOf(chosen) }
+    val folders = remember(all) { all.groupBy { it.folder }.map { (k, v) -> Triple(k, v.first().folderName.ifEmpty { "/" }, v.size) }.sortedBy { it.second.lowercase() } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { onDone(null) },
+        title = { Text(stringResource(R.string.pm_choose_folders)) },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(folders, key = { it.first }) { (path, name, n) ->
+                    Row(Modifier.fillMaxWidth().clickable { picked = if (path in picked) picked - path else picked + path }, verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(path in picked, { picked = if (it) picked + path else picked - path })
+                        Column(Modifier.weight(1f)) {
+                            Text(name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(path + " · " + stringResource(R.string.pm_count).format(n), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ onDone(picked) }) { Text(stringResource(R.string.pm_choose_done)) } },
+        dismissButton = { androidx.compose.material3.TextButton({ onDone(null) }) { Text(stringResource(R.string.pm_choose_cancel)) } },
+    )
 }
