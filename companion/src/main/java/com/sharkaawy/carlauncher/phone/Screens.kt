@@ -106,12 +106,12 @@ import java.text.DateFormat
 import kotlin.math.roundToInt
 import java.util.Date
 
-/** The look of the design: flat panels, the accent blue and the IBM Plex Sans Arabic font, light or dark as the phone is set. */
+/** The look of the design: flat panels, the accent orange and the Cairo font, light or dark as the phone is set. */
 private val Plex = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(R.font.ibmplexsansarabic_regular, FontWeight.Normal),
-    androidx.compose.ui.text.font.Font(R.font.ibmplexsansarabic_medium, FontWeight.Medium),
-    androidx.compose.ui.text.font.Font(R.font.ibmplexsansarabic_semibold, FontWeight.SemiBold),
-    androidx.compose.ui.text.font.Font(R.font.ibmplexsansarabic_bold, FontWeight.Bold),
+    androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.cairo_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(R.font.cairo_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(R.font.cairo_bold, FontWeight.Bold),
 )
 
 private fun androidx.compose.material3.Typography.withFamily(f: androidx.compose.ui.text.font.FontFamily) = copy(

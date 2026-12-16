@@ -59,7 +59,7 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
     }
 }
 
-// ---- The look of the design: flat solid panels with a fine outline, a blue accent, light and dark themes that follow the phone. ----
+// ---- The look of the design: flat solid panels with a fine outline, an orange accent, light and dark themes that follow the phone. ----
 internal data class Pal(
     val dark: Boolean,
     val primary: androidx.compose.ui.graphics.Color, val onPrimary: androidx.compose.ui.graphics.Color,
@@ -78,13 +78,13 @@ internal data class Pal(
 private fun c(v: Long) = androidx.compose.ui.graphics.Color(v)
 
 internal val DarkPal = Pal(
-    true, c(0xFF4D8EFF), c(0xFF001A42), c(0xFF6E9FFF), c(0xFF002150), c(0xFF2DB7F2), c(0xFF00668A), c(0xFFF2F9FF), c(0xFFFBABFF), c(0xFFFF716C),
-    c(0xFF080E1B), c(0xFF0C1322), c(0xFF121929), c(0xFF181F31), c(0xFF1D2639), c(0xFFE0E5F8), c(0xFFA5ABBD), c(0xFF707586), c(0xFF424857),
-    c(0xFF4ADE80), c(0xFFFBBF24),
+    true, c(0xFFFFA62E), c(0xFF1A0E00), c(0xFF5A3300), c(0xFFFFE0B8), c(0xFF8E86FF), c(0xFF2F2F78), c(0xFFE0DEFF), c(0xFF00E5FF), c(0xFFFF5252),
+    c(0xFF0B0A2A), c(0xFF100E38), c(0xFF16124F), c(0xFF1D1963), c(0xFF262270), c(0xFFF1F2FF), c(0xFFC9CCF5), c(0xFF7F83C2), c(0xFF3A3787),
+    c(0xFF69F0AE), c(0xFFFFD740),
 )
 internal val LightPal = Pal(
-    false, c(0xFF0057BD), c(0xFFFFFFFF), c(0xFFD8E6FF), c(0xFF002B66), c(0xFF006286), c(0xFFD6F0FF), c(0xFF003B52), c(0xFF6D28D9), c(0xFFB91C1C),
-    c(0xFFFFFFFF), c(0xFFF8FAFC), c(0xFFF1F5F9), c(0xFFE8EEF5), c(0xFFDCE4EF), c(0xFF0F172A), c(0xFF475569), c(0xFF64748B), c(0xFFCBD5E1),
+    false, c(0xFFC25A00), c(0xFFFFFFFF), c(0xFFFFE2C2), c(0xFF3A1D00), c(0xFF4A3FD0), c(0xFFE3E1FF), c(0xFF1B1459), c(0xFF0097A7), c(0xFFB91C1C),
+    c(0xFFFBFAFF), c(0xFFF5F3FF), c(0xFFEEEBFF), c(0xFFE5E1FB), c(0xFFDCD8F5), c(0xFF17133F), c(0xFF4B4A7A), c(0xFF7270A6), c(0xFFCFCCEB),
     c(0xFF15803D), c(0xFFB45309),
 )
 
