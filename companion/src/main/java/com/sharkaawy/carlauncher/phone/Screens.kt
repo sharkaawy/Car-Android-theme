@@ -188,9 +188,9 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF3A2E68), modifier = Modifier.fillMaxWidth(0.9f)) {
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF3F2E6C), modifier = Modifier.fillMaxWidth(0.9f)) {
                 // The whole menu scrolls, so the last groups are reachable on a small screen.
-                Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(*PhoneBands)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     DrawerHeader(onTab) { scope.launch { drawer.close() } }
                     for ((title, group) in groups) {
                         SectionTitle(stringResource(title), Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 4.dp))
@@ -303,22 +303,22 @@ private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
     val account by Hub.account.collectAsStateWithLifecycle()
     val isOwner = BuildConfig.OWNER_TOOLS
     val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
-    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF6E3A88), Color(0xFF3B3896), Color(0xFF3557B0))))) {
+    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x26FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher), null, Modifier.align(Alignment.TopEnd).padding(14.dp).size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp)))
         Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(56.dp).background(Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                    if (!isOwner && name != null) Text(name.take(1).uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(28.dp), tint = Color.White)
+                Box(Modifier.size(56.dp).border(2.dp, Orange1, androidx.compose.foundation.shape.CircleShape).padding(3.dp).background(Color(0xFF3A2F6E), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    if (!isOwner && name != null) Text(name.take(1).uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
                         when { isOwner && name != null -> stringResource(R.string.drawer_owner); name != null -> name; isOwner -> stringResource(R.string.drawer_no_key); else -> stringResource(R.string.drawer_guest) },
-                        fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                        fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
                     )
                     Text(
                         when { isOwner && name != null -> stringResource(R.string.drawer_key_code, name); name != null -> stringResource(R.string.drawer_signed_in); else -> stringResource(R.string.app_name) },
-                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1,
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
                 }
             }
@@ -327,9 +327,9 @@ private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
                     // Not signed in: one button to the page where the key (owner) or the account (customer) is set up.
                     Button({ onTab(5); close() }) { Text(stringResource(if (isOwner) R.string.drawer_key_btn else R.string.acct_login), fontSize = 14.sp) }
                 } else if (!isOwner) {
-                    OutlinedButton({ Hub.logout() }) { Text(stringResource(R.string.acct_logout), fontSize = 14.sp, color = Color.White) }
+                    Button({ Hub.logout() }) { Text(stringResource(R.string.acct_logout), fontSize = 14.sp) }
                 } else {
-                    OutlinedButton({ onTab(5); close() }) { Text(stringResource(R.string.drawer_key_btn), fontSize = 14.sp, color = Color.White) }
+                    Button({ onTab(5); close() }) { Text(stringResource(R.string.drawer_key_btn), fontSize = 14.sp) }
                 }
             }
         }
