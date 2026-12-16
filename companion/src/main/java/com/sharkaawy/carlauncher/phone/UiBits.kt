@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -58,84 +59,129 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
     }
 }
 
-// ---- The look of the design: frosted cards with a fine light border, orange gradient buttons, orange section titles, a floating bottom bar. ----
-internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFFFA62E)
-internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFFF6A2B)
-internal val OrangeBrush get() = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Orange1, Orange2))
+// ---- The look of the design: flat solid panels with a fine outline, a blue accent, light and dark themes that follow the phone. ----
+internal data class Pal(
+    val dark: Boolean,
+    val primary: androidx.compose.ui.graphics.Color, val onPrimary: androidx.compose.ui.graphics.Color,
+    val primaryContainer: androidx.compose.ui.graphics.Color, val onPrimaryContainer: androidx.compose.ui.graphics.Color,
+    val secondary: androidx.compose.ui.graphics.Color, val secondaryContainer: androidx.compose.ui.graphics.Color, val onSecondaryContainer: androidx.compose.ui.graphics.Color,
+    val tertiary: androidx.compose.ui.graphics.Color,
+    val error: androidx.compose.ui.graphics.Color,
+    val surface: androidx.compose.ui.graphics.Color,
+    val containerLow: androidx.compose.ui.graphics.Color, val container: androidx.compose.ui.graphics.Color,
+    val containerHigh: androidx.compose.ui.graphics.Color, val containerHighest: androidx.compose.ui.graphics.Color,
+    val onSurface: androidx.compose.ui.graphics.Color, val onSurfaceVariant: androidx.compose.ui.graphics.Color,
+    val outline: androidx.compose.ui.graphics.Color, val outlineVariant: androidx.compose.ui.graphics.Color,
+    val success: androidx.compose.ui.graphics.Color, val warning: androidx.compose.ui.graphics.Color,
+)
+
+private fun c(v: Long) = androidx.compose.ui.graphics.Color(v)
+
+internal val DarkPal = Pal(
+    true, c(0xFF4D8EFF), c(0xFF001A42), c(0xFF6E9FFF), c(0xFF002150), c(0xFF2DB7F2), c(0xFF00668A), c(0xFFF2F9FF), c(0xFFFBABFF), c(0xFFFF716C),
+    c(0xFF080E1B), c(0xFF0C1322), c(0xFF121929), c(0xFF181F31), c(0xFF1D2639), c(0xFFE0E5F8), c(0xFFA5ABBD), c(0xFF707586), c(0xFF424857),
+    c(0xFF4ADE80), c(0xFFFBBF24),
+)
+internal val LightPal = Pal(
+    false, c(0xFF0057BD), c(0xFFFFFFFF), c(0xFFD8E6FF), c(0xFF002B66), c(0xFF006286), c(0xFFD6F0FF), c(0xFF003B52), c(0xFF6D28D9), c(0xFFB91C1C),
+    c(0xFFFFFFFF), c(0xFFF8FAFC), c(0xFFF1F5F9), c(0xFFE8EEF5), c(0xFFDCE4EF), c(0xFF0F172A), c(0xFF475569), c(0xFF64748B), c(0xFFCBD5E1),
+    c(0xFF15803D), c(0xFFB45309),
+)
+
+internal val LocalPal = androidx.compose.runtime.staticCompositionLocalOf { DarkPal }
 internal val CardShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
-/** The app's card: a frosted-glass panel with a fine light edge. [tint] colours it (a warning, a success). Replaces the stock Material card in this package. */
+/** The app's card: a solid panel with a fine outline. [tint] colours it (a warning, a success). Replaces the stock Material card in this package. */
 @androidx.compose.runtime.Composable
 internal fun Card(
     modifier: Modifier = Modifier,
     tint: androidx.compose.ui.graphics.Color? = null,
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val fill = if (tint != null) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.14f)))
-    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x2E8E86FF), androidx.compose.ui.graphics.Color(0x1A4A3FD0)))
-    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x55FFFFFF), androidx.compose.ui.graphics.Color(0x1AFFFFFF)))
+    val pal = LocalPal.current
+    val fill = if (tint != null) tint.copy(alpha = 0.14f).compositeOver(pal.container) else pal.container
     androidx.compose.foundation.layout.Column(
-        modifier.clip(CardShape).background(fill).border(1.dp, edge, CardShape),
+        modifier.clip(CardShape).background(fill).border(1.dp, pal.outlineVariant, CardShape),
         content = content,
     )
 }
 
-/** The main button: an orange gradient pill with dark text. */
+/** The main button: a solid pill in the accent colour ([tonal] = the quieter container colour). */
 @androidx.compose.runtime.Composable
 internal fun Button(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tonal: Boolean = false,
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color(0xFF1A0E00)) {
+    val pal = LocalPal.current
+    val bg = if (tonal) pal.primaryContainer else pal.primary
+    val fg = if (tonal) pal.onPrimaryContainer else pal.onPrimary
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides fg) {
         Row(
-            modifier.heightIn(min = 46.dp).alpha(if (enabled) 1f else 0.4f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(OrangeBrush)
+            modifier.heightIn(min = 46.dp).alpha(if (enabled) 1f else 0.4f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(bg)
                 .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { content() }
+            androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { content() }
         }
     }
 }
 
-/** A section heading: orange text with a thin line fading away beside it. */
+/** A round icon button on a container with an outline (the menu, the refresh). */
+@androidx.compose.runtime.Composable
+internal fun RoundIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, modifier: Modifier = Modifier, size: Int = 40, onClick: () -> Unit) {
+    val pal = LocalPal.current
+    androidx.compose.foundation.layout.Box(
+        modifier.size(size.dp).clip(androidx.compose.foundation.shape.CircleShape).background(pal.containerHigh).border(1.dp, pal.outlineVariant, androidx.compose.foundation.shape.CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { androidx.compose.material3.Icon(icon, description, Modifier.size(22.dp)) }
+}
+
+/** The round user letter with the accent ring. */
+@androidx.compose.runtime.Composable
+internal fun UserBadge(letter: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, size: Int = 32) {
+    val pal = LocalPal.current
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(size.dp).clip(androidx.compose.foundation.shape.CircleShape).background(pal.secondaryContainer).border(1.dp, pal.primary, androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (letter != null) androidx.compose.material3.Text(letter, fontSize = (size * 0.5).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = pal.onSecondaryContainer)
+        else androidx.compose.material3.Icon(icon, null, Modifier.size((size * 0.55).dp), tint = pal.onSecondaryContainer)
+    }
+}
+
+/** A section heading in the accent colour. */
 @androidx.compose.runtime.Composable
 internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        androidx.compose.material3.Text(text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Orange1)
-        androidx.compose.foundation.layout.Box(
-            Modifier.weight(1f).height(2.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, Orange2.copy(alpha = 0.8f)))),
-        )
-    }
+    androidx.compose.material3.Text(
+        text, modifier.fillMaxWidth().padding(top = 6.dp), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = LocalPal.current.primary,
+    )
 }
 
 /** One page of the bottom bar: its number, icon and name. */
 internal data class NavPage(val page: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: Int)
 
-/** The floating bottom bar: a rounded glass panel; the open page sits in an orange rounded tile. */
+/** The bottom bar: a flat panel with a line on top; the open page is a filled accent tile. */
 @androidx.compose.runtime.Composable
 internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
-    Row(
-        Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().clip(shape)
-            .background(androidx.compose.ui.graphics.Color(0xCC16124F)).border(1.dp, androidx.compose.ui.graphics.Color(0x33FFFFFF), shape).padding(6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        for (p in pages) {
-            val on = p.page == current
-            androidx.compose.foundation.layout.Column(
-                Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-                    .then(if (on) Modifier.background(OrangeBrush) else Modifier)
-                    .clickable { onPage(p.page) }.padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFC9CCF5))
-                androidx.compose.material3.Text(
-                    androidx.compose.ui.res.stringResource(p.label), maxLines = 1, fontSize = 11.sp,
-                    fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                    color = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFC9CCF5),
-                )
+    val pal = LocalPal.current
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().background(pal.containerLow)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(pal.outlineVariant))
+        Row(Modifier.navigationBarsPadding().fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (p in pages) {
+                val on = p.page == current
+                val fg = if (on) pal.onPrimary else pal.onSurfaceVariant
+                androidx.compose.foundation.layout.Column(
+                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .then(if (on) Modifier.background(pal.primary) else Modifier)
+                        .clickable { onPage(p.page) }.padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    androidx.compose.material3.Icon(p.icon, null, Modifier.size(24.dp), tint = fg)
+                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(p.label), maxLines = 1, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = fg)
+                }
             }
         }
     }

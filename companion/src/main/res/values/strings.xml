@@ -551,4 +551,5 @@
     <string name="pm_choose_cancel">Cancel</string>
     <string name="home_vip">VIP</string>
     <string name="home_trip_details">Show trip statistics details</string>
+    <string name="menu_close">Close menu</string>
 </resources>
