@@ -379,6 +379,7 @@ object Hub {
         syncMaintenance()
         flushMusicQueue()
         flushFuelQueue()
+        fetchUnitFuel()
     }
 
     // ---- the service list, kept the same on the phone and the unit ----
@@ -752,6 +753,24 @@ object Hub {
         flushFuelQueue()
     }
 
+    /** Brings the fill-ups typed on the unit (its trips page) into the car log, so both show the same fuel. */
+    fun fetchUnitFuel() {
+        val u = _unit.value ?: return
+        scope.launch {
+            val list = runCatching { UnitClient.fuelList(u.host, u.port, u.token) }.getOrNull() ?: return@launch
+            val price = _fuelPrice.value?.toDouble()
+            val entries = list.map { f ->
+                val p = f.price ?: price
+                com.sharkaawy.carlauncher.shared.GEntry(
+                    id = "unit" + f.date, ts = f.date, cat = "fuel",
+                    amount = if (p != null) Math.round(p * f.liters * 1000.0) / 1000.0 else 0.0,
+                    odo = f.odo.takeIf { it > 0.0 }?.toInt(), liters = Math.round(f.liters * 100.0) / 100.0,
+                )
+            }
+            runCatching { GarageStore.addFromUnit(entries) }
+        }
+    }
+
     private var fuelFlushing = false
     /** Sends the fuel entries that wait (offline or not yet sent); each leaves the queue only when the unit confirmed it. */
     fun flushFuelQueue() {
@@ -833,6 +852,7 @@ object Hub {
                 _reachable.value = true
                 showTrips(out.toString("UTF-8"), u.name, quiet)
                 fetchRoutes(u)
+                fetchUnitFuel()
             } catch (e: Exception) {
                 if (!quiet) _message.value = explain(e)
                 if (e is IOException && e !is UnitException) _reachable.value = false

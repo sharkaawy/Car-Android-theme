@@ -70,6 +70,8 @@ class HttpReceiver(
         fun tripTrack(start: String): String? = null
         /** The phone's fuel entry (JSON liters, price, odo, full, date): adds it to the unit's fuel log. False when the body is not an entry. */
         fun addFuel(body: String): Boolean = false
+        /** The unit's fuel log as JSON {"entries":[{date, liters, price, odo, full}]}, newest first. */
+        fun fuelList(): String? = null
         /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
         fun carSpot(): CarSpot? = null
         /** What the user sent to the phone from the unit's screen and the phone has not taken yet. */
@@ -204,6 +206,7 @@ class HttpReceiver(
             req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
             req.method == "GET" && req.path == "/api/trip/track" -> { authorize(req, out)?.let { tripTrack(req, out) } }
             req.method == "POST" && req.path == "/api/fuel" -> fuel(req, input, out)
+            req.method == "GET" && req.path == "/api/fuel" -> { authorize(req, out)?.let { provider.fuelList()?.let { reply(out, 200, JSON, it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
             req.method == "POST" && req.path == "/api/maintenance" -> maintenance(req, input, out)

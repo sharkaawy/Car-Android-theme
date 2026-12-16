@@ -212,8 +212,22 @@ object UnitClient {
         } finally { c.disconnect() }
     }
 
+    /** The unit's fuel log (fill-ups typed on the unit), newest first. A unit too old to have it answers 404. */
+    fun fuelList(host: String, port: Int, token: String): List<UnitFuel> {
+        val c = open(host, port, "/api/fuel?token=${enc(token)}", "GET")
+        try {
+            val a = JSONObject(json(c)).getJSONArray("entries")
+            return (0 until a.length()).map { val o = a.getJSONObject(it)
+                UnitFuel(o.getLong("date"), o.getDouble("liters"), o.optDouble("price", 0.0).takeIf { p -> p > 0.0 }, o.optDouble("odo", 0.0), o.optBoolean("full", true))
+            }
+        } finally { c.disconnect() }
+    }
+
     /** Plays one of the audio files the unit listed (see [list]). */
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }
+
+/** One fill-up in the unit's fuel log. */
+data class UnitFuel(val date: Long, val liters: Double, val price: Double?, val odo: Double, val full: Boolean)
 
 data class CarSpotInfo(val url: String, val whenMs: Long, val parked: Boolean)

@@ -55,6 +55,18 @@ object GarageStore {
         if (old == null && e.cat == "fuel") Hub.onFuelEntry(e)
     }
 
+    /** Adds the unit's fill-ups that the car log does not have yet (same time and litres = the same fill-up); they are not sent back. Returns how many were added. */
+    fun addFromUnit(list: List<GEntry>): Int {
+        val have = _data.value.entries.filter { it.cat == "fuel" }
+        val ids = _data.value.entries.map { it.id }.toSet()
+        val fresh = list.filter { n -> n.id !in ids && have.none { h -> kotlin.math.abs(h.ts - n.ts) < 120_000 && kotlin.math.abs((h.liters ?: 0.0) - (n.liters ?: 0.0)) < 0.05 } }
+        if (fresh.isEmpty()) return 0
+        val db = PhoneDb.get(app)
+        fresh.forEach { db.put(it) }
+        refresh()
+        return fresh.size
+    }
+
     fun remove(e: GEntry) { PhoneDb.get(app).deleteEntry(e.id); refresh(); deletePhoto(e.photo) }
 
     fun upsert(d: GDoc) {

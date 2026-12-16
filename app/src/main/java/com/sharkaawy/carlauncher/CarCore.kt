@@ -419,6 +419,15 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    /** The unit's fuel log for the phone's car log: the latest 300 fill-ups, newest first. */
+    private fun fuelListJson(): String {
+        val arr = org.json.JSONArray()
+        fuelEntries.value.sortedByDescending { it.dateMs }.take(300).forEach { e ->
+            arr.put(org.json.JSONObject().put("date", e.dateMs).put("liters", e.liters.toDouble()).put("price", (e.pricePerLiter ?: 0f).toDouble()).put("odo", e.odometerKm).put("full", e.full))
+        }
+        return org.json.JSONObject().put("entries", arr).toString()
+    }
+
     /** Every trip, the archive included, as CSV, each with its driving score (read from its route; kept in memory once worked out). */
     private fun allTripsCsv(withEco: Boolean): String {
         val active = trips.value.map { it.id }.toSet()
@@ -540,6 +549,7 @@ class CarCore(private val app: Application) {
         maintSync = { body -> syncMaintenance(body) },
         trackFor = ::trackJsonForStart,
         fuelFrom = ::addFuelFromPhone,
+        fuelJson = ::fuelListJson,
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
