@@ -102,7 +102,7 @@ import kotlin.math.roundToInt
 import java.util.Date
 
 /** The look of the design: a deep indigo night with a magenta glow at the top left and a blue one at the top right, frosted cards, the Cairo font and the orange accent. */
-private val Night = Color(0xFF0A0B33)
+private val Night = Color(0xFF0D0E30)
 
 private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
@@ -126,24 +126,24 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
             primary = Orange1, onPrimary = OnOrange,
-            background = Night, onBackground = Color(0xFFE6E8F8),
-            surface = glass, onSurface = Color(0xFFE6E8F8),
-            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFB9BFDB),
+            background = Night, onBackground = Color(0xFFDCDEEF),
+            surface = glass, onSurface = Color(0xFFDCDEEF),
+            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFA9AECB),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
             surfaceContainerHigh = Color(0xFF1B1760), surfaceContainerHighest = glass,
             secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides Color.White,
+            androidx.compose.material3.LocalContentColor provides Color(0xFFDCDEEF),
             androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = Cairo)),
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1C1070), Color(0xFF120E58), Night)))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x99A8208F), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x772F5BFF), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x40FF6A2B), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF191A55), Color(0xFF131447), Night)))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x4D8A3A8C), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x3D4060C0), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x1FE07040), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
                 }
                 content()
             }
@@ -300,7 +300,7 @@ private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
     val account by Hub.account.collectAsStateWithLifecycle()
     val isOwner = BuildConfig.OWNER_TOOLS
     val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
-    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFB0209A), Color(0xFF3A2AA8), Color(0xFF2B5BFF))))) {
+    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF6E3A88), Color(0xFF3B3896), Color(0xFF3557B0))))) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher), null, Modifier.align(Alignment.TopEnd).padding(14.dp).size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp)))
         Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

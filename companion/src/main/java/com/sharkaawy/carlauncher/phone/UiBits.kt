@@ -59,11 +59,11 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
 }
 
 // ---- The look of the design: frosted cards with a fine light border, orange gradient buttons, orange section titles, a floating bottom bar. ----
-internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFF2A640)
-internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFEA7A3E)
+internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFE3A55C)
+internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFD98A5A)
 /** Filled orange surfaces (buttons, the open tab): a deeper orange so the white text on them reads well. */
 /** The text and icon colour on an orange surface: one deep colour everywhere, never white. */
-internal val OnOrange = androidx.compose.ui.graphics.Color(0xFF1B1250)
+internal val OnOrange = androidx.compose.ui.graphics.Color(0xFF22204A)
 internal val OrangeBrush get() = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF08A2E), androidx.compose.ui.graphics.Color(0xFFD9541E)))
 internal val CardShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
@@ -75,8 +75,8 @@ internal fun Card(
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val fill = if (tint != null) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.14f)))
-    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x248E86FF), androidx.compose.ui.graphics.Color(0x144A3FD0)))
-    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x33FFFFFF), androidx.compose.ui.graphics.Color(0x10FFFFFF)))
+    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x1C8E86FF), androidx.compose.ui.graphics.Color(0x104A3FD0)))
+    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x22FFFFFF), androidx.compose.ui.graphics.Color(0x0CFFFFFF)))
     androidx.compose.foundation.layout.Column(
         modifier.clip(CardShape).background(fill).border(1.dp, edge, CardShape),
         content = content,
@@ -97,7 +97,7 @@ internal fun Button(
                 .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { content() }
+            androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { content() }
         }
     }
 }
@@ -133,11 +133,11 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
                     .clickable { onPage(p.page) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFB4B8DE))
+                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFA6AACB))
                 androidx.compose.material3.Text(
                     androidx.compose.ui.res.stringResource(p.label), maxLines = 1, fontSize = 11.sp,
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                    color = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFB4B8DE),
+                    color = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFA6AACB),
                 )
             }
         }
