@@ -275,20 +275,20 @@ private fun HomeHeader(newer: Boolean, openMenu: () -> Unit) {
         Text("Car Launcher", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Row(
             Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(pal.containerHigh).border(1.dp, pal.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(50))
-                .clickable(onClick = openMenu).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .clickable(onClick = openMenu).padding(start = 18.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
                 Text(
                     when { isOwner && name != null -> stringResource(R.string.drawer_owner); name != null -> name; isOwner -> stringResource(R.string.drawer_no_key); else -> stringResource(R.string.drawer_guest) },
-                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 )
                 Text(
                     when { isOwner && name != null -> name; name != null -> stringResource(R.string.drawer_signed_in); else -> stringResource(R.string.app_name) },
-                    fontSize = 12.sp, color = pal.onSurfaceVariant, maxLines = 1,
+                    fontSize = 11.sp, lineHeight = 13.sp, color = pal.onSurfaceVariant, maxLines = 1,
                 )
             }
-            UserBadge(if (!isOwner && name != null) name.take(1).uppercase() else null, if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person)
+            UserBadge(if (!isOwner && name != null) name.take(1).uppercase() else null, if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, size = 26)
         }
     }
 }
