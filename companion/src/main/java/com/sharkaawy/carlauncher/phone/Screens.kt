@@ -125,7 +125,7 @@ fun PhoneTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
-            primary = Color(0xFFFFA62E), onPrimary = Color(0xFF1A0E00),
+            primary = Color(0xFFFFA62E), onPrimary = Color.White,
             background = Night, onBackground = Color(0xFFE6E8F8),
             surface = glass, onSurface = Color(0xFFE6E8F8),
             surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFB9BFDB),
@@ -200,10 +200,10 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                                     .clickable { onTab(page); scope.launch { drawer.close() } }.padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Icon(icon, null, Modifier.size(26.dp), tint = if (on) Color.White else Orange1)
-                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = Color.White)
+                                Icon(icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else Orange1)
+                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else Color.White)
                                 if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.8f))
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (on) OnOrange else Color.White.copy(alpha = 0.8f))
                             }
                         }
                     }

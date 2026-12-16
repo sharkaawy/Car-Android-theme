@@ -61,7 +61,10 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
 // ---- The look of the design: frosted cards with a fine light border, orange gradient buttons, orange section titles, a floating bottom bar. ----
 internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFF2A640)
 internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFEA7A3E)
-internal val OrangeBrush get() = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Orange1, Orange2))
+/** Filled orange surfaces (buttons, the open tab): a deeper orange so the white text on them reads well. */
+/** The text and icon colour on an orange surface: one deep colour everywhere, never white. */
+internal val OnOrange = androidx.compose.ui.graphics.Color(0xFF1B1250)
+internal val OrangeBrush get() = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF08A2E), androidx.compose.ui.graphics.Color(0xFFD9541E)))
 internal val CardShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
 /** The app's card: a frosted-glass panel with a fine light edge. [tint] colours it (a warning, a success). Replaces the stock Material card in this package. */
@@ -88,7 +91,7 @@ internal fun Button(
     enabled: Boolean = true,
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color(0xFF1A0E00)) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
         Row(
             modifier.heightIn(min = 46.dp).alpha(if (enabled) 1f else 0.4f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(OrangeBrush)
                 .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp, vertical = 8.dp),
@@ -130,11 +133,11 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
                     .clickable { onPage(p.page) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFB4B8DE))
+                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFB4B8DE))
                 androidx.compose.material3.Text(
                     androidx.compose.ui.res.stringResource(p.label), maxLines = 1, fontSize = 11.sp,
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                    color = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFB4B8DE),
+                    color = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFB4B8DE),
                 )
             }
         }
