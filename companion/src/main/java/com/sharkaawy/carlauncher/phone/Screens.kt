@@ -254,35 +254,31 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     }
 }
 
-/** The top of the home page: the user's name and round letter on the right, the menu button, and the car picture fading in on the left. */
+/** The top of the home page: one compact row with the menu button, the user, and the app logo. */
 @Composable
 private fun HomeHeader(newer: Boolean, openMenu: () -> Unit) {
     val account by Hub.account.collectAsStateWithLifecycle()
     val owner by Hub.owner.collectAsStateWithLifecycle()
     val isOwner = BuildConfig.OWNER_TOOLS
     val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
-    Box(Modifier.fillMaxWidth().statusBarsPadding().height(130.dp)) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(R.drawable.hero_car), null,
-            Modifier.align(Alignment.CenterEnd).height(120.dp).padding(start = 4.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-        )
-        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconButton(openMenu) { BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(30.dp)) } }
-            Box(Modifier.size(58.dp).border(2.dp, Orange1, androidx.compose.foundation.shape.CircleShape).padding(4.dp).background(Color(0xFF1E1A78), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                if (name != null && !isOwner) Text(name.take(1).uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(28.dp))
-            }
-            Column {
-                Text(
-                    when { isOwner && name != null -> stringResource(R.string.drawer_owner); name != null -> name; isOwner -> stringResource(R.string.drawer_no_key); else -> stringResource(R.string.drawer_guest) },
-                    fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                )
-                Text(
-                    when { isOwner && name != null -> stringResource(R.string.drawer_key_code, name); name != null -> stringResource(R.string.drawer_signed_in); else -> stringResource(R.string.app_name) },
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                )
-            }
+    // One compact row: the menu button, the round user letter, the name, and the app logo at the end.
+    Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        IconButton(openMenu, Modifier.size(44.dp)) { BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(28.dp)) } }
+        Box(Modifier.size(44.dp).border(2.dp, Orange1, androidx.compose.foundation.shape.CircleShape).padding(3.dp).background(Color(0xFF1E1A78), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            if (name != null && !isOwner) Text(name.take(1).uppercase(), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(20.dp))
         }
+        Column(Modifier.weight(1f)) {
+            Text(
+                when { isOwner && name != null -> stringResource(R.string.drawer_owner); name != null -> name; isOwner -> stringResource(R.string.drawer_no_key); else -> stringResource(R.string.drawer_guest) },
+                fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            )
+            Text(
+                when { isOwner && name != null -> stringResource(R.string.drawer_key_code, name); name != null -> stringResource(R.string.drawer_signed_in); else -> stringResource(R.string.app_name) },
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+        }
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher), null, Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
     }
 }
 
@@ -297,7 +293,7 @@ private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
     val isOwner = BuildConfig.OWNER_TOOLS
     val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
     Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFB0209A), Color(0xFF3A2AA8), Color(0xFF2B5BFF))))) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.hero_car), null, Modifier.align(Alignment.CenterEnd).height(110.dp).alpha(0.35f), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher), null, Modifier.align(Alignment.TopEnd).padding(14.dp).size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp)))
         Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(56.dp).background(Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
