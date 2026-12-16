@@ -552,4 +552,10 @@
     <string name="home_vip">VIP</string>
     <string name="home_trip_details">عرض تفاصيل الإحصائيات</string>
     <string name="menu_close">إغلاق القائمة</string>
+    <string name="car_settings_title">إعدادات السيارة</string>
+    <string name="car_odo_start">قراءة العدّاد عند البداية (كم)</string>
+    <string name="car_odo_hint">المقطوع منذ ذلك الحين: %1$d كم، فالقراءة الحالية %2$d كم.</string>
+    <string name="car_odo_unknown">تظهر القراءة الحالية بعد الاتصال بالشاشة.</string>
+    <string name="car_tank">سعة الخزان (لتر)</string>
+    <string name="car_settings_sync">هذه الإعدادات واحدة على الهاتف والشاشة: أي تغيير في أحدهما يصل إلى الآخر.</string>
 </resources>

@@ -72,6 +72,8 @@ class HttpReceiver(
         fun addFuel(body: String): Boolean = false
         /** The unit's fuel log as JSON {"entries":[{date, liters, price, odo, full}]}, newest first. */
         fun fuelList(): String? = null
+        /** The car settings shared with the phone (odometer start, tank, fuel price): [body] = the fields the phone changed (JSON), or null to only read. Answers with all of them as JSON. */
+        fun carSettings(body: String?): String? = null
         /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
         fun carSpot(): CarSpot? = null
         /** What the user sent to the phone from the unit's screen and the phone has not taken yet. */
@@ -206,6 +208,8 @@ class HttpReceiver(
             req.method == "GET" && req.path == "/api/trip/route" -> { authorize(req, out)?.let { tripRoute(req, out) } }
             req.method == "GET" && req.path == "/api/trip/track" -> { authorize(req, out)?.let { tripTrack(req, out) } }
             req.method == "POST" && req.path == "/api/fuel" -> fuel(req, input, out)
+            req.method == "GET" && req.path == "/api/carsettings" -> { authorize(req, out)?.let { provider.carSettings(null)?.let { reply(out, 200, JSON, it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
+            req.method == "POST" && req.path == "/api/carsettings" -> carSettings(req, input, out)
             req.method == "GET" && req.path == "/api/fuel" -> { authorize(req, out)?.let { provider.fuelList()?.let { reply(out, 200, JSON, it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
@@ -291,6 +295,16 @@ class HttpReceiver(
         var read = 0
         while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
         if (runCatching { provider.addFuel(String(body, Charsets.UTF_8)) }.getOrDefault(false)) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, """{"error":"bad"}""")
+    }
+    private fun carSettings(req: Request, input: InputStream, out: OutputStream) {
+        authorize(req, out) ?: return
+        val length = req.headers["content-length"]?.toIntOrNull() ?: return reply(out, 411, JSON, """{"error":"length"}""")
+        if (length !in 2..2048) return reply(out, 413, JSON, """{"error":"size"}""")
+        val body = ByteArray(length)
+        var read = 0
+        while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
+        val res = runCatching { provider.carSettings(String(body, Charsets.UTF_8)) }.getOrNull()
+        if (res != null) reply(out, 200, JSON, res) else reply(out, 400, JSON, """{"error":"bad"}""")
     }
     private fun tripRoute(req: Request, out: OutputStream) {
         val url = provider.tripRoute(req.query["start"].orEmpty())

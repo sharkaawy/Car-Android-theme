@@ -419,6 +419,19 @@ class CarCore(private val app: Application) {
         return true
     }
 
+    /** The settings the phone edits too: applies what [body] (JSON from the phone) changes, then answers with all of them. Null when [body] is not JSON. */
+    private fun carSettingsJson(body: String?): String? {
+        if (body != null) {
+            val o = runCatching { org.json.JSONObject(body) }.getOrNull() ?: return null
+            if (o.has("odoStart")) o.optDouble("odoStart", -1.0).takeIf { it in 0.0..2_000_000.0 }?.let { setOdometerStart(it) }
+            if (o.has("tank")) o.optInt("tank", 0).takeIf { it > 0 }?.let { setTankLiters(it) }
+            if (o.has("price")) o.optDouble("price", -1.0).takeIf { it >= 0.0 }?.let { setFuelPrice(it.toFloat()) }
+        }
+        return org.json.JSONObject()
+            .put("odoStart", odometerStartKm.value).put("odoNow", odometerKm.value)
+            .put("tank", tankLiters.value).put("price", fuelPrice.value.toDouble()).toString()
+    }
+
     /** The unit's fuel log for the phone's car log: the latest 300 fill-ups, newest first. */
     private fun fuelListJson(): String {
         val arr = org.json.JSONArray()
@@ -550,6 +563,7 @@ class CarCore(private val app: Application) {
         trackFor = ::trackJsonForStart,
         fuelFrom = ::addFuelFromPhone,
         fuelJson = ::fuelListJson,
+        carSettingsFor = ::carSettingsJson,
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----

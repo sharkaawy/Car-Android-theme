@@ -323,6 +323,7 @@ object Hub {
         loadLicenseState()
         loadSavedTrips()
         loadMaint()
+        loadCarSet()
         loadMusicSets()
         _account.value = AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null })
         _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
@@ -380,6 +381,7 @@ object Hub {
         flushMusicQueue()
         flushFuelQueue()
         fetchUnitFuel()
+        syncCarSettings()
     }
 
     // ---- the service list, kept the same on the phone and the unit ----
@@ -753,6 +755,73 @@ object Hub {
         flushFuelQueue()
     }
 
+    // ---- the car settings, kept the same on the phone and the unit (odometer start, tank, fuel price) ----
+    /** The odometer when counting began and now (as the unit last said; null = not known yet) and the tank in litres. */
+    data class CarSet(val odoStart: Double?, val odoNow: Double?, val tank: Int?)
+    private val carPrefs get() = app.getSharedPreferences("carset", 0)
+    private val _carSet = MutableStateFlow(CarSet(null, null, null))
+    val carSet: StateFlow<CarSet> = _carSet.asStateFlow()
+
+    private fun loadCarSet() {
+        val p = carPrefs
+        _carSet.value = CarSet(
+            p.getString("odoStart", null)?.toDoubleOrNull(), p.getString("odoNow", null)?.toDoubleOrNull(), p.getInt("tank", 0).takeIf { it > 0 },
+        )
+    }
+
+    /** The odometer reading when counting began, typed on the phone: kept here and sent to the unit (now, or when it is next reachable). */
+    fun setOdoStart(text: String) {
+        val v = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..2_000_000.0 } ?: return
+        val old = _carSet.value
+        // The distance driven since the start stays the same, so the current reading moves with the start.
+        val now = old.odoNow?.let { n -> old.odoStart?.let { s -> v + (n - s) } }
+        carPrefs.edit().putString("odoStart", v.toString()).putString("odoNow", now?.toString()).putBoolean("d_odoStart", true).apply()
+        _carSet.value = old.copy(odoStart = v, odoNow = now)
+        pushCarSettings()
+    }
+
+    fun setTank(text: String) {
+        val v = text.trim().toIntOrNull()?.takeIf { it in 20..120 } ?: return
+        carPrefs.edit().putInt("tank", v).putBoolean("d_tank", true).apply()
+        _carSet.value = _carSet.value.copy(tank = v)
+        pushCarSettings()
+    }
+
+    private var carSetJob: kotlinx.coroutines.Job? = null
+    /** Sends the changes after a short pause, so typing a number sends it once. */
+    private fun pushCarSettings() {
+        carSetJob?.cancel()
+        carSetJob = scope.launch { kotlinx.coroutines.delay(1500); syncCarSettingsNow() }
+    }
+
+    fun syncCarSettings() { scope.launch { syncCarSettingsNow() } }
+
+    /** Sends what changed on the phone, then takes the unit's values (what was changed on the unit comes to the phone). */
+    private suspend fun syncCarSettingsNow() {
+        val u = _unit.value ?: return
+        val p = carPrefs
+        val body = org.json.JSONObject()
+        if (p.getBoolean("d_odoStart", false)) p.getString("odoStart", null)?.toDoubleOrNull()?.let { body.put("odoStart", it) }
+        if (p.getBoolean("d_tank", false)) p.getInt("tank", 0).takeIf { it > 0 }?.let { body.put("tank", it) }
+        if (p.getBoolean("d_price", false)) body.put("price", (_fuelPrice.value ?: 0f).toDouble())
+        val sent = body.keys().asSequence().toList()
+        val s = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UnitClient.carSettings(u.host, u.port, u.token, if (sent.isEmpty()) null else body.toString()) }
+        } catch (_: Exception) { return }
+        val e = carPrefs.edit()
+        sent.forEach { e.putBoolean("d_$it", false) }
+        e.putString("odoStart", s.odoStart.toString()).putString("odoNow", s.odoNow.toString())
+        if (s.tank > 0) e.putInt("tank", s.tank)
+        e.apply()
+        _carSet.value = CarSet(s.odoStart, s.odoNow, s.tank.takeIf { it > 0 } ?: _carSet.value.tank)
+        // The unit's price comes to the phone unless the phone has a newer one waiting to go.
+        if (s.price > 0.0 && !carPrefs.getBoolean("d_price", false)) {
+            val t = com.sharkaawy.carlauncher.shared.Garage.money(s.price)
+            _fuelPrice.value = t.toFloatOrNull() ?: s.price.toFloat()
+            tripPrefs.edit().putString("price", t).apply()
+        }
+    }
+
     /** Brings the fill-ups typed on the unit (its trips page) into the car log, so both show the same fuel. */
     fun fetchUnitFuel() {
         val u = _unit.value ?: return
@@ -814,6 +883,8 @@ object Hub {
         val v = text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it > 0f }
         _fuelPrice.value = v
         tripPrefs.edit().putString("price", text.trim()).apply()
+        carPrefs.edit().putBoolean("d_price", true).apply()
+        pushCarSettings()
     }
     fun setCurrency(text: String) { _currency.value = text.take(6); tripPrefs.edit().putString("currency", text.take(6)).apply() }
     /** The price as it was typed, so the box shows "2.50" again after a restart. */

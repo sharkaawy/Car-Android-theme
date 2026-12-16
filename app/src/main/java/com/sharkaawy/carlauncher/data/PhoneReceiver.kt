@@ -47,6 +47,7 @@ class PhoneReceiver(
     private val trackFor: (start: String) -> String? = { null },
     private val fuelFrom: (String) -> Boolean = { false },
     private val fuelJson: () -> String? = { null },
+    private val carSettingsFor: (String?) -> String? = { null },
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -142,6 +143,7 @@ class PhoneReceiver(
         override fun tripTrack(start: String): String? = trackFor(start)
         override fun addFuel(body: String): Boolean = fuelFrom(body)
         override fun fuelList(): String? = fuelJson()
+        override fun carSettings(body: String?): String? = carSettingsFor(body)
     }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */

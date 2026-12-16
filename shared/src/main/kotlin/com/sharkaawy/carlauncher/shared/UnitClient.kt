@@ -223,9 +223,26 @@ object UnitClient {
         } finally { c.disconnect() }
     }
 
+    /** Reads the car settings shared with the unit, or (with [body], the changed fields as JSON) changes them first. A unit too old to have them answers 404. */
+    fun carSettings(host: String, port: Int, token: String, body: String?): CarSettings {
+        val c = open(host, port, "/api/carsettings?token=${enc(token)}", if (body == null) "GET" else "POST")
+        try {
+            if (body != null) {
+                val bytes = body.toByteArray()
+                c.doOutput = true; c.setFixedLengthStreamingMode(bytes.size)
+                c.outputStream.use { it.write(bytes) }
+            }
+            val o = JSONObject(json(c))
+            return CarSettings(o.optDouble("odoStart", 0.0), o.optDouble("odoNow", 0.0), o.optInt("tank", 0), o.optDouble("price", 0.0))
+        } finally { c.disconnect() }
+    }
+
     /** Plays one of the audio files the unit listed (see [list]). */
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }
+
+/** The car settings both sides edit: the odometer at the start of counting and now (km), the tank (litres) and a litre's price (0 = not set). */
+data class CarSettings(val odoStart: Double, val odoNow: Double, val tank: Int, val price: Double)
 
 /** One fill-up in the unit's fuel log. */
 data class UnitFuel(val date: Long, val liters: Double, val price: Double?, val odo: Double, val full: Boolean)

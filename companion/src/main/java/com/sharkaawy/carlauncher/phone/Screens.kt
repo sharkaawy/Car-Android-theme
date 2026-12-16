@@ -630,6 +630,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
                 }
             }
         }
+        item { SettingsSection(stringResource(R.string.car_settings_title)) { CarSettingsBox() } }
         if (!BuildConfig.OWNER_TOOLS) item {
             SettingsSection(stringResource(R.string.acct_title)) {
                 val name = account.user
@@ -649,6 +650,35 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
             }
         }
     }
+}
+
+/** The odometer start, the tank and the fuel price: edited here or on the unit, the same on both. */
+@Composable
+private fun CarSettingsBox() {
+    val cs by Hub.carSet.collectAsStateWithLifecycle()
+    var odo by remember { mutableStateOf(cs.odoStart?.let { it.toLong().toString() } ?: "") }
+    var tank by remember { mutableStateOf(cs.tank?.toString() ?: "") }
+    // Values that arrive from the unit fill the boxes unless they are being typed in.
+    var odoEdited by remember { mutableStateOf(false) }
+    var tankEdited by remember { mutableStateOf(false) }
+    LaunchedEffect(cs.odoStart) { if (!odoEdited) odo = cs.odoStart?.let { it.toLong().toString() } ?: "" }
+    LaunchedEffect(cs.tank) { if (!tankEdited) tank = cs.tank?.toString() ?: "" }
+    OutlinedTextField(
+        odo, { odo = it.filter { c -> c.isDigit() }.take(7); odoEdited = true; Hub.setOdoStart(odo) }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(stringResource(R.string.car_odo_start)) }, suffix = { Text(stringResource(R.string.unit_km)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
+    val s = cs.odoStart; val n = cs.odoNow
+    Text(
+        if (s != null && n != null) stringResource(R.string.car_odo_hint, (n - s).toLong(), n.toLong()) else stringResource(R.string.car_odo_unknown),
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedTextField(
+        tank, { tank = it.filter { c -> c.isDigit() }.take(3); tankEdited = true; Hub.setTank(tank) }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(stringResource(R.string.car_tank)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
+    PriceCard()
+    Text(stringResource(R.string.car_settings_sync), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -1067,6 +1097,9 @@ private fun costSuffix(cost: Float?, currency: String) = if (cost == null) "" el
 private fun PriceCard() {
     val currency by Hub.currency.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf(Hub.fuelPriceText()) }
+    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+    // A price that came from the unit replaces what the box shows (what is being typed already matches it).
+    LaunchedEffect(price) { if (text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it > 0f } != price) text = Hub.fuelPriceText() }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             text, { text = it; Hub.setFuelPrice(it) }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.trips_price_label)) },
