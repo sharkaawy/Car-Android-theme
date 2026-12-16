@@ -102,7 +102,11 @@ import kotlin.math.roundToInt
 import java.util.Date
 
 /** The look of the design: a deep indigo night with a magenta glow at the top left and a blue one at the top right, frosted cards, the Cairo font and the orange accent. */
-private val Night = Color(0xFF0D0E30)
+private val Night = Color(0xFF0A0E14)
+
+/** The car unit's palette (plum → indigo → blue, slightly deepened for night), as gradient stops. */
+private val PhoneBands = listOf(0xFF7A3070, 0xFF673072, 0xFF543074, 0xFF422F76, 0xFF2F2F78, 0xFF2B3A7E, 0xFF274485, 0xFF234F8C, 0xFF1F5A92)
+    .map { androidx.compose.ui.graphics.lerp(Color(it), Night, 0.14f) }.let { c -> Array(c.size) { i -> (i + 0.5f) / c.size to c[i] } }
 
 private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
@@ -130,7 +134,7 @@ fun PhoneTheme(content: @Composable () -> Unit) {
             surface = glass, onSurface = Color(0xFFCFD2E6),
             surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFF9DA2C2),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
-            surfaceContainerHigh = Color(0xFF1B1760), surfaceContainerHighest = glass,
+            surfaceContainerHigh = Color(0xFF3A3068), surfaceContainerHighest = glass,
             secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
     ) {
@@ -140,10 +144,9 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF191A55), Color(0xFF131447), Night)))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x338A3A8C), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x284060C0), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x14E07040), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
+                    // The same background as the car unit: plum → indigo → blue, blended corner to corner, with a soft darker bottom.
+                    drawRect(androidx.compose.ui.graphics.Brush.linearGradient(*PhoneBands, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height)))
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
                 }
                 content()
             }
@@ -185,7 +188,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF0E0B3E), modifier = Modifier.fillMaxWidth(0.9f)) {
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF3A2E68), modifier = Modifier.fillMaxWidth(0.9f)) {
                 // The whole menu scrolls, so the last groups are reachable on a small screen.
                 Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     DrawerHeader(onTab) { scope.launch { drawer.close() } }
@@ -282,7 +285,7 @@ private fun HomeHeader(newer: Boolean, openMenu: () -> Unit) {
                     fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
             }
-            Box(Modifier.size(26.dp).border(1.5.dp, Orange1, androidx.compose.foundation.shape.CircleShape).padding(2.dp).background(Color(0xFF1E1A78), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(26.dp).border(1.5.dp, Orange1, androidx.compose.foundation.shape.CircleShape).padding(2.dp).background(Color(0xFF3A2F6E), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
                 if (name != null && !isOwner) Text(name.take(1).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 else Icon(if (isOwner) Icons.Rounded.VpnKey else Icons.Rounded.Person, null, Modifier.size(14.dp))
             }

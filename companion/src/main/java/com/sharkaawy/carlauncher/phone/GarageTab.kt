@@ -219,7 +219,7 @@ internal fun GarageTab() {
             },
             Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-            containerColor = androidx.compose.ui.graphics.Color(0xFF2E2A58), contentColor = OnOrange,
+            containerColor = androidx.compose.ui.graphics.Color(0xFF4A3F78), contentColor = OnOrange,
         ) { Icon(Icons.Rounded.Add, stringResource(if (sub == 2) R.string.garage_add_doc else R.string.garage_add_exp)) }
     }
 }
