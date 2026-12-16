@@ -75,7 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 /** A set of songs shown as one row in the albums / artists / folders tabs. */
 private data class MusicGroup(val key: String, val title: String, val sub: String, val songs: List<Hub.PhoneSong>)
 
-private val Gold = Color(0xFFFF9A2E)
+private val Gold = Color(0xFFE3A55C)
 
 /**
  * The player page: a music player for the songs on the phone (songs, albums, artists, folders), a mini player at the bottom that opens

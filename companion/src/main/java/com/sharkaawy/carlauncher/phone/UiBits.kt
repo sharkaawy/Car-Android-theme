@@ -61,10 +61,10 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
 // ---- The look of the design: frosted cards with a fine light border, orange gradient buttons, orange section titles, a floating bottom bar. ----
 internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFE3A55C)
 internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFD98A5A)
-/** Filled orange surfaces (buttons, the open tab): a deeper orange so the white text on them reads well. */
-/** The text and icon colour on an orange surface: one deep colour everywhere, never white. */
-internal val OnOrange = androidx.compose.ui.graphics.Color(0xFF22204A)
-internal val OrangeBrush get() = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF08A2E), androidx.compose.ui.graphics.Color(0xFFD9541E)))
+/** The orange controls (buttons, the open tab, the open menu item): a glass tile with a fine orange edge and orange text. */
+internal val OnOrange = androidx.compose.ui.graphics.Color(0xFFEDB777)
+internal val OrangeEdge = androidx.compose.ui.graphics.Color(0xB3E3A55C)
+internal val OrangeBrush: androidx.compose.ui.graphics.Brush get() = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color(0x24E3A55C))
 internal val CardShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
 /** The app's card: a frosted-glass panel with a fine light edge. [tint] colours it (a warning, a success). Replaces the stock Material card in this package. */
@@ -76,7 +76,7 @@ internal fun Card(
 ) {
     val fill = if (tint != null) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.14f)))
     else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x1C8E86FF), androidx.compose.ui.graphics.Color(0x104A3FD0)))
-    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x22FFFFFF), androidx.compose.ui.graphics.Color(0x0CFFFFFF)))
+    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x1AFFFFFF), androidx.compose.ui.graphics.Color(0x08FFFFFF)))
     androidx.compose.foundation.layout.Column(
         modifier.clip(CardShape).background(fill).border(1.dp, edge, CardShape),
         content = content,
@@ -93,7 +93,7 @@ internal fun Button(
 ) {
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides OnOrange) {
         Row(
-            modifier.heightIn(min = 46.dp).alpha(if (enabled) 1f else 0.4f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(OrangeBrush)
+            modifier.heightIn(min = 46.dp).alpha(if (enabled) 1f else 0.4f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(50))
                 .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -129,15 +129,15 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
             val on = p.page == current
             androidx.compose.foundation.layout.Column(
                 Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-                    .then(if (on) Modifier.background(OrangeBrush) else Modifier)
+                    .then(if (on) Modifier.background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(22.dp)) else Modifier)
                     .clickable { onPage(p.page) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFA6AACB))
+                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFF9A9EBE))
                 androidx.compose.material3.Text(
                     androidx.compose.ui.res.stringResource(p.label), maxLines = 1, fontSize = 11.sp,
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                    color = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFFA6AACB),
+                    color = if (on) OnOrange else androidx.compose.ui.graphics.Color(0xFF9A9EBE),
                 )
             }
         }

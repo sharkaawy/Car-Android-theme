@@ -125,25 +125,25 @@ fun PhoneTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
-            primary = Orange1, onPrimary = OnOrange,
-            background = Night, onBackground = Color(0xFFDCDEEF),
-            surface = glass, onSurface = Color(0xFFDCDEEF),
-            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFA9AECB),
+            primary = Orange1, onPrimary = Color(0xFF22204A),
+            background = Night, onBackground = Color(0xFFCFD2E6),
+            surface = glass, onSurface = Color(0xFFCFD2E6),
+            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFF9DA2C2),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
             surfaceContainerHigh = Color(0xFF1B1760), surfaceContainerHighest = glass,
             secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides Color(0xFFDCDEEF),
+            androidx.compose.material3.LocalContentColor provides Color(0xFFCFD2E6),
             androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = Cairo)),
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF191A55), Color(0xFF131447), Night)))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x4D8A3A8C), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x3D4060C0), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x1FE07040), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x338A3A8C), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x284060C0), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x14E07040), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
                 }
                 content()
             }
@@ -196,12 +196,12 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                             Row(
                                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(52.dp)
                                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                                    .then(if (on) Modifier.background(OrangeBrush) else Modifier.background(Color(0x22FFFFFF)))
+                                    .then(if (on) Modifier.background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) else Modifier.background(Color(0x14FFFFFF)))
                                     .clickable { onTab(page); scope.launch { drawer.close() } }.padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 Icon(icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else Orange1)
-                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else Color.White)
+                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else MaterialTheme.colorScheme.onSurface)
                                 if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
                                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (on) OnOrange else Color.White.copy(alpha = 0.8f))
                             }
