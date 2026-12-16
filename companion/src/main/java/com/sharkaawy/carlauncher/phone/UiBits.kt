@@ -59,8 +59,8 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
 }
 
 // ---- The look of the design: frosted cards with a fine light border, orange gradient buttons, orange section titles, a floating bottom bar. ----
-internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFFFA62E)
-internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFFF6A2B)
+internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFF2A640)
+internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFEA7A3E)
 internal val OrangeBrush get() = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Orange1, Orange2))
 internal val CardShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
@@ -72,8 +72,8 @@ internal fun Card(
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val fill = if (tint != null) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.14f)))
-    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x2E8E86FF), androidx.compose.ui.graphics.Color(0x1A4A3FD0)))
-    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x55FFFFFF), androidx.compose.ui.graphics.Color(0x1AFFFFFF)))
+    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x248E86FF), androidx.compose.ui.graphics.Color(0x144A3FD0)))
+    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x33FFFFFF), androidx.compose.ui.graphics.Color(0x10FFFFFF)))
     androidx.compose.foundation.layout.Column(
         modifier.clip(CardShape).background(fill).border(1.dp, edge, CardShape),
         content = content,
@@ -119,7 +119,7 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
     Row(
         Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().clip(shape)
-            .background(androidx.compose.ui.graphics.Color(0xCC16124F)).border(1.dp, androidx.compose.ui.graphics.Color(0x33FFFFFF), shape).padding(6.dp),
+            .background(androidx.compose.ui.graphics.Color(0xCC16124F)).border(1.dp, androidx.compose.ui.graphics.Color(0x26FFFFFF), shape).padding(6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         for (p in pages) {
@@ -130,11 +130,11 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
                     .clickable { onPage(p.page) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFC9CCF5))
+                androidx.compose.material3.Icon(p.icon, null, Modifier.size(26.dp), tint = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFB4B8DE))
                 androidx.compose.material3.Text(
                     androidx.compose.ui.res.stringResource(p.label), maxLines = 1, fontSize = 11.sp,
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                    color = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFC9CCF5),
+                    color = if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFB4B8DE),
                 )
             }
         }

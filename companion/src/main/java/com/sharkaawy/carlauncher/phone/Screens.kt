@@ -126,9 +126,9 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
             primary = Color(0xFFFFA62E), onPrimary = Color(0xFF1A0E00),
-            background = Night, onBackground = Color.White,
-            surface = glass, onSurface = Color.White,
-            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFD3D9EE),
+            background = Night, onBackground = Color(0xFFE6E8F8),
+            surface = glass, onSurface = Color(0xFFE6E8F8),
+            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFB9BFDB),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
             surfaceContainerHigh = Color(0xFF1B1760), surfaceContainerHighest = glass,
             secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
@@ -141,9 +141,9 @@ fun PhoneTheme(content: @Composable () -> Unit) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1C1070), Color(0xFF120E58), Night)))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xCCC21FA8), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xAA2F5BFF), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
-                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x66FF6A2B), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x99A8208F), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = size.width * 1.1f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x772F5BFF), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.08f), radius = size.width * 0.9f))
+                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x40FF6A2B), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height), radius = size.width * 0.8f))
                 }
                 content()
             }
