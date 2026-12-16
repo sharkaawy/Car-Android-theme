@@ -91,7 +91,7 @@ internal fun Button(
     enabled: Boolean = true,
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides OnOrange) {
         Row(
             modifier.heightIn(min = 46.dp).alpha(if (enabled) 1f else 0.4f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(OrangeBrush)
                 .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp, vertical = 8.dp),

@@ -125,7 +125,7 @@ fun PhoneTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         typography = androidx.compose.material3.Typography().withFamily(Cairo),
         colorScheme = darkColorScheme(
-            primary = Color(0xFFFFA62E), onPrimary = Color.White,
+            primary = Orange1, onPrimary = OnOrange,
             background = Night, onBackground = Color(0xFFE6E8F8),
             surface = glass, onSurface = Color(0xFFE6E8F8),
             surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFFB9BFDB),
