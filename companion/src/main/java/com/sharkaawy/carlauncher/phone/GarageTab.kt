@@ -9,6 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +130,7 @@ internal fun GarageTab() {
     var entry by remember { mutableStateOf<GEntry?>(null) }
     var doc by remember { mutableStateOf<GDoc?>(null) }
     var viewing by remember { mutableStateOf<String?>(null) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
     val cur = curSetting.ifBlank { stringResource(R.string.garage_cur_default) }
     val reminders = Garage.reminders(data, now)
@@ -144,6 +147,10 @@ internal fun GarageTab() {
     }
     viewing?.let { PhotoViewer(it) { viewing = null } }
 
+    if (settingsOpen) {
+        CarSettingsPage { settingsOpen = false }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // The fuel tab (4) sits second: its id comes after the others so the older ones keep theirs.
@@ -190,7 +197,28 @@ internal fun GarageTab() {
                     }
                     4 -> {
                         // Everything about fuel in one place: the settings shared with the unit, a fill-up, and the fill-ups so far.
-                        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.car_settings_title), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.primary); CarSettingsBox() } } }
+                        item {
+                            // The settings live on their own page; here only what they are, and a tap to change them.
+                            val cs by Hub.carSet.collectAsStateWithLifecycle()
+                            val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+                            Card(Modifier.fillMaxWidth().clickable { settingsOpen = true }) {
+                                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(Icons.Rounded.Settings, null, tint = OnOrange)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.car_settings_title), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Text(
+                                            listOfNotNull(
+                                                price?.let { Garage.money(it.toDouble()) + " " + cur + "/L" },
+                                                cs.odoNow?.let { stringResource(R.string.garage_odo_short, it.toLong()) },
+                                                cs.tank?.let { "$it L" },
+                                            ).joinToString("  ·  ").ifEmpty { stringResource(R.string.garage_settings_unset) },
+                                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                                        )
+                                    }
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                         item {
                             Button({ entry = GEntry(GarageStore.newId(), now, "fuel", 0.0) }, Modifier.fillMaxWidth()) {
                                 Icon(Icons.Rounded.LocalGasStation, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.garage_add_fuel))
@@ -243,6 +271,21 @@ internal fun GarageTab() {
             shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
             containerColor = androidx.compose.ui.graphics.Color(0xFF4A3F78), contentColor = OnOrange,
         ) { Icon(Icons.Rounded.Add, stringResource(if (sub == 2) R.string.garage_add_doc else R.string.garage_add_exp)) }
+    }
+}
+
+/** The car settings on a page of their own: the odometer reading when the count began (typed once; every distance after it is worked out), the tank and the fuel price. */
+@Composable
+private fun CarSettingsPage(onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.garage_back)) }
+            Text(stringResource(R.string.car_settings_title), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        }
+        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { CarSettingsBox() } }
+        Text(stringResource(R.string.car_odo_once), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(80.dp))
     }
 }
 
@@ -428,7 +471,8 @@ private fun EntryDialog(start: GEntry, existing: Boolean, cur: String, onView: (
     var ts by remember { mutableStateOf(start.ts) }
     var amount by remember { mutableStateOf(if (existing) Garage.money(start.amount) else "") }
     var liters by remember { mutableStateOf(start.liters?.let { Garage.money(it) } ?: "") }
-    var odo by remember { mutableStateOf(start.odo?.toString() ?: if (!existing) Hub.maint.value.odo.toLong().takeIf { it > 0 }?.toString().orEmpty() else "") }
+    // The odometer is never typed: the reading kept with an entry, or today's (the start reading plus what the trips add up to).
+    val odo = remember { start.odo ?: if (!existing) (Hub.carSet.value.odoNow ?: Hub.maint.value.odo).toLong().takeIf { it > 0 }?.toInt() else null }
     var note by remember { mutableStateOf(start.note) }
     var photo by remember { mutableStateOf(start.photo) }
     var war by remember { mutableStateOf(start.warrantyEnd) }
@@ -445,7 +489,7 @@ private fun EntryDialog(start: GEntry, existing: Boolean, cur: String, onView: (
                 DateField(stringResource(R.string.garage_f_date), ts, false) { ts = it ?: ts }
                 OutlinedTextField(amount, { amount = it.take(12) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.garage_f_amount)) }, suffix = { Text(cur) }, keyboardOptions = dec)
                 if (cat == "fuel") OutlinedTextField(liters, { liters = it.take(8) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.garage_f_liters)) }, keyboardOptions = dec)
-                OutlinedTextField(odo, { odo = it.filter(Char::isDigit).take(7) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.garage_f_odo)) }, suffix = { Text(stringResource(R.string.unit_km)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                if (odo != null) Text(stringResource(R.string.garage_odo_auto, odo), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(note, { note = it.take(200) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.garage_f_note)) }, maxLines = 2)
                 if (cat != "fuel" && cat != "insurance" && cat != "fees" && cat != "wash") DateField(stringResource(R.string.garage_f_war), war, true) { war = it }
                 PhotoField(photo, { photo = it }, { added.add(it) }, onView)
@@ -456,7 +500,7 @@ private fun EntryDialog(start: GEntry, existing: Boolean, cur: String, onView: (
                 val keep = photo
                 // Pictures added and then replaced or removed in this dialog are not needed any more.
                 added.filter { it != keep }.forEach { GarageStore.deletePhoto(it) }
-                GarageStore.upsert(GEntry(start.id, ts, cat, parseAmount(amount) ?: 0.0, odo.toIntOrNull(), if (cat == "fuel") parseAmount(liters)?.takeIf { it > 0 } else null, note.trim(), keep, if (cat == "fuel") null else war))
+                GarageStore.upsert(GEntry(start.id, ts, cat, parseAmount(amount) ?: 0.0, odo, if (cat == "fuel") parseAmount(liters)?.takeIf { it > 0 } else null, note.trim(), keep, if (cat == "fuel") null else war))
                 onClose()
             }) { Text(stringResource(R.string.site_save)) }
         },

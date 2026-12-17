@@ -121,17 +121,25 @@ fun FuelTab(vm: CarCore) {
                     )
                 }
                 Text(stringResource(R.string.fuel_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The fuel settings on a page of their own: the price per litre, the odometer reading when the count began (typed once: every distance after it is worked out) and the tank size, the same on the phone. */
+@Composable
+fun FuelSettingsTab(vm: CarCore) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopCenter) {
+        Glass(Modifier.fillMaxWidth(0.7f).fillMaxHeight(), RoundedCornerShape(24.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FuelSettings(vm)
             }
         }
     }
 }
 
-/** The fuel settings, kept with the fill-ups: the price per litre, the odometer reading when the count began and the tank size (the same on the phone). */
 @Composable
 private fun FuelSettings(vm: CarCore) {
-    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
-    Text(stringResource(R.string.fuel_settings_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     val price by vm.fuelPrice.collectAsStateWithLifecycle()
     var priceText by remember { mutableStateOf(if (price > 0f) price.toString().removeSuffix(".0") else "") }
     // A price that arrives from the phone replaces the box unless it already says the same.
@@ -153,6 +161,7 @@ private fun FuelSettings(vm: CarCore) {
     Text(stringResource(R.string.settings_odo_start_hint, (odoNow - odoStart).toLong(), odoNow.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+    Text(stringResource(R.string.fuel_odo_once), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(stringResource(R.string.fuel_settings_sync), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

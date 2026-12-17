@@ -139,7 +139,7 @@
 
     <string name="nav_maintenance">الصيانة</string>
     <string name="maint_odometer">عدّاد الكيلومترات</string>
-    <string name="maint_odometer_hint">أدخل قراءة عدّاد السيارة مرة واحدة، ويواصل التطبيق العدّ أثناء القيادة.</string>
+    <string name="maint_odometer_hint">يُحسب تلقائياً من قراءة البداية (الرحلات › إعدادات الوقود) ومن رحلاتك.</string>
     <string name="maint_defaults_hint">الفترات قيم عامة. راجع كتيّب السيارة وعدّلها من زر تعديل.</string>
     <string name="maint_done_now">تم الآن</string>
     <string name="maint_edit">تعديل</string>
@@ -359,9 +359,11 @@
     <string name="fuel_cost_km">التكلفة لكل كم</string>
     <string name="fuel_empty">لا توجد تعبئات بعد. أضف واحدة من اليمين، وامأل الخزان إلى آخره في كل مرة لتكون القراءة صحيحة.</string>
     <string name="fuel_form_title">إضافة تعبئة</string>
+    <string name="fuel_odo_once">تُدخل قراءة العدّاد مرة واحدة عند البداية، ومنها يحسب التطبيق كل المسافات والقراءة الحالية من رحلاتك، فلا حاجة لإدخالها مرة أخرى.</string>
+    <string name="maint_odo_value">%1$d كم</string>
     <string name="fuel_settings_title">إعدادات الوقود</string>
     <string name="fuel_settings_sync">هذه الإعدادات واحدة على الشاشة وتطبيق الهاتف: أي تغيير في أحدهما يصل إلى الآخر.</string>
-    <string name="settings_fuel_moved">سعر لتر البنزين وقراءة العدّاد عند البداية وسعة الخزان في صفحة البنزين (الرحلات › البنزين)، بجانب إضافة التعبئة.</string>
+    <string name="settings_fuel_moved">سعر لتر البنزين وقراءة العدّاد عند البداية وسعة الخزان في صفحة مستقلة: الرحلات › إعدادات الوقود.</string>
     <string name="fuel_liters">اللترات</string>
     <string name="fuel_price">سعر اللتر (اختياري)</string>
     <string name="fuel_odometer">قراءة العدّاد (فارغ = الآن)</string>
@@ -629,8 +631,8 @@
     <string name="theme_lic_server_msg">رسالة من المالك: %1$s</string>
     <string name="settings_fuel_price">سعر لتر البنزين</string>
     <string name="settings_fuel_price_hint">تكتبه مرة واحدة هنا: تستخدمه كل تعبئة، فتدخل عدد اللترات فقط.</string>
-    <string name="fuel_price_saved">سعر اللتر: %1$s (من الإعدادات)</string>
-    <string name="fuel_price_unset">سعر اللتر: غير محدد. اكتبه في «إعدادات الوقود» أدناه لتُحسب التكلفة لكل كم.</string>
+    <string name="fuel_price_saved">سعر اللتر: %1$s (من إعدادات الوقود)</string>
+    <string name="fuel_price_unset">سعر اللتر: غير محدد. حدده من الرحلات › إعدادات الوقود لتُحسب التكلفة لكل كم.</string>
     <string name="fuel_odo_auto">عدّاد الكيلومترات: %1$d كم (محسوب من رحلاتك)</string>
     <string name="settings_gauges">تصميم عدادَي السرعة والـRPM</string>
     <string name="gauge_arc">قوس</string>

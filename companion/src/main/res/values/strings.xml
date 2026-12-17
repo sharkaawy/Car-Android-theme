@@ -81,7 +81,7 @@
     <string name="unit_km">km</string>
     <string name="trips_settings_title">Trip settings</string>
     <string name="trips_settings_done">Done</string>
-    <string name="trips_settings_note">The fuel price, the currency and the odometer are in Car log › Fuel; every cost on this page uses them.</string>
+    <string name="trips_settings_note">The fuel price, the currency and the odometer are in Car log › Fuel › Car settings; every cost on this page uses them.</string>
     <string name="trips_price_label">Fuel price per litre</string>
     <string name="trips_currency_label">Currency</string>
     <string name="trips_stat_cost">Fuel cost</string>
@@ -297,7 +297,7 @@
     <string name="home_trip_stats">Trip statistics</string>
     <string name="tab_maint">Maintenance</string>
     <string name="maint_odo">Screen odometer: %1$d km</string>
-    <string name="maint_odo_unknown">The odometer is not known yet. Connect to the screen and enter it on its Maintenance page.</string>
+    <string name="maint_odo_unknown">The odometer reading is not known yet. Type the starting reading once in Car log › Fuel › Car settings.</string>
     <string name="maint_sync_hint">The list syncs with the screen by itself when connected, and the newest change from either side is kept.</string>
     <string name="maint_done_now">Done now</string>
     <string name="maint_edit">Edit</string>
@@ -353,6 +353,11 @@
     <string name="drawer_key_btn">Owner key</string>
     <string name="tab_garage">Car log</string>
     <string name="garage_sub_overview">Overview</string>
+    <string name="garage_odo_auto">Odometer: %1$d km (worked out)</string>
+    <string name="garage_odo_short">Odometer %1$d km</string>
+    <string name="garage_settings_unset">Price, odometer and tank: tap to set</string>
+    <string name="garage_back">Back</string>
+    <string name="car_odo_once">The odometer is typed once, at the start; from it the app works out every distance and the current reading from your trips, so it is never typed again.</string>
     <string name="garage_sub_fuel">Fuel</string>
     <string name="garage_add_fuel">Add a fill-up</string>
     <string name="garage_empty_fuel">No fill-ups yet.</string>

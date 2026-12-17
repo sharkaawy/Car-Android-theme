@@ -81,7 +81,7 @@
     <string name="unit_km">كم</string>
     <string name="trips_settings_title">إعدادات الرحلات</string>
     <string name="trips_settings_done">تم</string>
-    <string name="trips_settings_note">سعر اللتر والعملة وقراءة العدّاد في سجل السيارة › الوقود، وتُحسب بها كل التكاليف في هذه الصفحة.</string>
+    <string name="trips_settings_note">سعر اللتر والعملة وقراءة العدّاد في سجل السيارة › الوقود › إعدادات السيارة، وتُحسب بها كل التكاليف في هذه الصفحة.</string>
     <string name="trips_price_label">سعر لتر البنزين</string>
     <string name="trips_currency_label">العملة</string>
     <string name="trips_stat_cost">تكلفة البنزين</string>
@@ -297,7 +297,7 @@
     <string name="home_trip_stats">إحصائيات الرحلات</string>
     <string name="tab_maint">الصيانة</string>
     <string name="maint_odo">عدّاد الشاشة: %1$d كم</string>
-    <string name="maint_odo_unknown">قراءة العدّاد غير معروفة بعد. اتصل بالشاشة، وأدخلها من صفحة الصيانة فيها.</string>
+    <string name="maint_odo_unknown">قراءة العدّاد غير معروفة بعد. أدخل قراءة البداية مرة واحدة من سجل السيارة › الوقود › إعدادات السيارة.</string>
     <string name="maint_sync_hint">تتزامن القائمة تلقائياً مع الشاشة عند الاتصال، ويُعتمد التعديل الأحدث من الجهتين.</string>
     <string name="maint_done_now">تم الآن</string>
     <string name="maint_edit">تعديل</string>
@@ -353,6 +353,11 @@
     <string name="drawer_key_btn">مفتاح المالك</string>
     <string name="tab_garage">سجل السيارة</string>
     <string name="garage_sub_overview">نظرة عامة</string>
+    <string name="garage_odo_auto">عدّاد المسافة: %1$d كم (يُحسب تلقائياً)</string>
+    <string name="garage_odo_short">العدّاد %1$d كم</string>
+    <string name="garage_settings_unset">السعر والعدّاد والخزان: اضغط للضبط</string>
+    <string name="garage_back">رجوع</string>
+    <string name="car_odo_once">تُدخل قراءة العدّاد مرة واحدة عند البداية، ومنها يحسب التطبيق كل المسافات والقراءة الحالية من رحلاتك، فلا حاجة لإدخالها مرة أخرى.</string>
     <string name="garage_sub_fuel">الوقود</string>
     <string name="garage_add_fuel">إضافة تعبئة</string>
     <string name="garage_empty_fuel">لا توجد تعبئات بعد.</string>
