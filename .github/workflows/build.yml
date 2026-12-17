@@ -48,12 +48,36 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "CL_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "Signing with the secret release key"
+          else
+            echo "::warning::No CL_KEYSTORE_B64 secret: signing with the key kept in the repository"
           fi
       - run: gradle assembleRelease
         env:
           CL_KEYSTORE_PASSWORD: ${{ secrets.CL_KEYSTORE_PASSWORD }}
           CL_KEY_ALIAS: ${{ secrets.CL_KEY_ALIAS }}
           CL_KEY_PASSWORD: ${{ secrets.CL_KEY_PASSWORD }}
+      # Shows which key signed the APKs (the certificate digest is public) and refuses to publish a release signed with the old key
+      # that was in the repository: it is known to everyone, and installs made with the new key could not take it as an update.
+      - name: Check the signing key
+        env:
+          PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
+        run: |
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          old=$(keytool -exportcert -keystore app/carlauncher.keystore -storepass carlauncher -alias carlauncher | sha256sum | cut -d' ' -f1)
+          echo "old repository key: $old"
+          bad=0
+          for f in app/build/outputs/apk/release/*.apk companion/build/outputs/apk/*/release/*.apk; do
+            d=$("$signer" verify --print-certs "$f" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+            echo "$(basename "$f"): $d"
+            if [ "$d" = "$old" ]; then bad=1; fi
+          done
+          if [ "$bad" = 1 ]; then
+            if [ "$PUBLISH" = "true" ]; then echo "::error::Signed with the old repository key: not publishing"; exit 1; fi
+            echo "::warning::Signed with the old repository key"
+          else
+            echo "All APKs are signed with the new key"
+          fi
       - uses: actions/upload-artifact@v4
         # A convenience copy only (it can fail when the account's artifact storage is full): never block a release on it.
         continue-on-error: true
