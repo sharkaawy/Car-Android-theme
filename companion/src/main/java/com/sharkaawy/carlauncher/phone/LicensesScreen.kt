@@ -370,7 +370,7 @@ internal fun ActivationTab(context: android.content.Context, onTab: (Int) -> Uni
                 }
             }
         }
-        item { val dv = device; if (dv != null && needsRenewal(dv)) RenewHint(onTab) }
+        item { device?.let { LicenceRequestCard(it, onTab) } }
         item { AccountCard(unit?.name) }
         item {
             StepCard(null, stringResource(R.string.act_how)) {

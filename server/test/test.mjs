@@ -358,6 +358,9 @@ eq('a decided request cannot be decided again', (await adm({ action: 'renewalSet
 const r2b = await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'life' })).json();
 eq('a request without a receipt is accepted (none is asked for now)', [r2b.ok, sql.prepare('SELECT receipt FROM renewals WHERE id=?').get(r2b.id).receipt], [true, '']);
 eq('a new request after the old one was decided', r2b.ok, true);
+await adm({ action: 'create', id: 'L-REN2', device: 'EEEE-3333-4444', name: '', type: 'annual', exp: now - DAY / 2 });
+const rNoName = await (await rn({ name: 'Ahmed', dev: 'EEEE-3333-4444', plan: 'annual' }, '5.5.5.7')).json();
+eq('a licence without a name takes the name of its renewal request', [rNoName.ok, sql.prepare('SELECT name FROM renewals WHERE id=?').get(rNoName.id).name], [true, 'Ahmed']);
 eq('reject with a reason', (await adm({ action: 'renewalSet', oid: r2b.id, status: 'rejected', reply: 'amount is short' })).status, 200);
 const st2 = await (await post('/api/renew/status', { dev: RDEV })).json();
 eq('the reason reaches the screen', [st2.request.status, st2.request.reply], ['rejected', 'amount is short']);

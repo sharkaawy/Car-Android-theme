@@ -11,6 +11,10 @@
     <string name="unit_checking">Checking…</string>
     <string name="unit_forget">Forget this unit</string>
     <string name="unit_search">Looking for units on this Wi-Fi…</string>
+    <string name="unit_scan_qr">Scan the QR code on the unit</string>
+    <string name="unit_scan_hint">On the unit: Settings › Phone and data, then scan the code next to the PIN.</string>
+    <string name="unit_qr_wrong">That is not a Car Launcher pairing code.</string>
+    <string name="unit_qr_failed">The scanner could not open. Type the address and PIN instead.</string>
     <string name="unit_found">Units found</string>
     <string name="unit_none">None found yet. On the unit: Settings → Receive files from phone → Start receiving. Both must be on the same Wi-Fi (the phone\'s hotspot works).</string>
     <string name="unit_manual">Or type its address (as shown on the unit)</string>
@@ -472,6 +476,11 @@
 
     <string name="site_renewals">Renewals</string>
     <string name="renew_title">Renew the licence</string>
+    <string name="lic_req_cancelled">This screen's licence was cancelled. Send a renewal request and the owner will contact you about the payment.</string>
+    <string name="lic_req_ended">This screen's licence has ended. Send a renewal request and the owner will contact you about the payment.</string>
+    <string name="lic_req_renew_btn">Send a renewal request</string>
+    <string name="lic_req_new_hint">This screen has no licence yet. Ask for one and the owner will contact you.</string>
+    <string name="lic_req_new_btn">Request a licence</string>
     <string name="renew_hint">The licence of this screen has ended. Open the contact page to ask for a renewal.</string>
     <string name="renew_offline">The plans could not be loaded. Check the internet connection.</string>
     <string name="renew_phone">Your mobile number (optional)</string>

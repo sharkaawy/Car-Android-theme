@@ -50,14 +50,25 @@ fun ReceivePanel(vm: CarCore, onFinished: () -> Unit = {}) {
         SharePanel(vm)
         state.error?.let { Text(stringResource(R.string.recv_error, it), color = Warn, fontSize = 16.sp) }
         if (state.running) {
-            if (state.urls.isEmpty()) {
-                Text(stringResource(R.string.recv_no_network), color = Warn, fontSize = 17.sp)
-            } else {
-                Text(stringResource(R.string.recv_address), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.urls.forEach { Text(it, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            // The address and PIN beside a QR code holding both: the phone app scans it and pairs without typing.
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.urls.isEmpty()) {
+                        Text(stringResource(R.string.recv_no_network), color = Warn, fontSize = 17.sp)
+                    } else {
+                        Text(stringResource(R.string.recv_address), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        state.urls.forEach { Text(it, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+                    }
+                    Text(stringResource(R.string.recv_pin), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(state.pin, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                }
+                state.urls.firstOrNull()?.let { url ->
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.sharkaawy.carlauncher.ui.components.QrCode(com.sharkaawy.carlauncher.shared.PairQr.build(url, state.pin), 180.dp)
+                        Text(stringResource(R.string.recv_qr), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
-            Text(stringResource(R.string.recv_pin), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.pin, fontSize = 40.sp, fontWeight = FontWeight.Bold)
             state.current?.let { c ->
                 Text(c.name, fontSize = 16.sp, maxLines = 1)
                 LinearProgressIndicator(progress = { if (c.total > 0) (c.done.toFloat() / c.total).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())

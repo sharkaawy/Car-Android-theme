@@ -544,6 +544,7 @@
     <string name="recv_from_phone">من الهاتف</string>
     <string name="recv_steps">1) صِل الشاشة والهاتف بشبكة الواي فاي نفسها (وتكفي نقطة اتصال الهاتف).  2) في تطبيق Car Launcher على الهاتف تظهر الشاشة تلقائياً: اضغط عليها واكتب الرقم السري (مرة واحدة). أو افتح العنوان الظاهر أدناه في متصفح الهاتف واكتب الرقم السري. تُحفظ الفيديوهات في Movies/CarLauncher والموسيقى في Music/CarLauncher والباقي في Download/CarLauncher.</string>
     <string name="recv_address">افتح هذا العنوان في الهاتف:</string>
+    <string name="recv_qr">امسحه من تطبيق الهاتف للربط</string>
     <string name="recv_pin">الرقم السري:</string>
     <string name="recv_no_network">الشاشة غير متصلة بشبكة واي فاي. صِلها بنقطة اتصال الهاتف أولاً.</string>
     <string name="recv_received">استُلم:</string>

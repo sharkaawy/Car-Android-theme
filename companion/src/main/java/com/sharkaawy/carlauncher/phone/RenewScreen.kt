@@ -57,6 +57,63 @@ internal fun RenewHint(onTab: (Int) -> Unit) {
 }
 
 /**
+ * On the activation page: one tap to ask for a licence. When this screen's licence has ended or was cancelled, a renewal request is sent
+ * from here (plan, name, optional phone); when it never had one, the request form opens on the contact page with the screen ID filled in.
+ */
+@Composable
+internal fun LicenceRequestCard(d: DeviceStatus, onTab: (Int) -> Unit) {
+    val ui by Hub.renew.collectAsStateWithLifecycle()
+    val acct by Hub.account.collectAsStateWithLifecycle()
+    LaunchedEffect(d.deviceId) { Hub.loadRenew(d.deviceId) }
+    val now = System.currentTimeMillis()
+    val mine = acct.licenses.filter { it.device.equals(d.deviceId, ignoreCase = true) }
+    val stillGood = mine.any { it.active && (!it.annual || it.expMs > now) }
+    val hadOne = mine.isNotEmpty() || d.status == DeviceStatus.LICENSED || d.graceDaysLeft >= 0 || ui.state != null
+    val ended = !stillGood && (needsRenewal(d) || d.graceDaysLeft >= 0 || mine.isNotEmpty())
+    if (d.status == DeviceStatus.OPEN || stillGood || (!ended && d.status == DeviceStatus.LICENSED)) return
+    val arabic = java.util.Locale.getDefault().language == "ar"
+    val st = ui.state
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (ended || hadOne) {
+                var plan by remember { mutableStateOf("annual") }
+                var name by remember(mine.firstOrNull()?.name) { mutableStateOf(mine.firstOrNull()?.name.orEmpty()) }
+                var phone by remember { mutableStateOf("") }
+                Text(stringResource(R.string.renew_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(if (mine.any { !it.active }) R.string.lic_req_cancelled else R.string.lic_req_ended), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (st?.status) {
+                    "new" -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = Color(0xFFFFD740))
+                    "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = Color(0xFF69F0AE))
+                    "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                }
+                if (st?.status != "new") {
+                    ui.plans?.let { plans ->
+                        ChipFlow {
+                            for (p in plans.plans) {
+                                val cur = if (arabic) plans.currencyAr else plans.currencyEn
+                                val price = if (p.price % 1.0 == 0.0) p.price.toLong().toString() else p.price.toString()
+                                FilterChip(plan == p.id, { plan = p.id }, label = { Text("${if (arabic) p.ar else p.en}: $price $cur") })
+                            }
+                        }
+                    } ?: Text(stringResource(R.string.renew_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The name the licence is registered under (the server checks it); filled in from the account when signed in.
+                    OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_name)) }, singleLine = true)
+                    OutlinedTextField(phone, { phone = it.filter { c -> c in "+0123456789 ()-" }.take(20) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_phone)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                    val phoneOk = phone.isBlank() || Regex("^[+0-9 ()-]{7,20}$").matches(phone.trim())
+                    Button({ Hub.submitRenew(d.deviceId, plan, name, phone, "") }, Modifier.fillMaxWidth(), enabled = !ui.busy && ui.plans != null && name.trim().length >= 2 && phoneOk) {
+                        Text(stringResource(R.string.lic_req_renew_btn))
+                    }
+                }
+            } else if (!BuildConfig.OWNER_TOOLS) {
+                Text(stringResource(R.string.req_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.lic_req_new_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button({ Hub.contactPreset.value = false; onTab(9) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.lic_req_new_btn)) }
+            }
+        }
+    }
+}
+
+/**
  * The customer's contact page: ask for a new licence or a renewal (plan, name, phone), or reach the owner by WhatsApp / e-mail.
  * No payment and no picture is sent here: the owner answers by contact and agrees the payment with the customer.
  */
@@ -66,7 +123,8 @@ internal fun ContactTab(context: android.content.Context) {
     val device by Hub.device.collectAsStateWithLifecycle()
     val unit by Hub.unit.collectAsStateWithLifecycle()
     LaunchedEffect(unit?.host) { Hub.refreshDevice() }
-    var renew by remember { mutableStateOf<Boolean?>(null) }
+    // Opened from the activation page's "request a licence" button: the new-licence form is already chosen.
+    var renew by remember { mutableStateOf(Hub.contactPreset.value.also { Hub.contactPreset.value = null }) }
     var plan by remember { mutableStateOf("annual") }
     var part by remember { mutableStateOf(0) }
     var unitId by remember { mutableStateOf("") }

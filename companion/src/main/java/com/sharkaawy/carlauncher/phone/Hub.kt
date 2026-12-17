@@ -1261,6 +1261,8 @@ object Hub {
     // ---- requests: the customer asks for a renewal or a new licence (the plan), the owner decides ----
     data class RenewUi(val plans: com.sharkaawy.carlauncher.shared.RenewPlans? = null, val state: com.sharkaawy.carlauncher.shared.RenewState? = null,
                        val busy: Boolean = false)
+    /** Set by the activation page before it opens the contact page: false = a new licence, true = a renewal. Taken once. */
+    val contactPreset = MutableStateFlow<Boolean?>(null)
     private val _renew = MutableStateFlow(RenewUi())
     /** What the customer's renewal card needs: the plans, the state of the last request, and whether a send is under way. */
     val renew: StateFlow<RenewUi> = _renew.asStateFlow()

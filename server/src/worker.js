@@ -973,7 +973,9 @@ async function renewRequest(env, req) {
   // A renewal needs the screen ID and the name the licence is registered under; the name has to match the licence's.
   const norm = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!norm(b.name)) return json({ error: 'name required' }, 400);
-  if (norm(b.name) !== norm(lic.name)) return json({ error: 'name mismatch' }, 400);
+  // A licence made without a name takes the name given with its first renewal request (there is nothing to check it against).
+  if (norm(lic.name) && norm(b.name) !== norm(lic.name)) return json({ error: 'name mismatch' }, 400);
+  const lname = norm(lic.name) ? lic.name : clip(b.name, 80);
   const now = Date.now();
   const pending = await env.DB.prepare("SELECT id FROM renewals WHERE device=?1 AND status='new' LIMIT 1").bind(dev).first();
   if (pending) return json({ error: 'pending', id: pending.id }, 409);
@@ -983,7 +985,7 @@ async function renewRequest(env, req) {
   const conf = await loadSite(env);
   const pl = conf.site.plans.find((x) => x.id === plan);
   await env.DB.prepare("INSERT INTO renewals(created,device,licence,name,plan,price,currency,phone,note,receipt,status,reply,ip) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'new','',?11)")
-    .bind(now, dev, lic.id, lic.name, plan, pl.software, conf.site.currency.en, phone, note, receipt, ip).run();
+    .bind(now, dev, lic.id, lname, plan, pl.software, conf.site.currency.en, phone, note, receipt, ip).run();
   const row = await env.DB.prepare('SELECT id FROM renewals WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first();
   return json({ ok: true, id: row ? row.id : 0 });
 }

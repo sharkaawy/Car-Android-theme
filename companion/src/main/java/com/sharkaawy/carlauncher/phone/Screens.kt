@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -565,12 +567,30 @@ private fun HomeTab(onTab: (Int) -> Unit) {
 }
 
 /** Finding a unit on the Wi-Fi, or typing its address and the PIN it shows. */
+/** Opens Google's QR scanner and pairs with the unit whose code is read (address and PIN in one). */
+private fun scanToPair(ctx: android.content.Context) {
+    val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE).build()
+    runCatching {
+        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx, options).startScan()
+            .addOnSuccessListener { code ->
+                val t = com.sharkaawy.carlauncher.shared.PairQr.parse(code.rawValue.orEmpty())
+                if (t == null) Hub.say(Msg(R.string.unit_qr_wrong)) else Hub.pair("${t.host}:${t.port}", t.pin)
+            }
+            .addOnFailureListener { Hub.say(Msg(R.string.unit_qr_failed)) }
+    }.onFailure { Hub.say(Msg(R.string.unit_qr_failed)) }
+}
+
 @Composable
 private fun PairingCard() {
     val found by Hub.found.collectAsStateWithLifecycle()
     var address by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The quickest way: the code on the unit's "Phone and data" page holds its address and PIN.
+        Button({ scanToPair(ctx) }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.QrCodeScanner, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.unit_scan_qr), fontSize = 17.sp) }
+        Text(stringResource(R.string.unit_scan_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.unit_search), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.unit_found), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         if (found.isEmpty()) Text(stringResource(R.string.unit_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

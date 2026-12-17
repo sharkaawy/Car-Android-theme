@@ -453,6 +453,7 @@ function send(file,pin,next){
  x.onerror=function(){s.className='s err';s.textContent=T.fail;next(true)};
  x.send(file);
 }
+var hp=(location.hash.match(/pin=(\d{4})/)||[])[1];if(hp)document.getElementById('pin').value=hp;
 document.getElementById('go').onclick=function(){
  if(busy)return;var fs=document.getElementById('f').files,pin=document.getElementById('pin').value.trim();
  if(!fs.length){alert(T.pick);return}

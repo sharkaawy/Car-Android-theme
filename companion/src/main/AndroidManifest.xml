@@ -23,6 +23,8 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="true">
+        <!-- The QR scanner module is fetched with the app instead of at the first scan. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
 
         <!-- The unit speaks plain HTTP on the local network, which Android blocks by default (usesCleartextTraffic). -->
         <provider

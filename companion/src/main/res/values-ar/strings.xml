@@ -11,6 +11,10 @@
     <string name="unit_checking">جارٍ التحقق…</string>
     <string name="unit_forget">إلغاء اقتران هذه الشاشة</string>
     <string name="unit_search">جارٍ البحث عن الشاشات على شبكة الواي فاي هذه…</string>
+    <string name="unit_scan_qr">امسح رمز QR من الشاشة</string>
+    <string name="unit_scan_hint">على الشاشة: الإعدادات › الهاتف والبيانات، ثم امسح الرمز الظاهر بجانب الرقم السري.</string>
+    <string name="unit_qr_wrong">هذا ليس رمز ربط من Car Launcher.</string>
+    <string name="unit_qr_failed">تعذّر فتح الماسح. اكتب العنوان والرقم السري بدلًا منه.</string>
     <string name="unit_found">الشاشات التي عُثر عليها</string>
     <string name="unit_none">لم يُعثر على شاشة بعد. على الشاشة: الإعدادات ← استقبال ملفات من الهاتف ← ابدأ الاستقبال. يجب أن يكون الجهازان على شبكة الواي فاي نفسها (ويكفي أن تكون نقطة اتصال الهاتف).</string>
     <string name="unit_manual">أو اكتب عنوانها (كما يظهر على الشاشة)</string>
@@ -472,6 +476,11 @@
 
     <string name="site_renewals">التجديد</string>
     <string name="renew_title">تجديد الترخيص</string>
+    <string name="lic_req_cancelled">أُلغي ترخيص هذه الشاشة. أرسل طلب تجديد، وسيتواصل معك المالك للاتفاق على الدفع.</string>
+    <string name="lic_req_ended">انتهى ترخيص هذه الشاشة. أرسل طلب تجديد، وسيتواصل معك المالك للاتفاق على الدفع.</string>
+    <string name="lic_req_renew_btn">إرسال طلب تجديد</string>
+    <string name="lic_req_new_hint">لا يوجد ترخيص لهذه الشاشة بعد. اطلب ترخيصًا وسيتواصل معك المالك.</string>
+    <string name="lic_req_new_btn">طلب رخصة</string>
     <string name="renew_hint">انتهى ترخيص هذه الشاشة. افتح صفحة التواصل لطلب التجديد.</string>
     <string name="renew_offline">تعذّر تحميل الخطط. تحقّق من الاتصال بالإنترنت.</string>
     <string name="renew_phone">رقم جوالك (اختياري)</string>

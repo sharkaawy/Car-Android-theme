@@ -1208,6 +1208,7 @@ fun main() {
     idMaskTests()
     maintSyncTests()
     garageTests()
+    pairQrTests()
     tripsKeepTests()
     tripArchiveTests()
     placesTests()
@@ -2456,4 +2457,16 @@ fun garageTests() {
     val hostile = Garage.parse("""{"entries":[{"id":"x","cat":"zzz","amount":-5,"photo":"../etc/passwd"},{"id":"","amount":1}],"docs":[{"id":"y","kind":"?","expiry":-9,"remind":99999}]}""")
     eq("hostile entry kept clean", hostile.entries, listOf(GEntry("x", 0L, "other", 0.0)))
     eq("hostile doc kept clean", hostile.docs, listOf(GDoc("y", "other", "", 0L, null, 365)))
+}
+
+fun pairQrTests() {
+    val code = PairQr.build("http://10.0.0.5:8765", "6982")
+    eq("qr text", code, "http://10.0.0.5:8765/#pin=6982")
+    eq("qr round trip", PairQr.parse(code), PairQr.Target("10.0.0.5", 8765, "6982"))
+    eq("qr default port", PairQr.parse("http://192.168.1.2/#pin=1234"), PairQr.Target("192.168.1.2", 8765, "1234"))
+    eq("qr needs a pin", PairQr.parse("http://10.0.0.5:8765/"), null)
+    eq("qr pin is 4 digits", PairQr.parse("http://10.0.0.5:8765/#pin=12345"), null)
+    eq("qr other site", PairQr.parse("https://example.com/#pin=1234"), null)
+    eq("qr bad host", PairQr.parse("http://a b:8765/#pin=1234"), null)
+    eq("qr bad port", PairQr.parse("http://10.0.0.5:99999/#pin=1234"), null)
 }
