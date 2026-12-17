@@ -59,6 +59,7 @@
     <string name="trips_stat_liters">لتر مستهلك</string>
     <string name="trips_stat_l100">لتر / 100 كم</string>
     <string name="trips_stat_top">أعلى سرعة كم/س</string>
+    <string name="trips_stat_avg">متوسط السرعة كم/س</string>
     <string name="trips_day_line">%1$d رحلة · %2$s كم · %3$d دقيقة · %4$s لتر</string>
     <string name="trips_row_detail">%1$d دقيقة · متوسط %2$d · أقصى %3$d كم/س</string>
     <string name="trips_row_km">%1$s كم</string>

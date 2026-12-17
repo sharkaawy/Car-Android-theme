@@ -426,7 +426,7 @@ private fun HomeTile(label: String, value: String, sub: String?, color: Color, m
     }
 }
 
-/** The car log's figures for the home page: this month's spending, the fuel bought this month, the cost per km and the nearest reminder; a tap opens the car log. */
+/** The car log's figures for the home page: this month's spending, the fuel bought this month and the nearest reminder; a tap opens the car log. */
 @Composable
 private fun HomeCarLog(onTab: (Int) -> Unit) {
     val data by GarageStore.data.collectAsStateWithLifecycle()
@@ -438,7 +438,6 @@ private fun HomeCarLog(onTab: (Int) -> Unit) {
     val spent = com.sharkaawy.carlauncher.shared.Garage.total(month)
     val fuel = com.sharkaawy.carlauncher.shared.Garage.total(month.filter { it.cat == "fuel" })
     val liters = month.filter { it.cat == "fuel" }.sumOf { it.liters ?: 0.0 }
-    val cpk = com.sharkaawy.carlauncher.shared.Garage.costPerKm(data.entries)
     val next = com.sharkaawy.carlauncher.shared.Garage.reminders(data, now).firstOrNull()
     val money = com.sharkaawy.carlauncher.shared.Garage::money
     Column(Modifier.clickable { onTab(14) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -446,11 +445,6 @@ private fun HomeCarLog(onTab: (Int) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeTile(stringResource(R.string.home_cl_spent), money(spent) + " " + cur, stringResource(R.string.home_cl_this_month), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.AttachMoney) { onTab(14) }
             HomeTile(stringResource(R.string.home_cl_fuel), money(fuel) + " " + cur, if (liters > 0) money(liters) + " L" else null, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.LocalGasStation) { onTab(14) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeTile(stringResource(R.string.garage_cpk), cpk?.let { money(it) + " " + cur } ?: "—", stringResource(R.string.home_cl_per_km), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.Route) { onTab(14) }
-            val price by Hub.fuelPrice.collectAsStateWithLifecycle()
-            HomeTile(stringResource(R.string.settings_price_l), price?.let { money(it.toDouble()) + " " + cur } ?: "—", stringResource(R.string.home_cl_from_log), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.Speed) { onTab(14) }
         }
         val ctx = LocalContext.current
         val tone = if (next != null) Color(0xFFFFD740) else Color(0xFF69F0AE)
@@ -511,7 +505,7 @@ private fun HomeTab(onTab: (Int) -> Unit) {
                     }
                 }
             }
-            // The car log in numbers: this month's spending, the fuel bought, the cost per km and the nearest reminder.
+            // The car log in numbers: this month's spending, the fuel bought and the nearest reminder.
             item { HomeCarLog(onTab) }
             // The trips' statistics, the same figures as the Trips page.
             trips?.let { t ->
@@ -1137,8 +1131,8 @@ private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary, price
             val cost = TripsCsv.cost(s.liters, price)
             Stat(R.string.trips_stat_cost, if (cost == null) "—" else fmt1(cost) + (if (currency.isBlank()) "" else " $currency"), Modifier.weight(1f))
             Stat(R.string.trips_stat_eco, s.avgEco?.toString() ?: "—", Modifier.weight(1f))
-            // Three decimals for small figures: a currency with three (the Omani rial) would otherwise show 0.03 for 0.034.
-            Stat(R.string.trips_stat_cost_km, if (cost == null || s.km <= 0f) "—" else (cost / s.km).let { String.format(java.util.Locale.US, if (it < 0.1f) "%.3f" else "%.2f", it) }, Modifier.weight(1f))
+            // The average speed over all the trips: the distance over the time driven.
+            Stat(R.string.trips_stat_avg, if (s.minutes <= 0 || s.km <= 0f) "—" else fmt1(s.km / (s.minutes / 60f)), Modifier.weight(1f))
         }
         // What the car log says was really bought, beside the trips' estimate above.
         val log by GarageStore.data.collectAsStateWithLifecycle()
