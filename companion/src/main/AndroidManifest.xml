@@ -52,6 +52,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- Chat push from Firebase: the server tells this phone at once that a message came. -->
+        <service android:name=".PushService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

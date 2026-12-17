@@ -60,13 +60,14 @@ import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
-/** Runs [tick] every [everyMs] while the app is on screen (not in the background), first at once. */
+/** Runs [tick] every [everyMs] while the app is on screen (not in the background), first at once; meanwhile a push only refreshes the page. */
 @Composable
 private fun WhileShown(key: Any?, everyMs: Long, tick: () -> Unit) {
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(key, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) { tick(); delay(everyMs) }
+            ChatHub.onScreen = true
+            try { while (true) { tick(); delay(everyMs) } } finally { ChatHub.onScreen = false }
         }
     }
 }
@@ -84,7 +85,7 @@ internal fun ChatTab() {
 private fun CustomerChat() {
     val s by ChatHub.mine.collectAsStateWithLifecycle()
     var first by remember { mutableStateOf(true) }
-    WhileShown(Unit, 5000) { if (first) { first = false; ChatHub.openMine() } else ChatHub.pollMine() }
+    WhileShown(Unit, 3000) { if (first) { first = false; ChatHub.openMine() } else ChatHub.pollMine() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.chat_intro), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChatError(s.error)
@@ -159,11 +160,11 @@ private fun OwnerChats() {
     val open = t
     if (open != null) {
         androidx.activity.compose.BackHandler { ChatHub.closeThread() }
-        WhileShown(open.id, 5000) { ChatHub.pollThread() }
+        WhileShown(open.id, 3000) { ChatHub.pollThread() }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) { OwnerThread(open, l?.rows?.firstOrNull { it.id == open.id }) }
         return
     }
-    WhileShown(Unit, 15000) { ChatHub.loadList() }
+    WhileShown(Unit, 5000) { ChatHub.loadList() }
     val list = l
     val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     if (list == null) { Text(stringResource(R.string.site_loading), color = MaterialTheme.colorScheme.onSurfaceVariant); return }

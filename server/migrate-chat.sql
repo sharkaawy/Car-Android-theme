@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS chats (
 CREATE INDEX IF NOT EXISTS chats_last ON chats(status, last);
 CREATE INDEX IF NOT EXISTS chats_device ON chats(device);
 CREATE INDEX IF NOT EXISTS chats_ip ON chats(ip, created);
-CREATE TABLE IF NOT EXISTS chat_fps (fp TEXT PRIMARY KEY, chat INTEGER NOT NULL, th TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS chat_fps (fp TEXT PRIMARY KEY, chat INTEGER NOT NULL, th TEXT NOT NULL, created INTEGER NOT NULL, push TEXT NOT NULL DEFAULT ''); -- push: the app's Firebase token
 CREATE INDEX IF NOT EXISTS chat_fps_chat ON chat_fps(chat);
 CREATE TABLE IF NOT EXISTS chat_msgs (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,

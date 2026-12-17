@@ -6,7 +6,7 @@
 //   POST /api/admin  (owner)  -> list / create / renew / revoke / ... ; the body is signed on the owner's phone with the owner key
 //                                (header X-Sig = 64-byte ECDSA P-256 signature as hex), so there is no password to steal.
 //
-// Secrets: SERVER_PRIVATE_KEY (wrangler secret). Variable: OWNER_PUBLIC_KEY (hex, see wrangler.toml).
+// Secrets: SERVER_PRIVATE_KEY (wrangler secret); FCM_SERVICE_ACCOUNT (optional: the Firebase service account JSON, for chat push). Variable: OWNER_PUBLIC_KEY (hex, see wrangler.toml).
 
 const enc = new TextEncoder();
 const ECDSA = { name: 'ECDSA', hash: 'SHA-256' };
@@ -182,7 +182,7 @@ async function verifyOwner(env, text, sigHex) {
   return false;
 }
 
-async function admin(env, req) {
+async function admin(env, req, ctx) {
   const text = await req.text();
   if (text.length > 20000 || !(await verifyOwner(env, text, req.headers.get('x-sig')))) return json({ error: 'not allowed' }, 401);
   let b;
@@ -442,6 +442,7 @@ async function admin(env, req) {
       await db.prepare("INSERT INTO chat_msgs(chat, created, sender, body) VALUES(?1, ?2, 'o', ?3)").bind(c.id, now, body).run();
       await db.prepare("UPDATE chats SET last=?2, un_c=un_c+1, un_o=0, status=CASE WHEN status='closed' THEN 'open' ELSE status END WHERE id=?1").bind(c.id, now).run();
       const m = await db.prepare("SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender='o' ORDER BY id DESC LIMIT 1").bind(c.id).first();
+      await later(ctx, () => pushToCustomer(env, c.id, body, m.id));
       return json({ ok: true, id: m.id, created: m.created });
     }
     case 'chatMerge': {
@@ -461,6 +462,13 @@ async function admin(env, req) {
     }
     case 'chatHintClear': {
       await db.prepare('UPDATE chats SET hint=-1 WHERE id=?1').bind(int(b.cid)).run();
+      return json({ ok: true });
+    }
+    case 'chatPush': {
+      // the owner's phone gives its push token: up to 5 phones are told of new messages
+      const push = String(b.push || '');
+      if (!PUSH_RE.test(push)) return json({ error: 'bad request' }, 400);
+      await setOwnerPushTokens(env, [push, ...(await ownerPushTokens(env)).filter((t) => t !== push)]);
       return json({ ok: true });
     }
     case 'chatStatus': {
@@ -1115,7 +1123,7 @@ async function chatAuth(db, b) {
   return r && r.th === (await sha256hex(token)) ? r : null;
 }
 
-async function chatSend(env, req) {
+async function chatSend(env, req, ctx) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
   const db = env.DB, now = Date.now();
@@ -1130,6 +1138,7 @@ async function chatSend(env, req) {
   // writing again reopens a chat the owner closed
   await db.prepare("UPDATE chats SET last=?2, un_o=un_o+1, status='open' WHERE id=?1").bind(a.chat, now).run();
   const m = await db.prepare("SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender='c' ORDER BY id DESC LIMIT 1").bind(a.chat).first();
+  await later(ctx, () => pushToOwner(env, a.chat, body, now));
   return json({ ok: true, id: m.id, created: m.created });
 }
 
@@ -1146,10 +1155,92 @@ async function chatPoll(env, req) {
   return json({ ok: true, rev: a.rev, status: a.status, reset, messages });
 }
 
+
+// ---- push: Firebase Cloud Messaging tells a phone at once that a chat message came (the apps still check by themselves as a fallback) ----
+// Secret FCM_SERVICE_ACCOUNT = the service account JSON from Firebase (Project settings -> Service accounts -> Generate new private key).
+const PUSH_RE = /^[A-Za-z0-9_:\-]{20,4096}$/;
+let fcmCache = null; // { tok, exp } for this Worker instance
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function fcmAccess(env, sa) {
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmCache && fcmCache.exp > now + 60) return fcmCache.tok;
+  const head = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claims = b64url(enc.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })));
+  const der = Uint8Array.from(atob(String(sa.private_key).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = b64url(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(head + '.' + claims)));
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + head + '.' + claims + '.' + sig,
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error('fcm auth ' + r.status);
+  fcmCache = { tok: j.access_token, exp: now + int(j.expires_in, 3600) };
+  return fcmCache.tok;
+}
+
+/** Sends [data] to each token; returns the tokens Firebase says are gone (the app was removed), so they can be forgotten. */
+async function fcmSend(env, tokens, data) {
+  if (!env.FCM_SERVICE_ACCOUNT || !tokens.length) return [];
+  let sa;
+  try { sa = JSON.parse(env.FCM_SERVICE_ACCOUNT); } catch { return []; }
+  const access = await fcmAccess(env, sa);
+  const dead = [];
+  for (const token of tokens) {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' },
+      body: JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: '86400s' } } }),
+    });
+    if (r.status === 404 || (r.status === 400 && /UNREGISTERED|INVALID_ARGUMENT/.test(await r.text()))) dead.push(token);
+  }
+  return dead;
+}
+
+/** Runs [job] after the answer when the Worker gives a ctx (so a slow push never slows the app), else right away; a failure is only logged. */
+async function later(ctx, job) {
+  const p = job().catch((e) => console.error('push', e));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
+}
+
+async function ownerPushTokens(env) {
+  try { return JSON.parse((await meta(env, 'owner_push')) || '[]').filter((t) => PUSH_RE.test(t)); } catch { return []; }
+}
+async function setOwnerPushTokens(env, list) {
+  await env.DB.prepare("INSERT INTO meta(k,v) VALUES('owner_push',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(list.slice(0, 5))).run();
+}
+
+/** A customer wrote: the owner's phones hear of it. */
+async function pushToOwner(env, chat, body, at) {
+  const tokens = await ownerPushTokens(env);
+  const c = await env.DB.prepare('SELECT name, device FROM chats WHERE id=?1').bind(chat).first();
+  const dead = await fcmSend(env, tokens, { type: 'chat', chat: String(chat), who: String(c?.name || c?.device || '#' + chat).slice(0, 60), body: body.slice(0, 200), at: String(at || 0) });
+  if (dead.length) await setOwnerPushTokens(env, tokens.filter((t) => !dead.includes(t)));
+}
+
+/** The owner answered: every phone of that customer hears of it. */
+async function pushToCustomer(env, chat, body, id) {
+  const rows = (await env.DB.prepare("SELECT push FROM chat_fps WHERE chat=?1 AND push!=''").bind(chat).all()).results.map((r) => r.push);
+  const dead = await fcmSend(env, rows, { type: 'chat', body: body.slice(0, 200), id: String(id || 0) });
+  for (const t of dead) await env.DB.prepare("UPDATE chat_fps SET push='' WHERE push=?1").bind(t).run();
+}
+
+/** The customer's app gives its push token (it changes now and then). */
+async function chatPush(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const a = await chatAuth(env.DB, b);
+  if (!a) return json({ error: 'open again' }, 401);
+  const push = String(b.push || '');
+  if (push && !PUSH_RE.test(push)) return json({ error: 'bad request' }, 400);
+  await env.DB.prepare('UPDATE chat_fps SET push=?2 WHERE fp=?1').bind(String(b.fp), push).run();
+  return json({ ok: true });
+}
+
 const IMG_CACHE = {};
 const imgBytes = (k) => IMG_CACHE[k] || (IMG_CACHE[k] = Uint8Array.from(atob(IMG[k]), (c) => c.charCodeAt(0)));
 
-export async function handle(request, env) {
+export async function handle(request, env, ctx) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/api/ping') return json({ ok: true, service: 'carlink' });
   // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
@@ -1167,7 +1258,7 @@ export async function handle(request, env) {
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
   try {
     if (url.pathname === '/api/check') return await check(env, request);
-    if (url.pathname === '/api/admin') return await admin(env, request);
+    if (url.pathname === '/api/admin') return await admin(env, request, ctx);
     if (url.pathname === '/api/account/login') return await login(env, request);
     if (url.pathname === '/api/account/licenses') return await myLicenses(env, request);
     if (url.pathname === '/api/account/logout') return await logout(env, request);
@@ -1175,7 +1266,8 @@ export async function handle(request, env) {
     if (url.pathname === '/api/renew') return await renewRequest(env, request);
     if (url.pathname === '/api/renew/status') return await renewStatus(env, request);
     if (url.pathname === '/api/chat/open') return await chatOpen(env, request);
-    if (url.pathname === '/api/chat/send') return await chatSend(env, request);
+    if (url.pathname === '/api/chat/send') return await chatSend(env, request, ctx);
+    if (url.pathname === '/api/chat/push') return await chatPush(env, request);
     if (url.pathname === '/api/chat/poll') return await chatPoll(env, request);
   } catch (e) {
     console.error('server error', e);
@@ -1198,4 +1290,4 @@ const IMG = {
 };
 // ---- end of images ----
 
-export default { fetch: handle };
+export default { fetch: (request, env, ctx) => handle(request, env, ctx) };

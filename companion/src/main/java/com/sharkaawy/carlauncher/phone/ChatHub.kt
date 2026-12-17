@@ -65,6 +65,44 @@ internal object ChatHub {
     /** True when there is something to check in the background: a chat was opened on this phone, or the owner key is here. */
     fun active(): Boolean = if (owner) Hub.owner.value != null else prefs.getString("token", null) != null
 
+    /** True while a chat page is on screen: a push then only refreshes it, with no notification. */
+    @Volatile var onScreen = false
+
+    // ---- push (Firebase): only when the app was built with google-services.json; otherwise these do nothing ----
+
+    /** Asks Firebase for this phone's push token and gives it to the server. */
+    fun registerPush() {
+        try {
+            if (com.google.firebase.FirebaseApp.getApps(app).isEmpty()) return
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { t -> if (!t.isNullOrBlank()) sendPushToken(t) }
+        } catch (_: Exception) { }
+    }
+
+    /** Hands [push] to the server: for the owner key's phone, or for this customer's chat (once it has been opened). */
+    fun sendPushToken(push: String) {
+        if (!::app.isInitialized) return
+        scope.launch {
+            try {
+                if (owner) Hub.owner.value?.let { ChatApi.ownerPush(Hub.serverBase(), it.privateHex, push) }
+                else prefs.getString("token", null)?.let { ChatApi.push(Hub.serverBase(), fingerprint(app), it, push) }
+            } catch (_: AdminError) { }
+        }
+    }
+
+    /** A push came: the open page refreshes at once; otherwise a notification (with who wrote, on the owner's phone). */
+    fun onPush(c: Context, data: Map<String, String>) {
+        val body = data["body"].orEmpty()
+        // the 15-minute check must not announce the same message again
+        val p = c.getSharedPreferences("chat", 0)
+        if (owner) data["at"]?.toLongOrNull()?.let { if (it > p.getLong("notifiedAt", 0)) p.edit().putLong("notifiedAt", it).apply() }
+        else data["id"]?.toLongOrNull()?.let { if (it > p.getLong("notified", 0)) p.edit().putLong("notified", it).apply() }
+        if (onScreen) { if (owner) { pollThread(); loadList() } else pollMine(); return }
+        if (::app.isInitialized) setUnread(_unread.value + 1)
+        val who = data["who"].orEmpty()
+        ChatAlarm.notify(c, if (owner && who.isNotBlank()) "$who: $body" else body)
+        if (owner) loadList()
+    }
+
     private fun setUnread(n: Int) { _unread.value = n; prefs.edit().putInt("unread", n).apply() }
 
     // ---- the customer ----
@@ -102,6 +140,7 @@ internal object ChatHub {
                     _mine.value = Mine(msgs, s.status, loaded = true)
                     setUnread(0)
                     ChatAlarm.schedule(app)
+                    registerPush()
                 } catch (e: AdminError) { _mine.update { it.copy(loaded = true, error = failed(e)) } }
             }
         }
@@ -146,8 +185,10 @@ internal object ChatHub {
 
     // ---- the owner ----
 
+    private var pushAsked = false
     fun loadList() {
         val k = Hub.owner.value ?: return
+        if (!pushAsked) { pushAsked = true; registerPush() }
         scope.launch {
             try {
                 val l = ChatApi.list(Hub.serverBase(), k.privateHex)
@@ -190,6 +231,7 @@ internal object ChatHub {
             try {
                 val m = ChatApi.reply(Hub.serverBase(), k.privateHex, t.id, body)
                 _thread.update { if (it?.id != t.id) it else it.copy(messages = (it.messages + m).sortedBy { x -> x.id }, sending = false, error = null) }
+                pollThread()
             } catch (e: AdminError) { _thread.update { it?.copy(sending = false, error = failed(e)) } }
         }
     }

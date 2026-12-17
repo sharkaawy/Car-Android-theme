@@ -453,6 +453,56 @@ eq('one chat cannot flood the owner', lastC.status, 429);
 let lastO; for (let i = 0; i < 6; i++) lastO = await cpost('/api/chat/open', { fp: (i + 1).toString(16).repeat(64).slice(0, 64) }, '7.7.7.99');
 eq('one address cannot open many chats', lastO.status, 429);
 
+// push through Firebase: the Worker signs in with the service account and tells the other side's phones
+{
+  const rsa = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const pem = '-----BEGIN PRIVATE KEY-----\n' + Buffer.from(await crypto.subtle.exportKey('pkcs8', rsa.privateKey)).toString('base64').replace(/(.{64})/g, '$1\n') + '\n-----END PRIVATE KEY-----\n';
+  const sent = [];
+  let jwtOk = null;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (url === 'https://oauth2.googleapis.com/token') {
+      const jwt = new URLSearchParams(init.body).get('assertion').split('.');
+      const un = (s) => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+      jwtOk = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', rsa.publicKey, un(jwt[2]), new TextEncoder().encode(jwt[0] + '.' + jwt[1])) && JSON.parse(un(jwt[1])).iss === 'svc@x.iam';
+      return new Response(JSON.stringify({ access_token: 'AT', expires_in: 3600 }));
+    }
+    const body = JSON.parse(init.body);
+    sent.push({ url, auth: init.headers.authorization, ...body.message });
+    return body.message.token.startsWith('dead') ? new Response('{"error":{"status":"NOT_FOUND"}}', { status: 404 }) : new Response('{}');
+  };
+  env.FCM_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'proj', client_email: 'svc@x.iam', private_key: pem });
+  const P1 = 'tokOne_' + 'x'.repeat(40), P2 = 'dead_' + 'y'.repeat(40), PO = 'owner_' + 'z'.repeat(40);
+  const fp1 = '1'.repeat(64);
+  const o1 = await (await cpost('/api/chat/open', { fp: fp1, name: 'Push Me' }, '7.7.7.50')).json();
+  eq('a bad push token is refused', (await cpost('/api/chat/push', { fp: fp1, token: o1.token, push: 'bad token!' })).status, 400);
+  eq('the push token needs the chat token', (await cpost('/api/chat/push', { fp: fp1, token: 'f'.repeat(64), push: P1 })).status, 401);
+  eq('the customer app gives its push token', (await (await cpost('/api/chat/push', { fp: fp1, token: o1.token, push: P1 })).json()).ok, true);
+  eq('the owner phone gives its push token', (await adm({ action: 'chatPush', push: PO })).body.ok, true);
+  await cpost('/api/chat/send', { fp: fp1, token: o1.token, body: 'need help' });
+  ok('the Worker signs in with the service account', jwtOk === true);
+  eq('the owner is told at once', [sent.length, sent[0].token, sent[0].data.who, sent[0].data.body, sent[0].android.priority, sent[0].url, sent[0].auth], [1, PO, 'Push Me', 'need help', 'HIGH', 'https://fcm.googleapis.com/v1/projects/proj/messages:send', 'Bearer AT']);
+  const cid = (await adm({ action: 'chatList' })).body.chats.find((c) => c.name === 'Push Me').id;
+  sent.length = 0;
+  await adm({ action: 'chatReply', cid, body: 'here' });
+  eq('the customer is told of the reply', sent.map((m) => [m.token, m.data.body]), [[P1, 'here']]);
+  // the app was removed: Firebase says the token is gone, and it is forgotten
+  await cpost('/api/chat/push', { fp: fp1, token: o1.token, push: P2 });
+  sent.length = 0;
+  await adm({ action: 'chatReply', cid, body: 'again' });
+  eq('a dead token is tried once', sent.length, 1);
+  eq('and forgotten', sql.prepare('SELECT push FROM chat_fps WHERE fp=?').get(fp1).push, '');
+  sent.length = 0;
+  await adm({ action: 'chatReply', cid, body: 'third' });
+  eq('nothing is sent to it again', sent.length, 0);
+  await adm({ action: 'chatPush', push: PO });
+  eq('the owner token is kept once', JSON.parse(sql.prepare("SELECT v FROM meta WHERE k='owner_push'").get().v), [PO]);
+  globalThis.fetch = async () => { throw new Error('down'); };
+  eq('a Firebase failure does not stop the message', (await (await cpost('/api/chat/send', { fp: fp1, token: o1.token, body: 'still works' })).json()).ok, true);
+  globalThis.fetch = realFetch;
+  delete env.FCM_SERVICE_ACCOUNT;
+}
+
 // a fixture the Kotlin tests verify (so both sides agree on the format)
 const fx = await reply(DEV2, '0123456789abcdef');
 writeFileSync(new URL('./fixture.json', import.meta.url), JSON.stringify({ serverPublicKey: srvPub, device: DEV2, nonce: '0123456789abcdef', reply: fx.text }, null, 1) + '\n');

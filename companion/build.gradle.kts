@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Push for the chat (Firebase Cloud Messaging): on when companion/google-services.json is there (from the Firebase console, with both
+// apps: com.sharkaawy.carlauncher.phone and com.sharkaawy.carlauncher.link). Without it the app builds the same and the chat only checks by itself.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
     namespace = "com.sharkaawy.carlauncher.phone"
     compileSdk = 34
@@ -74,6 +78,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation(platform("com.google.firebase:firebase-bom:33.4.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     implementation(platform("androidx.compose:compose-bom:2024.09.02"))
     implementation("androidx.compose.ui:ui")

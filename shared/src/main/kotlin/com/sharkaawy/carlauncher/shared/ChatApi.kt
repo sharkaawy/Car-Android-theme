@@ -105,7 +105,13 @@ object ChatApi {
         return ChatPoll(o.optInt("rev"), o.optString("status", "open"), o.optBoolean("reset"), parseMessages(o.optJSONArray("messages")))
     }
 
+    /** Gives the server this phone's Firebase push token, so a reply is announced at once. */
+    fun push(base: String, fp: String, token: String, push: String) { post(base, "/api/chat/push", JSONObject().put("fp", fp).put("token", token).put("push", push)) }
+
     // ---- the owner's side (signed with the owner key, see AdminApi) ----
+
+    /** The owner's phone gives its Firebase push token (the server keeps the newest 5 phones). */
+    fun ownerPush(base: String, key: String, push: String) { AdminApi.call(base, key, "chatPush", mapOf("push" to push)) }
 
     fun list(base: String, key: String): ChatList = parseList(AdminApi.call(base, key, "chatList"))
     fun unread(base: String, key: String): Int = AdminApi.call(base, key, "chatUnread").optInt("unread")
