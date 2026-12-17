@@ -476,8 +476,8 @@
 
     <string name="site_renewals">Renewals</string>
     <string name="renew_title">Renew the licence</string>
-    <string name="lic_req_cancelled">This screen's licence was cancelled. Send a renewal request and the owner will contact you about the payment.</string>
-    <string name="lic_req_ended">This screen's licence has ended. Send a renewal request and the owner will contact you about the payment.</string>
+    <string name="lic_req_cancelled">This screen\'s licence was cancelled. Send a renewal request and the owner will contact you about the payment.</string>
+    <string name="lic_req_ended">This screen\'s licence has ended. Send a renewal request and the owner will contact you about the payment.</string>
     <string name="lic_req_renew_btn">Send a renewal request</string>
     <string name="lic_req_new_hint">This screen has no licence yet. Ask for one and the owner will contact you.</string>
     <string name="lic_req_new_btn">Request a licence</string>
