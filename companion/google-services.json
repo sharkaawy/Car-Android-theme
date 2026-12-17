@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "344067235445",
+    "project_id": "carlauncher-10f74",
+    "storage_bucket": "carlauncher-10f74.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:344067235445:android:6b00fc457e7cb38572a23c",
+        "android_client_info": {
+          "package_name": "com.sharkaawy.carlauncher.link"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXAre9FCe1QBdvzjdwGwtSl84SRXXTjS4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:344067235445:android:641a8f359fa5184872a23c",
+        "android_client_info": {
+          "package_name": "com.sharkaawy.carlauncher.phone"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXAre9FCe1QBdvzjdwGwtSl84SRXXTjS4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
