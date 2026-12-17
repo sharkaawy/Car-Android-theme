@@ -81,7 +81,7 @@
     <string name="unit_km">km</string>
     <string name="trips_settings_title">Trip settings</string>
     <string name="trips_settings_done">Done</string>
-    <string name="trips_settings_note">The price and the currency are saved on this phone and used for every cost on this page.</string>
+    <string name="trips_settings_note">The fuel price, the currency and the odometer are in Car log › Fuel; every cost on this page uses them.</string>
     <string name="trips_price_label">Fuel price per litre</string>
     <string name="trips_currency_label">Currency</string>
     <string name="trips_stat_cost">Fuel cost</string>
@@ -353,6 +353,9 @@
     <string name="drawer_key_btn">Owner key</string>
     <string name="tab_garage">Car log</string>
     <string name="garage_sub_overview">Overview</string>
+    <string name="garage_sub_fuel">Fuel</string>
+    <string name="garage_add_fuel">Add a fill-up</string>
+    <string name="garage_empty_fuel">No fill-ups yet.</string>
     <string name="garage_sub_log">Expenses</string>
     <string name="garage_sub_docs">Documents</string>
     <string name="garage_sub_war">Invoices</string>

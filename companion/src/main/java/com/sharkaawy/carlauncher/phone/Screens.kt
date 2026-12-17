@@ -624,7 +624,6 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
                 }
             }
         }
-        item { SettingsSection(stringResource(R.string.car_settings_title)) { CarSettingsBox() } }
         if (!BuildConfig.OWNER_TOOLS) item {
             SettingsSection(stringResource(R.string.acct_title)) {
                 val name = account.user
@@ -648,7 +647,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
 
 /** The odometer start, the tank and the fuel price: edited here or on the unit, the same on both. */
 @Composable
-private fun CarSettingsBox() {
+internal fun CarSettingsBox() {
     val cs by Hub.carSet.collectAsStateWithLifecycle()
     var odo by remember { mutableStateOf(cs.odoStart?.let { it.toLong().toString() } ?: "") }
     var tank by remember { mutableStateOf(cs.tank?.toString() ?: "") }
@@ -1069,7 +1068,6 @@ private fun TripsSettingsDialog(onClose: () -> Unit) {
         title = { Text(stringResource(R.string.trips_settings_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PriceCard()
                 OutlinedTextField(
                     minText, { minText = it; Hub.setMinKm(it) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(stringResource(R.string.trips_hide_below_label)) }, suffix = { Text(stringResource(R.string.unit_km)) },

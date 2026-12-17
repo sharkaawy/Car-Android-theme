@@ -146,8 +146,10 @@ internal fun GarageTab() {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            TabRow(sub, containerColor = Color.Transparent) {
-                listOf(R.string.garage_sub_overview, R.string.garage_sub_log, R.string.garage_sub_docs, R.string.garage_sub_war).forEachIndexed { i, r ->
+            // The fuel tab (4) sits second: its id comes after the others so the older ones keep theirs.
+            val order = listOf(0 to R.string.garage_sub_overview, 4 to R.string.garage_sub_fuel, 1 to R.string.garage_sub_log, 2 to R.string.garage_sub_docs, 3 to R.string.garage_sub_war)
+            TabRow(order.indexOfFirst { it.first == sub }, containerColor = Color.Transparent) {
+                order.forEach { (i, r) ->
                     Tab(sub == i, { sub = i }, text = { Text(stringResource(r), fontSize = 13.sp, maxLines = 1) })
                 }
             }
@@ -185,6 +187,26 @@ internal fun GarageTab() {
                                 }
                             }
                         }
+                    }
+                    4 -> {
+                        // Everything about fuel in one place: the settings shared with the unit, a fill-up, and the fill-ups so far.
+                        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.car_settings_title), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.primary); CarSettingsBox() } } }
+                        item {
+                            Button({ entry = GEntry(GarageStore.newId(), now, "fuel", 0.0) }, Modifier.fillMaxWidth()) {
+                                Icon(Icons.Rounded.LocalGasStation, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.garage_add_fuel))
+                            }
+                        }
+                        val fills = data.entries.filter { it.cat == "fuel" }
+                        val l100 = Garage.litersPer100(data.entries)
+                        val cpk = Garage.costPerKm(data.entries)
+                        if (l100 != null || cpk != null) item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (l100 != null) StatCard(R.string.garage_l100, stringResource(R.string.garage_l100_fmt, String.format(java.util.Locale.US, "%.1f", l100)), Modifier.weight(1f))
+                                if (cpk != null) StatCard(R.string.garage_cpk, Garage.money(cpk) + " " + cur, Modifier.weight(1f))
+                            }
+                        }
+                        if (fills.isEmpty()) item { Text(stringResource(R.string.garage_empty_fuel), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(fills, key = { it.id }) { e -> EntryRow(e, cur, { entry = e }, { viewing = it }) }
                     }
                     1 -> {
                         if (data.entries.isEmpty()) item { Text(stringResource(R.string.garage_empty_exp), color = MaterialTheme.colorScheme.onSurfaceVariant) }

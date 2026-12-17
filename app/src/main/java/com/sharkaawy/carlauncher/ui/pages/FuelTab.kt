@@ -48,6 +48,7 @@ import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.ui.components.StatTile
+import com.sharkaawy.carlauncher.ui.components.Stepper
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
@@ -120,9 +121,39 @@ fun FuelTab(vm: CarCore) {
                     )
                 }
                 Text(stringResource(R.string.fuel_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FuelSettings(vm)
             }
         }
     }
+}
+
+/** The fuel settings, kept with the fill-ups: the price per litre, the odometer reading when the count began and the tank size (the same on the phone). */
+@Composable
+private fun FuelSettings(vm: CarCore) {
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+    Text(stringResource(R.string.fuel_settings_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    val price by vm.fuelPrice.collectAsStateWithLifecycle()
+    var priceText by remember { mutableStateOf(if (price > 0f) price.toString().removeSuffix(".0") else "") }
+    // A price that arrives from the phone replaces the box unless it already says the same.
+    androidx.compose.runtime.LaunchedEffect(price) { if ((parseDecimal(priceText) ?: 0f) != price) priceText = if (price > 0f) price.toString().removeSuffix(".0") else "" }
+    OutlinedTextField(
+        priceText, { priceText = it; vm.setFuelPrice(parseDecimal(it)) }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(stringResource(R.string.settings_fuel_price)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
+    val odoStart by vm.odometerStartKm.collectAsStateWithLifecycle()
+    val odoNow by vm.odometerKm.collectAsStateWithLifecycle()
+    var odoStartText by remember(odoStart) { mutableStateOf(odoStart.toLong().toString()) }
+    OutlinedTextField(
+        odoStartText, { t -> odoStartText = t.filter(Char::isDigit).take(7); odoStartText.toLongOrNull()?.let { vm.setOdometerStart(it.toDouble()) } },
+        Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(stringResource(R.string.settings_odo_start)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
+    Text(stringResource(R.string.settings_odo_start_hint, (odoNow - odoStart).toLong(), odoNow.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    val tank by vm.tankLiters.collectAsStateWithLifecycle()
+    Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+    Text(stringResource(R.string.fuel_settings_sync), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

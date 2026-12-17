@@ -81,7 +81,7 @@
     <string name="unit_km">كم</string>
     <string name="trips_settings_title">إعدادات الرحلات</string>
     <string name="trips_settings_done">تم</string>
-    <string name="trips_settings_note">يُحفظ السعر والعملة على الهاتف، وتُحسب بهما كل التكاليف في هذه الصفحة.</string>
+    <string name="trips_settings_note">سعر اللتر والعملة وقراءة العدّاد في سجل السيارة › الوقود، وتُحسب بها كل التكاليف في هذه الصفحة.</string>
     <string name="trips_price_label">سعر لتر البنزين</string>
     <string name="trips_currency_label">العملة</string>
     <string name="trips_stat_cost">تكلفة البنزين</string>
@@ -353,6 +353,9 @@
     <string name="drawer_key_btn">مفتاح المالك</string>
     <string name="tab_garage">سجل السيارة</string>
     <string name="garage_sub_overview">نظرة عامة</string>
+    <string name="garage_sub_fuel">الوقود</string>
+    <string name="garage_add_fuel">إضافة تعبئة</string>
+    <string name="garage_empty_fuel">لا توجد تعبئات بعد.</string>
     <string name="garage_sub_log">المصاريف</string>
     <string name="garage_sub_docs">المستندات</string>
     <string name="garage_sub_war">الفواتير</string>

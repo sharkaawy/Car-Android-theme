@@ -359,6 +359,9 @@
     <string name="fuel_cost_km">Cost per km</string>
     <string name="fuel_empty">No fill-ups yet. Add one on the right — fill the tank to the top each time for a true reading.</string>
     <string name="fuel_form_title">Add a fill-up</string>
+    <string name="fuel_settings_title">Fuel settings</string>
+    <string name="fuel_settings_sync">These settings are the same on the unit and the phone app: a change on either one reaches the other.</string>
+    <string name="settings_fuel_moved">The fuel price, the starting odometer reading and the tank size are on the Fuel page (Trips › Fuel), next to adding a fill-up.</string>
     <string name="fuel_liters">Liters</string>
     <string name="fuel_price">Price per liter (optional)</string>
     <string name="fuel_odometer">Odometer (empty = now)</string>
@@ -627,7 +630,7 @@
     <string name="settings_fuel_price">Fuel price per litre</string>
     <string name="settings_fuel_price_hint">Typed once here: every fill-up uses it, so you only enter the litres.</string>
     <string name="fuel_price_saved">Price per litre: %1$s (from the settings)</string>
-    <string name="fuel_price_unset">Price per litre: not set. Set it in Settings › Trips to get the cost per km.</string>
+    <string name="fuel_price_unset">Price per litre: not set. Type it under Fuel settings below to get the cost per km.</string>
     <string name="fuel_odo_auto">Odometer: %1$d km (counted from your trips)</string>
     <string name="settings_gauges">Speed and RPM gauge design</string>
     <string name="gauge_arc">Arc</string>
