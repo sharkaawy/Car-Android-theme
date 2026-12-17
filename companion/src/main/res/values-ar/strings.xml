@@ -577,4 +577,32 @@
     <string name="car_odo_unknown">تظهر القراءة الحالية بعد الاتصال بالشاشة.</string>
     <string name="car_tank">سعة الخزان (لتر)</string>
     <string name="car_settings_sync">هذه الإعدادات واحدة على الهاتف والشاشة: أي تغيير في أحدهما يصل إلى الآخر.</string>
+
+    <!-- chat with the owner -->
+    <string name="chat_title">المحادثة</string>
+    <string name="chat_title_owner">المحادثات</string>
+    <string name="chat_intro">رسائلك بتوصل لصاحب التطبيق مباشرة، والرد بيوصلك هنا وكإشعار.</string>
+    <string name="chat_empty_customer">لسه مفيش رسائل. اكتب سؤالك تحت.</string>
+    <string name="chat_empty_owner">مفيش رسائل في المحادثة دي.</string>
+    <string name="chat_hint">اكتب رسالة</string>
+    <string name="chat_send">إرسال</string>
+    <string name="chat_offline">مفيش اتصال. الرسائل هتظهر لما النت يرجع.</string>
+    <string name="chat_blocked">صاحب التطبيق أوقف المحادثة دي.</string>
+    <string name="chat_slow">رسائل كتير ورا بعض. استنى شوية.</string>
+    <string name="chat_failed">تعذّر الوصول للسيرفر (%1$s).</string>
+    <string name="chat_none">لسه مفيش محادثات.</string>
+    <string name="chat_you">أنت:</string>
+    <string name="chat_closed">مقفولة</string>
+    <string name="chat_blocked_tag">محظورة</string>
+    <string name="chat_hint_same">يمكن يكون نفس العميل «%1$s» (نفس رقم الشاشة).</string>
+    <string name="chat_merge">دمج معاه</string>
+    <string name="chat_not_same">عميل تاني</string>
+    <string name="chat_do_close">قفل المحادثة</string>
+    <string name="chat_do_open">فتحها تاني</string>
+    <string name="chat_do_block">حظر</string>
+    <string name="chat_notif_channel">رسائل المحادثة</string>
+    <string name="chat_notif_customer">رد جديد من Car Launcher</string>
+    <string name="chat_notif_owner">%1$d رسائل جديدة من العملاء</string>
+    <string name="chat_contact_hint">اسأل أي حاجة والرد يوصلك جوه التطبيق.</string>
+    <string name="chat_open">افتح المحادثة</string>
 </resources>

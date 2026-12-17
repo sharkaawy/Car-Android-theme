@@ -118,7 +118,7 @@ internal fun LicenceRequestCard(d: DeviceStatus, onTab: (Int) -> Unit) {
  * No payment and no picture is sent here: the owner answers by contact and agrees the payment with the customer.
  */
 @Composable
-internal fun ContactTab(context: android.content.Context) {
+internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit = {}) {
     val ui by Hub.renew.collectAsStateWithLifecycle()
     val device by Hub.device.collectAsStateWithLifecycle()
     val unit by Hub.unit.collectAsStateWithLifecycle()
@@ -149,6 +149,16 @@ internal fun ContactTab(context: android.content.Context) {
     val canSend = !ui.busy && plans != null && (if (isRenew) unitOk && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else (unitId.isEmpty() || unitOk) && name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        // The quickest way to reach the owner: the chat page (the answer comes back there and as a notification).
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.chat_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.chat_contact_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button({ onTab(15) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.chat_open)) }
+                }
+            }
+        }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

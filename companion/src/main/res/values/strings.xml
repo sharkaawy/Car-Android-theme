@@ -577,4 +577,32 @@
     <string name="car_odo_unknown">The current reading shows once the phone reaches the unit.</string>
     <string name="car_tank">Tank size (litres)</string>
     <string name="car_settings_sync">These settings stay the same on the phone and the unit: a change on either one reaches the other.</string>
+
+    <!-- chat with the owner -->
+    <string name="chat_title">Chat with us</string>
+    <string name="chat_title_owner">Chats</string>
+    <string name="chat_intro">Your messages go straight to the app owner; the reply comes back here and as a notification.</string>
+    <string name="chat_empty_customer">No messages yet. Write your question below.</string>
+    <string name="chat_empty_owner">No messages in this chat.</string>
+    <string name="chat_hint">Write a message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_offline">No connection. Messages will load when you are online.</string>
+    <string name="chat_blocked">This chat has been stopped by the owner.</string>
+    <string name="chat_slow">Too many messages. Please wait a little.</string>
+    <string name="chat_failed">Could not reach the server (%1$s).</string>
+    <string name="chat_none">No chats yet.</string>
+    <string name="chat_you">You:</string>
+    <string name="chat_closed">Closed</string>
+    <string name="chat_blocked_tag">Blocked</string>
+    <string name="chat_hint_same">Maybe the same customer as “%1$s” (same screen ID).</string>
+    <string name="chat_merge">Merge into it</string>
+    <string name="chat_not_same">Different customer</string>
+    <string name="chat_do_close">Close the chat</string>
+    <string name="chat_do_open">Reopen</string>
+    <string name="chat_do_block">Block</string>
+    <string name="chat_notif_channel">Chat messages</string>
+    <string name="chat_notif_customer">New reply from Car Launcher</string>
+    <string name="chat_notif_owner">%1$d unread customer messages</string>
+    <string name="chat_contact_hint">Ask anything and get the reply in the app.</string>
+    <string name="chat_open">Open the chat</string>
 </resources>

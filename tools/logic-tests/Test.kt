@@ -1209,6 +1209,7 @@ fun main() {
     maintSyncTests()
     garageTests()
     pairQrTests()
+    chatTests()
     tripsKeepTests()
     tripArchiveTests()
     placesTests()
@@ -2469,4 +2470,29 @@ fun pairQrTests() {
     eq("qr other site", PairQr.parse("https://example.com/#pin=1234"), null)
     eq("qr bad host", PairQr.parse("http://a b:8765/#pin=1234"), null)
     eq("qr bad port", PairQr.parse("http://10.0.0.5:99999/#pin=1234"), null)
+}
+
+fun chatTests() {
+    val fp = ChatApi.fingerprint("A1B2c3d4e5f60718")!!
+    eq("fingerprint is 64 hex", Regex("^[0-9a-f]{64}$").matches(fp), true)
+    eq("fingerprint ignores case and spaces", ChatApi.fingerprint(" a1b2C3D4E5F60718 "), fp)
+    eq("another phone, another fingerprint", ChatApi.fingerprint("a1b2c3d4e5f60719") == fp, false)
+    eq("no id, no fingerprint", ChatApi.fingerprint(""), null)
+    eq("the broken emulator id is refused", ChatApi.fingerprint("9774d56d682e549c"), null)
+    eq("all zeros refused", ChatApi.fingerprint("0000000000000000"), null)
+    val a = ChatMsg(1, 10, false, "hi"); val b = ChatMsg(2, 20, true, "hello"); val c = ChatMsg(3, 30, false, "ok")
+    eq("poll adds new ones", ChatApi.apply(listOf(a), ChatPoll(0, "open", false, listOf(b, c))), listOf(a, b, c))
+    eq("poll does not repeat", ChatApi.apply(listOf(a, b), ChatPoll(0, "open", false, listOf(b, c))), listOf(a, b, c))
+    eq("reset replaces", ChatApi.apply(listOf(a, b, c), ChatPoll(1, "open", true, listOf(b))), listOf(b))
+    eq("kept in order", ChatApi.apply(listOf(c), ChatPoll(0, "open", false, listOf(a))), listOf(a, c))
+    eq("last id", ChatApi.lastId(listOf(a, c, b)), 3L)
+    eq("last id of nothing", ChatApi.lastId(emptyList()), 0L)
+    eq("new from the owner", ChatApi.newFromOwner(listOf(a, b, c, ChatMsg(4, 40, true, "x")), 2), listOf(ChatMsg(4, 40, true, "x")))
+    val o = org.json.JSONObject("""{"ok":true,"unread":3,"chats":[{"id":5,"created":1,"last":2,"name":"","device":"AAAA-1111-2222","user":"","info":"v","status":"open","hint":2,"hintName":"Salim","un_o":3,"un_c":0,"lastBody":"hey","lastFrom":"c"},{"id":2,"created":1,"last":1,"name":"Salim","device":"","user":"","info":"","status":"closed","hint":0,"hintName":null,"un_o":0,"un_c":1,"lastBody":null,"lastFrom":null}]}""")
+    val l = ChatApi.parseList(o)
+    eq("list unread", l.unread, 3)
+    eq("list rows", l.rows.map { it.title }, listOf("AAAA-1111-2222", "Salim"))
+    eq("hint parsed", listOf(l.rows[0].hint, l.rows[0].hintName, l.rows[1].hintName, l.rows[1].lastBody), listOf<Any>(2L, "Salim", "", ""))
+    eq("title falls back to the number", l.rows[0].copy(device = "").title, "#5")
+    eq("messages parsed", ChatApi.parseMessages(org.json.JSONArray("""[{"id":7,"created":9,"sender":"o","body":"x"}]""")), listOf(ChatMsg(7, 9, true, "x")))
 }

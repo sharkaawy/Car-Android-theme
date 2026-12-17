@@ -7,5 +7,6 @@ class PhoneApp : Application() {
         super.onCreate()
         Hub.init(this)
         GarageStore.init(this)
+        ChatHub.init(this)
     }
 }

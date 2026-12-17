@@ -372,6 +372,87 @@ eq('missing request', (await adm({ action: 'renewalSet', oid: 99999, status: 'ap
 let lastR; for (let i = 0; i < 5; i++) lastR = await rn({ dev: 'ABCD-ABCD-ABCD', plan: 'annual', receipt: jpeg }, '8.8.8.8');
 ok('one address cannot spam requests', [404, 429].includes(lastR.status));
 
+// chat between a customer's phone and the owner
+const cpost = (path, body, ip = '7.7.7.1') => post(path, body, { 'cf-connecting-ip': ip });
+const fpA = 'a'.repeat(64), fpB = 'b'.repeat(64), fpC = 'c'.repeat(64);
+eq('a fingerprint must be 64 hex', (await cpost('/api/chat/open', { fp: 'xyz' })).status, 400);
+eq('a bad screen ID is refused', (await cpost('/api/chat/open', { fp: fpA, device: 'nope' })).status, 400);
+const oA = await (await cpost('/api/chat/open', { fp: fpA, name: 'Salim', device: 'AAAA-1111-2222', info: 'link 1.54.0 / active' })).json();
+eq('opening gives a token and an empty history', [oA.ok, /^[0-9a-f]{64}$/.test(oA.token), oA.messages, oA.status], [true, true, [], 'open']);
+const sA = await (await cpost('/api/chat/send', { fp: fpA, token: oA.token, body: '  hello\r\nthere  ' })).json();
+ok('customer sends', sA.ok && sA.id > 0);
+eq('a wrong token is refused', (await cpost('/api/chat/send', { fp: fpA, token: 'f'.repeat(64), body: 'x' })).status, 401);
+eq('an empty message is refused', (await cpost('/api/chat/send', { fp: fpA, token: oA.token, body: '   ' })).status, 400);
+let cl = await adm({ action: 'chatList' });
+const cA = cl.body.chats.find((c) => c.name === 'Salim');
+eq('owner sees the chat with one unread', [cl.body.unread, cA.un_o, cA.lastBody, cA.lastFrom, cA.device, cA.hint], [1, 1, 'hello\nthere', 'c', 'AAAA-1111-2222', 0]);
+eq('unread count for the background check', (await adm({ action: 'chatUnread' })).body.unread, 1);
+eq('the chat list needs the owner signature', (await post('/api/admin', JSON.stringify({ action: 'chatList' }))).status, 401);
+const gA = await adm({ action: 'chatGet', cid: cA.id });
+eq('owner reads it', [gA.body.messages.length, gA.body.messages[0].sender, gA.body.chat.info], [1, 'c', 'link 1.54.0 / active']);
+eq('reading clears the unread', (await adm({ action: 'chatUnread' })).body.unread, 0);
+const rp = await adm({ action: 'chatReply', cid: cA.id, body: 'Welcome' });
+ok('owner replies', rp.body.ok && rp.body.id > sA.id);
+let pA = await (await cpost('/api/chat/poll', { fp: fpA, token: oA.token, after: sA.id, rev: oA.rev })).json();
+eq('customer gets the reply', [pA.reset, pA.messages.map((m) => [m.sender, m.body])], [false, [['o', 'Welcome']]]);
+pA = await (await cpost('/api/chat/poll', { fp: fpA, token: oA.token, after: rp.body.id, rev: oA.rev })).json();
+eq('nothing new after it', pA.messages, []);
+// the app is removed and installed again: same fingerprint, same chat, a new token
+const oA2 = await (await cpost('/api/chat/open', { fp: fpA })).json();
+eq('reinstall finds the same history', oA2.messages.map((m) => m.body), ['hello\nthere', 'Welcome']);
+eq('the old token no longer works', (await cpost('/api/chat/poll', { fp: fpA, token: oA.token })).status, 401);
+eq('only one chat for it', (await adm({ action: 'chatList' })).body.chats.filter((c) => c.name === 'Salim').length, 1);
+// a new phone (another fingerprint) paired with the same screen: a new chat with a hint at the old one
+const oB = await (await cpost('/api/chat/open', { fp: fpB, name: 'Salim N', device: 'AAAA-1111-2222' })).json();
+await cpost('/api/chat/send', { fp: fpB, token: oB.token, body: 'new phone' });
+cl = await adm({ action: 'chatList' });
+const cB = cl.body.chats.find((c) => c.name === 'Salim N');
+eq('the new chat points at the old one', [cB.hint, cB.hintName], [cA.id, 'Salim']);
+eq('the old chat has no hint', cl.body.chats.find((c) => c.id === cA.id).hint, 0);
+eq('merge needs two different live chats', (await adm({ action: 'chatMerge', from: cA.id, into: cA.id })).status, 400);
+const mg = await adm({ action: 'chatMerge', from: cB.id, into: cA.id });
+eq('owner merges', mg.body.ok, true);
+cl = await adm({ action: 'chatList' });
+ok('the merged chat leaves the list', !cl.body.chats.some((c) => c.id === cB.id));
+eq('its unread moved over', cl.body.chats.find((c) => c.id === cA.id).un_o, 1);
+eq('a merged chat cannot be opened', (await adm({ action: 'chatGet', cid: cB.id })).status, 410);
+const pB = await (await cpost('/api/chat/poll', { fp: fpB, token: oB.token, after: 0, rev: oB.rev })).json();
+eq('the new phone now gets the whole history, in order', [pB.reset, pB.messages.map((m) => m.body)], [true, ['hello\nthere', 'Welcome', 'new phone']]);
+const oA3 = await (await cpost('/api/chat/open', { fp: fpA })).json();
+const pA3 = await (await cpost('/api/chat/poll', { fp: fpA, token: oA3.token, after: rp.body.id, rev: oA.rev })).json();
+eq('the old phone is told to reload too', [pA3.reset, pA3.messages.length], [true, 3]);
+// a signed-in account continues its chat on another phone without asking the owner
+{
+  const tk = hex(crypto.getRandomValues(new Uint8Array(32)));
+  sql.prepare('INSERT INTO sessions(th, user, exp) VALUES(?,?,?)').run(hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tk))), 'chatuser', Date.now() + DAY);
+  const u1 = await (await cpost('/api/chat/open', { fp: 'd'.repeat(64), name: 'Acct', account: tk })).json();
+  await cpost('/api/chat/send', { fp: 'd'.repeat(64), token: u1.token, body: 'from phone 1' });
+  const u2 = await (await cpost('/api/chat/open', { fp: 'e'.repeat(64), account: tk })).json();
+  eq('the same account finds its chat on a second phone', u2.messages.map((m) => m.body), ['from phone 1']);
+}
+// closing, blocking, dismissing a hint
+eq('close', (await adm({ action: 'chatStatus', cid: cA.id, status: 'closed' })).body.ok, true);
+const s2 = await (await cpost('/api/chat/send', { fp: fpA, token: oA3.token, body: 'still there?' })).json();
+ok('writing again reopens it', s2.ok && (await adm({ action: 'chatList' })).body.chats.find((c) => c.id === cA.id).status === 'open');
+await adm({ action: 'chatStatus', cid: cA.id, status: 'blocked' });
+eq('a blocked customer cannot write', (await cpost('/api/chat/send', { fp: fpA, token: oA3.token, body: 'x' })).status, 403);
+eq('bad status', (await adm({ action: 'chatStatus', cid: cA.id, status: 'merged' })).status, 400);
+const oC = await (await cpost('/api/chat/open', { fp: fpC, device: 'AAAA-1111-2222' })).json();
+const allIds = (await adm({ action: 'chatList' })).body.chats.map((x) => x.id);
+let cC = (await adm({ action: 'chatList' })).body.chats.find((c) => c.id === Math.max(...allIds));
+eq('a third phone gets the hint too', cC.hint, cA.id);
+await adm({ action: 'chatHintClear', cid: cC.id });
+await cpost('/api/chat/open', { fp: fpC, token: oC.token });
+cC = (await adm({ action: 'chatList' })).body.chats.find((c) => c.id === cC.id);
+eq('a dismissed hint does not come back', cC.hint, -1);
+const oC2 = await (await cpost('/api/chat/open', { fp: fpC })).json();
+await cpost('/api/chat/send', { fp: fpC, token: oC2.token, body: 'x'.repeat(5000) });
+eq('a long message is cut to 2000 characters', (await adm({ action: 'chatGet', cid: cC.id })).body.messages.at(-1).body.length, 2000);
+let lastC; for (let i = 0; i < 45; i++) lastC = await cpost('/api/chat/send', { fp: fpC, token: oC2.token, body: 'spam ' + i });
+eq('one chat cannot flood the owner', lastC.status, 429);
+let lastO; for (let i = 0; i < 6; i++) lastO = await cpost('/api/chat/open', { fp: (i + 1).toString(16).repeat(64).slice(0, 64) }, '7.7.7.99');
+eq('one address cannot open many chats', lastO.status, 429);
+
 // a fixture the Kotlin tests verify (so both sides agree on the format)
 const fx = await reply(DEV2, '0123456789abcdef');
 writeFileSync(new URL('./fixture.json', import.meta.url), JSON.stringify({ serverPublicKey: srvPub, device: DEV2, nonce: '0123456789abcdef', reply: fx.text }, null, 1) + '\n');

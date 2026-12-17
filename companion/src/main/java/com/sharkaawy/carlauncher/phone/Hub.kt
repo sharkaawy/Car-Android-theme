@@ -176,7 +176,7 @@ object Hub {
     val shareFile: StateFlow<Uri?> = _shareFile.asStateFlow()
     fun consumeShare() { _shareFile.value = null }
 
-    private fun serverBase(): String = app.getSharedPreferences("owner", 0).getString("server", null)?.takeIf { it.startsWith("https://") } ?: AdminApi.DEFAULT_BASE
+    internal fun serverBase(): String = app.getSharedPreferences("owner", 0).getString("server", null)?.takeIf { it.startsWith("https://") } ?: AdminApi.DEFAULT_BASE
 
     private fun serverError(e: AdminError) { _message.value = Msg(R.string.msg_cust_error, listOf(e.message ?: "?")) }
 

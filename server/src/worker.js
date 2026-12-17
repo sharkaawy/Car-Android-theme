@@ -2,6 +2,7 @@
 //
 //   POST /api/check  (units)  -> a reply signed with SERVER_PRIVATE_KEY: how this unit's licence stands, the newest version, a message.
 //   POST /api/account/login | licenses | logout  (customers) -> a user name and password give a session; the licences made for that user
+//   POST /api/chat/open | send | poll  (customers' phones) -> the chat with the owner, see chatOpen
 //   POST /api/admin  (owner)  -> list / create / renew / revoke / ... ; the body is signed on the owner's phone with the owner key
 //                                (header X-Sig = 64-byte ECDSA P-256 signature as hex), so there is no password to steal.
 //
@@ -412,6 +413,60 @@ async function admin(env, req) {
       const was = COUNTED.includes(old.status), is = COUNTED.includes(st);
       if (old.part > 0 && was !== is) await adjustStock(env, old.part, is ? -1 : 1);
       return json({ ok: true });
+    }
+    case 'chatList': {
+      const rows = await db.prepare(`SELECT c.id, c.created, c.last, c.name, c.device, c.user, c.info, c.status, c.hint, c.un_o, c.un_c,
+          (SELECT body FROM chat_msgs m WHERE m.chat=c.id ORDER BY m.id DESC LIMIT 1) AS lastBody,
+          (SELECT sender FROM chat_msgs m WHERE m.chat=c.id ORDER BY m.id DESC LIMIT 1) AS lastFrom,
+          (SELECT h.name FROM chats h WHERE h.id=c.hint) AS hintName
+        FROM chats c WHERE c.status!='merged' ORDER BY c.last DESC LIMIT ?1`).bind(Math.min(Math.max(int(b.limit, 100), 1), 300)).all();
+      const un = await db.prepare("SELECT COALESCE(SUM(un_o),0) AS n FROM chats WHERE status!='merged'").first();
+      return json({ ok: true, now, unread: un.n, chats: rows.results.map((c) => ({ ...c, lastBody: String(c.lastBody || '').slice(0, 120) })) });
+    }
+    case 'chatUnread': {
+      const un = await db.prepare("SELECT COALESCE(SUM(un_o),0) AS n, COALESCE(MAX(last),0) AS last FROM chats WHERE status!='merged' AND un_o>0").first();
+      return json({ ok: true, unread: un.n, last: un.last });
+    }
+    case 'chatGet': {
+      const c = await db.prepare('SELECT id, created, last, name, device, user, info, status, hint, rev FROM chats WHERE id=?1').bind(int(b.cid)).first();
+      if (!c) return json({ error: 'not found' }, 404);
+      if (c.status === 'merged') return json({ error: 'merged' }, 410);
+      await db.prepare('UPDATE chats SET un_o=0 WHERE id=?1').bind(c.id).run();
+      return json({ ok: true, chat: c, messages: await chatMessages(db, c.id, Math.max(int(b.after), 0)) });
+    }
+    case 'chatReply': {
+      const c = await db.prepare('SELECT id, status FROM chats WHERE id=?1').bind(int(b.cid)).first();
+      if (!c || c.status === 'merged') return json({ error: 'not found' }, 404);
+      const body = chatBody(b.body);
+      if (!body) return json({ error: 'bad request' }, 400);
+      await db.prepare("INSERT INTO chat_msgs(chat, created, sender, body) VALUES(?1, ?2, 'o', ?3)").bind(c.id, now, body).run();
+      await db.prepare("UPDATE chats SET last=?2, un_c=un_c+1, un_o=0, status=CASE WHEN status='closed' THEN 'open' ELSE status END WHERE id=?1").bind(c.id, now).run();
+      const m = await db.prepare("SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender='o' ORDER BY id DESC LIMIT 1").bind(c.id).first();
+      return json({ ok: true, id: m.id, created: m.created });
+    }
+    case 'chatMerge': {
+      // `from` (usually the newer chat) goes into `into`: its messages and phones move over and it disappears from the list.
+      const from = await db.prepare('SELECT * FROM chats WHERE id=?1').bind(int(b.from)).first();
+      const into = await db.prepare('SELECT * FROM chats WHERE id=?1').bind(int(b.into)).first();
+      if (!from || !into || from.id === into.id || from.status === 'merged' || into.status === 'merged') return json({ error: 'bad request' }, 400);
+      await db.prepare('UPDATE chat_msgs SET chat=?2 WHERE chat=?1').bind(from.id, into.id).run();
+      await db.prepare('UPDATE chat_fps SET chat=?2 WHERE chat=?1').bind(from.id, into.id).run();
+      await db.prepare(`UPDATE chats SET rev=rev+1, last=MAX(last, ?2), un_o=un_o+?3, un_c=un_c+?4,
+          name=CASE WHEN name='' THEN ?5 ELSE name END, device=CASE WHEN device='' THEN ?6 ELSE device END, user=CASE WHEN user='' THEN ?7 ELSE user END,
+          info=CASE WHEN ?8!='' THEN ?8 ELSE info END, status=CASE WHEN status='blocked' OR ?9='blocked' THEN 'blocked' ELSE 'open' END, hint=CASE WHEN hint=?10 THEN 0 ELSE hint END WHERE id=?1`)
+        .bind(into.id, from.last, from.un_o, from.un_c, from.name, from.device, from.user, from.last > into.last ? from.info : '', from.status, from.id).run();
+      await db.prepare("UPDATE chats SET status='merged', into_id=?2, hint=0, un_o=0, un_c=0 WHERE id=?1").bind(from.id, into.id).run();
+      await db.prepare('UPDATE chats SET hint=CASE WHEN id=?2 THEN 0 ELSE ?2 END WHERE hint=?1').bind(from.id, into.id).run();
+      return json({ ok: true, into: into.id });
+    }
+    case 'chatHintClear': {
+      await db.prepare('UPDATE chats SET hint=-1 WHERE id=?1').bind(int(b.cid)).run();
+      return json({ ok: true });
+    }
+    case 'chatStatus': {
+      if (!['open', 'closed', 'blocked'].includes(b.status)) return json({ error: 'bad request' }, 400);
+      const r = await db.prepare("UPDATE chats SET status=?2 WHERE id=?1 AND status!='merged'").bind(int(b.cid), b.status).run();
+      return r.meta.changes ? json({ ok: true }) : json({ error: 'not found' }, 404);
     }
     case 'setBase': {
       const base = text1(b.base, 200);
@@ -1000,6 +1055,97 @@ async function renewStatus(env, req) {
   return json({ ok: true, request: r || null });
 }
 
+// ---- chat: a customer (the Link app) and the owner (the owner app) write to each other; the apps ask for news every few seconds ----
+// A phone is known by its fingerprint (a hash of ANDROID_ID made in the app): reinstalling the app finds the same chat.
+// Opening gives a fresh token (only its hash is kept), which the other calls need.
+const FP_RE = /^[0-9a-f]{64}$/;
+const MAX_CHAT_BODY = 2000;
+const MAX_NEW_CHATS_PER_HOUR = 5;   // per IP
+const MAX_CHAT_MSGS_PER_HOUR = 40;  // per chat, from the customer
+const CHAT_HISTORY = 300;           // messages given back at most
+const chatLine = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const chatBody = (v) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, MAX_CHAT_BODY);
+
+async function chatMessages(db, chat, after = 0) {
+  const r = await db.prepare('SELECT id, created, sender, body FROM chat_msgs WHERE chat=?1 AND id>?2 ORDER BY id DESC LIMIT ?3').bind(chat, after, CHAT_HISTORY).all();
+  return r.results.reverse();
+}
+
+/** An earlier chat with the same screen ID is probably the same customer (a new phone, or a factory reset): the owner sees it and decides. */
+async function chatHint(db, id) {
+  const c = await db.prepare('SELECT id, device FROM chats WHERE id=?1').bind(id).first();
+  const o = c && c.device ? await db.prepare("SELECT id FROM chats WHERE device=?1 AND id!=?2 AND status!='merged' ORDER BY id LIMIT 1").bind(c.device, c.id).first() : null;
+  // only the newer of the two carries the hint, so the owner merges the new one into the old one
+  // hint -1: the owner said they are different customers, so it is not asked again
+  await db.prepare('UPDATE chats SET hint=?2 WHERE id=?1 AND hint>=0').bind(id, o && o.id < id ? o.id : 0).run();
+}
+
+async function chatOpen(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const db = env.DB, now = Date.now();
+  const fp = String(b.fp || ''), name = chatLine(b.name, 60), device = chatLine(b.device, 14).toUpperCase(), info = chatLine(b.info, 200);
+  if (!FP_RE.test(fp) || (device && !DEV_RE.test(device))) return json({ error: 'bad request' }, 400);
+  const user = b.account ? await sessionUser(env, b.account) : null;
+  const known = await db.prepare('SELECT chat FROM chat_fps WHERE fp=?1').bind(fp).first();
+  let id = known ? known.chat : 0;
+  // signed in to an account that already has a chat: the same customer on another phone, so carry on there
+  if (!id && user) id = (await db.prepare("SELECT id FROM chats WHERE user=?1 AND status!='merged' ORDER BY id LIMIT 1").bind(user).first())?.id || 0;
+  if (!id) {
+    const ip = await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));
+    const recent = await db.prepare('SELECT COUNT(*) AS n FROM chats WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
+    if (recent.n >= MAX_NEW_CHATS_PER_HOUR) return json({ error: 'slow down' }, 429);
+    await db.prepare('INSERT INTO chats(created, last, ip) VALUES(?1, ?1, ?2)').bind(now, ip).run();
+    id = (await db.prepare('SELECT id FROM chats WHERE ip=?1 AND created=?2 ORDER BY id DESC LIMIT 1').bind(ip, now).first()).id;
+  }
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await db.prepare('INSERT INTO chat_fps(fp, chat, th, created) VALUES(?1, ?2, ?3, ?4) ON CONFLICT(fp) DO UPDATE SET chat=?2, th=?3').bind(fp, id, await sha256hex(token), now).run();
+  await db.prepare("UPDATE chats SET name=CASE WHEN ?2!='' THEN ?2 ELSE name END, device=CASE WHEN ?3!='' THEN ?3 ELSE device END, user=CASE WHEN ?4!='' THEN ?4 ELSE user END, info=CASE WHEN ?5!='' THEN ?5 ELSE info END, un_c=0 WHERE id=?1")
+    .bind(id, name, device, user || '', info).run();
+  await chatHint(db, id);
+  const c = await db.prepare('SELECT status, rev FROM chats WHERE id=?1').bind(id).first();
+  return json({ ok: true, token, rev: c.rev, status: c.status, messages: await chatMessages(db, id) });
+}
+
+/** The chat this phone's fingerprint and token lead to, or null. */
+async function chatAuth(db, b) {
+  const fp = String(b.fp || ''), token = String(b.token || '');
+  if (!FP_RE.test(fp) || !FP_RE.test(token)) return null;
+  const r = await db.prepare('SELECT f.chat, f.th, c.status, c.rev FROM chat_fps f JOIN chats c ON c.id=f.chat WHERE f.fp=?1').bind(fp).first();
+  return r && r.th === (await sha256hex(token)) ? r : null;
+}
+
+async function chatSend(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const db = env.DB, now = Date.now();
+  const a = await chatAuth(db, b);
+  if (!a) return json({ error: 'open again' }, 401);
+  if (a.status === 'blocked') return json({ error: 'blocked' }, 403);
+  const body = chatBody(b.body);
+  if (!body) return json({ error: 'bad request' }, 400);
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM chat_msgs WHERE chat=?1 AND sender='c' AND created>?2").bind(a.chat, now - 3600000).first();
+  if (recent.n >= MAX_CHAT_MSGS_PER_HOUR) return json({ error: 'slow down' }, 429);
+  await db.prepare("INSERT INTO chat_msgs(chat, created, sender, body) VALUES(?1, ?2, 'c', ?3)").bind(a.chat, now, body).run();
+  // writing again reopens a chat the owner closed
+  await db.prepare("UPDATE chats SET last=?2, un_o=un_o+1, status='open' WHERE id=?1").bind(a.chat, now).run();
+  const m = await db.prepare("SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender='c' ORDER BY id DESC LIMIT 1").bind(a.chat).first();
+  return json({ ok: true, id: m.id, created: m.created });
+}
+
+/** New messages after `after`. A different `rev` (the chat was merged) gives the whole history again, with reset. `peek` leaves them unread. */
+async function chatPoll(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const db = env.DB;
+  const a = await chatAuth(db, b);
+  if (!a) return json({ error: 'open again' }, 401);
+  const reset = int(b.rev, -1) !== a.rev;
+  const messages = await chatMessages(db, a.chat, reset ? 0 : Math.max(int(b.after), 0));
+  if (!b.peek) await db.prepare('UPDATE chats SET un_c=0 WHERE id=?1').bind(a.chat).run();
+  return json({ ok: true, rev: a.rev, status: a.status, reset, messages });
+}
+
 const IMG_CACHE = {};
 const imgBytes = (k) => IMG_CACHE[k] || (IMG_CACHE[k] = Uint8Array.from(atob(IMG[k]), (c) => c.charCodeAt(0)));
 
@@ -1028,6 +1174,9 @@ export async function handle(request, env) {
     if (url.pathname === '/api/order') return await order(env, request);
     if (url.pathname === '/api/renew') return await renewRequest(env, request);
     if (url.pathname === '/api/renew/status') return await renewStatus(env, request);
+    if (url.pathname === '/api/chat/open') return await chatOpen(env, request);
+    if (url.pathname === '/api/chat/send') return await chatSend(env, request);
+    if (url.pathname === '/api/chat/poll') return await chatPoll(env, request);
   } catch (e) {
     console.error('server error', e);
     return json({ error: 'server error' }, 500);

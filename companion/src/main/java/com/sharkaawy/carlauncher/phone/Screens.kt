@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
@@ -168,6 +169,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     LaunchedEffect(Unit) { Hub.checkLatest() }
     val newer = version.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE
     val garageDue = garageReminderCount()
+    val chatUnread by ChatHub.unread.collectAsStateWithLifecycle()
     val licenceIcon = if (BuildConfig.OWNER_TOOLS) Icons.Rounded.VpnKey else Icons.Rounded.VerifiedUser
     val licenceLabel = if (BuildConfig.OWNER_TOOLS) R.string.tab_licenses else R.string.tab_activation
     // Every page, in the side menu: (page number, icon, name). The bottom bar keeps the five used most.
@@ -180,12 +182,13 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     ) + (if (BuildConfig.OWNER_TOOLS) listOf(
         Triple(8, Icons.Rounded.ShoppingCart, R.string.site_orders), Triple(10, Icons.Rounded.Autorenew, R.string.site_renewals),
         Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
-    ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact)))
+    ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact))) +
+        Triple(15, Icons.Rounded.Forum, if (BuildConfig.OWNER_TOOLS) R.string.chat_title_owner else R.string.chat_title)
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(15, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_licence to listOf(5, 9), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_licence to listOf(5, 15, 9), R.string.nav_system to listOf(6, 4, 7),
     )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
@@ -207,7 +210,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                             ) {
                                 Icon(icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else Orange1)
                                 Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else MaterialTheme.colorScheme.onSurface)
-                                if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
+                                if (page == 15 && chatUnread > 0) androidx.compose.material3.Badge { Text(chatUnread.toString()) }
+                                else if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
                                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (on) OnOrange else Color.White.copy(alpha = 0.8f))
                             }
                         }
@@ -224,7 +228,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 if (tab == 0) HomeHeader(newer) { scope.launch { drawer.open() } }
                 else Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { drawer.open() } }) {
-                        BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(30.dp)) }
+                        BadgedBox({ if (newer || chatUnread > 0) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(30.dp)) }
                     }
                     Text(stringResource(pages.firstOrNull { it.first == tab }?.third ?: R.string.tab_home), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
@@ -251,7 +255,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     10 -> if (BuildConfig.OWNER_TOOLS) SiteTab(1)
                     11 -> if (BuildConfig.OWNER_TOOLS) SiteTab(2)
                     12 -> if (BuildConfig.OWNER_TOOLS) SiteTab(3)
-                    9 -> if (!BuildConfig.OWNER_TOOLS) ContactTab(context)
+                    9 -> if (!BuildConfig.OWNER_TOOLS) ContactTab(context, onTab)
+                    15 -> ChatTab()
                     else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context, onTab)
                 }
             }

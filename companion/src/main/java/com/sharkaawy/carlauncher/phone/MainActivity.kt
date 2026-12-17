@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openChat(intent)
         handleShare(intent)
         setContent { PhoneTheme { PhoneScreens(tab, { tab = it }) } }
     }
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        openChat(intent)
         handleShare(intent)
     }
 
@@ -45,6 +47,11 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         Hub.stopDiscovery()
         super.onPause()
+    }
+
+    /** Opened from a chat notification: the chat page. */
+    private fun openChat(intent: Intent?) {
+        if (intent?.getBooleanExtra(ChatAlarm.EXTRA_OPEN, false) == true) { tab = 15; intent.removeExtra(ChatAlarm.EXTRA_OPEN) }
     }
 
     /** "Share" from another app: the files go straight to the unit and the Files tab opens to show them going. */

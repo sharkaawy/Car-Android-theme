@@ -44,6 +44,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- A check for new chat messages every 15 minutes (and after a restart). -->
+        <receiver android:name=".ChatReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.sharkaawy.carlauncher.phone.CHAT_CHECK" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
