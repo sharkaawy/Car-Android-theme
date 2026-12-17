@@ -777,6 +777,8 @@ object Hub {
         val now = old.odoNow?.let { n -> old.odoStart?.let { s -> v + (n - s) } }
         carPrefs.edit().putString("odoStart", v.toString()).putString("odoNow", now?.toString()).putBoolean("d_odoStart", true).apply()
         _carSet.value = old.copy(odoStart = v, odoNow = now)
+        // The readings kept with the car log's entries were start + driven too, so they move by the same amount.
+        old.odoStart?.let { s -> runCatching { GarageStore.shiftOdo(v - s) } }
         pushCarSettings()
     }
 
@@ -813,6 +815,9 @@ object Hub {
         e.putString("odoStart", s.odoStart.toString()).putString("odoNow", s.odoNow.toString())
         if (s.tank > 0) e.putInt("tank", s.tank)
         e.apply()
+        // A start corrected on the unit moves the car log's readings here as it moved them there.
+        val before = _carSet.value.odoStart
+        if (before != null && "odoStart" !in sent && !carPrefs.getBoolean("d_odoStart", false)) runCatching { GarageStore.shiftOdo(s.odoStart - before) }
         _carSet.value = CarSet(s.odoStart, s.odoNow, s.tank.takeIf { it > 0 } ?: _carSet.value.tank)
         // The unit's price comes to the phone unless the phone has a newer one waiting to go.
         if (s.price > 0.0 && !carPrefs.getBoolean("d_price", false)) {

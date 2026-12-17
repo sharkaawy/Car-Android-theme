@@ -231,6 +231,13 @@ fun maintenanceRepoTests() {
     repo.snooze("oil", t0 + 1000)
     repo.markDone("oil", 1.0, t0)
     eq("done clears snooze", repo.items.value.first { it.id == "oil" }.snoozedUntilMs, 0L)
+
+    // a corrected odometer start moves the service readings, and only those that have one
+    val modBefore = repo.items.value.first { it.id == "oil" }.modMs
+    repo.shiftKm(270_000.0)
+    near("shift moves lastKm", repo.items.value.first { it.id == "oil" }.lastKm!!, 270_001.0)
+    eq("shift leaves unknown readings", repo.items.value.first { it.id == "brake_fluid" }.lastKm, null)
+    check("shift counts as a change", repo.items.value.first { it.id == "oil" }.modMs > modBefore)
 }
 
 fun odometerTests() {
@@ -864,6 +871,16 @@ fun fuelTests() {
     FuelStats.summarize(listOf(e(1, 1000.0, 40f, 1f, true), e(2, 1500.0, 35f, null, true))).let {
         near("missing price keeps consumption", it.averageL100!!.toDouble(), 7.0, 1e-3)
         eq("missing price drops cost", it.costPerKm, null)
+    }
+
+    run {
+        // A corrected odometer start moves every fill-up by the same km: the consumption stays the same.
+        val store = object : FuelStorage { var saved: List<FuelEntry> = entries; override fun load() = saved; override fun save(entries: List<FuelEntry>): Boolean { saved = entries; return true } }
+        val repo = FuelRepository(store)
+        repo.shiftOdometer(250_000.0)
+        near("shift moves the reading", repo.entries.value.first { it.id == 1L }.odometerKm, 251_000.0, 1e-6)
+        near("shift keeps the consumption", FuelStats.summarize(repo.entries.value).averageL100!!.toDouble(), 7.5, 1e-3)
+        check("shift is saved", store.saved.first { it.id == 4L }.odometerKm == 252_000.0)
     }
 
     eq("decimal dot", parseDecimal("30.5"), 30.5f)
@@ -2417,6 +2434,8 @@ fun garageTests() {
     check("l100 uses litres after the first fill", Garage.litersPer100(es)?.let { abs(it - 6.0) < 1e-9 } == true)
     check("l100 needs two", Garage.litersPer100(es.take(1)) == null)
     check("cost per km", Garage.costPerKm(es)?.let { abs(it - 171.5 / 500.0) < 1e-9 } == true)
+    check("fuel cost per km counts the fills after the first", Garage.fuelCostPerKm(es)?.let { abs(it - 12.0 / 500.0) < 1e-9 } == true)
+    check("fuel cost per km needs two", Garage.fuelCostPerKm(es.take(1)) == null)
     eq("money 2", Garage.money(12.5), "12.50")
     eq("money 3", Garage.money(3.125), "3.125")
     eq("money big", Garage.money(290.75), "290.75")

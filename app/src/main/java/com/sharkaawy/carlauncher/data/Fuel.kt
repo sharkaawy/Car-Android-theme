@@ -135,6 +135,14 @@ class FuelRepository(private val storage: FuelStorage) {
         storage.save(_entries.value)
     }
 
+    /** The odometer start was corrected by [deltaKm]: every reading was start + driven, so each fill-up moves by the same amount and the distances between them stay. */
+    @Synchronized
+    fun shiftOdometer(deltaKm: Double) {
+        if (deltaKm == 0.0 || _entries.value.isEmpty()) return
+        _entries.value = _entries.value.map { it.copy(odometerKm = it.odometerKm + deltaKm) }
+        storage.save(_entries.value)
+    }
+
     @Synchronized
     fun remove(id: Long) {
         _entries.value = _entries.value.filter { it.id != id }

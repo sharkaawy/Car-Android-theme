@@ -1327,7 +1327,12 @@ class CarCore(private val app: Application) {
     fun setOdometer(km: Double) = odometer.set(km)
     /** The reading the car had when counting began (settings). */
     val odometerStartKm: StateFlow<Double> = odometer.startKm
-    fun setOdometerStart(km: Double) = odometer.setStart(km)
+    /** A corrected start moves the current reading, and the fill-ups and services recorded against the old one move with it. */
+    fun setOdometerStart(km: Double) {
+        val delta = km - odometer.startKm.value
+        odometer.setStart(km)
+        if (kotlin.math.abs(delta) >= 0.001) { fuelRepo.shiftOdometer(delta); maintenance.shiftKm(delta) }
+    }
 
     private val maintenance = MaintenanceRepository(MaintenanceDbStorage(app))
 

@@ -138,6 +138,14 @@ class MaintenanceRepository(private val storage: MaintenanceStorage) {
     fun markDone(id: String, odometerKm: Double, now: Long) =
         update(id) { it.copy(lastKm = odometerKm, lastMs = now, snoozedUntilMs = 0L) }
 
+    /** The odometer start was corrected by [deltaKm]: the readings services were recorded at move with it (and count as changed, so the phone takes them). */
+    fun shiftKm(deltaKm: Double) {
+        if (deltaKm == 0.0 || _items.value.none { it.lastKm != null }) return
+        val now = System.currentTimeMillis()
+        _items.value = _items.value.map { i -> i.lastKm?.let { i.copy(lastKm = it + deltaKm, modMs = maxOf(now, i.modMs + 1)) } ?: i }
+        save()
+    }
+
     fun snooze(id: String, until: Long) = update(id) { it.copy(snoozedUntilMs = until) }
 
     fun update(id: String, change: (MaintenanceItem) -> MaintenanceItem) {

@@ -129,6 +129,14 @@ object Garage {
         return f.drop(1).sumOf { it.liters ?: 0.0 } / km * 100.0
     }
 
+    /** Money paid for fuel per km: what the fill-ups after the first cost (the first one's fuel was burned before the readings start) over the km between the first and the last. */
+    fun fuelCostPerKm(entries: List<GEntry>): Double? {
+        val f = entries.filter { it.cat == "fuel" && it.odo != null && it.amount > 0.0 }.sortedBy { it.odo }
+        if (f.size < 2) return null
+        val km = f.last().odo!! - f.first().odo!!
+        return if (km <= 0) null else f.drop(1).sumOf { it.amount } / km
+    }
+
     /** Money spent per km between the lowest and the highest odometer reading in the book. Null without enough readings. */
     fun costPerKm(entries: List<GEntry>): Double? {
         val odos = entries.mapNotNull { it.odo }

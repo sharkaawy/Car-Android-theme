@@ -353,6 +353,7 @@
     <string name="drawer_key_btn">مفتاح المالك</string>
     <string name="tab_garage">سجل السيارة</string>
     <string name="garage_sub_overview">نظرة عامة</string>
+    <string name="garage_fuel_cpk">تكلفة الوقود لكل كم</string>
     <string name="garage_odo_auto">عدّاد المسافة: %1$d كم (يُحسب تلقائياً)</string>
     <string name="garage_odo_short">العدّاد %1$d كم</string>
     <string name="garage_settings_unset">السعر والعدّاد والخزان: اضغط للضبط</string>

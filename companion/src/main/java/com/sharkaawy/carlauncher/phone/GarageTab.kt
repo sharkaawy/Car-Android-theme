@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.foundation.layout.Arrangement
@@ -226,11 +227,12 @@ internal fun GarageTab() {
                         }
                         val fills = data.entries.filter { it.cat == "fuel" }
                         val l100 = Garage.litersPer100(data.entries)
-                        val cpk = Garage.costPerKm(data.entries)
+                        // Fuel only here: the overview's cost per km counts every expense.
+                        val cpk = Garage.fuelCostPerKm(data.entries)
                         if (l100 != null || cpk != null) item {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (l100 != null) StatCard(R.string.garage_l100, stringResource(R.string.garage_l100_fmt, String.format(java.util.Locale.US, "%.1f", l100)), Modifier.weight(1f))
-                                if (cpk != null) StatCard(R.string.garage_cpk, Garage.money(cpk) + " " + cur, Modifier.weight(1f))
+                                if (cpk != null) StatCard(R.string.garage_fuel_cpk, Garage.money(cpk) + " " + cur, Modifier.weight(1f))
                             }
                         }
                         if (fills.isEmpty()) item { Text(stringResource(R.string.garage_empty_fuel), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -472,7 +474,10 @@ private fun EntryDialog(start: GEntry, existing: Boolean, cur: String, onView: (
     var amount by remember { mutableStateOf(if (existing) Garage.money(start.amount) else "") }
     var liters by remember { mutableStateOf(start.liters?.let { Garage.money(it) } ?: "") }
     // The odometer is never typed: the reading kept with an entry, or today's (the start reading plus what the trips add up to).
-    val odo = remember { start.odo ?: if (!existing) (Hub.carSet.value.odoNow ?: Hub.maint.value.odo).toLong().takeIf { it > 0 }?.toInt() else null }
+    // A new entry asks the unit for its reading now (the one kept from the last connection may be some km old).
+    LaunchedEffect(Unit) { if (!existing) Hub.syncCarSettings() }
+    val cs by Hub.carSet.collectAsStateWithLifecycle()
+    val odo = start.odo ?: if (!existing) (cs.odoNow ?: Hub.maint.value.odo).toLong().takeIf { it > 0 }?.toInt() else null
     var note by remember { mutableStateOf(start.note) }
     var photo by remember { mutableStateOf(start.photo) }
     var war by remember { mutableStateOf(start.warrantyEnd) }

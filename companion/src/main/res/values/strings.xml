@@ -353,6 +353,7 @@
     <string name="drawer_key_btn">Owner key</string>
     <string name="tab_garage">Car log</string>
     <string name="garage_sub_overview">Overview</string>
+    <string name="garage_fuel_cpk">Fuel cost per km</string>
     <string name="garage_odo_auto">Odometer: %1$d km (worked out)</string>
     <string name="garage_odo_short">Odometer %1$d km</string>
     <string name="garage_settings_unset">Price, odometer and tank: tap to set</string>

@@ -60,11 +60,23 @@ object GarageStore {
         val have = _data.value.entries.filter { it.cat == "fuel" }
         val ids = _data.value.entries.map { it.id }.toSet()
         val fresh = list.filter { n -> n.id !in ids && have.none { h -> kotlin.math.abs(h.ts - n.ts) < 120_000 && kotlin.math.abs((h.liters ?: 0.0) - (n.liters ?: 0.0)) < 0.05 } }
-        if (fresh.isEmpty()) return 0
+        // Fill-ups taken before keep the unit's reading (it moves when the odometer start is corrected there).
+        val moved = list.mapNotNull { n -> have.firstOrNull { it.id == n.id && n.odo != null && it.odo != n.odo }?.copy(odo = n.odo) }
+        if (fresh.isEmpty() && moved.isEmpty()) return 0
         val db = PhoneDb.get(app)
         fresh.forEach { db.put(it) }
+        moved.forEach { db.put(it) }
         refresh()
         return fresh.size
+    }
+
+    /** The odometer start was corrected by [deltaKm]: the readings kept with the entries (start + driven) move with it. */
+    fun shiftOdo(deltaKm: Double) {
+        val d = Math.round(deltaKm).toInt()
+        if (d == 0) return
+        val db = PhoneDb.get(app)
+        _data.value.entries.filter { it.odo != null }.forEach { db.put(it.copy(odo = it.odo!! + d)) }
+        refresh()
     }
 
     fun remove(e: GEntry) { PhoneDb.get(app).deleteEntry(e.id); refresh(); deletePhoto(e.photo) }
