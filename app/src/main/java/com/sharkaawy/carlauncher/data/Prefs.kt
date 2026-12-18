@@ -265,8 +265,13 @@ class Prefs(context: Context) {
 
     /** The design of the speed and RPM gauges: 0 arc, 1 segments, 2 needle dial, 3 bar. */
     var gaugeStyle: Int
-        get() = sp.getInt("gauge_style", 0)
+        get() = sp.getInt("gauge_style", 1)
         set(v) = sp.edit().putInt("gauge_style", v).apply()
+
+    /** The whole-screen look (background colours): 0 = plum to blue, 1 = neon night, 2 = graphite, 3 = midnight blue. */
+    var look: Int
+        get() = sp.getInt("look", 0)
+        set(v) = sp.edit().putInt("look", v).apply()
 
     /** The six dashboard tiles, as comma-separated ids (see DashTiles). */
     var dashTiles: String

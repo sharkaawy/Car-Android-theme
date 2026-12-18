@@ -28,6 +28,10 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
     private val _status = MutableStateFlow<ObdStatus>(ObdStatus.Disconnected)
     val status: StateFlow<ObdStatus> = _status.asStateFlow()
 
+    private val _mil = MutableStateFlow<MilStatus?>(null)
+    /** The check-engine lamp and how many codes are stored, read every half minute (null = not read yet / not connected). */
+    val mil: StateFlow<MilStatus?> = _mil.asStateFlow()
+
     private var job: Job? = null
 
     /** Smallest gap between two updates of [data]; 0 = after every pass over the PIDs. Slower units set it higher to save work. */
@@ -86,6 +90,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                     _status.value = ObdStatus.Error(e.message ?: e.javaClass.simpleName)
                 }
                 _data.value = ObdData()
+                _mil.value = null
                 // Back off while the adapter is out of range, so we don't hammer Bluetooth every 3 s.
                 delay(wait)
                 wait = minOf(wait * 2, RETRY_MAX_MS)
@@ -98,6 +103,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         job = null
         _status.value = ObdStatus.Disconnected
         _data.value = ObdData()
+        _mil.value = null
     }
 
     private suspend fun runSession(config: ObdConfig, onConnected: () -> Unit) {
@@ -167,6 +173,8 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                     _data.value = if (basicOnly) ObdData(speed = snapshot.speed, rpm = snapshot.rpm) else snapshot
                     lastPublish = now
                 }
+                // The lamp and the number of stored codes, for the "no faults" sign on the top bar (one short request every ~30 s).
+                if (!basicOnly && ecuAnswered && tick % MIL_EVERY == 0) runCatching { client.readMil() }.getOrNull()?.let { _mil.value = it }
                 tick++
                 if (!cycleOk) delay(1000)
             }
@@ -198,5 +206,6 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         const val RETRY_MAX_MS = 15_000L
         const val FUEL_ALPHA = 0.25f
         const val MAF_ALPHA = 0.4f
+        const val MIL_EVERY = 150
     }
 }

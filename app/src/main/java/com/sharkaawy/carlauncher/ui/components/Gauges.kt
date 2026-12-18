@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -150,6 +151,11 @@ fun StatTile(
     sub: String? = null,
     /** Makes the whole tile a button. */
     onClick: (() -> Unit)? = null,
+    /** Long press (e.g. to choose what the tile shows). */
+    onLongClick: (() -> Unit)? = null,
+    /** A segmented level bar under the number: how many of [BAR_SEGMENTS] blocks are lit, in [barColor]. */
+    segments: Int? = null,
+    barColor: Color = Color.Unspecified,
 ) {
     val tint = when (level) {
         Level.Normal -> MaterialTheme.colorScheme.onSurface
@@ -158,20 +164,28 @@ fun StatTile(
         Level.Danger -> Danger
     }
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    Glass(modifier, RoundedCornerShape(22.dp), onClick = onClick) {
+    Glass(modifier, RoundedCornerShape(22.dp), onClick = onClick ?: onLongClick?.let { {} }, onLongClick = onLongClick) {
         BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             // The number shrinks when it and its unit would not fit the tile (long unit like L/100, big font setting).
-            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale), fitValueHeightSp(maxHeight.value, fontScale, sub != null))
+            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale), fitValueHeightSp(maxHeight.value, fontScale, sub != null || segments != null))
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(value, fontSize = valueSp.sp, fontWeight = FontWeight.Bold, color = tint, maxLines = 1, softWrap = false)
                     Text(unit, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
                 }
-                if (sub != null) Text(sub, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (segments != null) {
+                    val off = Color.White.copy(alpha = 0.18f)
+                    val on = if (barColor == Color.Unspecified) MaterialTheme.colorScheme.primary else barColor
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (i in 0 until BAR_SEGMENTS) Box(Modifier.weight(1f).height(10.dp).background(if (i < segments) on else off, RoundedCornerShape(3.dp)))
+                    }
+                } else if (sub != null) Text(sub, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }
 }
 
 enum class Level { Normal, Cold, Warn, Danger }
+
+const val BAR_SEGMENTS = 10

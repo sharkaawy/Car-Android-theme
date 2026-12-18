@@ -63,6 +63,9 @@ import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.GlassChip
 import com.sharkaawy.carlauncher.media.MediaState
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 
 /** Estimated live playback position, ticking once a second while playing. */
 @Composable
@@ -100,158 +103,148 @@ private fun CircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     }
 }
 
-/** Two views: what is playing, and a file browser to choose something from the unit or a USB stick. */
+/**
+ * Two panes, like a car radio: on the start side the list to choose from (the unit's files and USB sticks, or saved YouTube audio),
+ * on the other side the player with its controls, always in view.
+ */
 @Composable
 fun MediaPage(vm: CarCore) {
-    val media by vm.media.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(-1) } // -1 = not chosen yet
-    // Nothing playing? Then the first thing you want is the file list.
-    val shown = if (tab >= 0) tab else if (media.active) 0 else 1
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(R.string.media_tab_player, R.string.media_tab_files, R.string.media_tab_youtube).forEachIndexed { i, label ->
-                GlassChip(shown == i, { tab = i }) {
-                    Text(
-                        stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        color = if (shown == i) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
-                    )
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = files, 1 = YouTube audio
+    Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1.25f).fillMaxHeight()) {
+            Row(Modifier.padding(start = 16.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(R.string.media_tab_files, R.string.media_tab_youtube).forEachIndexed { i, label ->
+                    GlassChip(tab == i, { tab = i }) {
+                        Text(
+                            stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            color = if (tab == i) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                        )
+                    }
                 }
             }
-        }
-        Box(Modifier.weight(1f)) {
-            when (shown) {
-                0 -> PlayerView(vm) { tab = 1 }
-                1 -> FilesView(vm) { tab = 0 }
-                else -> YouTubeAudioView(vm)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (tab == 0) FilesView(vm) { } else YouTubeAudioView(vm)
             }
+        }
+        Glass(Modifier.weight(1f).fillMaxHeight().padding(top = 4.dp), RoundedCornerShape(28.dp)) {
+            PlayerPanel(vm)
         }
     }
 }
 
+/** The player pane: cover, title, position, repeat / A–B, and the three big buttons. */
 @Composable
-private fun PlayerView(vm: CarCore, onOpenFiles: () -> Unit) {
+private fun PlayerPanel(vm: CarCore) {
     val media by vm.media.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val position = rememberPosition(media)
 
-    Row(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Glass(
-            Modifier.fillMaxHeight().aspectRatio(1f),
-            RoundedCornerShape(28.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val art = media.art
-            if (art != null) {
-                Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                Icon(Icons.Rounded.MusicNote, null, Modifier.size(120.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The cover takes whatever height is left, kept square.
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val art = media.art
+                if (art != null && media.active) Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(0.45f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (!media.active) {
-                Text(stringResource(R.string.media_no_session), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                GlassChip(true, onOpenFiles) {
-                    Text(
-                        stringResource(R.string.media_browse_files), fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
-                    )
-                }
-                if (!MediaHub.hasAccess(context)) {
-                    Text(
-                        stringResource(R.string.media_grant_access),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 18.sp,
-                    )
-                    Text(
-                        stringResource(R.string.settings_notification_access),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 20.sp,
-                        modifier = Modifier.clickable {
-                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.padding(vertical = 12.dp),
-                    )
-                }
-            } else {
+        if (!media.active) {
+            Text(stringResource(R.string.media_no_session), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
+            if (!MediaHub.hasAccess(context)) {
+                Text(stringResource(R.string.media_grant_access), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp, textAlign = TextAlign.Center)
                 Text(
-                    media.title ?: stringResource(R.string.media_unknown_title),
-                    fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.settings_notification_access),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 18.sp,
+                    modifier = Modifier.clickable {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.padding(vertical = 8.dp),
                 )
-                media.artist?.let {
-                    Text(it, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            return@Column
+        }
+
+        Text(
+            media.title ?: stringResource(R.string.media_unknown_title),
+            fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+        media.artist?.let {
+            Text(it, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
+        if (media.durationMs > 0) {
+            Column(Modifier.fillMaxWidth()) {
+                // A real slider: big enough to hit in a car, drag it or tap anywhere on it; it mirrors itself in Arabic.
+                var dragging by remember { mutableStateOf<Float?>(null) }
+                Slider(
+                    value = dragging ?: (position.toFloat() / media.durationMs).coerceIn(0f, 1f),
+                    onValueChange = { dragging = it },
+                    onValueChangeFinished = {
+                        dragging?.let { vm.mediaSeekTo((it * media.durationMs).toLong()) }
+                        dragging = null
+                    },
+                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                )
+                // The marked section A–B drawn under the slider, so you can see what is being repeated.
+                val a = media.loopStartMs
+                val b = media.loopEndMs
+                if (a != null) {
+                    val primary = MaterialTheme.colorScheme.primary
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(6.dp).padding(horizontal = 10.dp)) {
+                        val from = a.toFloat() / media.durationMs * size.width
+                        val to = (b ?: a).toFloat() / media.durationMs * size.width
+                        drawRoundRect(primary.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size((to - from).coerceAtLeast(6f), size.height), androidx.compose.ui.geometry.CornerRadius(4f))
+                        drawRect(primary, androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size(4f, size.height))
+                        if (b != null) drawRect(primary, androidx.compose.ui.geometry.Offset(to - 4f, 0f), androidx.compose.ui.geometry.Size(4f, size.height))
+                    }
                 }
-                if (media.durationMs > 0) {
-                    Column {
-                        // A real slider: big enough to hit in a car, drag it or tap anywhere on it; it mirrors itself in Arabic.
-                        var dragging by remember { mutableStateOf<Float?>(null) }
-                        Slider(
-                            value = dragging ?: (position.toFloat() / media.durationMs).coerceIn(0f, 1f),
-                            onValueChange = { dragging = it },
-                            onValueChangeFinished = {
-                                dragging?.let { vm.mediaSeekTo((it * media.durationMs).toLong()) }
-                                dragging = null
-                            },
-                            modifier = Modifier.fillMaxWidth(),
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text((dragging?.let { (it * media.durationMs).toLong() } ?: position).clock(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(media.durationMs.clock(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleButton(Icons.Rounded.SkipPrevious, 64, false, vm::mediaPrevious)
+            CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 84, true, vm::mediaToggle)
+            CircleButton(Icons.Rounded.SkipNext, 64, false, vm::mediaNext)
+        }
+        if (media.canLoop) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                GlassChip(media.repeatTrack, vm::mediaToggleRepeat) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.RepeatOne, null, Modifier.size(22.dp), tint = if (media.repeatTrack) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            stringResource(R.string.media_repeat_track), fontSize = 15.sp, maxLines = 1,
+                            color = if (media.repeatTrack) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                         )
-                        // The marked section A–B drawn under the slider, so you can see what is being repeated.
-                        val a = media.loopStartMs
-                        val b = media.loopEndMs
-                        if (a != null) {
-                            val primary = MaterialTheme.colorScheme.primary
-                            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(8.dp).padding(horizontal = 10.dp)) {
-                                val from = a.toFloat() / media.durationMs * size.width
-                                val to = (b ?: a).toFloat() / media.durationMs * size.width
-                                drawRoundRect(primary.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size((to - from).coerceAtLeast(6f), size.height), androidx.compose.ui.geometry.CornerRadius(4f))
-                                drawRect(primary, androidx.compose.ui.geometry.Offset(from, 0f), androidx.compose.ui.geometry.Size(4f, size.height))
-                                if (b != null) drawRect(primary, androidx.compose.ui.geometry.Offset(to - 4f, 0f), androidx.compose.ui.geometry.Size(4f, size.height))
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text((dragging?.let { (it * media.durationMs).toLong() } ?: position).clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(media.durationMs.clock(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
                     }
                 }
-                if (media.canLoop) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                        GlassChip(media.repeatTrack, vm::mediaToggleRepeat) {
-                            Row(Modifier.padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.RepeatOne, null, Modifier.size(26.dp), tint = if (media.repeatTrack) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                                Text(
-                                    stringResource(R.string.media_repeat_track), fontSize = 18.sp,
-                                    color = if (media.repeatTrack) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                        val a = media.loopStartMs
-                        val b = media.loopEndMs
-                        GlassChip(a != null, vm::mediaLoopStep) {
-                            Text(
-                                when {
-                                    a == null -> stringResource(R.string.media_loop_set_a)
-                                    b == null -> stringResource(R.string.media_loop_set_b, a.clock())
-                                    else -> stringResource(R.string.media_loop_active, a.clock(), b.clock())
-                                },
-                                fontSize = 18.sp,
-                                color = if (a != null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
-                            )
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircleButton(Icons.Rounded.SkipPrevious, 84, false, vm::mediaPrevious)
-                    CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 108, true, vm::mediaToggle)
-                    CircleButton(Icons.Rounded.SkipNext, 84, false, vm::mediaNext)
+                val a = media.loopStartMs
+                val b = media.loopEndMs
+                GlassChip(a != null, vm::mediaLoopStep) {
+                    Text(
+                        when {
+                            a == null -> stringResource(R.string.media_loop_set_a)
+                            b == null -> stringResource(R.string.media_loop_set_b, a.clock())
+                            else -> stringResource(R.string.media_loop_active, a.clock(), b.clock())
+                        },
+                        fontSize = 15.sp, maxLines = 1,
+                        color = if (a != null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
                 }
             }
         }
@@ -267,6 +260,8 @@ fun MiniMedia(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Smaller buttons, when the strip shares its row with another card. */
+    compact: Boolean = false,
 ) {
     Glass(modifier, RoundedCornerShape(24.dp)) {
         Row(
@@ -283,9 +278,10 @@ fun MiniMedia(
                     Text(it, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            CircleButton(Icons.Rounded.SkipPrevious, 52, false, onPrev)
-            CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 64, true, onToggle)
-            CircleButton(Icons.Rounded.SkipNext, 52, false, onNext)
+            val small = if (compact) 46 else 52
+            CircleButton(Icons.Rounded.SkipPrevious, small, false, onPrev)
+            CircleButton(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (compact) 56 else 64, true, onToggle)
+            CircleButton(Icons.Rounded.SkipNext, small, false, onNext)
         }
     }
 }

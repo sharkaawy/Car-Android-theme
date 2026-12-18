@@ -120,6 +120,12 @@ object MediaHub {
 
 /** Declared only so Android lets us read active media sessions once the user grants notification access. */
 class MediaListenerService : NotificationListenerService() {
-    override fun onListenerConnected() = MediaHub.start(applicationContext)
-    override fun onListenerDisconnected() = MediaHub.stop()
+    override fun onListenerConnected() {
+        MediaHub.start(applicationContext)
+        // A route already running when the launcher (re)starts.
+        runCatching { activeNotifications?.forEach { NavHub.posted(applicationContext, it) } }
+    }
+    override fun onListenerDisconnected() { MediaHub.stop(); NavHub.clear() }
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) { if (sbn != null) runCatching { NavHub.posted(applicationContext, sbn) } }
+    override fun onNotificationRemoved(sbn: android.service.notification.StatusBarNotification?) { if (sbn != null) NavHub.removed(sbn) }
 }

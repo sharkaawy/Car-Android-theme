@@ -93,6 +93,10 @@ import kotlin.math.roundToInt
 import com.sharkaawy.carlauncher.ui.components.Glass
 import com.sharkaawy.carlauncher.ui.components.LocalBackdropSize
 import com.sharkaawy.carlauncher.ui.components.LocalLite
+import com.sharkaawy.carlauncher.ui.components.LocalBands
+import com.sharkaawy.carlauncher.data.Battery
+import com.sharkaawy.carlauncher.data.BatteryState
+import androidx.compose.material.icons.rounded.CheckCircle
 import com.sharkaawy.carlauncher.ui.components.StepBackground
 import com.sharkaawy.carlauncher.data.themed
 import androidx.compose.runtime.CompositionLocalProvider
@@ -176,6 +180,7 @@ fun CarApp(vm: CarCore) {
     val uiScale by vm.uiScalePct.collectAsStateWithLifecycle()
     val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
     val railSide by vm.railSide.collectAsStateWithLifecycle()
+    val look by vm.look.collectAsStateWithLifecycle()
     CarTheme(if (themed) Accents[accentIndex.coerceIn(Accents.indices)] else PlainAccent, if (useCairo && themed) CairoFamily else null, fontScale, uiScale) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         // The Radio button opens the unit's own radio app, which needs the app list.
@@ -186,7 +191,7 @@ fun CarApp(vm: CarCore) {
         LaunchedEffect(page) { if (page != Page.YouTube.ordinal) fullscreen = false }
         BackHandler { if (fullscreen) fullscreen = false else page = Page.Dashboard.ordinal }
         var backdrop by remember { mutableStateOf(IntSize.Zero) }
-        CompositionLocalProvider(LocalBackdropSize provides backdrop, LocalLite provides (lite || !themed)) {
+        CompositionLocalProvider(LocalBackdropSize provides backdrop, LocalLite provides (lite || !themed), LocalBands provides Looks[look.coerceIn(Looks.indices)].bands) {
         Box(Modifier.fillMaxSize().onSizeChanged { backdrop = it }) {
         if (themed) StepBackground() else Box(Modifier.fillMaxSize().background(PlainBackground))
         // The side bar sits on the left by default, also in Arabic (Settings ← Appearance can move it to the right, or make it follow
@@ -234,10 +239,10 @@ fun CarApp(vm: CarCore) {
 
             CompositionLocalProvider(LocalLayoutDirection provides textDir) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = true, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
+                if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = true, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal }, onOpenFaults = { page = Page.Faults.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
-                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal }, onActivate = { page = Page.Settings.ordinal })
+                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal }, onActivate = { page = Page.Settings.ordinal }, onOpenTrips = { page = Page.Trips.ordinal })
                         Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
                         Page.YouTube -> YouTubePage(vm, fullscreen) { fullscreen = it }
@@ -331,7 +336,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun TopBar(vm: CarCore, showPlayer: Boolean, compact: Boolean, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit) {
+private fun TopBar(vm: CarCore, showPlayer: Boolean, compact: Boolean, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit, onOpenFaults: () -> Unit) {
     val status by vm.obdStatus.collectAsStateWithLifecycle()
     val obd by vm.obd.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
@@ -409,11 +414,42 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, compact: Boolean, onOpenSet
                 Text("${f.roundToInt()}%", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = tint)
             }
         }
-        // Battery voltage at a glance (the first sign of a dying battery or a weak alternator).
+        // The car's health at a glance: the check-engine lamp and the stored codes, read in the background. Tap = the faults page.
+        val mil by vm.mil.collectAsStateWithLifecycle()
+        mil?.let { m ->
+            val bad = m.on || m.count > 0
+            val tint = if (bad) Danger else Healthy
+            Row(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.18f)).clickable(onClick = onOpenFaults).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(if (bad) Icons.Rounded.Warning else Icons.Rounded.CheckCircle, null, Modifier.size(22.dp), tint = tint)
+                Text(
+                    if (bad) stringResource(R.string.health_faults, m.count) else stringResource(R.string.health_ok),
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1,
+                )
+            }
+        }
+        // Battery voltage at a glance (the first sign of a dying battery or a weak alternator), and whether the alternator is charging.
         obd.voltage?.let { v ->
+            val state = Battery.state(v, obd.rpm)
+            val tint = when (state) {
+                BatteryState.Charging -> Healthy
+                BatteryState.NotCharging, BatteryState.Low -> Warn
+                else -> MaterialTheme.colorScheme.onSurface
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Rounded.BatteryChargingFull, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("%.1f V".format(v), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Icon(
+                    if (state == BatteryState.NotCharging || state == BatteryState.Low) Icons.Rounded.BatteryAlert else Icons.Rounded.BatteryChargingFull, null, Modifier.size(24.dp),
+                    tint = if (tint == MaterialTheme.colorScheme.onSurface) MaterialTheme.colorScheme.onSurfaceVariant else tint,
+                )
+                Text("%.1f V".format(v), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                when (state) {
+                    BatteryState.Charging -> R.string.battery_charging
+                    BatteryState.NotCharging -> R.string.battery_not_charging
+                    BatteryState.Low -> R.string.battery_low
+                    else -> null
+                }?.let { Text(stringResource(it), fontSize = 14.sp, color = tint, maxLines = 1) }
             }
         }
         val (text, color) = when (status) {

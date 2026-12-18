@@ -1156,7 +1156,42 @@ fun placesTests() {
     eq("corrupt file falls back to empty", PlacesRepository(ctx).places.value.size, 0)
 }
 
+fun homeBitsTests() {
+    eq("compass north", Compass.point(0.0), 0)
+    eq("compass ne", Compass.point(45.0), 1)
+    eq("compass nw edge", Compass.point(337.4), 7)
+    eq("compass wraps to north", Compass.point(359.0), 0)
+    eq("compass negative", Compass.point(-90.0), 6)
+    eq("compass degrees", Compass.degrees(-10.0), 350)
+    val now = 30L * 24 * 3600 * 1000
+    val day = 24L * 3600 * 1000
+    val ts = listOf(
+        Trip(1, now - day, now - day + 1000, distanceKm = 10f, usedLiters = 1f),
+        Trip(2, now - 6 * day, now - 6 * day + 1000, distanceKm = 20.5f, usedLiters = 2f),
+        Trip(3, now - 8 * day, now - 8 * day + 1000, distanceKm = 99f, usedLiters = 9f),
+    )
+    eq("week summary", WeekSummary.of(ts, now), WeekSummary(2, 30.5f, 3f))
+    eq("week empty", WeekSummary.of(emptyList(), now), WeekSummary(0, 0f, 0f))
+    eq("battery unknown", Battery.state(null, 800f), null)
+    eq("battery charging", Battery.state(14.4f, 800f), BatteryState.Charging)
+    eq("battery not charging", Battery.state(12.6f, 800f), BatteryState.NotCharging)
+    eq("battery low engine off", Battery.state(11.9f, 0f), BatteryState.Low)
+    eq("battery ok engine off", Battery.state(12.6f, null), BatteryState.Normal)
+    eq("speed no limit", SpeedLimit.over(150f, 0), null)
+    eq("speed under", SpeedLimit.over(118f, 120), null)
+    eq("speed at limit", SpeedLimit.over(120.4f, 120), null)
+    eq("speed over", SpeedLimit.over(128f, 120), 8)
+    eq("speed unknown", SpeedLimit.over(null, 120), null)
+    eq("fuel segs null", fuelSegments(null), 0)
+    eq("fuel segs empty", fuelSegments(0f), 0)
+    eq("fuel segs tiny", fuelSegments(2f), 1)
+    eq("fuel segs 68", fuelSegments(68f), 7)
+    eq("fuel segs full", fuelSegments(100f), 10)
+    eq("range is a tile", "range" in DashTiles.ids && DashTiles.DEFAULT.first() == "range", true)
+}
+
 fun main() {
+    homeBitsTests()
     alertTests()
     maintenanceTests()
     maintenanceRepoTests()

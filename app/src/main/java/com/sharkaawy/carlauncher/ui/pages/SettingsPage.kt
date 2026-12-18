@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -497,6 +498,23 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Stepper(stringResource(R.string.settings_margin_top), marginTop, " dp", step = 4) { vm.setMarginTopDp(it) }
             Stepper(stringResource(R.string.settings_margin_bottom), marginBottom, " dp", step = 4) { vm.setMarginBottomDp(it) }
             Text(stringResource(R.string.settings_margin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            // Ready-made looks for the whole screen (background + the accent that suits it).
+            Text(stringResource(R.string.settings_look), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            val look by vm.look.collectAsStateWithLifecycle()
+            val lookNames = listOf(R.string.look_plum, R.string.look_neon, R.string.look_graphite, R.string.look_midnight)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.sharkaawy.carlauncher.ui.Looks.forEachIndexed { i, lk ->
+                    GlassChip(look == i, { vm.setLook(i, lk.accent) }, Modifier.weight(1f)) {
+                        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp))) {
+                                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(lk.bands))
+                                drawCircle(com.sharkaawy.carlauncher.ui.Accents[lk.accent], size.height * 0.22f, androidx.compose.ui.geometry.Offset(size.width * 0.8f, size.height * 0.5f))
+                            }
+                            Text(stringResource(lookNames[i]), fontSize = 16.sp, maxLines = 1, color = if (look == i) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
             Text(stringResource(R.string.settings_gauges), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             val gaugeStyle by vm.gaugeStyle.collectAsStateWithLifecycle()
             val gaugeNames = listOf(R.string.gauge_arc, R.string.gauge_segments, R.string.gauge_needle, R.string.gauge_bar)
@@ -515,12 +533,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
             Text(stringResource(R.string.settings_tiles), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             val dashTiles by vm.dashTiles.collectAsStateWithLifecycle()
-            val tileNames = mapOf(
-                "coolant" to R.string.tile_coolant, "instant" to R.string.tile_instant, "tripavg" to R.string.tile_trip_use,
-                "load" to R.string.tile_load, "trip" to R.string.tile_trip, "oil" to R.string.tile_oil, "intake" to R.string.tile_intake,
-                "fuel" to R.string.tile_fuel, "voltage" to R.string.tile_battery, "map" to R.string.tile_map,
-                "ltft" to R.string.tile_ltft, "maf" to R.string.tile_maf,
-            )
+            val tileNames = DashTileNames
             dashTiles.forEachIndexed { slot, cur ->
                 Text(stringResource(R.string.settings_tile_slot, slot + 1), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

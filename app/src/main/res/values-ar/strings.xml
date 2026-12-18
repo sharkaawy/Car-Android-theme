@@ -682,4 +682,25 @@
     <string name="maps_tiles_too_big">المنطقة كبيرة جداً. اختر نصف قطر أصغر.</string>
     <string name="settings_odo_start">قراءة العدّاد عند البداية (كم)</string>
     <string name="settings_odo_start_hint">القراءة الثابتة التي كانت على عدّاد السيارة عند بدء الحساب. المقطوع منذ ذلك الحين: %1$d كم، فالقراءة الحالية %2$d كم، ومنها تُؤخذ كل القراءات في التطبيق.</string>
+    <string name="tile_range_title">الوقود والمدى</string>
+    <string name="tile_pick_title">ماذا تعرض هذه الخانة؟</string>
+    <string name="speed_over">+%d كم/س</string>
+    <string name="health_ok">لا أعطال</string>
+    <string name="health_faults">أعطال: %d</string>
+    <string name="battery_charging">يشحن</string>
+    <string name="battery_not_charging">لا يشحن</string>
+    <string name="battery_low">ضعيفة</string>
+    <string name="week_title">آخر ٧ أيام</string>
+    <string name="week_trips">رحلات: %d</string>
+    <string name="park_save">احفظ مكان الوقوف</string>
+    <string name="park_saved">تم الحفظ ✓</string>
+    <string name="park_no_fix">لا يوجد موقع بعد</string>
+    <string name="settings_look">شكل الشاشة</string>
+    <string name="look_plum">بنفسجي</string>
+    <string name="look_neon">نيون ليلي</string>
+    <string name="look_graphite">رمادي</string>
+    <string name="look_midnight">أزرق ليلي</string>
+    <string-array name="compass_points">
+        <item>ش</item><item>ش.ق</item><item>ق</item><item>ج.ق</item><item>ج</item><item>ج.غ</item><item>غ</item><item>ش.غ</item>
+    </string-array>
 </resources>

@@ -3,8 +3,8 @@ package com.sharkaawy.carlauncher.data
 /** The stat tiles along the bottom of the dashboard: six slots, each showing one of [ids]. */
 object DashTiles {
     const val SLOTS = 6
-    val ids = listOf("coolant", "instant", "tripavg", "load", "trip", "oil", "intake", "fuel", "voltage", "map", "ltft", "maf")
-    val DEFAULT = listOf("coolant", "instant", "tripavg", "load", "trip", "oil")
+    val ids = listOf("range", "coolant", "instant", "tripavg", "load", "trip", "oil", "intake", "fuel", "voltage", "map", "ltft", "maf")
+    val DEFAULT = listOf("range", "coolant", "instant", "tripavg", "trip", "oil")
 
     /** Always [SLOTS] valid ids: a missing or unknown entry falls back to that slot's default. */
     fun parse(s: String?): List<String> {

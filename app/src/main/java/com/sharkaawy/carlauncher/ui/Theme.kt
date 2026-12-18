@@ -32,6 +32,7 @@ val PlainBackground = Color(0xFF10151D)
 
 val Warn = Color(0xFFFFD740)
 val Danger = Color(0xFFFF5252)
+val Healthy = Color(0xFF5FD08A)
 
 private val Night = Color(0xFF0A0E14)
 
@@ -40,6 +41,18 @@ val BandColors: List<Color> = listOf(
     0xFF7A3070, 0xFF673072, 0xFF543074, 0xFF422F76, 0xFF2F2F78,
     0xFF2B3A7E, 0xFF274485, 0xFF234F8C, 0xFF1F5A92,
 ).map { lerp(Color(it), Night, 0.14f) }
+
+/** A whole-screen look: the background bands (the glass panels sample them too) and the accent colour that suits them. */
+class Look(val bands: List<Color>, val accent: Int)
+
+private fun steps(from: Long, to: Long, n: Int = 9) = List(n) { i -> lerp(Color(from), Color(to), i / (n - 1f)) }
+
+val Looks: List<Look> = listOf(
+    Look(BandColors, 0),                       // plum → blue (the original)
+    Look(steps(0xFF050A08, 0xFF0C1F17), 2),    // neon night: near-black with a green glow, green accent
+    Look(steps(0xFF16191E, 0xFF2B3038), 0),    // graphite: calm grey, orange accent
+    Look(steps(0xFF081428, 0xFF11406A), 1),    // midnight blue, cyan accent
+)
 
 /** Dark-only on purpose: a bright screen is distracting and glaring when driving at night. */
 @Composable

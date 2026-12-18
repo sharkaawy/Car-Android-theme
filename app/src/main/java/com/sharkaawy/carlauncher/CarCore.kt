@@ -141,6 +141,10 @@ class CarCore(private val app: Application) {
 
     val obd = obdRepo.data
     val obdStatus = obdRepo.status
+    /** Check-engine lamp and stored-code count, read in the background while connected (null = unknown). */
+    val mil = obdRepo.mil
+    /** The next turn from a navigation app's notification (null = no route running). */
+    val navInfo = com.sharkaawy.carlauncher.media.NavHub.info
     private val localPlayer = LocalPlayer(app, scope)
 
     /** The track being played by us (files), or else by another app. Local wins unless an app is playing and we are not. */
@@ -323,6 +327,13 @@ class CarCore(private val app: Application) {
     }
     fun savePlace(name: String, query: String) = placesRepo.add(name.ifBlank { query.take(40) }, query)
     fun deletePlace(id: Long) = placesRepo.remove(id)
+
+    /** Remembers the car's position now as "where I parked" (replaces the last one). False if there is no fix yet. */
+    fun saveParkingHere(): Boolean {
+        val fix = lastFix.value ?: return false
+        placesRepo.setParked(app.getString(R.string.maps_parked), formatCoordinates(fix.first, fix.second))
+        return true
+    }
 
     /** Saves the last GPS position as a place — handy for "where did I park". False if there is no fix yet. */
     fun saveCurrentLocation(name: String): Boolean {
@@ -1012,6 +1023,10 @@ class CarCore(private val app: Application) {
     /** The route of a trip (empty for trips recorded before routes existed). Reads a file: call it off the main thread. */
     fun loadTrack(tripId: Long): List<TrackPoint> = trackStore.load(tripId)
     val trips = recorder.trips
+    /** Trips, distance and fuel over the last seven days, for the dashboard card. */
+    val weekSummary: StateFlow<com.sharkaawy.carlauncher.data.WeekSummary> = recorder.trips
+        .map { com.sharkaawy.carlauncher.data.WeekSummary.of(it, System.currentTimeMillis()) }
+        .stateIn(scope, SharingStarted.Eagerly, com.sharkaawy.carlauncher.data.WeekSummary(0, 0f, 0f))
 
     private val _autoParking = MutableStateFlow(prefs.autoParking)
     val autoParking: StateFlow<Boolean> = _autoParking.asStateFlow()
@@ -1393,6 +1408,11 @@ class CarCore(private val app: Application) {
     private val _gaugeStyle = MutableStateFlow(prefs.gaugeStyle)
     val gaugeStyle: StateFlow<Int> = _gaugeStyle.asStateFlow()
     fun setGaugeStyle(v: Int) { val c = v.coerceIn(0, 3); prefs.gaugeStyle = c; _gaugeStyle.value = c }
+    private val _look = MutableStateFlow(prefs.look.coerceIn(0, LOOKS - 1))
+    /** The whole-screen look (background colours); see ui.Looks. */
+    val look: StateFlow<Int> = _look.asStateFlow()
+    /** Picking a look also picks the accent colour that goes with it (it can still be changed afterwards). */
+    fun setLook(v: Int, accent: Int) { val c = v.coerceIn(0, LOOKS - 1); prefs.look = c; _look.value = c; setAccent(accent) }
     private val _dashTiles = MutableStateFlow(com.sharkaawy.carlauncher.data.DashTiles.parse(prefs.dashTiles))
     /** Which stat each of the six dashboard tiles shows. */
     val dashTiles: StateFlow<List<String>> = _dashTiles.asStateFlow()
@@ -1726,6 +1746,7 @@ class CarCore(private val app: Application) {
     init { if (prefs.receiverAlways) phoneReceiver.start() }
 
     private companion object {
+        const val LOOKS = 4
         const val SNOOZE_MS = 120_000L
         const val FUEL_SNOOZE_MS = 15 * 60_000L
     }

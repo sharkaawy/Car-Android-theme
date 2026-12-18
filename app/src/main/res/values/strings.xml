@@ -682,4 +682,25 @@
     <string name="maps_tiles_too_big">That area is too big. Choose a smaller radius.</string>
     <string name="settings_odo_start">Odometer at the start (km)</string>
     <string name="settings_odo_start_hint">The fixed reading the car showed when counting began. Driven since then: %1$d km, so the reading now is %2$d km. Every reading in the app comes from it.</string>
+    <string name="tile_range_title">Fuel · range</string>
+    <string name="tile_pick_title">What should this tile show?</string>
+    <string name="speed_over">+%d km/h</string>
+    <string name="health_ok">No faults</string>
+    <string name="health_faults">Faults: %d</string>
+    <string name="battery_charging">charging</string>
+    <string name="battery_not_charging">not charging</string>
+    <string name="battery_low">low</string>
+    <string name="week_title">Last 7 days</string>
+    <string name="week_trips">%d trips</string>
+    <string name="park_save">Save parking</string>
+    <string name="park_saved">Saved ✓</string>
+    <string name="park_no_fix">No GPS yet</string>
+    <string name="settings_look">Screen look</string>
+    <string name="look_plum">Plum</string>
+    <string name="look_neon">Neon night</string>
+    <string name="look_graphite">Graphite</string>
+    <string name="look_midnight">Midnight</string>
+    <string-array name="compass_points">
+        <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SW</item><item>W</item><item>NW</item>
+    </string-array>
 </resources>
