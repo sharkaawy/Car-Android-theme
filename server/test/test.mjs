@@ -469,7 +469,7 @@ eq('one address cannot open many chats', lastO.status, 429);
     }
     const body = JSON.parse(init.body);
     sent.push({ url, auth: init.headers.authorization, ...body.message });
-    return body.message.token.startsWith('dead') ? new Response('{"error":{"status":"NOT_FOUND"}}', { status: 404 }) : new Response('{}');
+    return (body.message.token || '').startsWith('dead') ? new Response('{"error":{"status":"NOT_FOUND"}}', { status: 404 }) : new Response('{}');
   };
   env.FCM_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'proj', client_email: 'svc@x.iam', private_key: pem });
   const P1 = 'tokOne_' + 'x'.repeat(40), P2 = 'dead_' + 'y'.repeat(40), PO = 'owner_' + 'z'.repeat(40);
@@ -497,10 +497,34 @@ eq('one address cannot open many chats', lastO.status, 429);
   eq('nothing is sent to it again', sent.length, 0);
   await adm({ action: 'chatPush', push: PO });
   eq('the owner token is kept once', JSON.parse(sql.prepare("SELECT v FROM meta WHERE k='owner_push'").get().v), [PO]);
+  // installs and notices
+  const fpI = '3'.repeat(64), fpJ = '4'.repeat(64);
+  eq('an install needs a fingerprint', (await cpost('/api/install', { fp: 'x' })).status, 400);
+  eq('install says hello', (await (await cpost('/api/install', { fp: fpI, push: P1, name: 'Ali', device: 'AAAA-1111-2222', ver: '1.56.0' }, '7.7.7.60')).json()).ok, true);
+  await cpost('/api/install', { fp: fpJ, ver: '1.56.0' }, '7.7.7.60');
+  await cpost('/api/install', { fp: fpI, ver: '1.57.0' }, '7.7.7.60');
+  let il = (await adm({ action: 'installList' })).body;
+  const iI = il.installs.find((x) => x.fp === fpI);
+  eq('owner lists the installs', [il.total, il.reachable, iI.name, iI.device, iI.ver, iI.push, il.installs.find((x) => x.fp === fpJ).push], [2, 1, 'Ali', 'AAAA-1111-2222', '1.57.0', true, false]);
+  eq('search by name', (await adm({ action: 'installList', q: 'ali' })).body.installs.map((x) => x.fp), [fpI]);
+  eq('installs are not public', (await post('/api/admin', JSON.stringify({ action: 'installList' }))).status, 401);
+  sent.length = 0;
+  eq('a notice to everyone', (await adm({ action: 'notify', to: 'all', title: 'New version', body: '1.57 is out' })).body.ok, true);
+  eq('goes once, to the topic', sent.map((m) => [m.topic, m.token, m.data.type, m.data.title, m.data.body]), [['all', undefined, 'notice', 'New version', '1.57 is out']]);
+  sent.length = 0;
+  eq('a notice to one', (await adm({ action: 'notify', to: fpI, title: 'Hi Ali', body: 'your licence' })).body.ok, true);
+  eq('goes to that phone', sent.map((m) => m.token), [P1]);
+  eq('one without a push token', (await adm({ action: 'notify', to: fpJ, title: 't', body: 'b' })).status, 404);
+  eq('a notice needs a title and text', (await adm({ action: 'notify', to: 'all', title: '', body: 'b' })).status, 400);
+  const nl = (await adm({ action: 'noticeList' })).body.notices;
+  eq('the owner sees what was sent', nl.map((n) => [n.title, n.target === 'all' ? 'all' : n.name]), [['Hi Ali', 'Ali'], ['New version', 'all']]);
+  let lastI; for (let i = 0; i < 11; i++) lastI = await cpost('/api/install', { fp: (i + 5).toString(16).repeat(64).slice(0, 64) }, '7.7.7.61');
+  eq('one address cannot add many installs', lastI.status, 429);
   globalThis.fetch = async () => { throw new Error('down'); };
   eq('a Firebase failure does not stop the message', (await (await cpost('/api/chat/send', { fp: fp1, token: o1.token, body: 'still works' })).json()).ok, true);
   globalThis.fetch = realFetch;
   delete env.FCM_SERVICE_ACCOUNT;
+  eq('without Firebase a notice is refused', (await adm({ action: 'notify', to: 'all', title: 't', body: 'b' })).status, 503);
 }
 
 // a fixture the Kotlin tests verify (so both sides agree on the format)

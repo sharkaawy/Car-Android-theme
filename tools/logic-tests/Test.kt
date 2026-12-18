@@ -2494,5 +2494,9 @@ fun chatTests() {
     eq("list rows", l.rows.map { it.title }, listOf("AAAA-1111-2222", "Salim"))
     eq("hint parsed", listOf(l.rows[0].hint, l.rows[0].hintName, l.rows[1].hintName, l.rows[1].lastBody), listOf<Any>(2L, "Salim", "", ""))
     eq("title falls back to the number", l.rows[0].copy(device = "").title, "#5")
+    val il = NoticeApi.parseInstalls(org.json.JSONObject("""{"total":3,"reachable":2,"installs":[{"fp":"abcdef123456","created":1,"last":2,"name":"","device":"","ver":"1.56.0","push":true,"chatName":"Salim"},{"fp":"99887766","name":"","device":"","ver":"","push":false,"chatName":""}]}"""))
+    eq("installs parsed", listOf(il.total, il.reachable, il.rows.size), listOf(3, 2, 2))
+    eq("install titles", il.rows.map { it.title }, listOf("Salim", "#998877"))
+    eq("notices parsed", NoticeApi.parseNotices(org.json.JSONObject("""{"notices":[{"id":1,"created":5,"title":"t","body":"b","target":"all","name":"","device":""}]}""")), listOf(NoticeRow(1, 5, "t", "b", "all", "", "")))
     eq("messages parsed", ChatApi.parseMessages(org.json.JSONArray("""[{"id":7,"created":9,"sender":"o","body":"x"}]""")), listOf(ChatMsg(7, 9, true, "x")))
 }

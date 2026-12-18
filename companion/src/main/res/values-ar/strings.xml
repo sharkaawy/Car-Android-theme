@@ -605,4 +605,44 @@
     <string name="chat_notif_owner">%1$d رسائل جديدة من العملاء</string>
     <string name="chat_contact_hint">اسأل أي حاجة والرد يوصلك جوه التطبيق.</string>
     <string name="chat_open">افتح المحادثة</string>
+
+    <!-- permissions, notices -->
+    <string name="chat_today">النهارده</string>
+    <string name="chat_yesterday">إمبارح</string>
+    <string name="perm_title">شوية أذونات الأول</string>
+    <string name="perm_intro">التطبيق محتاج الأذونات دي عشان يشتغل. وافق عليها كلها عشان تكمل.</string>
+    <string name="perm_notif">الإشعارات</string>
+    <string name="perm_notif_why">ردود المحادثة والتنبيهات وتذكيرات السيارة.</string>
+    <string name="perm_audio">الأغاني على الموبايل</string>
+    <string name="perm_audio_why">عشان تشغّل أغانيك على شاشة السيارة.</string>
+    <string name="perm_files">التخزين</string>
+    <string name="perm_files_why">عشان تحفظ الملفات اللي جاية من الشاشة.</string>
+    <string name="perm_given">متاح</string>
+    <string name="perm_allow">موافق</string>
+    <string name="perm_settings_hint">أندرويد مش هيسأل تاني. فعّلها من إعدادات التطبيق وارجع.</string>
+    <string name="perm_open_settings">افتح إعدادات التطبيق</string>
+    <string name="perm_try_again">اسأل تاني</string>
+    <string name="notice_page">التنبيهات</string>
+    <string name="notice_channel">التنبيهات</string>
+    <string name="notice_new">تنبيه جديد</string>
+    <string name="notice_to_all_n">الكل (%1$d)</string>
+    <string name="notice_to_one">عميل محدد</string>
+    <string name="notice_to_picked">إلى: %1$s</string>
+    <string name="notice_pick_hint">اختار العميل من القائمة تحت.</string>
+    <string name="notice_title">العنوان</string>
+    <string name="notice_body">الرسالة</string>
+    <string name="notice_send">إرسال</string>
+    <string name="notice_sending">بيتبعت…</string>
+    <string name="notice_sent">اتبعت.</string>
+    <string name="notice_confirm_title">تبعت التنبيه ده؟</string>
+    <string name="notice_confirm">هيوصل لـ %1$s.</string>
+    <string name="notice_push_off">الإشعارات مش متظبطة على السيرفر (FCM_SERVICE_ACCOUNT).</string>
+    <string name="notice_no_push">العميل ده مش هيوصله تنبيه (نسخة قديمة أو الإشعارات مقفولة).</string>
+    <string name="notice_installs">اللي مثبتين التطبيق (%1$d)</string>
+    <string name="notice_search">ابحث بالاسم أو رقم الشاشة أو النسخة</string>
+    <string name="notice_no_installs">لسه مفيش حد.</string>
+    <string name="notice_last_seen">آخر ظهور %1$s</string>
+    <string name="notice_unreachable">مش هيوصله تنبيه</string>
+    <string name="notice_history">التنبيهات المرسلة</string>
+    <string name="notice_all">الكل</string>
 </resources>

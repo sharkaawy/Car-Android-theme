@@ -471,6 +471,37 @@ async function admin(env, req, ctx) {
       await setOwnerPushTokens(env, [push, ...(await ownerPushTokens(env)).filter((t) => t !== push)]);
       return json({ ok: true });
     }
+    case 'installList': {
+      const q = `%${text1(b.q, 40).replace(/[%_]/g, '')}%`;
+      const rows = await db.prepare(`SELECT i.fp, i.created, i.last, i.name, i.device, i.ver, i.push!='' AS push,
+          (SELECT c.name FROM chat_fps f JOIN chats c ON c.id=f.chat WHERE f.fp=i.fp) AS chatName
+        FROM installs i WHERE i.name LIKE ?1 OR i.device LIKE ?1 OR i.ver LIKE ?1 ORDER BY i.last DESC LIMIT 500`).bind(q).all();
+      const n = await db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(push!=''),0) AS p FROM installs").first();
+      return json({ ok: true, total: n.n, reachable: n.p, installs: rows.results.map((r) => ({ ...r, push: !!r.push, chatName: r.chatName || '' })) });
+    }
+    case 'notify': {
+      // to: "all" (every customer app, through the topic) or one install's fingerprint
+      const title = chatLine(b.title, 80), body = chatBody(b.body).slice(0, 500), to = String(b.to || '');
+      if (!title || !body || !(to === 'all' || FP_RE.test(to))) return json({ error: 'bad request' }, 400);
+      if (!env.FCM_SERVICE_ACCOUNT) return json({ error: 'push off' }, 503);
+      const data = { type: 'notice', title, body };
+      let sent = 0;
+      if (to === 'all') sent = (await fcmTopic(env, 'all', data)) ? 1 : 0;
+      else {
+        const i = await db.prepare('SELECT push FROM installs WHERE fp=?1').bind(to).first();
+        if (!i || !i.push) return json({ error: 'no push' }, 404);
+        const dead = await fcmSend(env, [i.push], data);
+        if (dead.length) { await db.prepare("UPDATE installs SET push='' WHERE fp=?1").bind(to).run(); return json({ error: 'gone' }, 410); }
+        sent = 1;
+      }
+      if (!sent) return json({ error: 'push failed' }, 502);
+      await db.prepare('INSERT INTO notices(created, title, body, target) VALUES(?1, ?2, ?3, ?4)').bind(now, title, body, to).run();
+      return json({ ok: true });
+    }
+    case 'noticeList': {
+      const rows = await db.prepare(`SELECT n.id, n.created, n.title, n.body, n.target, i.name, i.device FROM notices n LEFT JOIN installs i ON i.fp=n.target ORDER BY n.id DESC LIMIT 50`).all();
+      return json({ ok: true, notices: rows.results.map((r) => ({ ...r, name: r.name || '', device: r.device || '' })) });
+    }
     case 'chatStatus': {
       if (!['open', 'closed', 'blocked'].includes(b.status)) return json({ error: 'bad request' }, 400);
       const r = await db.prepare("UPDATE chats SET status=?2 WHERE id=?1 AND status!='merged'").bind(int(b.cid), b.status).run();
@@ -1188,14 +1219,49 @@ async function fcmSend(env, tokens, data) {
   const access = await fcmAccess(env, sa);
   const dead = [];
   for (const token of tokens) {
-    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' },
-      body: JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: '86400s' } } }),
-    });
+    const r = await fcmPost(sa, access, { token, data });
     if (r.status === 404 || (r.status === 400 && /UNREGISTERED|INVALID_ARGUMENT/.test(await r.text()))) dead.push(token);
   }
   return dead;
 }
+
+const fcmPost = (sa, access, message) => fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+  method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' },
+  body: JSON.stringify({ message: { ...message, android: { priority: 'HIGH', ttl: '86400s' } } }),
+});
+
+/** One message to every app subscribed to [topic] (the customer app joins "all"): a single request, however many phones. */
+async function fcmTopic(env, topic, data) {
+  if (!env.FCM_SERVICE_ACCOUNT) return false;
+  let sa;
+  try { sa = JSON.parse(env.FCM_SERVICE_ACCOUNT); } catch { return false; }
+  const r = await fcmPost(sa, await fcmAccess(env, sa), { topic, data });
+  return r.ok;
+}
+
+// ---- installs and notices: each customer app says it is there (with its push token); the owner sends a notice to all of them or to one ----
+const MAX_NEW_INSTALLS_PER_HOUR = 10; // per IP
+
+async function installHello(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const fp = String(b.fp || ''), push = String(b.push || '');
+  const device = chatLine(b.device, 14).toUpperCase(), name = chatLine(b.name, 60), ver = chatLine(b.ver, 20);
+  if (!FP_RE.test(fp) || (push && !PUSH_RE.test(push)) || (device && !DEV_RE.test(device))) return json({ error: 'bad request' }, 400);
+  const db = env.DB, now = Date.now();
+  const known = await db.prepare('SELECT fp FROM installs WHERE fp=?1').bind(fp).first();
+  if (!known) {
+    const ip = await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));
+    const recent = await db.prepare('SELECT COUNT(*) AS n FROM installs WHERE ip=?1 AND created>?2').bind(ip, now - 3600000).first();
+    if (recent.n >= MAX_NEW_INSTALLS_PER_HOUR) return json({ error: 'slow down' }, 429);
+    await db.prepare('INSERT INTO installs(fp, created, last, ip) VALUES(?1, ?2, ?2, ?3)').bind(fp, now, ip).run();
+  }
+  await db.prepare("UPDATE installs SET last=?2, push=CASE WHEN ?3!='' THEN ?3 ELSE push END, name=CASE WHEN ?4!='' THEN ?4 ELSE name END, device=CASE WHEN ?5!='' THEN ?5 ELSE device END, ver=CASE WHEN ?6!='' THEN ?6 ELSE ver END WHERE fp=?1")
+    .bind(fp, now, push, name, device, ver).run();
+  return json({ ok: true });
+}
+
+
 
 /** Runs [job] after the answer when the Worker gives a ctx (so a slow push never slows the app), else right away; a failure is only logged. */
 async function later(ctx, job) {
@@ -1268,6 +1334,7 @@ export async function handle(request, env, ctx) {
     if (url.pathname === '/api/chat/open') return await chatOpen(env, request);
     if (url.pathname === '/api/chat/send') return await chatSend(env, request, ctx);
     if (url.pathname === '/api/chat/push') return await chatPush(env, request);
+    if (url.pathname === '/api/install') return await installHello(env, request);
     if (url.pathname === '/api/chat/poll') return await chatPoll(env, request);
   } catch (e) {
     console.error('server error', e);

@@ -1,0 +1,123 @@
+package com.sharkaawy.carlauncher.phone
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.sharkaawy.carlauncher.shared.AdminError
+import com.sharkaawy.carlauncher.shared.InstallList
+import com.sharkaawy.carlauncher.shared.NoticeApi
+import com.sharkaawy.carlauncher.shared.NoticeRow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Notices from the owner. The customer app says hello to the server when it starts (with its push token, and joins the "all" topic),
+ * so the owner's app can list who has it and send a notice to everyone or to one of them.
+ */
+internal object NoticeHub {
+    private lateinit var app: Application
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private const val CHANNEL = "notices"
+
+    fun init(a: Application) {
+        app = a
+        if (!BuildConfig.OWNER_TOOLS) hello()
+    }
+
+    // ---- the customer app ----
+
+    /** Tells the server this app is here: the push token (when Firebase is set up), the account name, the paired screen, the version. */
+    fun hello(push: String? = null) {
+        if (BuildConfig.OWNER_TOOLS || !::app.isInitialized) return
+        scope.launch {
+            val token = push ?: pushToken()
+            // the paired screen is known a moment after start, when the app has reached it; not waiting long for it
+            val dev = withTimeoutOrNull(20_000) { Hub.device.first { it != null } }
+            runCatching {
+                NoticeApi.hello(Hub.serverBase(), ChatHub.fingerprint(app), token.orEmpty(), Hub.account.value.user.orEmpty(), dev?.deviceId.orEmpty(), BuildConfig.VERSION_NAME)
+            }
+        }
+    }
+
+    /** This phone's Firebase token (and a place in the "all" topic), or null when the app was built without Firebase. */
+    private suspend fun pushToken(): String? = try {
+        if (com.google.firebase.FirebaseApp.getApps(app).isEmpty()) null else {
+            val m = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+            m.subscribeToTopic("all")
+            kotlinx.coroutines.suspendCancellableCoroutine { k ->
+                m.token.addOnSuccessListener { k.resumeWith(Result.success(it)) }.addOnFailureListener { k.resumeWith(Result.success(null)) }
+            }
+        }
+    } catch (_: Exception) { null }
+
+    /** A notice came: shown as a notification (each its own, so several stay). */
+    fun show(c: Context, title: String, body: String) {
+        runCatching {
+            val nm = NotificationManagerCompat.from(c)
+            if (!nm.areNotificationsEnabled()) return
+            if (Build.VERSION.SDK_INT >= 26) {
+                (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                    .createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.notice_channel), NotificationManager.IMPORTANCE_HIGH))
+            }
+            val open = PendingIntent.getActivity(c, 19, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val n = NotificationCompat.Builder(c, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title.ifBlank { c.getString(R.string.app_name) })
+                .setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true).setContentIntent(open).build()
+            try { nm.notify((System.currentTimeMillis() and 0xFFFFFFF).toInt(), n) } catch (_: SecurityException) { }
+        }
+    }
+
+    // ---- the owner app ----
+
+    data class State(val installs: InstallList? = null, val sent: List<NoticeRow> = emptyList(), val busy: Boolean = false, val sending: Boolean = false, val error: String? = null, val done: Boolean = false)
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private fun fail(e: AdminError) = when (e.message) {
+        "push off" -> "push off"; "no push", "gone" -> "no push"; else -> if (e.http == 0) "offline" else e.message ?: "?"
+    }
+
+    fun load(q: String = "") {
+        val k = Hub.owner.value ?: return
+        _state.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val i = NoticeApi.installs(Hub.serverBase(), k.privateHex, q.trim())
+                val n = NoticeApi.notices(Hub.serverBase(), k.privateHex)
+                _state.update { it.copy(installs = i, sent = n, busy = false, error = null) }
+            } catch (e: AdminError) { _state.update { it.copy(busy = false, error = fail(e), installs = it.installs ?: InstallList(emptyList(), 0, 0)) } }
+        }
+    }
+
+    /** [to] = "all" or one install's fingerprint. */
+    fun send(title: String, body: String, to: String) {
+        val k = Hub.owner.value ?: return
+        _state.update { it.copy(sending = true, done = false, error = null) }
+        scope.launch {
+            try {
+                NoticeApi.send(Hub.serverBase(), k.privateHex, title.trim(), body.trim(), to)
+                _state.update { it.copy(sending = false, done = true) }
+                load()
+            } catch (e: AdminError) { _state.update { it.copy(sending = false, error = fail(e)) } }
+        }
+    }
+
+    fun clearDone() = _state.update { it.copy(done = false) }
+}

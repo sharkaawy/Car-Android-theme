@@ -128,3 +128,46 @@ object ChatApi {
     /** open | closed | blocked */
     fun setStatus(base: String, key: String, id: Long, status: String) { AdminApi.call(base, key, "chatStatus", mapOf("cid" to id, "status" to status)) }
 }
+
+/** A customer app the server knows (it said hello): who, which screen, which version, and whether a notice can reach it. */
+data class InstallRow(val fp: String, val createdMs: Long, val lastMs: Long, val name: String, val device: String, val ver: String, val push: Boolean, val chatName: String) {
+    /** What to call it in the owner's list: the account or chat name, else the screen ID, else a short piece of the fingerprint. */
+    val title: String get() = name.ifBlank { chatName.ifBlank { device.ifBlank { "#" + fp.take(6) } } }
+}
+
+data class InstallList(val rows: List<InstallRow>, val total: Int, val reachable: Int)
+
+/** A notice the owner sent: [target] "all" or one install (then [name] / [device] say whose). */
+data class NoticeRow(val id: Long, val createdMs: Long, val title: String, val body: String, val target: String, val name: String, val device: String)
+
+/** Notices from the owner to the customer apps (pushed through Firebase). */
+object NoticeApi {
+    fun parseInstalls(o: JSONObject): InstallList {
+        val a = o.optJSONArray("installs") ?: JSONArray()
+        return InstallList((0 until a.length()).map { a.getJSONObject(it).let { r ->
+            InstallRow(r.optString("fp"), r.optLong("created"), r.optLong("last"), r.optString("name"), r.optString("device"), r.optString("ver"), r.optBoolean("push"), r.optString("chatName"))
+        } }, o.optInt("total"), o.optInt("reachable"))
+    }
+
+    fun parseNotices(o: JSONObject): List<NoticeRow> {
+        val a = o.optJSONArray("notices") ?: JSONArray()
+        return (0 until a.length()).map { a.getJSONObject(it).let { r -> NoticeRow(r.optLong("id"), r.optLong("created"), r.optString("title"), r.optString("body"), r.optString("target"), r.optString("name"), r.optString("device")) } }
+    }
+
+    /** The customer app says it is there (at start, and when its push token changes). */
+    fun hello(base: String, fp: String, push: String, name: String, device: String, ver: String) {
+        val c = URL(base.trimEnd('/') + "/api/install").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 15_000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(JSONObject().put("fp", fp).put("push", push).put("name", name).put("device", device).put("ver", ver).toString().toByteArray()) }
+            if (c.responseCode != 200) throw AdminError(c.responseCode, "HTTP ${c.responseCode}")
+        } finally { c.disconnect() }
+    }
+
+    fun installs(base: String, key: String, q: String = ""): InstallList = parseInstalls(AdminApi.call(base, key, "installList", mapOf("q" to q)))
+    fun notices(base: String, key: String): List<NoticeRow> = parseNotices(AdminApi.call(base, key, "noticeList"))
+    /** [to] = "all" or one install's fingerprint. */
+    fun send(base: String, key: String, title: String, body: String, to: String) { AdminApi.call(base, key, "notify", mapOf("title" to title, "body" to body, "to" to to)) }
+}

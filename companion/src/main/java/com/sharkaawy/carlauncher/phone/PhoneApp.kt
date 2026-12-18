@@ -8,5 +8,6 @@ class PhoneApp : Application() {
         Hub.init(this)
         GarageStore.init(this)
         ChatHub.init(this)
+        NoticeHub.init(this)
     }
 }

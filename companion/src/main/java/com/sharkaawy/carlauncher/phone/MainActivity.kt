@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         openChat(intent)
         handleShare(intent)
-        setContent { PhoneTheme { PhoneScreens(tab, { tab = it }) } }
+        setContent { PhoneTheme { PermissionGate { PhoneScreens(tab, { tab = it }) } } }
     }
 
     override fun onNewIntent(intent: Intent) {

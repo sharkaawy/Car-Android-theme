@@ -605,4 +605,44 @@
     <string name="chat_notif_owner">%1$d unread customer messages</string>
     <string name="chat_contact_hint">Ask anything and get the reply in the app.</string>
     <string name="chat_open">Open the chat</string>
+
+    <!-- permissions, notices -->
+    <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
+    <string name="perm_title">A few permissions first</string>
+    <string name="perm_intro">The app needs these to work. Allow them all to continue.</string>
+    <string name="perm_notif">Notifications</string>
+    <string name="perm_notif_why">Replies from the chat, notices, and car reminders.</string>
+    <string name="perm_audio">Music on the phone</string>
+    <string name="perm_audio_why">To play your songs on the car screen.</string>
+    <string name="perm_files">Storage</string>
+    <string name="perm_files_why">To save files received from the car screen.</string>
+    <string name="perm_given">Allowed</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_settings_hint">Android will not ask again. Turn them on in the app settings, then come back.</string>
+    <string name="perm_open_settings">Open app settings</string>
+    <string name="perm_try_again">Ask again</string>
+    <string name="notice_page">Notices</string>
+    <string name="notice_channel">Notices</string>
+    <string name="notice_new">New notice</string>
+    <string name="notice_to_all_n">Everyone (%1$d)</string>
+    <string name="notice_to_one">One customer</string>
+    <string name="notice_to_picked">To: %1$s</string>
+    <string name="notice_pick_hint">Pick a customer from the list below.</string>
+    <string name="notice_title">Title</string>
+    <string name="notice_body">Message</string>
+    <string name="notice_send">Send</string>
+    <string name="notice_sending">Sending…</string>
+    <string name="notice_sent">Sent.</string>
+    <string name="notice_confirm_title">Send this notice?</string>
+    <string name="notice_confirm">It will go to %1$s.</string>
+    <string name="notice_push_off">Push is not set up on the server (FCM_SERVICE_ACCOUNT).</string>
+    <string name="notice_no_push">This customer cannot receive notices (old version or notifications off).</string>
+    <string name="notice_installs">Installed apps (%1$d)</string>
+    <string name="notice_search">Search by name, screen ID or version</string>
+    <string name="notice_no_installs">No apps yet.</string>
+    <string name="notice_last_seen">seen %1$s</string>
+    <string name="notice_unreachable">Cannot receive notices</string>
+    <string name="notice_history">Sent notices</string>
+    <string name="notice_all">Everyone</string>
 </resources>

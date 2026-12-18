@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AttachMoney
@@ -183,10 +184,11 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(8, Icons.Rounded.ShoppingCart, R.string.site_orders), Triple(10, Icons.Rounded.Autorenew, R.string.site_renewals),
         Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
     ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact))) +
-        Triple(15, Icons.Rounded.Forum, if (BuildConfig.OWNER_TOOLS) R.string.chat_title_owner else R.string.chat_title)
+        Triple(15, Icons.Rounded.Forum, if (BuildConfig.OWNER_TOOLS) R.string.chat_title_owner else R.string.chat_title) +
+        (if (BuildConfig.OWNER_TOOLS) listOf(Triple(16, Icons.Rounded.Campaign, R.string.notice_page)) else emptyList())
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(15, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(15, 16, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
         R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_licence to listOf(5, 15, 9), R.string.nav_system to listOf(6, 4, 7),
     )
@@ -234,7 +236,10 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 }
             },
             bottomBar = {
-                PhoneNavBar(listOf(0, 1, 2, 3, 5).mapNotNull { id -> pages.firstOrNull { it.first == id }?.let { NavPage(it.first, it.second, it.third) } }, tab, onTab)
+                // hidden while the keyboard is up, so a page you type in (the chat) keeps its room
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                val typing = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+                if (!typing) PhoneNavBar(listOf(0, 1, 2, 3, 5).mapNotNull { id -> pages.firstOrNull { it.first == id }?.let { NavPage(it.first, it.second, it.third) } }, tab, onTab)
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -257,6 +262,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     12 -> if (BuildConfig.OWNER_TOOLS) SiteTab(3)
                     9 -> if (!BuildConfig.OWNER_TOOLS) ContactTab(context, onTab)
                     15 -> ChatTab()
+                    16 -> if (BuildConfig.OWNER_TOOLS) NoticesTab()
                     else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context, onTab)
                 }
             }

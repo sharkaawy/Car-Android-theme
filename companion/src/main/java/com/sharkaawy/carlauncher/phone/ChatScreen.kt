@@ -1,9 +1,5 @@
 package com.sharkaawy.carlauncher.phone
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -32,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,9 +71,6 @@ private fun WhileShown(key: Any?, everyMs: Long, tick: () -> Unit) {
 /** The chat page: the customer's one chat, or the owner's list of chats. */
 @Composable
 internal fun ChatTab() {
-    // the first visit asks for the permission to show a notification when a reply comes (Android 13 and later)
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
     if (BuildConfig.OWNER_TOOLS) OwnerChats() else CustomerChat()
 }
 
@@ -87,7 +80,6 @@ private fun CustomerChat() {
     var first by remember { mutableStateOf(true) }
     WhileShown(Unit, 3000) { if (first) { first = false; ChatHub.openMine() } else ChatHub.pollMine() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.chat_intro), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChatError(s.error)
         Messages(s.messages, mineIsOwner = false, loaded = s.loaded, empty = R.string.chat_empty_customer)
         if (s.status == "blocked") Text(stringResource(R.string.chat_blocked), color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
@@ -107,26 +99,53 @@ private fun ChatError(e: String?) {
     Card(Modifier.fillMaxWidth(), tint = Color(0xFFE53935)) { Text(text, Modifier.padding(10.dp), fontSize = 13.sp) }
 }
 
-/** The messages, newest at the bottom; the list follows a new one. [mineIsOwner]: whose messages sit on this side (the end). */
+/** The messages, newest at the bottom (the list starts there and follows a new one), with a date line between days.
+ *  Messages of one side within a few minutes sit close together; [mineIsOwner]: whose messages sit on this side (the end). */
 @Composable
 private fun ColumnScope.Messages(list: List<ChatMsg>, mineIsOwner: Boolean, loaded: Boolean, empty: Int) {
     val state = rememberLazyListState()
-    LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1) }
-    val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    // reversed: item 0 is the newest, so the list opens at the bottom and stays there as messages come
+    val rows = remember(list) { list.asReversed() }
+    LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(0) }
+    val clock = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
+    val dayFmt = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    val today = stringResource(R.string.chat_today)
+    val yesterday = stringResource(R.string.chat_yesterday)
+    fun dayOf(ms: Long): Long { val c = java.util.Calendar.getInstance(); c.timeInMillis = ms; return c.get(java.util.Calendar.YEAR) * 1000L + c.get(java.util.Calendar.DAY_OF_YEAR) }
+    val nowDay = dayOf(System.currentTimeMillis())
+    val yDay = dayOf(System.currentTimeMillis() - 86_400_000L)
     Box(Modifier.weight(1f).fillMaxWidth()) {
         if (list.isEmpty()) Text(stringResource(if (loaded) empty else R.string.site_loading), Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
-        LazyColumn(Modifier.fillMaxSize(), state = state, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(list, key = { it.id }) { m ->
+        LazyColumn(Modifier.fillMaxSize(), state = state, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
+            items(rows.size, key = { rows[it].id }) { i ->
+                val m = rows[i]
+                val older = rows.getOrNull(i + 1)   // the message above this one
+                val newer = rows.getOrNull(i - 1)   // the message below
                 val mine = m.fromOwner == mineIsOwner
-                val shape = RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                    Column(
-                        Modifier.widthIn(max = 300.dp).clip(shape)
-                            .background(if (mine) Color(0x33E3A55C) else Color(0x1FFFFFFF))
-                            .border(1.dp, if (mine) OrangeEdge else Color(0x22FFFFFF), shape).padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        androidx.compose.foundation.text.selection.SelectionContainer { Text(m.body, fontSize = 16.sp) }
-                        Text(time.format(Date(m.createdMs)), Modifier.align(Alignment.End), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val day = dayOf(m.createdMs)
+                val newDay = older == null || dayOf(older.createdMs) != day
+                val joinUp = !newDay && older!!.fromOwner == m.fromOwner && m.createdMs - older.createdMs < 5 * 60_000
+                val joinDown = newer != null && dayOf(newer.createdMs) == day && newer.fromOwner == m.fromOwner && newer.createdMs - m.createdMs < 5 * 60_000
+                Column(Modifier.fillMaxWidth().padding(top = if (newDay) 4.dp else if (joinUp) 2.dp else 10.dp)) {
+                    if (newDay) {
+                        val label = when (day) { nowDay -> today; yDay -> yesterday; else -> dayFmt.format(Date(m.createdMs)) }
+                        Text(label, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(Color(0x26FFFFFF)).padding(horizontal = 12.dp, vertical = 3.dp),
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val big = 18.dp; val small = 6.dp
+                    // the corner on this side is small where the next message of the same side follows
+                    val shape = if (mine) RoundedCornerShape(topStart = big, topEnd = if (joinUp) small else big, bottomEnd = if (joinDown) small else big, bottomStart = big)
+                                else RoundedCornerShape(topStart = if (joinUp) small else big, topEnd = big, bottomEnd = big, bottomStart = if (joinDown) small else big)
+                    Row(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp, end = if (mine) 0.dp else 48.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                        Column(
+                            Modifier.clip(shape)
+                                .background(if (mine) Color(0x40E3A55C) else Color(0x24FFFFFF))
+                                .border(1.dp, if (mine) Color(0x80E3A55C) else Color(0x1FFFFFFF), shape)
+                                .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 5.dp),
+                        ) {
+                            androidx.compose.foundation.text.selection.SelectionContainer { Text(m.body, fontSize = 16.sp, lineHeight = 22.sp) }
+                            Text(clock.format(Date(m.createdMs)), Modifier.align(Alignment.End), fontSize = 10.sp, color = Color.White.copy(alpha = 0.55f))
+                        }
                     }
                 }
             }
@@ -138,14 +157,28 @@ private fun ColumnScope.Messages(list: List<ChatMsg>, mineIsOwner: Boolean, load
 @Composable
 private fun Composer(sending: Boolean, enabled: Boolean, onSend: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(text, { if (it.length <= ChatApi.MAX_BODY) text = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.chat_hint)) }, maxLines = 4, shape = RoundedCornerShape(24.dp))
-        val can = enabled && !sending && text.isNotBlank()
+    val can = enabled && !sending && text.isNotBlank()
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.text.BasicTextField(
+            text, { if (it.length <= ChatApi.MAX_BODY) text = it },
+            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x26FFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp)),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Orange1), maxLines = 5,
+            decorationBox = { inner ->
+                Box(Modifier.padding(horizontal = 18.dp, vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
+                    if (text.isEmpty()) Text(stringResource(R.string.chat_hint), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    inner()
+                }
+            },
+        )
         Box(
-            Modifier.size(52.dp).clip(RoundedCornerShape(50)).background(OrangeBrush).border(1.5.dp, OrangeEdge, RoundedCornerShape(50))
+            Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(if (can) Orange1 else Color(0x26FFFFFF))
                 .clickable(enabled = can) { onSend(text); text = "" },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.chat_send), tint = if (can) OnOrange else OnOrange.copy(alpha = 0.35f)) }
+        ) {
+            if (sending) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = OnOrange)
+            else Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.chat_send), Modifier.size(22.dp), tint = if (can) Color(0xFF22204A) else Color.White.copy(alpha = 0.4f))
+        }
     }
 }
 
