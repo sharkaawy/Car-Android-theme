@@ -102,7 +102,7 @@ internal object ChatFileStore {
         } ?: 0f else 0f
         if (turn != 0f) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(turn) }, true)
         ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
-    }
+    }.getOrNull()
 
     /**
      * Encrypts [p], hands it to [upload] (name, type, key, encrypted bytes -> the message the server wrote) and keeps this phone's copy.
