@@ -166,6 +166,22 @@ object NoticeApi {
         } finally { c.disconnect() }
     }
 
+    /** The customer app's own notices (sent to everyone since it first said hello, and to it alone), newest first. */
+    fun mine(base: String, fp: String): List<NoticeRow> {
+        val c = URL(base.trimEnd('/') + "/api/notices").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 15_000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(JSONObject().put("fp", fp).toString().toByteArray()) }
+            if (c.responseCode != 200) throw AdminError(c.responseCode, "HTTP ${c.responseCode}")
+            return parseNotices(JSONObject(c.inputStream.bufferedReader().readText()))
+        } catch (e: java.io.IOException) { throw AdminError(0, e.message ?: "offline") } finally { c.disconnect() }
+    }
+
+    /** How many of [rows] are newer than the last one seen. */
+    fun unseen(rows: List<NoticeRow>, seenId: Long): Int = rows.count { it.id > seenId }
+
     fun installs(base: String, key: String, q: String = ""): InstallList = parseInstalls(AdminApi.call(base, key, "installList", mapOf("q" to q)))
     fun notices(base: String, key: String): List<NoticeRow> = parseNotices(AdminApi.call(base, key, "noticeList"))
     /** [to] = "all" or one install's fingerprint. */

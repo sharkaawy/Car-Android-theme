@@ -2498,5 +2498,10 @@ fun chatTests() {
     eq("installs parsed", listOf(il.total, il.reachable, il.rows.size), listOf(3, 2, 2))
     eq("install titles", il.rows.map { it.title }, listOf("Salim", "#998877"))
     eq("notices parsed", NoticeApi.parseNotices(org.json.JSONObject("""{"notices":[{"id":1,"created":5,"title":"t","body":"b","target":"all","name":"","device":""}]}""")), listOf(NoticeRow(1, 5, "t", "b", "all", "", "")))
+    val mineRows = NoticeApi.parseNotices(org.json.JSONObject("""{"ok":true,"notices":[{"id":9,"created":7,"title":"Hi","body":"x"},{"id":4,"created":3,"title":"Old","body":"y"}]}"""))
+    eq("the customer's notices parsed without target", mineRows.map { it.id to it.target }, listOf(9L to "", 4L to ""))
+    eq("unseen counts newer than the last seen", NoticeApi.unseen(mineRows, 4), 1)
+    eq("nothing unseen after the newest was seen", NoticeApi.unseen(mineRows, 9), 0)
+    eq("all unseen at first", NoticeApi.unseen(mineRows, 0), 2)
     eq("messages parsed", ChatApi.parseMessages(org.json.JSONArray("""[{"id":7,"created":9,"sender":"o","body":"x"}]""")), listOf(ChatMsg(7, 9, true, "x")))
 }

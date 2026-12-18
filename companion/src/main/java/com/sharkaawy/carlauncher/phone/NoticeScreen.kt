@@ -13,7 +13,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -141,6 +149,43 @@ internal fun NoticesTab() {
                         }
                         Text(n.body, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Text(fmt.format(Date(n.createdMs)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The customer app's notices page: what the owner sent, newest first; the ones not seen before are marked. */
+@Composable
+internal fun MyNoticesTab() {
+    val s by NoticeHub.inbox.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // what was new when the page opened stays marked while it is open
+    val seenAtOpen = remember { ctx.getSharedPreferences("notices", 0).getLong("seen", 0L) }
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { NoticeHub.loadMine() } }
+    LaunchedEffect(s.rows) { if (s.rows != null) NoticeHub.markSeen() }
+    val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    val rows = s.rows
+    when {
+        rows == null && !s.offline -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        rows.isNullOrEmpty() -> Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Rounded.NotificationsNone, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(if (rows == null) R.string.notice_offline else R.string.notice_none), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (s.offline) item { Text(stringResource(R.string.notice_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(rows, key = { it.id }) { n ->
+                val fresh = n.id > seenAtOpen
+                Card(Modifier.fillMaxWidth().then(if (fresh) Modifier.clip(CardShape).border(1.5.dp, OrangeEdge, CardShape) else Modifier)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (fresh) Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(Orange1))
+                            Text(n.title.ifBlank { stringResource(R.string.app_name) }, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(n.body, fontSize = 15.sp)
+                        Text(fmt.format(Date(n.createdMs)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -644,5 +644,7 @@
     <string name="notice_last_seen">آخر ظهور %1$s</string>
     <string name="notice_unreachable">لا يصله التنبيه</string>
     <string name="notice_history">التنبيهات المرسلة</string>
+    <string name="notice_none">لا توجد تنبيهات بعد.</string>
+    <string name="notice_offline">تعذّر الاتصال بالخادم. تحقّق من اتصال الإنترنت.</string>
     <string name="notice_all">الكل</string>
 </resources>

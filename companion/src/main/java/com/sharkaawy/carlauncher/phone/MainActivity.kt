@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
     /** Opened from a chat notification: the chat page. */
     private fun openChat(intent: Intent?) {
         if (intent?.getBooleanExtra(ChatAlarm.EXTRA_OPEN, false) == true) { tab = 15; intent.removeExtra(ChatAlarm.EXTRA_OPEN) }
+        if (intent?.getBooleanExtra(NoticeHub.EXTRA_OPEN, false) == true) { tab = 17; intent.removeExtra(NoticeHub.EXTRA_OPEN) }
     }
 
     /** "Share" from another app: the files go straight to the unit and the Files tab opens to show them going. */

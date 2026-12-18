@@ -35,7 +35,7 @@ internal object NoticeHub {
 
     fun init(a: Application) {
         app = a
-        if (!BuildConfig.OWNER_TOOLS) hello()
+        if (!BuildConfig.OWNER_TOOLS) { hello(); loadMine() }
     }
 
     // ---- the customer app ----
@@ -64,6 +64,36 @@ internal object NoticeHub {
         }
     } catch (_: Exception) { null }
 
+    data class Inbox(val rows: List<NoticeRow>? = null, val busy: Boolean = false, val offline: Boolean = false)
+    private val _inbox = MutableStateFlow(Inbox())
+    val inbox: StateFlow<Inbox> = _inbox.asStateFlow()
+    private val _unseen = MutableStateFlow(0)
+    /** Notices not opened yet: the badge on the menu. */
+    val unseen: StateFlow<Int> = _unseen.asStateFlow()
+    private fun seenId() = app.getSharedPreferences("notices", 0).getLong("seen", 0L)
+
+    /** Fetches this app's notices from the server. */
+    fun loadMine() {
+        if (BuildConfig.OWNER_TOOLS || !::app.isInitialized) return
+        _inbox.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val rows = NoticeApi.mine(Hub.serverBase(), ChatHub.fingerprint(app))
+                _inbox.value = Inbox(rows)
+                _unseen.value = NoticeApi.unseen(rows, seenId())
+            } catch (_: AdminError) { _inbox.update { it.copy(busy = false, offline = true) } }
+        }
+    }
+
+    /** The notices page is open: everything in it counts as read. */
+    fun markSeen() {
+        val top = _inbox.value.rows?.maxOfOrNull { it.id } ?: return
+        if (top > seenId()) app.getSharedPreferences("notices", 0).edit().putLong("seen", top).apply()
+        _unseen.value = 0
+    }
+
+    const val EXTRA_OPEN = "open_notices"
+
     /** A notice came: shown as a notification (each its own, so several stay). */
     fun show(c: Context, title: String, body: String) {
         runCatching {
@@ -73,13 +103,14 @@ internal object NoticeHub {
                 (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                     .createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.notice_channel), NotificationManager.IMPORTANCE_HIGH))
             }
-            val open = PendingIntent.getActivity(c, 19, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val open = PendingIntent.getActivity(c, 19, Intent(c, MainActivity::class.java).putExtra(EXTRA_OPEN, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title.ifBlank { c.getString(R.string.app_name) })
                 .setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true).setContentIntent(open).build()
+            loadMine()
             try { nm.notify((System.currentTimeMillis() and 0xFFFFFFF).toInt(), n) } catch (_: SecurityException) { }
         }
     }

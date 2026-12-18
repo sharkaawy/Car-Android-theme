@@ -1239,6 +1239,18 @@ async function fcmTopic(env, topic, data) {
   return r.ok;
 }
 
+/** The customer app's notices page: what was sent to everyone since this app said hello first, and what was sent to it alone. */
+async function myNotices(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const fp = String(b.fp || '');
+  if (!FP_RE.test(fp)) return json({ error: 'bad request' }, 400);
+  const i = await env.DB.prepare('SELECT created FROM installs WHERE fp=?1').bind(fp).first();
+  if (!i) return json({ ok: true, notices: [] });
+  const rows = await env.DB.prepare("SELECT id, created, title, body FROM notices WHERE target=?1 OR (target='all' AND created>=?2) ORDER BY id DESC LIMIT 50").bind(fp, i.created).all();
+  return json({ ok: true, notices: rows.results });
+}
+
 // ---- installs and notices: each customer app says it is there (with its push token); the owner sends a notice to all of them or to one ----
 const MAX_NEW_INSTALLS_PER_HOUR = 10; // per IP
 
@@ -1335,6 +1347,7 @@ export async function handle(request, env, ctx) {
     if (url.pathname === '/api/chat/send') return await chatSend(env, request, ctx);
     if (url.pathname === '/api/chat/push') return await chatPush(env, request);
     if (url.pathname === '/api/install') return await installHello(env, request);
+    if (url.pathname === '/api/notices') return await myNotices(env, request);
     if (url.pathname === '/api/chat/poll') return await chatPoll(env, request);
   } catch (e) {
     console.error('server error', e);
