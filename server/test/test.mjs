@@ -537,6 +537,27 @@ eq('one address cannot open many chats', lastO.status, 429);
   eq('without Firebase a notice is refused', (await adm({ action: 'notify', to: 'all', title: 't', body: 'b' })).status, 503);
 }
 
+// ---- the owner's switch: messages off for every customer ----
+{
+  const fpS = '6'.repeat(64);
+  const oS = await (await cpost('/api/chat/open', { fp: fpS, name: 'Switch' }, '7.7.7.90')).json();
+  eq('messages are on at first', [oS.off, (await adm({ action: 'chatList' })).body.off], [false, false]);
+  eq('the switch needs the owner', (await post('/api/admin', JSON.stringify({ action: 'chatSwitch', off: true }))).status, 401);
+  ok('the owner turns messages off', (await adm({ action: 'chatSwitch', off: true, note: '  Back on Sunday  ' })).body.ok);
+  const l = (await adm({ action: 'chatList' })).body;
+  eq('the owner sees it off', [l.off, l.note], [true, 'Back on Sunday']);
+  const p = await (await cpost('/api/chat/poll', { fp: fpS, token: oS.token, after: 0, rev: oS.rev })).json();
+  eq('the customer sees it off, with the note', [p.off, p.note], [true, 'Back on Sunday']);
+  eq('and opening says so too', (await (await cpost('/api/chat/open', { fp: fpS }, '7.7.7.90')).json()).off, true);
+  const o2 = await (await cpost('/api/chat/open', { fp: fpS }, '7.7.7.90')).json();
+  eq('a customer cannot write', (await cpost('/api/chat/send', { fp: fpS, token: o2.token, body: 'hi' })).status, 423);
+  eq('nor send a file', (await handle(new Request('https://x/api/chat/file', { method: 'POST', body: new Uint8Array(5), headers: { 'x-fp': fpS, 'x-token': o2.token, 'x-meta': JSON.stringify({ n: 'a', m: 'image/png', k: '1'.repeat(64) }) } }), env)).status, 423);
+  const cS = l.chats.find((c) => c.name === 'Switch');
+  ok('the owner still can', (await adm({ action: 'chatReply', cid: cS.id, body: 'We are closed today' })).body.ok);
+  ok('on again', (await adm({ action: 'chatSwitch', off: false })).body.ok);
+  eq('the customer can write again', [(await (await cpost('/api/chat/send', { fp: fpS, token: o2.token, body: 'hi' })).json()).ok, (await adm({ action: 'chatList' })).body.off], [true, false]);
+}
+
 // ---- chat files ----
 {
   const fpF = '5'.repeat(64);

@@ -607,6 +607,15 @@
     <string name="chat_file_local_use">تشغل %1$s على هذا الهاتف.</string>
     <string name="chat_file_clear">حذف ملفات المحادثة</string>
     <string name="chat_file_clear_ask">هل تريد حذف جميع صور المحادثة وملفاتها من هذا الهاتف؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="chat_off_customer">المراسلة متوقفة مؤقتًا.</string>
+    <string name="chat_switch">رسائل العملاء</string>
+    <string name="chat_switch_on">مفعّلة: يستطيع العملاء مراسلتك.</string>
+    <string name="chat_switch_off">متوقفة: لا يستطيع العملاء الإرسال، ويمكنك أنت مراسلتهم.</string>
+    <string name="chat_switch_note">ملاحظة تظهر للعملاء (اختيارية)</string>
+    <string name="chat_switch_save">حفظ الملاحظة</string>
+    <string name="chat_switch_ask_title">إيقاف رسائل العملاء؟</string>
+    <string name="chat_switch_ask">لن يتمكن أي عميل من إرسال رسائل أو ملفات حتى تعيد تفعيلها، ويمكنك أنت مراسلتهم.</string>
+    <string name="chat_switch_do_off">إيقاف</string>
     <string name="chat_slow">أرسلت رسائل كثيرة متتالية. انتظر قليلًا.</string>
     <string name="chat_failed">تعذّر الوصول إلى الخادم (%1$s).</string>
     <string name="chat_none">لا توجد محادثات بعد.</string>

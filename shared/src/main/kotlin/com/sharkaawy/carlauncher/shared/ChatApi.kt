@@ -10,10 +10,11 @@ import java.security.MessageDigest
 data class ChatMsg(val id: Long, val createdMs: Long, val fromOwner: Boolean, val body: String)
 
 /** The customer's session: the token the server gave for this phone, and where the history stands. */
-data class ChatSession(val token: String, val rev: Int, val status: String)
+/** [off]: the owner turned messages off for every customer ([note] says why, may be empty). */
+data class ChatSession(val token: String, val rev: Int, val status: String, val off: Boolean = false, val note: String = "")
 
 /** What a poll brought: new messages, or (reset) the whole history again because the owner merged chats. */
-data class ChatPoll(val rev: Int, val status: String, val reset: Boolean, val messages: List<ChatMsg>)
+data class ChatPoll(val rev: Int, val status: String, val reset: Boolean, val messages: List<ChatMsg>, val off: Boolean = false, val note: String = "")
 
 /** A chat in the owner's list. [hint] > 0: another chat ([hintName]) looks like the same customer (same screen ID). */
 data class ChatRow(
@@ -25,7 +26,7 @@ data class ChatRow(
 }
 
 /** [filesUsed] of [filesCap] bytes: chat files waiting on the server to be downloaded. */
-data class ChatList(val rows: List<ChatRow>, val unread: Int, val filesUsed: Long = 0, val filesCap: Long = 0)
+data class ChatList(val rows: List<ChatRow>, val unread: Int, val filesUsed: Long = 0, val filesCap: Long = 0, val off: Boolean = false, val note: String = "")
 
 /**
  * The customer <-> owner chat on the licence server (server/src/worker.js, /api/chat/... and the owner's chat* actions).
@@ -55,7 +56,7 @@ object ChatApi {
                 if (c.isNull("lastBody")) "" else c.optString("lastBody"), c.optString("lastFrom") == "o")
         }
         val f = o.optJSONObject("files")
-        return ChatList(rows, o.optInt("unread"), f?.optLong("used") ?: 0L, f?.optLong("cap") ?: 0L)
+        return ChatList(rows, o.optInt("unread"), f?.optLong("used") ?: 0L, f?.optLong("cap") ?: 0L, o.optBoolean("off"), o.optString("note"))
     }
 
     /** The history after a poll: everything again on a reset, otherwise the new messages added (once each, in order). */
@@ -93,7 +94,7 @@ object ChatApi {
     /** Opens (or finds again) this phone's chat. [info] = app version and licence state, shown to the owner. [account] = a signed-in account token, if any. */
     fun open(base: String, fp: String, name: String, device: String, info: String, account: String?): Pair<ChatSession, List<ChatMsg>> {
         val o = post(base, "/api/chat/open", JSONObject().put("fp", fp).put("name", name).put("device", device).put("info", info).apply { if (!account.isNullOrBlank()) put("account", account) })
-        return ChatSession(o.getString("token"), o.optInt("rev"), o.optString("status", "open")) to parseMessages(o.optJSONArray("messages"))
+        return ChatSession(o.getString("token"), o.optInt("rev"), o.optString("status", "open"), o.optBoolean("off"), o.optString("note")) to parseMessages(o.optJSONArray("messages"))
     }
 
     fun send(base: String, fp: String, token: String, body: String): ChatMsg {
@@ -104,7 +105,7 @@ object ChatApi {
     /** New messages after [after]. [peek] = a background check: the messages stay unread for the owner's "seen" mark. */
     fun poll(base: String, fp: String, token: String, after: Long, rev: Int, peek: Boolean = false): ChatPoll {
         val o = post(base, "/api/chat/poll", JSONObject().put("fp", fp).put("token", token).put("after", after).put("rev", rev).put("peek", peek))
-        return ChatPoll(o.optInt("rev"), o.optString("status", "open"), o.optBoolean("reset"), parseMessages(o.optJSONArray("messages")))
+        return ChatPoll(o.optInt("rev"), o.optString("status", "open"), o.optBoolean("reset"), parseMessages(o.optJSONArray("messages")), o.optBoolean("off"), o.optString("note"))
     }
 
     /** Gives the server this phone's Firebase push token, so a reply is announced at once. */
@@ -127,6 +128,8 @@ object ChatApi {
     fun merge(base: String, key: String, from: Long, into: Long) { AdminApi.call(base, key, "chatMerge", mapOf("from" to from, "into" to into)) }
     /** "Not the same customer": the hint goes and does not come back. */
     fun dismissHint(base: String, key: String, id: Long) { AdminApi.call(base, key, "chatHintClear", mapOf("cid" to id)) }
+    /** Messages off (customers cannot write; they read [note]) or on again, for every customer. */
+    fun setOff(base: String, key: String, off: Boolean, note: String) { AdminApi.call(base, key, "chatSwitch", mapOf("off" to off, "note" to note.trim().take(300))) }
     /** open | closed | blocked */
     fun setStatus(base: String, key: String, id: Long, status: String) { AdminApi.call(base, key, "chatStatus", mapOf("cid" to id, "status" to status)) }
 }

@@ -95,6 +95,12 @@ private fun CustomerChat() {
         ChatError(s.error)
         Messages(s.messages, mineIsOwner = false, loaded = s.loaded, empty = R.string.chat_empty_customer)
         if (s.status == "blocked") Text(stringResource(R.string.chat_blocked), color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+        else if (s.off) Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), tint = Color(0xFFFB8C00)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.chat_off_customer), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (s.note.isNotBlank()) Text(s.note, fontSize = 14.sp)
+            }
+        }
         else Composer(s.sending, enabled = s.loaded, onFile = { ChatHub.sendFileMine(it) }) { ChatHub.sendMine(it) }
     }
 }
@@ -106,6 +112,7 @@ private fun ChatError(e: String?) {
         "offline" -> stringResource(R.string.chat_offline)
         "blocked" -> stringResource(R.string.chat_blocked)
         "slow" -> stringResource(R.string.chat_slow)
+        "off" -> stringResource(R.string.chat_off_customer)
         "too big" -> stringResource(R.string.chat_file_too_big)
         "full" -> stringResource(R.string.chat_file_full)
         "files limit" -> stringResource(R.string.chat_file_limit)
@@ -235,9 +242,9 @@ private fun OwnerChats() {
     val list = l
     val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     if (list == null) { Text(stringResource(R.string.site_loading), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
-    if (list.rows.isEmpty()) { Text(stringResource(R.string.chat_none), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "switch") { ChatSwitch(list.off, list.note) }
         if (list.filesCap > 0) item {
             // what waits on the server to be downloaded; it empties itself as files arrive (or after 3 days)
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -246,6 +253,7 @@ private fun OwnerChats() {
                     color = if (list.filesUsed * 10 > list.filesCap * 8) Color(0xFFE53935) else Orange1, trackColor = Color(0x26FFFFFF))
             }
         }
+        if (list.rows.isEmpty()) item { Text(stringResource(R.string.chat_none), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(list.rows, key = { it.id }) { c ->
             Card(Modifier.fillMaxWidth().clip(CardShape).clickable { ChatHub.openThread(c.id) }) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -397,4 +405,38 @@ private fun PictureViewer(f: com.sharkaawy.carlauncher.shared.ChatFile, onClose:
             }
         }
     }
+}
+
+/** The owner's switch: customers can write, or not (with a note they read, e.g. "back on Sunday"). The owner can still write either way. */
+@Composable
+private fun ChatSwitch(off: Boolean, note: String) {
+    var text by rememberSaveable(note) { mutableStateOf(note) }
+    var ask by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth(), tint = if (off) Color(0xFFFB8C00) else null) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.chat_switch), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(if (off) R.string.chat_switch_off else R.string.chat_switch_on), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(!off, { on -> if (on) ChatHub.setOff(false, "") else ask = true })
+            }
+            if (off) {
+                androidx.compose.material3.OutlinedTextField(text, { text = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.chat_switch_note)) }, maxLines = 3)
+                if (text.trim() != note) Button({ ChatHub.setOff(true, text) }) { Text(stringResource(R.string.chat_switch_save)) }
+            }
+        }
+    }
+    if (ask) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text(stringResource(R.string.chat_switch_ask_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.chat_switch_ask))
+                androidx.compose.material3.OutlinedTextField(text, { text = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.chat_switch_note)) }, maxLines = 3)
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ ask = false; ChatHub.setOff(true, text) }) { Text(stringResource(R.string.chat_switch_do_off)) } },
+        dismissButton = { androidx.compose.material3.TextButton({ ask = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }

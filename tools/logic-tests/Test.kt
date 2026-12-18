@@ -2495,6 +2495,9 @@ fun chatTests() {
         eq("an empty name", ChatFiles.safeName("  "), "file")
         val l = ChatApi.parseList(org.json.JSONObject("""{"unread":0,"files":{"used":12,"cap":500},"chats":[]}"""))
         eq("the owner's list says the space used", l.filesUsed to l.filesCap, 12L to 500L)
+        val off = ChatApi.parseList(org.json.JSONObject("""{"unread":0,"off":true,"note":"Back Sunday","chats":[]}"""))
+        eq("the owner's list says messages are off", off.off to off.note, true to "Back Sunday")
+        eq("on by default", ChatApi.parseList(org.json.JSONObject("""{"chats":[]}""")).off, false)
     }
     val fp = ChatApi.fingerprint("A1B2c3d4e5f60718")!!
     eq("fingerprint is 64 hex", Regex("^[0-9a-f]{64}$").matches(fp), true)

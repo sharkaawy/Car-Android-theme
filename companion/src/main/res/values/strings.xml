@@ -607,6 +607,15 @@
     <string name="chat_file_local_use">They take %1$s on this phone.</string>
     <string name="chat_file_clear">Delete chat files</string>
     <string name="chat_file_clear_ask">Delete all chat pictures and files from this phone? This cannot be undone.</string>
+    <string name="chat_off_customer">Messages are paused for now.</string>
+    <string name="chat_switch">Customer messages</string>
+    <string name="chat_switch_on">On: customers can write to you.</string>
+    <string name="chat_switch_off">Off: customers cannot write; you still can.</string>
+    <string name="chat_switch_note">A note customers read (optional)</string>
+    <string name="chat_switch_save">Save the note</string>
+    <string name="chat_switch_ask_title">Turn customer messages off?</string>
+    <string name="chat_switch_ask">No customer will be able to send messages or files until you turn them on again. You can still write to them.</string>
+    <string name="chat_switch_do_off">Turn off</string>
     <string name="chat_slow">Too many messages. Please wait a little.</string>
     <string name="chat_failed">Could not reach the server (%1$s).</string>
     <string name="chat_none">No chats yet.</string>

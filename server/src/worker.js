@@ -422,7 +422,8 @@ async function admin(env, req, ctx) {
         FROM chats c WHERE c.status!='merged' ORDER BY c.last DESC LIMIT ?1`).bind(Math.min(Math.max(int(b.limit, 100), 1), 300)).all();
       const un = await db.prepare("SELECT COALESCE(SUM(un_o),0) AS n FROM chats WHERE status!='merged'").first();
       const files = { used: await filesWaiting(db, now), cap: FILE_CAP };
-      return json({ ok: true, now, unread: un.n, files, chats: rows.results.map((c) => ({ ...c, lastBody: String(c.lastBody || '').startsWith(FILE_MARK) ? c.lastBody : String(c.lastBody || '').slice(0, 120) })) });
+      const off = await chatOff(env);
+      return json({ ok: true, now, unread: un.n, files, off: !!off, note: off ? off.note : '', chats: rows.results.map((c) => ({ ...c, lastBody: String(c.lastBody || '').startsWith(FILE_MARK) ? c.lastBody : String(c.lastBody || '').slice(0, 120) })) });
     }
     case 'chatUnread': {
       const un = await db.prepare("SELECT COALESCE(SUM(un_o),0) AS n, COALESCE(MAX(last),0) AS last FROM chats WHERE status!='merged' AND un_o>0").first();
@@ -445,6 +446,12 @@ async function admin(env, req, ctx) {
       const m = await db.prepare("SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender='o' ORDER BY id DESC LIMIT 1").bind(c.id).first();
       await later(ctx, () => pushToCustomer(env, c.id, body, m.id));
       return json({ ok: true, id: m.id, created: m.created });
+    }
+    case 'chatSwitch': {
+      // off: customers cannot write (the owner still can), and they read `note`
+      if (b.off) await db.prepare("INSERT INTO meta(k,v) VALUES('chat_off',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify({ note: chatLine(b.note, 300) })).run();
+      else await db.prepare("DELETE FROM meta WHERE k='chat_off'").run();
+      return json({ ok: true });
     }
     case 'chatFileTicket': {
       // the owner's app may then upload one file into this chat (within 10 minutes)
@@ -1114,6 +1121,13 @@ const CHAT_HISTORY = 300;           // messages given back at most
 const chatLine = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const chatBody = (v) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, MAX_CHAT_BODY);
 
+/** The owner's switch for every customer: null = messages are on, else { note } (what the customers read; may be empty). */
+async function chatOff(env) {
+  const v = await meta(env, 'chat_off');
+  if (!v) return null;
+  try { return { note: String(JSON.parse(v).note || '') }; } catch { return { note: '' }; }
+}
+
 async function chatMessages(db, chat, after = 0) {
   const r = await db.prepare('SELECT id, created, sender, body FROM chat_msgs WHERE chat=?1 AND id>?2 ORDER BY id DESC LIMIT ?3').bind(chat, after, CHAT_HISTORY).all();
   return r.results.reverse();
@@ -1152,7 +1166,8 @@ async function chatOpen(env, req) {
     .bind(id, name, device, user || '', info).run();
   await chatHint(db, id);
   const c = await db.prepare('SELECT status, rev FROM chats WHERE id=?1').bind(id).first();
-  return json({ ok: true, token, rev: c.rev, status: c.status, messages: await chatMessages(db, id) });
+  const off = await chatOff(env);
+  return json({ ok: true, token, rev: c.rev, status: c.status, off: !!off, note: off ? off.note : '', messages: await chatMessages(db, id) });
 }
 
 /** The chat this phone's fingerprint and token lead to, or null. */
@@ -1170,6 +1185,7 @@ async function chatSend(env, req, ctx) {
   const a = await chatAuth(db, b);
   if (!a) return json({ error: 'open again' }, 401);
   if (a.status === 'blocked') return json({ error: 'blocked' }, 403);
+  if (await chatOff(env)) return json({ error: 'chat off' }, 423);
   const body = chatBody(b.body);
   if (!body) return json({ error: 'bad request' }, 400);
   const recent = await db.prepare("SELECT COUNT(*) AS n FROM chat_msgs WHERE chat=?1 AND sender='c' AND created>?2").bind(a.chat, now - 3600000).first();
@@ -1192,7 +1208,8 @@ async function chatPoll(env, req) {
   const reset = int(b.rev, -1) !== a.rev;
   const messages = await chatMessages(db, a.chat, reset ? 0 : Math.max(int(b.after), 0));
   if (!b.peek) await db.prepare('UPDATE chats SET un_c=0 WHERE id=?1').bind(a.chat).run();
-  return json({ ok: true, rev: a.rev, status: a.status, reset, messages });
+  const off = await chatOff(env);
+  return json({ ok: true, rev: a.rev, status: a.status, off: !!off, note: off ? off.note : '', reset, messages });
 }
 
 
@@ -1244,6 +1261,7 @@ async function chatFileUpload(env, req, ctx) {
     const a = await chatAuth(db, { fp: req.headers.get('x-fp'), token: req.headers.get('x-token') });
     if (!a) return json({ error: 'open again' }, 401);
     if (a.status === 'blocked') return json({ error: 'blocked' }, 403);
+    if (await chatOff(env)) return json({ error: 'chat off' }, 423);
     chat = a.chat; sender = 'c'; id = hex(crypto.getRandomValues(new Uint8Array(16)));
   }
   const declared = int(req.headers.get('content-length'), 0);

@@ -42,7 +42,8 @@ internal object ChatHub {
     private val owner get() = BuildConfig.OWNER_TOOLS
 
     /** The customer's chat: the messages, whether it is blocked, and what is going on. [error] = why the last call failed (stays until one works). */
-    data class Mine(val messages: List<ChatMsg> = emptyList(), val status: String = "open", val loaded: Boolean = false, val sending: Boolean = false, val error: String? = null)
+    /** [off]: the owner turned messages off for every customer ([note]: why). */
+    data class Mine(val messages: List<ChatMsg> = emptyList(), val status: String = "open", val loaded: Boolean = false, val sending: Boolean = false, val error: String? = null, val off: Boolean = false, val note: String = "")
     private val _mine = MutableStateFlow(Mine())
     val mine: StateFlow<Mine> = _mine.asStateFlow()
 
@@ -145,7 +146,7 @@ internal object ChatHub {
                     val d = Hub.device.value
                     val (s, msgs) = ChatApi.open(Hub.serverBase(), fingerprint(app), name(), d?.deviceId.orEmpty(), info(d), app.getSharedPreferences("account", 0).getString("token", null))
                     prefs.edit().putString("token", s.token).putInt("rev", s.rev).putLong("seen", ChatApi.lastId(msgs)).putLong("notified", ChatApi.lastId(msgs)).apply()
-                    _mine.value = Mine(msgs, s.status, loaded = true)
+                    _mine.value = Mine(msgs, s.status, loaded = true, off = s.off, note = s.note)
                     setUnread(0)
                     ChatAlarm.schedule(app)
                     registerPush()
@@ -164,7 +165,7 @@ internal object ChatHub {
                     val p = ChatApi.poll(Hub.serverBase(), fingerprint(app), token, ChatApi.lastId(cur), prefs.getInt("rev", 0))
                     val msgs = ChatApi.apply(cur, p)
                     prefs.edit().putInt("rev", p.rev).putLong("seen", ChatApi.lastId(msgs)).putLong("notified", ChatApi.lastId(msgs)).apply()
-                    _mine.update { it.copy(messages = msgs, status = p.status, error = null) }
+                    _mine.update { it.copy(messages = msgs, status = p.status, error = null, off = p.off, note = p.note) }
                     setUnread(0)
                 } catch (e: AdminError) {
                     if (e.http == 401) { prefs.edit().remove("token").apply() } else _mine.update { it.copy(error = failed(e)) }
@@ -185,6 +186,7 @@ internal object ChatHub {
                 _mine.update { it.copy(messages = (it.messages + m).sortedBy { x -> x.id }, sending = false, error = null) }
                 pollMine()
             } catch (e: AdminError) {
+                if (e.http == 423) { _mine.update { it.copy(sending = false, off = true) }; pollMine(); return@launch }
                 _mine.update { it.copy(sending = false, error = if (e.http == 403) "blocked" else if (e.http == 429) "slow" else failed(e)) }
                 if (e.http == 401) { prefs.edit().remove("token").apply(); openMine() }
             }
@@ -212,6 +214,7 @@ internal object ChatHub {
     private fun fileFailed(e: Exception): String = when {
         e is ChatFileStore.TooBig || (e is AdminError && e.http == 413) -> "too big"
         e is AdminError && e.http == 507 -> "full"
+        e is AdminError && e.http == 423 -> "off"
         e is AdminError && e.http == 429 -> "files limit"
         e is AdminError && e.http == 403 -> "blocked"
         e is AdminError -> failed(e)
@@ -292,6 +295,8 @@ internal object ChatHub {
         // merged while reading it: carry on in the chat it went into
         if (_thread.value?.id == from) openThread(into)
     }
+    /** Messages off for every customer (with [note] for them to read), or on again. */
+    fun setOff(off: Boolean, note: String) = ownerAct { ChatApi.setOff(Hub.serverBase(), it, off, note) }
     fun dismissHint(id: Long) = ownerAct { ChatApi.dismissHint(Hub.serverBase(), it, id) }
     fun setStatus(id: Long, status: String) = ownerAct { ChatApi.setStatus(Hub.serverBase(), it, id, status) }
 
