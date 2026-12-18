@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Edit
