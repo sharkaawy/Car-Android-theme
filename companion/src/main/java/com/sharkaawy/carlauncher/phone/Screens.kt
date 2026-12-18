@@ -673,6 +673,23 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
             }
         }
         item {
+            // pictures and files of the chat kept on this phone
+            SettingsSection(stringResource(R.string.chat_file_local_title)) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val arrived by ChatFileStore.arrived.collectAsStateWithLifecycle()
+                var ask by remember { mutableStateOf(false) }
+                val used by androidx.compose.runtime.produceState(0L, arrived) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatFileStore.usedBytes(ctx) } }
+                Text(stringResource(R.string.chat_file_local_use, ChatFileStore.sizeText(used)), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (used > 0) TextButton({ ask = true }) { Text(stringResource(R.string.chat_file_clear)) }
+                if (ask) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { ask = false },
+                    text = { Text(stringResource(R.string.chat_file_clear_ask)) },
+                    confirmButton = { TextButton({ ask = false; ChatFileStore.clear(ctx) }) { Text(stringResource(R.string.chat_file_clear)) } },
+                    dismissButton = { TextButton({ ask = false }) { Text(stringResource(android.R.string.cancel)) } },
+                )
+            }
+        }
+        item {
             SettingsSection(stringResource(R.string.settings_about)) {
                 Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, fontSize = 15.sp)
                 OutlinedButton({ onTab(6) }) { Text(stringResource(R.string.settings_updates_open)) }

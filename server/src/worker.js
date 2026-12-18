@@ -421,7 +421,8 @@ async function admin(env, req, ctx) {
           (SELECT h.name FROM chats h WHERE h.id=c.hint) AS hintName
         FROM chats c WHERE c.status!='merged' ORDER BY c.last DESC LIMIT ?1`).bind(Math.min(Math.max(int(b.limit, 100), 1), 300)).all();
       const un = await db.prepare("SELECT COALESCE(SUM(un_o),0) AS n FROM chats WHERE status!='merged'").first();
-      return json({ ok: true, now, unread: un.n, chats: rows.results.map((c) => ({ ...c, lastBody: String(c.lastBody || '').slice(0, 120) })) });
+      const files = { used: await filesWaiting(db, now), cap: FILE_CAP };
+      return json({ ok: true, now, unread: un.n, files, chats: rows.results.map((c) => ({ ...c, lastBody: String(c.lastBody || '').startsWith(FILE_MARK) ? c.lastBody : String(c.lastBody || '').slice(0, 120) })) });
     }
     case 'chatUnread': {
       const un = await db.prepare("SELECT COALESCE(SUM(un_o),0) AS n, COALESCE(MAX(last),0) AS last FROM chats WHERE status!='merged' AND un_o>0").first();
@@ -444,6 +445,14 @@ async function admin(env, req, ctx) {
       const m = await db.prepare("SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender='o' ORDER BY id DESC LIMIT 1").bind(c.id).first();
       await later(ctx, () => pushToCustomer(env, c.id, body, m.id));
       return json({ ok: true, id: m.id, created: m.created });
+    }
+    case 'chatFileTicket': {
+      // the owner's app may then upload one file into this chat (within 10 minutes)
+      const c = await db.prepare('SELECT id, status FROM chats WHERE id=?1').bind(int(b.cid)).first();
+      if (!c || c.status === 'merged') return json({ error: 'not found' }, 404);
+      const t = hex(crypto.getRandomValues(new Uint8Array(16)));
+      await db.prepare("INSERT INTO chat_files(id, chat, sender, size, created, expires) VALUES(?1, ?2, 'o', -1, ?3, ?4)").bind(t, c.id, now, now + 600000).run();
+      return json({ ok: true, ticket: t });
     }
     case 'chatMerge': {
       // `from` (usually the newer chat) goes into `into`: its messages and phones move over and it disappears from the list.
@@ -1187,6 +1196,105 @@ async function chatPoll(env, req) {
 }
 
 
+// ---- chat files: a picture or a file passes through here only until the other side has it ----
+// The phone encrypts it (AES-GCM, a fresh key that travels in the chat message) and keeps its own copy; the server keeps the bytes in KV
+// until the other side downloads them (then they are deleted at once) or for FILE_DAYS at most (KV forgets them by itself).
+// Limits keep the storage from filling: a size per file, a total per customer, a count per day, and a ceiling for everything.
+const FILE_MAX = 5 * 1024 * 1024 + 64;          // bytes, after encryption
+const FILE_DAYS = 3;
+const DAY_MS = 86400000;
+const FILE_CAP = 500 * 1024 * 1024;              // everything waiting to be downloaded, all chats together
+const FILE_CHAT_PENDING = 20 * 1024 * 1024;      // waiting, from one customer
+const FILE_CHAT_PER_DAY = 30;                    // sent by one customer in a day
+const FILE_ID_RE = /^[0-9a-f]{32}$/;
+const MIME_RE = /^[a-z0-9.+-]{1,40}\/[a-z0-9.+-]{1,60}$/;
+const FILE_MARK = '\u0001';                      // a chat message that starts with it is a file: the rest is its JSON
+const filesKv = (env) => env.FILES || env.APKS;
+
+/** Bytes waiting to be downloaded (all chats, or one chat from one side). */
+async function filesWaiting(db, now, chat = 0, sender = '') {
+  const r = chat
+    ? await db.prepare('SELECT COALESCE(SUM(size),0) AS n FROM chat_files WHERE chat=?1 AND sender=?2 AND got=0 AND expires>?3 AND size>0').bind(chat, sender, now).first()
+    : await db.prepare('SELECT COALESCE(SUM(size),0) AS n FROM chat_files WHERE got=0 AND expires>?1 AND size>0').bind(now).first();
+  return r.n;
+}
+
+/** What a push says about a file message. */
+const fileLabel = (meta) => (/^image\//.test(meta.m) ? '📷 ' : '📎 ') + meta.n;
+
+/**
+ * Upload: the encrypted bytes as the body; header x-meta = JSON { n: name, m: type, k: key (64 hex) }.
+ * The customer app signs in with x-fp and x-token (as the other chat calls); the owner app with x-ticket from the admin action chatFileTicket.
+ * The chat message is written here too, so a file never arrives without its message or the other way round.
+ */
+async function chatFileUpload(env, req, ctx) {
+  const db = env.DB, now = Date.now(), kv = filesKv(env);
+  if (!kv) return json({ error: 'files off' }, 503);
+  let meta;
+  try { meta = JSON.parse(req.headers.get('x-meta') || ''); } catch { return json({ error: 'bad request' }, 400); }
+  const name = chatLine(meta && meta.n, 120) || 'file', mime = String((meta && meta.m) || '').toLowerCase(), key = String((meta && meta.k) || '');
+  if (!MIME_RE.test(mime) || !FP_RE.test(key)) return json({ error: 'bad request' }, 400);
+  let chat, sender, id;
+  const ticket = String(req.headers.get('x-ticket') || '');
+  if (ticket) {
+    const t = FILE_ID_RE.test(ticket) ? await db.prepare("SELECT chat FROM chat_files WHERE id=?1 AND sender='o' AND size=-1 AND created>?2").bind(ticket, now - 600000).first() : null;
+    if (!t) return json({ error: 'not allowed' }, 401);
+    chat = t.chat; sender = 'o'; id = ticket;
+  } else {
+    const a = await chatAuth(db, { fp: req.headers.get('x-fp'), token: req.headers.get('x-token') });
+    if (!a) return json({ error: 'open again' }, 401);
+    if (a.status === 'blocked') return json({ error: 'blocked' }, 403);
+    chat = a.chat; sender = 'c'; id = hex(crypto.getRandomValues(new Uint8Array(16)));
+  }
+  const declared = int(req.headers.get('content-length'), 0);
+  if (declared > FILE_MAX) return json({ error: 'too big' }, 413);
+  const bytes = await req.arrayBuffer();
+  if (!bytes.byteLength) return json({ error: 'bad request' }, 400);
+  if (bytes.byteLength > FILE_MAX) return json({ error: 'too big' }, 413);
+  // rows are kept until they expire (the counts per day need them), the bytes only until downloaded
+  await db.prepare('DELETE FROM chat_files WHERE expires<?1').bind(now - DAY_MS).run();
+  if (await filesWaiting(db, now) + bytes.byteLength > FILE_CAP) return json({ error: 'full' }, 507);
+  if (sender === 'c') {
+    if (await filesWaiting(db, now, chat, 'c') + bytes.byteLength > FILE_CHAT_PENDING) return json({ error: 'too much' }, 429);
+    const n = await db.prepare("SELECT COUNT(*) AS n FROM chat_files WHERE chat=?1 AND sender='c' AND created>?2").bind(chat, now - DAY_MS).first();
+    if (n.n >= FILE_CHAT_PER_DAY) return json({ error: 'slow down' }, 429);
+  }
+  await kv.put('cf:' + id, bytes, { expirationTtl: FILE_DAYS * 86400 });
+  const expires = now + FILE_DAYS * DAY_MS;
+  await db.prepare('INSERT INTO chat_files(id, chat, sender, size, created, expires) VALUES(?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(id) DO UPDATE SET size=?4, created=?5, expires=?6')
+    .bind(id, chat, sender, bytes.byteLength, now, expires).run();
+  const m = { m: mime, n: name, s: bytes.byteLength, f: id, k: key, x: expires };
+  const body = FILE_MARK + JSON.stringify(m);
+  await db.prepare('INSERT INTO chat_msgs(chat, created, sender, body) VALUES(?1, ?2, ?3, ?4)').bind(chat, now, sender, body).run();
+  if (sender === 'c') await db.prepare("UPDATE chats SET last=?2, un_o=un_o+1, status='open' WHERE id=?1").bind(chat, now).run();
+  else await db.prepare("UPDATE chats SET last=?2, un_c=un_c+1, un_o=0, status=CASE WHEN status='closed' THEN 'open' ELSE status END WHERE id=?1").bind(chat, now).run();
+  const row = await db.prepare('SELECT id, created FROM chat_msgs WHERE chat=?1 AND sender=?2 ORDER BY id DESC LIMIT 1').bind(chat, sender).first();
+  await later(ctx, () => (sender === 'c' ? pushToOwner(env, chat, fileLabel(m), now) : pushToCustomer(env, chat, fileLabel(m), row.id)));
+  return json({ ok: true, id: row.id, created: row.created, body });
+}
+
+/** The encrypted bytes, while they wait (the file id is the secret: 128 random bits, known only from the chat). */
+async function chatFileGet(env, id) {
+  const kv = filesKv(env);
+  if (!kv || !FILE_ID_RE.test(id)) return json({ error: 'not found' }, 404);
+  const r = await env.DB.prepare('SELECT got, expires FROM chat_files WHERE id=?1 AND size>0').bind(id).first();
+  if (!r || r.got || r.expires < Date.now()) return json({ error: 'gone' }, 410);
+  const bytes = await kv.get('cf:' + id, 'arrayBuffer');
+  if (!bytes) return json({ error: 'gone' }, 410);
+  return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } });
+}
+
+/** The other side has the file: the bytes go now. */
+async function chatFileGot(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const id = String(b.f || '');
+  if (!FILE_ID_RE.test(id)) return json({ error: 'bad request' }, 400);
+  const r = await env.DB.prepare('UPDATE chat_files SET got=?2 WHERE id=?1 AND got=0 AND size>0').bind(id, Date.now()).run();
+  if (r.meta.changes && filesKv(env)) await filesKv(env).delete('cf:' + id);
+  return json({ ok: true });
+}
+
 // ---- push: Firebase Cloud Messaging tells a phone at once that a chat message came (the apps still check by themselves as a fallback) ----
 // Secret FCM_SERVICE_ACCOUNT = the service account JSON from Firebase (Project settings -> Service accounts -> Generate new private key).
 const PUSH_RE = /^[A-Za-z0-9_:\-]{20,4096}$/;
@@ -1333,6 +1441,8 @@ export async function handle(request, env, ctx) {
   if (request.method === 'GET' && im && IMG[im[1]]) return new Response(imgBytes(im[1]), { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
   if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));
+  const cf = /^\/api\/chat\/file\/([0-9a-f]{32})$/.exec(url.pathname);
+  if (request.method === 'GET' && cf) return chatFileGet(env, cf[1]);
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
   try {
     if (url.pathname === '/api/check') return await check(env, request);
@@ -1349,6 +1459,8 @@ export async function handle(request, env, ctx) {
     if (url.pathname === '/api/install') return await installHello(env, request);
     if (url.pathname === '/api/notices') return await myNotices(env, request);
     if (url.pathname === '/api/chat/poll') return await chatPoll(env, request);
+    if (url.pathname === '/api/chat/file') return await chatFileUpload(env, request, ctx);
+    if (url.pathname === '/api/chat/got') return await chatFileGot(env, request);
   } catch (e) {
     console.error('server error', e);
     return json({ error: 'server error' }, 500);

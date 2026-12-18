@@ -4,4 +4,6 @@
     <cache-path name="share" path="share/" />
     <!-- The picture the camera app takes for an invoice or a document. -->
     <cache-path name="cam" path="cam/" />
+    <!-- Chat pictures and files, opened in another app or shared. -->
+    <files-path name="chat" path="chat/" />
 </paths>

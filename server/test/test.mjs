@@ -19,7 +19,12 @@ const DB = { prepare: (q) => { const st = sql.prepare(q); return { ...bound(st, 
 const gen = async () => crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 const owner = await gen(), srv = await gen(), other = await gen();
 const kv = new Map();
-const APKS = { get: async (k, type) => { const v = kv.get(k); if (v == null) return null; return type === 'arrayBuffer' ? new TextEncoder().encode(v).buffer : v; } };
+const kvTtl = new Map();
+const APKS = {
+  get: async (k, type) => { const v = kv.get(k); if (v == null) return null; return type === 'arrayBuffer' ? (typeof v === 'string' ? new TextEncoder().encode(v).buffer : v) : v; },
+  put: async (k, v, o) => { kv.set(k, v); kvTtl.set(k, o && o.expirationTtl); },
+  delete: async (k) => { kv.delete(k); },
+};
 const env = {
   DB, APKS,
   OWNER_PUBLIC_KEY: hex(await crypto.subtle.exportKey('spki', owner.publicKey)),
@@ -530,6 +535,57 @@ eq('one address cannot open many chats', lastO.status, 429);
   globalThis.fetch = realFetch;
   delete env.FCM_SERVICE_ACCOUNT;
   eq('without Firebase a notice is refused', (await adm({ action: 'notify', to: 'all', title: 't', body: 'b' })).status, 503);
+}
+
+// ---- chat files ----
+{
+  const fpF = '5'.repeat(64);
+  const oF = await (await cpost('/api/chat/open', { fp: fpF, name: 'Files' }, '7.7.7.80')).json();
+  const key = '1'.repeat(64);
+  const up = (bytes, meta, h = {}) => handle(new Request('https://x/api/chat/file', { method: 'POST', body: bytes, headers: { 'x-meta': JSON.stringify(meta), ...h } }), env);
+  const cust = { 'x-fp': fpF, 'x-token': oF.token };
+  const pic = new Uint8Array(1000).fill(7);
+  const u1 = await (await up(pic, { n: 'car.jpg', m: 'image/jpeg', k: key }, cust)).json();
+  ok('the customer sends a picture', u1.ok && u1.id > 0 && u1.body.startsWith('\u0001'));
+  const m1 = JSON.parse(u1.body.slice(1));
+  eq('its message says what it is', [m1.n, m1.m, m1.s, m1.k, /^[0-9a-f]{32}$/.test(m1.f)], ['car.jpg', 'image/jpeg', 1000, key, true]);
+  eq('the bytes wait in KV for 3 days at most', [kv.has('cf:' + m1.f), kvTtl.get('cf:' + m1.f)], [true, 3 * 86400]);
+  eq('a wrong token cannot send', (await up(pic, { n: 'a', m: 'image/jpeg', k: key }, { 'x-fp': fpF, 'x-token': 'f'.repeat(64) })).status, 401);
+  eq('a bad key is refused', (await up(pic, { n: 'a', m: 'image/jpeg', k: 'x' }, cust)).status, 400);
+  eq('a bad type is refused', (await up(pic, { n: 'a', m: 'not a type', k: key }, cust)).status, 400);
+  eq('an empty file is refused', (await up(new Uint8Array(0), { n: 'a', m: 'image/jpeg', k: key }, cust)).status, 400);
+  eq('a file over 5 MB is refused', (await up(new Uint8Array(5 * 1024 * 1024 + 100), { n: 'big', m: 'application/pdf', k: key }, cust)).status, 413);
+  let cl = await adm({ action: 'chatList' });
+  const cF = cl.body.chats.find((c) => c.name === 'Files');
+  eq('the owner sees it, whole, in the list and the space used', [cF.lastBody, cl.body.files], [u1.body, { used: 1000, cap: 500 * 1024 * 1024 }]);
+  const g = await handle(new Request('https://x/api/chat/file/' + m1.f), env);
+  eq('the owner downloads the bytes', [g.status, new Uint8Array(await g.arrayBuffer()).length], [200, 1000]);
+  eq('an unknown file is gone', (await handle(new Request('https://x/api/chat/file/' + '0'.repeat(32)), env)).status, 410);
+  eq('got', (await (await cpost('/api/chat/got', { f: m1.f })).json()).ok, true);
+  eq('once received, the bytes are deleted', [kv.has('cf:' + m1.f), (await handle(new Request('https://x/api/chat/file/' + m1.f), env)).status], [false, 410]);
+  eq('and no longer count', (await adm({ action: 'chatList' })).body.files.used, 0);
+  // the owner sends one back with a ticket
+  eq('a ticket needs the owner', (await adm({ action: 'chatFileTicket', cid: 999999 })).status, 404);
+  const t = (await adm({ action: 'chatFileTicket', cid: cF.id })).body.ticket;
+  const u2 = await (await up(new Uint8Array(500), { n: 'invoice.pdf', m: 'application/pdf', k: key }, { 'x-ticket': t })).json();
+  ok('the owner sends a file', u2.ok && JSON.parse(u2.body.slice(1)).f === t);
+  eq('a ticket is used once', (await up(new Uint8Array(5), { n: 'b', m: 'application/pdf', k: key }, { 'x-ticket': t })).status, 401);
+  const pF = await (await cpost('/api/chat/poll', { fp: fpF, token: oF.token, after: u1.id, rev: oF.rev })).json();
+  eq('the customer gets the file message', pF.messages.map((m) => [m.sender, JSON.parse(m.body.slice(1)).n]), [['o', 'invoice.pdf']]);
+  // limits: what one customer can have waiting, and how many in a day
+  const mb4 = new Uint8Array(4 * 1024 * 1024);
+  let last; for (let i = 0; i < 6; i++) last = await up(mb4, { n: 'v' + i, m: 'video/mp4', k: key }, cust);
+  eq('one customer cannot keep more than 20 MB waiting', last.status, 429);
+  for (const [k] of kv) if (k.startsWith('cf:')) kv.delete(k);
+  sql.prepare('UPDATE chat_files SET got=1').run();
+  for (let i = 0; i < 30; i++) last = await up(new Uint8Array(10), { n: 's' + i, m: 'image/png', k: key }, cust);
+  eq('nor send more than 30 in a day', last.status, 429);
+  // the ceiling for everyone
+  sql.prepare("INSERT INTO chat_files(id, chat, sender, size, created, expires) VALUES('f'||hex(randomblob(15)), 1, 'o', ?1, ?2, ?3)").run(500 * 1024 * 1024 - 100, Date.now(), Date.now() + DAY);
+  const t2 = (await adm({ action: 'chatFileTicket', cid: cF.id })).body.ticket;
+  eq('when the storage is full a file is refused (text still works)', [(await up(new Uint8Array(200), { n: 'x', m: 'image/png', k: key }, { 'x-ticket': t2 })).status,
+    (await (await cpost('/api/chat/send', { fp: fpF, token: oF.token, body: 'text is fine' })).json()).ok], [507, true]);
+  sql.prepare('DELETE FROM chat_files').run();
 }
 
 // a fixture the Kotlin tests verify (so both sides agree on the format)

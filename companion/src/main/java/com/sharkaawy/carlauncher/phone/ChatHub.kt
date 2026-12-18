@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.sharkaawy.carlauncher.shared.AdminError
 import com.sharkaawy.carlauncher.shared.ChatApi
+import com.sharkaawy.carlauncher.shared.ChatFiles
 import com.sharkaawy.carlauncher.shared.ChatList
 import com.sharkaawy.carlauncher.shared.ChatMsg
 import com.sharkaawy.carlauncher.shared.DeviceStatus
@@ -103,6 +104,13 @@ internal object ChatHub {
         if (owner) loadList()
     }
 
+    /** What a message says in a notification or the list: its text, or "picture" / the file's name. */
+    fun preview(c: Context, body: String): String {
+        if (!ChatFiles.isFile(body)) return body
+        val f = ChatFiles.parse(body)
+        return if (f?.isImage == true || (f == null && ChatFiles.looksLikeImage(body))) "📷 " + c.getString(R.string.chat_file_picture) else "📎 " + (f?.name ?: c.getString(R.string.chat_file_file))
+    }
+
     private fun setUnread(n: Int) { _unread.value = n; prefs.edit().putInt("unread", n).apply() }
 
     // ---- the customer ----
@@ -183,6 +191,33 @@ internal object ChatHub {
         }
     }
 
+    /** Sends a picked picture or file into the customer's chat. */
+    fun sendFileMine(uri: android.net.Uri) {
+        val token = prefs.getString("token", null)
+        if (token == null || _mine.value.sending) return
+        _mine.update { it.copy(sending = true, error = null) }
+        scope.launch {
+            try {
+                val m = ChatFileStore.send(app, ChatFileStore.read(app, uri)) { n, t, k, b -> ChatFiles.sendMine(Hub.serverBase(), fingerprint(app), token, n, t, k, b) }
+                _mine.update { it.copy(messages = (it.messages + m).sortedBy { x -> x.id }, sending = false, error = null) }
+                pollMine()
+            } catch (e: Exception) {
+                _mine.update { it.copy(sending = false, error = fileFailed(e)) }
+                if (e is AdminError && e.http == 401) { prefs.edit().remove("token").apply(); openMine() }
+            }
+        }
+    }
+
+    /** Why a file did not go: too big, the server is full, too many, or as for a message. */
+    private fun fileFailed(e: Exception): String = when {
+        e is ChatFileStore.TooBig || (e is AdminError && e.http == 413) -> "too big"
+        e is AdminError && e.http == 507 -> "full"
+        e is AdminError && e.http == 429 -> "files limit"
+        e is AdminError && e.http == 403 -> "blocked"
+        e is AdminError -> failed(e)
+        else -> "unreadable"
+    }
+
     // ---- the owner ----
 
     private var pushAsked = false
@@ -236,6 +271,21 @@ internal object ChatHub {
         }
     }
 
+    /** The owner sends a picked picture or file into the open chat. */
+    fun replyFile(uri: android.net.Uri) {
+        val k = Hub.owner.value ?: return
+        val t = _thread.value ?: return
+        if (t.sending) return
+        _thread.update { it?.copy(sending = true, error = null) }
+        scope.launch {
+            try {
+                val m = ChatFileStore.send(app, ChatFileStore.read(app, uri)) { n, ty, key, b -> ChatFiles.sendOwner(Hub.serverBase(), k.privateHex, t.id, n, ty, key, b) }
+                _thread.update { if (it?.id != t.id) it else it.copy(messages = (it.messages + m).sortedBy { x -> x.id }, sending = false, error = null) }
+                pollThread()
+            } catch (e: Exception) { _thread.update { it?.copy(sending = false, error = fileFailed(e)) } }
+        }
+    }
+
     /** Owner actions on a chat, then the list again: merge [from] into [into], "not the same customer", or open / closed / blocked. */
     fun merge(from: Long, into: Long) = ownerAct {
         ChatApi.merge(Hub.serverBase(), it, from, into)
@@ -275,7 +325,7 @@ internal object ChatHub {
                 if (::app.isInitialized) setUnread(unseen)
                 if (fresh.isEmpty()) return null
                 p.edit().putLong("notified", fresh.maxOf { it.id }).apply()
-                fresh.last().body.take(200)
+                preview(c, fresh.last().body).take(200)
             }
         } catch (_: Exception) { null }
     }

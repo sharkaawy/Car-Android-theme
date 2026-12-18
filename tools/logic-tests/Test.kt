@@ -2473,6 +2473,29 @@ fun pairQrTests() {
 }
 
 fun chatTests() {
+    run {
+        val key = ChatFiles.newKey()
+        val plain = "صورة السيارة".toByteArray() + ByteArray(5000) { it.toByte() }
+        val enc = ChatFiles.encrypt(key, plain)
+        check("a file is encrypted (12-byte iv + 16-byte tag)", enc.size == plain.size + 28 && !enc.copyOfRange(12, 40).contentEquals(plain.copyOfRange(0, 28)))
+        check("and decrypted back", ChatFiles.decrypt(key, enc).contentEquals(plain))
+        check("a wrong key fails", runCatching { ChatFiles.decrypt(ChatFiles.newKey(), enc) }.isFailure)
+        val bad = enc.copyOf().also { it[50] = (it[50] + 1).toByte() }
+        check("changed bytes fail", runCatching { ChatFiles.decrypt(key, bad) }.isFailure)
+        check("two keys differ", ChatFiles.newKey() != ChatFiles.newKey() && Regex("^[0-9a-f]{64}$").matches(key))
+        val body = "\u0001" + """{"m":"image/jpeg","n":"car.jpg","s":1028,"f":"${"a".repeat(32)}","k":"$key","x":99}"""
+        eq("a file message parsed", ChatFiles.parse(body), ChatFile("image/jpeg", "car.jpg", 1028, "a".repeat(32), key, 99))
+        check("it is a picture", ChatFiles.parse(body)!!.isImage && ChatFiles.looksLikeImage(body) && ChatFiles.looksLikeImage(body.take(30)))
+        eq("a text message is no file", ChatFiles.parse("hello"), null)
+        eq("a damaged file message is no file", ChatFiles.parse("\u0001{\"f\":\"x\"}"), null)
+        check("but still marked as one (so it is not shown raw)", ChatFiles.isFile("\u0001{\"f\""))
+        val h = ChatFiles.asciiJson(org.json.JSONObject().put("n", "فاتورة.pdf"))
+        check("a header keeps only ASCII", h.all { it.code in 0x20..0x7e } && org.json.JSONObject(h).getString("n") == "فاتورة.pdf")
+        eq("names lose folders and odd characters", ChatFiles.safeName("../a/b:c?.pdf"), "b_c_.pdf")
+        eq("an empty name", ChatFiles.safeName("  "), "file")
+        val l = ChatApi.parseList(org.json.JSONObject("""{"unread":0,"files":{"used":12,"cap":500},"chats":[]}"""))
+        eq("the owner's list says the space used", l.filesUsed to l.filesCap, 12L to 500L)
+    }
     val fp = ChatApi.fingerprint("A1B2c3d4e5f60718")!!
     eq("fingerprint is 64 hex", Regex("^[0-9a-f]{64}$").matches(fp), true)
     eq("fingerprint ignores case and spaces", ChatApi.fingerprint(" a1b2C3D4E5F60718 "), fp)

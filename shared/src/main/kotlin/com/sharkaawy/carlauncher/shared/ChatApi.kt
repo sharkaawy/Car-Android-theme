@@ -24,7 +24,8 @@ data class ChatRow(
     val title: String get() = name.ifBlank { device.ifBlank { "#$id" } }
 }
 
-data class ChatList(val rows: List<ChatRow>, val unread: Int)
+/** [filesUsed] of [filesCap] bytes: chat files waiting on the server to be downloaded. */
+data class ChatList(val rows: List<ChatRow>, val unread: Int, val filesUsed: Long = 0, val filesCap: Long = 0)
 
 /**
  * The customer <-> owner chat on the licence server (server/src/worker.js, /api/chat/... and the owner's chat* actions).
@@ -53,7 +54,8 @@ object ChatApi {
                 c.optString("status", "open"), c.optLong("hint"), if (c.isNull("hintName")) "" else c.optString("hintName"), c.optInt("un_o"), c.optInt("un_c"),
                 if (c.isNull("lastBody")) "" else c.optString("lastBody"), c.optString("lastFrom") == "o")
         }
-        return ChatList(rows, o.optInt("unread"))
+        val f = o.optJSONObject("files")
+        return ChatList(rows, o.optInt("unread"), f?.optLong("used") ?: 0L, f?.optLong("cap") ?: 0L)
     }
 
     /** The history after a poll: everything again on a reset, otherwise the new messages added (once each, in order). */
