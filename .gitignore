@@ -9,3 +9,6 @@ captures/
 *.apk
 
 tools/logic-tests/build/
+
+# v4 reels: made by tools/social/reels4/make.py, sent as a zip (large)
+docs/social/v4/reels/*.mp4
