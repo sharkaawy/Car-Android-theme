@@ -100,7 +100,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val smartRange by vm.range.collectAsStateWithLifecycle()
     val fuelLevel by vm.fuelLevel.collectAsStateWithLifecycle()
     val primary = MaterialTheme.colorScheme.primary
-    val gStyle = com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries[vm.gaugeStyle.collectAsStateWithLifecycle().value.coerceIn(0, 3)]
+    val gStyle = com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries[vm.gaugeStyle.collectAsStateWithLifecycle().value.coerceIn(0, com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries.size - 1)]
     var fuelPopup by remember { mutableStateOf(false) }
     var pickSlot by remember { mutableStateOf<Int?>(null) }
     val over = SpeedLimit.over(speed, th.speedLimit)

@@ -517,7 +517,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             }
             Text(stringResource(R.string.settings_gauges), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             val gaugeStyle by vm.gaugeStyle.collectAsStateWithLifecycle()
-            val gaugeNames = listOf(R.string.gauge_arc, R.string.gauge_segments, R.string.gauge_needle, R.string.gauge_bar)
+            val gaugeNames = listOf(R.string.gauge_arc, R.string.gauge_segments, R.string.gauge_needle, R.string.gauge_bar, R.string.gauge_digital, R.string.gauge_ring)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries.forEachIndexed { i, st ->
                     GlassChip(gaugeStyle == i, { vm.setGaugeStyle(i) }, Modifier.weight(1f)) {

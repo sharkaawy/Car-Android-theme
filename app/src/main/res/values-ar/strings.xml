@@ -724,4 +724,6 @@
     <string name="strip_time">مدة الرحلة</string>
     <string name="strip_avg">المتوسط</string>
     <string name="strip_heading">الاتجاه</string>
+    <string name="gauge_digital">رقمي</string>
+    <string name="gauge_ring">حلقة</string>
 </resources>

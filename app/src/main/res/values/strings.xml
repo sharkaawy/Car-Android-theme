@@ -724,4 +724,6 @@
     <string name="strip_time">Trip time</string>
     <string name="strip_avg">Average</string>
     <string name="strip_heading">Heading</string>
+    <string name="gauge_digital">Digital</string>
+    <string name="gauge_ring">Ring</string>
 </resources>

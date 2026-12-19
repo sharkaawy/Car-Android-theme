@@ -36,7 +36,12 @@ import com.sharkaawy.carlauncher.ui.Danger
 import com.sharkaawy.carlauncher.ui.Warn
 
 /** How the speed and RPM gauges are drawn; chosen in the settings. */
-enum class GaugeStyle { Arc, Segments, Needle, Bar }
+enum class GaugeStyle { Arc, Segments, Needle, Bar,
+    /** Electronic: the number in seven-segment digits (with the unlit segments faintly behind, like an LCD) over a segmented bar. */
+    Digital,
+    /** Electronic: a ring of thin glowing ticks around a large number. */
+    Ring,
+}
 
 /**
  * The speed / RPM gauge in one of several designs ([GaugeStyle]). Text scales with the available width so it works on any head-unit resolution.
@@ -96,15 +101,32 @@ fun ArcGauge(
                     drawCircle(color, stroke * 0.55f, center)
                     drawCircle(Color.Black.copy(alpha = 0.55f), stroke * 0.22f, center)
                 }
-                GaugeStyle.Bar -> Unit
+                GaugeStyle.Ring -> {
+                    val n = 60
+                    val r = d / 2f
+                    val lit = (fraction * n).let { if (it > 0f && it < 1f) 1 else it.toInt() }
+                    for (i in 0 until n) {
+                        val ang = Math.toRadians((135f + 270f * i / (n - 1)).toDouble())
+                        val c = kotlin.math.cos(ang).toFloat(); val sn = kotlin.math.sin(ang).toFloat()
+                        val on = i < lit
+                        val len = stroke * (if (on) 1.25f else 0.9f)
+                        val a = Offset(center.x + c * r, center.y + sn * r)
+                        val b = Offset(center.x + c * (r - len), center.y + sn * (r - len))
+                        // A soft wider line under the lit ticks reads as a glow.
+                        if (on) drawLine(color.copy(alpha = 0.25f), a, b, strokeWidth = stroke * 0.42f, cap = StrokeCap.Round)
+                        drawLine(if (on) color else track, a, b, strokeWidth = stroke * 0.16f, cap = StrokeCap.Round)
+                    }
+                }
+                GaugeStyle.Bar, GaugeStyle.Digital -> Unit
             }
         }
-        if (style == GaugeStyle.Bar) {
+        if (style == GaugeStyle.Bar || style == GaugeStyle.Digital) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = if (overlay != null) Modifier.offset(y = -(side * 0.16f)) else Modifier,
             ) {
-                Text(valueText, fontSize = (side.value * 0.30f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                if (style == GaugeStyle.Digital) SevenSegment(valueText, side * 0.26f, MaterialTheme.colorScheme.onSurface, color)
+                else Text(valueText, fontSize = (side.value * 0.30f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Text(unit, fontSize = (side.value * 0.08f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Canvas(Modifier.padding(top = (side.value * 0.05f).dp).width(side * 0.82f).height(side * 0.075f)) {
                     val n = 20
@@ -191,3 +213,50 @@ fun StatTile(
 enum class Level { Normal, Cold, Warn, Danger }
 
 const val BAR_SEGMENTS = 10
+
+
+/**
+ * A number drawn in seven-segment digits, [height] tall: the lit segments in [color] with a faint [glow] behind them, the unlit ones barely
+ * visible (as on an LCD). Digits, "-" and "." are drawn; anything else is skipped.
+ */
+@Composable
+fun SevenSegment(text: String, height: androidx.compose.ui.unit.Dp, color: Color, glow: Color) {
+    val chars = text.filter { it.isDigit() || it == '-' || it == '.' }.ifEmpty { "-" }
+    val digitW = height * 0.56f
+    val gap = height * 0.12f
+    val dotW = height * 0.16f
+    val width = chars.fold(0f) { acc, ch -> acc + (if (ch == '.') dotW.value else digitW.value + gap.value) }
+    Canvas(Modifier.width(width.dp).height(height)) {
+        val h = size.height
+        val w = digitW.toPx()
+        val t = w * 0.18f
+        val off = color.copy(alpha = 0.07f)
+        var x = 0f
+        fun seg(on: Boolean, l: Float, top: Float, sw: Float, sh: Float) {
+            val cr = androidx.compose.ui.geometry.CornerRadius(t / 2f)
+            if (on) drawRoundRect(glow.copy(alpha = 0.30f), Offset(l - t * 0.25f, top - t * 0.25f), Size(sw + t * 0.5f, sh + t * 0.5f), cr)
+            drawRoundRect(if (on) color else off, Offset(l, top), Size(sw, sh), cr)
+        }
+        for (ch in chars) {
+            if (ch == '.') {
+                drawCircle(color, t * 0.6f, Offset(x + dotW.toPx() / 2f, h - t * 0.6f))
+                x += dotW.toPx(); continue
+            }
+            val on = SEGMENTS[ch] ?: ""
+            val half = (h - 3 * t) / 2f
+            seg('a' in on, x + t, 0f, w - 2 * t, t)                       // top
+            seg('b' in on, x + w - t, t, t, half)                          // upper right
+            seg('c' in on, x + w - t, 2 * t + half, t, half)               // lower right
+            seg('d' in on, x + t, h - t, w - 2 * t, t)                     // bottom
+            seg('e' in on, x, 2 * t + half, t, half)                       // lower left
+            seg('f' in on, x, t, t, half)                                  // upper left
+            seg('g' in on, x + t, t + half, w - 2 * t, t)                  // middle
+            x += w + gap.toPx()
+        }
+    }
+}
+
+private val SEGMENTS = mapOf(
+    '0' to "abcdef", '1' to "bc", '2' to "abged", '3' to "abgcd", '4' to "fgbc",
+    '5' to "afgcd", '6' to "afgedc", '7' to "abc", '8' to "abcdefg", '9' to "abcdfg", '-' to "g",
+)

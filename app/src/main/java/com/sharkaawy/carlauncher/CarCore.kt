@@ -1407,7 +1407,7 @@ class CarCore(private val app: Application) {
     val tankLiters: StateFlow<Int> = _tankLiters.asStateFlow()
     private val _gaugeStyle = MutableStateFlow(prefs.gaugeStyle)
     val gaugeStyle: StateFlow<Int> = _gaugeStyle.asStateFlow()
-    fun setGaugeStyle(v: Int) { val c = v.coerceIn(0, 3); prefs.gaugeStyle = c; _gaugeStyle.value = c }
+    fun setGaugeStyle(v: Int) { val c = v.coerceIn(0, com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries.size - 1); prefs.gaugeStyle = c; _gaugeStyle.value = c }
     private val _look = MutableStateFlow(prefs.look.coerceIn(0, LOOKS - 1))
     /** The whole-screen look (background colours); see ui.Looks. */
     val look: StateFlow<Int> = _look.asStateFlow()
