@@ -418,6 +418,22 @@ object Hub {
 
     fun maintDone(id: String) { val odo = _maint.value.odo; maintChange(id) { com.sharkaawy.carlauncher.shared.MaintSync.done(it, odo, System.currentTimeMillis()) } }
 
+    /** "Snooze a week" for an overdue item. */
+    fun maintSnooze(id: String) = maintChange(id) { com.sharkaawy.carlauncher.shared.MaintPlan.snooze(it, System.currentTimeMillis()) }
+
+    /**
+     * "Done" with the reading and the day it was done; with a [cost] (and the car log open to this phone) it also goes into the car log,
+     * as oil, tires or maintenance, with the item's [name] as its note.
+     */
+    fun maintDoneAt(id: String, odoKm: Double, atMs: Long, cost: Double?, name: String) {
+        val now = System.currentTimeMillis()
+        maintChange(id) { com.sharkaawy.carlauncher.shared.MaintPlan.doneAt(it, odoKm, atMs, now) }
+        if (cost != null && cost > 0 && _licensed.value) {
+            val cat = when (id) { "oil" -> "oil"; "tires" -> "tires"; else -> "maint" }
+            runCatching { GarageStore.upsert(com.sharkaawy.carlauncher.shared.GEntry(GarageStore.newId(), atMs.coerceAtMost(now), cat, cost, Math.round(odoKm).toInt().takeIf { odoKm > 0 }, note = name)) }
+        }
+    }
+
     /** Sends the phone's list to the unit and takes over the merged answer (the newer change of each item wins on both sides). Silent when there is no unit. */
     fun syncMaintenance() {
         val u = _unit.value ?: return

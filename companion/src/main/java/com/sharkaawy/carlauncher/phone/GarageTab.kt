@@ -422,7 +422,7 @@ private fun DocRow(d: GDoc, now: Long, onClick: () -> Unit, onView: (String) -> 
 
 /** A date to pick from the system calendar; [onChange] gets noon of the chosen day (so no time-zone shift can move it to another day). */
 @Composable
-private fun DateField(label: String, ms: Long?, clearable: Boolean, onChange: (Long?) -> Unit) {
+internal fun DateField(label: String, ms: Long?, clearable: Boolean, onChange: (Long?) -> Unit) {
     val ctx = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(

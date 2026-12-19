@@ -707,4 +707,20 @@
     <string name="inst_close">Close the app</string>
     <string name="inst_open">Open the app</string>
     <string name="inst_auto">Back to licence rules</string>
+    <string name="maint_summary_odo">Odometer</string>
+    <string name="maint_summary_avg">Daily average</string>
+    <string name="maint_avg_fmt">%1$d km/day</string>
+    <string name="maint_sec_overdue">Overdue</string>
+    <string name="maint_sec_soon">Coming up</string>
+    <string name="maint_sec_ok">In good shape</string>
+    <string name="maint_sec_unset">Not set</string>
+    <string name="maint_snooze">Snooze a week</string>
+    <string name="maint_snoozed">Snoozed until %1$s</string>
+    <string name="maint_eta">Expected around %1$s</string>
+    <string name="maint_set">Set</string>
+    <string name="maint_unset_hint">Enter when each of these was last done, and tracking starts.</string>
+    <string name="maint_done_odo">Odometer reading</string>
+    <string name="maint_done_date">Date</string>
+    <string name="maint_done_cost">Cost (optional)</string>
+    <string name="maint_done_cost_hint">The cost is added to the car log.</string>
 </resources>

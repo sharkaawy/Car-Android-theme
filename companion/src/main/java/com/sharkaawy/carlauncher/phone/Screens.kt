@@ -1039,52 +1039,57 @@ private fun maintName(id: String): Int = when (id) {
     "brakes" -> R.string.maint_brakes; "brake_fluid" -> R.string.maint_brake_fluid; "coolant" -> R.string.maint_coolant; else -> R.string.maint_inspection
 }
 
-/** The service list: the same eight items as on the unit, kept in step with it by itself; "done now" and the intervals can be changed here too. */
+/**
+ * The service list, most urgent first: a summary (odometer, km a day, how many items stand where), then overdue, coming up, in good
+ * shape and not set yet. The "due around" date comes from how much the car is driven; an overdue item can be snoozed a week.
+ */
 @Composable
 private fun MaintTab() {
     val unit by Hub.unit.collectAsStateWithLifecycle()
     val data by Hub.maint.collectAsStateWithLifecycle()
+    val trips by Hub.trips.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<com.sharkaawy.carlauncher.shared.MaintRow?>(null) }
+    var doing by remember { mutableStateOf<com.sharkaawy.carlauncher.shared.MaintRow?>(null) }
     // Opening the page asks the unit for its latest list.
     LaunchedEffect(unit?.host) { Hub.syncMaintenance() }
     val now = System.currentTimeMillis()
-    val bad = Color(0xFFFF8A80); val warn = Color(0xFFFFD740); val good = Color(0xFF69F0AE)
+    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
+    val kmDay = remember(trips, today) { com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips?.trips.orEmpty(), today) }
+    val groups = com.sharkaawy.carlauncher.shared.MaintPlan.groups(data.rows, data.odo, now, kmDay)
     editing?.let { MaintEditDialog(it, data.odo) { editing = null } }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    doing?.let { MaintDoneDialog(it, data.odo) { doing = null } }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(stringResource(R.string.tab_maint), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item {
-            Text(
-                if (data.odo > 0) stringResource(R.string.maint_odo, data.odo.roundToInt()) else stringResource(R.string.maint_odo_unknown),
-                fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = warn) }
-        items(data.rows, key = { it.id }) { r ->
-            val st = com.sharkaawy.carlauncher.shared.MaintSync.standing(r, data.odo, now)
-            val parts = listOfNotNull(
-                st.kmLeft?.let { stringResource(R.string.maint_km_fmt, kotlin.math.abs(it)) },
-                st.daysLeft?.let { stringResource(R.string.maint_days_fmt, kotlin.math.abs(it)) },
-            ).joinToString(" · ")
-            val color = when (st.state) {
-                com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> bad
-                com.sharkaawy.carlauncher.shared.MaintState.SOON -> warn
-                com.sharkaawy.carlauncher.shared.MaintState.OK -> good
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(maintName(r.id)), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        when (st.state) {
-                            com.sharkaawy.carlauncher.shared.MaintState.UNKNOWN -> stringResource(R.string.maint_unknown)
-                            com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> stringResource(R.string.maint_overdue, parts)
-                            else -> stringResource(R.string.maint_left, parts)
-                        },
-                        fontSize = 14.sp, color = color,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ Hub.maintDone(r.id) }) { Text(stringResource(R.string.maint_done_now)) }
-                        OutlinedButton({ editing = r }) { Text(stringResource(R.string.maint_edit)) }
+        item { MaintSummary(data.odo, kmDay, groups) }
+        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = MaintWarn, fontSize = 14.sp) }
+        groups.filter { it.rows.isNotEmpty() }.forEach { g ->
+            item(key = "h_" + g.state) { MaintHeader(g.state, g.rows.size) }
+            when (g.state) {
+                com.sharkaawy.carlauncher.shared.MaintState.OVERDUE, com.sharkaawy.carlauncher.shared.MaintState.SOON ->
+                    items(g.rows, key = { it.first.id }) { (r, st) ->
+                        MaintUrgentCard(r, st, data.odo, now, kmDay, onDone = { doing = r }, onEdit = { editing = r })
+                    }
+                com.sharkaawy.carlauncher.shared.MaintState.OK -> item(key = "ok") {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            g.rows.forEachIndexed { i, (r, st) ->
+                                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                MaintOkRow(r, st, data.odo, now, kmDay, onDone = { doing = r }, onEdit = { editing = r })
+                            }
+                        }
+                    }
+                }
+                else -> item(key = "unset") {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.maint_unset_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            g.rows.forEach { (r, _) ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(maintName(r.id)), Modifier.weight(1f), fontSize = 15.sp)
+                                    TextButton({ editing = r }) { Text(stringResource(R.string.maint_set)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1092,6 +1097,169 @@ private fun MaintTab() {
         item { Text(stringResource(R.string.maint_sync_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { Spacer(Modifier.height(8.dp)) }
     }
+}
+
+private val MaintBad = Color(0xFFFF8A80)
+private val MaintWarn = Color(0xFFFFD740)
+private val MaintGood = Color(0xFF69F0AE)
+
+private fun maintColor(s: com.sharkaawy.carlauncher.shared.MaintState) = when (s) {
+    com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> MaintBad
+    com.sharkaawy.carlauncher.shared.MaintState.SOON -> MaintWarn
+    com.sharkaawy.carlauncher.shared.MaintState.OK -> MaintGood
+    else -> Color(0xFF9E9E9E)
+}
+
+private fun maintSection(s: com.sharkaawy.carlauncher.shared.MaintState) = when (s) {
+    com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> R.string.maint_sec_overdue
+    com.sharkaawy.carlauncher.shared.MaintState.SOON -> R.string.maint_sec_soon
+    com.sharkaawy.carlauncher.shared.MaintState.OK -> R.string.maint_sec_ok
+    else -> R.string.maint_sec_unset
+}
+
+/** The odometer, km a day, and a count per state. */
+@Composable
+private fun MaintSummary(odo: Double, kmDay: Double?, groups: List<com.sharkaawy.carlauncher.shared.MaintPlan.Group>) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.maint_summary_odo), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (odo > 0) stringResource(R.string.maint_km_fmt, odo.roundToInt()) else "—", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.maint_summary_avg), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(kmDay?.let { stringResource(R.string.maint_avg_fmt, it.roundToInt()) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (odo <= 0) Text(stringResource(R.string.maint_odo_unknown), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                groups.forEach { g ->
+                    val c = maintColor(g.state)
+                    Column(
+                        Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(c.copy(alpha = 0.14f)).padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(g.rows.size.toString(), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c)
+                        Text(stringResource(maintSection(g.state)), fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaintHeader(s: com.sharkaawy.carlauncher.shared.MaintState, count: Int) {
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(maintColor(s)))
+        Text(stringResource(maintSection(s)) + "  ($count)", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** "1,200 km · 15 days" (without signs: the words around it say whether it is left or overdue). */
+@Composable
+private fun maintParts(st: com.sharkaawy.carlauncher.shared.MaintStanding) = listOfNotNull(
+    st.kmLeft?.let { stringResource(R.string.maint_km_fmt, kotlin.math.abs(it)) },
+    st.daysLeft?.let { stringResource(R.string.maint_days_fmt, kotlin.math.abs(it)) },
+).joinToString(" · ")
+
+private fun maintDay(ms: Long): String = java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault()).format(java.util.Date(ms))
+
+/** An overdue or coming-up item: how far past or how much is left, the likely date, the bar, and its actions. */
+@Composable
+private fun MaintUrgentCard(
+    r: com.sharkaawy.carlauncher.shared.MaintRow, st: com.sharkaawy.carlauncher.shared.MaintStanding, odo: Double, now: Long, kmDay: Double?,
+    onDone: () -> Unit, onEdit: () -> Unit,
+) {
+    val overdue = st.state == com.sharkaawy.carlauncher.shared.MaintState.OVERDUE
+    val c = maintColor(st.state)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Card(Modifier.fillMaxWidth().then(if (overdue) Modifier.border(1.dp, c.copy(alpha = 0.7f), shape) else Modifier), shape = shape) {
+        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(maintName(r.id)), Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                IconButton(onEdit) { Icon(Icons.Rounded.Tune, stringResource(R.string.maint_edit), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val parts = maintParts(st)
+                val realOverdue = (st.kmLeft ?: 1) <= 0 || (st.daysLeft ?: 1) <= 0
+                Text(stringResource(if (realOverdue) R.string.maint_overdue else R.string.maint_left, parts), fontSize = 14.sp, color = c)
+                if (realOverdue && r.snoozedUntilMs > now) {
+                    Text(stringResource(R.string.maint_snoozed, maintDay(r.snoozedUntilMs)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (!realOverdue) {
+                    com.sharkaawy.carlauncher.shared.MaintPlan.etaDays(st, kmDay)?.let { d ->
+                        Text(stringResource(R.string.maint_eta, maintDay(now + d * 86_400_000L)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                val p = com.sharkaawy.carlauncher.shared.MaintPlan.progress(r, odo, now) ?: 0f
+                LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth().height(6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)), color = c, trackColor = c.copy(alpha = 0.18f))
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onDone, Modifier.weight(1f)) { Text(stringResource(R.string.maint_done_now), maxLines = 1) }
+                    if (overdue) OutlinedButton({ Hub.maintSnooze(r.id) }, Modifier.weight(1f)) { Text(stringResource(R.string.maint_snooze), maxLines = 1) }
+                }
+            }
+        }
+    }
+}
+
+/** An item in good shape: one compact line with a thin bar; the tick records it done, a tap edits it. */
+@Composable
+private fun MaintOkRow(
+    r: com.sharkaawy.carlauncher.shared.MaintRow, st: com.sharkaawy.carlauncher.shared.MaintStanding, odo: Double, now: Long, kmDay: Double?,
+    onDone: () -> Unit, onEdit: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(maintName(r.id)), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            val eta = com.sharkaawy.carlauncher.shared.MaintPlan.etaDays(st, kmDay)
+            Text(
+                stringResource(R.string.maint_left, maintParts(st)) + (eta?.let { " · " + stringResource(R.string.maint_eta, maintDay(now + it * 86_400_000L)) } ?: ""),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+            )
+            val p = com.sharkaawy.carlauncher.shared.MaintPlan.progress(r, odo, now) ?: 0f
+            LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth(0.7f).height(3.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)), color = MaintGood, trackColor = MaintGood.copy(alpha = 0.18f))
+        }
+        IconButton(onDone) { Icon(Icons.Rounded.CheckCircle, stringResource(R.string.maint_done_now), tint = MaintGood) }
+    }
+}
+
+/** "Done": the reading and the day it was done (today unless changed), and, when the car log is open to this phone, what it cost. */
+@Composable
+private fun MaintDoneDialog(row: com.sharkaawy.carlauncher.shared.MaintRow, odo: Double, onClose: () -> Unit) {
+    val licensed by Hub.licensed.collectAsStateWithLifecycle()
+    var reading by remember { mutableStateOf(if (odo > 0) odo.roundToInt().toString() else "") }
+    var day by remember { mutableStateOf<Long?>(System.currentTimeMillis()) }
+    var cost by remember { mutableStateOf("") }
+    val name = stringResource(maintName(row.id))
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    reading, { reading = it.filter(Char::isDigit).take(7) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(stringResource(R.string.maint_done_odo)) }, suffix = { Text(stringResource(R.string.unit_km)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                DateField(stringResource(R.string.maint_done_date), day, false) { day = it ?: day }
+                if (licensed) {
+                    OutlinedTextField(
+                        cost, { v -> cost = v.filter { it.isDigit() || it == '.' }.take(9) }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(stringResource(R.string.maint_done_cost)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                    Text(stringResource(R.string.maint_done_cost_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({
+                Hub.maintDoneAt(row.id, reading.toDoubleOrNull() ?: odo, day ?: System.currentTimeMillis(), cost.toDoubleOrNull(), name)
+                onClose()
+            }) { Text(stringResource(R.string.site_save)) }
+        },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.lic_cancel)) } },
+    )
 }
 
 /** The interval of one service (every N km, every N months) and, optionally, when it was last done (how many km and months ago). */

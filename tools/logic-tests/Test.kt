@@ -1210,6 +1210,7 @@ fun homeBitsTests() {
 
 fun main() {
     homeBitsTests()
+    maintPlanTests()
     alertTests()
     maintenanceTests()
     maintenanceRepoTests()
@@ -2583,4 +2584,32 @@ fun chatTests() {
     eq("nothing unseen after the newest was seen", NoticeApi.unseen(mineRows, 9), 0)
     eq("all unseen at first", NoticeApi.unseen(mineRows, 0), 2)
     eq("messages parsed", ChatApi.parseMessages(org.json.JSONArray("""[{"id":7,"created":9,"sender":"o","body":"x"}]""")), listOf(ChatMsg(7, 9, true, "x")))
+}
+
+fun maintPlanTests() {
+    val d = 86_400_000L; val now = 1_800_000_000_000L
+    val oil = MaintRow("oil", 10_000, 6, lastKm = 40_000.0, lastMs = now - 30 * d)
+    eq("plan progress km", MaintPlan.progress(oil, 45_000.0, now), 0.5f)
+    eq("plan progress unknown", MaintPlan.progress(MaintRow("oil", 10_000, 6), 45_000.0, now), null)
+    eq("plan progress capped", MaintPlan.progress(oil, 60_000.0, now), 1f)
+    val over = MaintPlan.state(oil, 51_000.0, now)
+    eq("plan overdue", over.state, MaintState.OVERDUE)
+    val snoozed = MaintPlan.snooze(oil, now)
+    eq("plan snoozed is soon", MaintPlan.state(snoozed, 51_000.0, now + d).state, MaintState.SOON)
+    eq("plan snooze ends", MaintPlan.state(snoozed, 51_000.0, now + 8 * d).state, MaintState.OVERDUE)
+    fun trip(day: String, km: Float) = PhoneTrip("$day 08:00", "$day 08:30", 30, km, 40, 80, null, null, null, null)
+    val trips = listOf(trip("2026-12-01", 100f), trip("2026-12-10", 100f), trip("2026-10-01", 999f))
+    eq("plan km/day", MaintPlan.kmPerDay(trips, "2026-12-10"), 20.0)
+    eq("plan km/day short span is a week", MaintPlan.kmPerDay(listOf(trip("2026-12-10", 70f)), "2026-12-10"), 10.0)
+    eq("plan km/day none", MaintPlan.kmPerDay(emptyList(), "2026-12-10"), null)
+    eq("plan eta by km", MaintPlan.etaDays(MaintStanding(MaintState.OK, 1000, 90), 20.0), 50)
+    eq("plan eta by days", MaintPlan.etaDays(MaintStanding(MaintState.OK, 1000, 30), 20.0), 30)
+    eq("plan eta none", MaintPlan.etaDays(MaintStanding(MaintState.UNKNOWN, null, null), 20.0), null)
+    val done = MaintPlan.doneAt(snoozed, 50_500.0, now - 2 * d, now)
+    eq("plan done keeps date", done.lastMs, now - 2 * d)
+    eq("plan done clears snooze", done.snoozedUntilMs, 0L)
+    val g = MaintPlan.groups(MaintSync.defaults().map { if (it.id == "oil") oil else it }, 51_000.0, now, null)
+    eq("plan groups order", g.map { it.state }, listOf(MaintState.OVERDUE, MaintState.SOON, MaintState.OK, MaintState.UNKNOWN))
+    eq("plan overdue group", g[0].rows.map { it.first.id }, listOf("oil"))
+    eq("plan unknown group", g[3].rows.size, 7)
 }
