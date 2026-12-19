@@ -11,6 +11,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -583,6 +594,7 @@ private fun CustomersPanel(context: android.content.Context, pairedId: String?, 
     var filter by remember { mutableStateOf(CustFilter.All) }
     var adding by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf(false) }
+    var openId by remember { mutableStateOf<String?>(null) }
     val format = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
     val now = System.currentTimeMillis()
     LaunchedEffect(hasKey) { if (hasKey) Hub.refreshCustomers() }
@@ -604,91 +616,157 @@ private fun CustomersPanel(context: android.content.Context, pairedId: String?, 
         .sortedWith(compareBy({ if (ended(it)) 0 else if (it.annual) 1 else 2 }, { if (it.annual) it.expMs else 0L }, { it.name.lowercase() }))
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.cust_title, total), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            OutlinedButton({ accounts = true }, enabled = hasKey) { Text(stringResource(R.string.cust_accounts)) }
+            androidx.compose.material3.IconButton({ Hub.refreshCustomers() }, enabled = hasKey && !busy) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, stringResource(R.string.cust_refresh))
+            }
+            androidx.compose.material3.IconButton({ accounts = true }, enabled = hasKey) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Group, stringResource(R.string.cust_accounts))
+            }
             Button({ adding = true }, enabled = hasKey) { Text(stringResource(R.string.cust_add)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.cust_search)) })
-            OutlinedButton({ Hub.refreshCustomers() }, enabled = hasKey && !busy) { Text(stringResource(R.string.cust_refresh)) }
-        }
-        ChipFlow {
+        OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.cust_search)) },
+            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null) },
+            shape = RoundedCornerShape(16.dp),
+        )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((f, label) in listOf(
                 CustFilter.All to R.string.cust_f_all, CustFilter.Soon to R.string.cust_f_soon,
                 CustFilter.Ended to R.string.cust_f_ended, CustFilter.Open to R.string.cust_f_open,
-            )) androidx.compose.material3.FilterChip(filter == f, { filter = f }, label = { Text(stringResource(label)) })
+            )) {
+                val n = rows.count { when (f) { CustFilter.All -> true; CustFilter.Soon -> soon(it); CustFilter.Ended -> ended(it); CustFilter.Open -> !it.annual && !it.revoked } }
+                androidx.compose.material3.FilterChip(filter == f, { filter = f }, label = { Text(stringResource(label) + "  " + n) })
+            }
         }
         if (hasKey && rows.isEmpty()) Hint(stringResource(R.string.cust_none))
         else if (shown.isEmpty()) Hint(stringResource(R.string.cust_no_match))
-        shown.forEach { r -> CustomerCard(r, format, now) }
-        Hint(stringResource(R.string.cust_note))
+        shown.forEach { r -> CustomerCard(r, format, now) { openId = r.id } }
     }
     if (adding) FormDialog(stringResource(R.string.cust_new), { adding = false }) { NewLicenseForm(context, pairedId, hasKey) { adding = false } }
     if (accounts) FormDialog(stringResource(R.string.acct_owner_title), { accounts = false }) { AccountsForm(hasKey) }
+    // The open customer follows the list, so a renewal or a cancellation shows in the sheet as soon as the list is back.
+    rows.firstOrNull { it.id == openId }?.let { r -> CustomerSheet(r, format, now) { openId = null } }
 }
 
-/** One customer: name and state, the term (end date, days left and a bar of how much is left), the unit and account, and a menu of actions. */
+/** One customer in the list: name, state, how long it still runs and a thin bar; a tap opens the details and the actions. */
 @Composable
-private fun CustomerCard(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: DateFormat, now: Long) {
-    var confirmDelete by remember { mutableStateOf(false) }
-    var assigning by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var assignTo by remember { mutableStateOf(r.user) }
+private fun CustomerCard(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: DateFormat, now: Long, onOpen: () -> Unit) {
     val days = if (r.annual) daysTo(r.expMs, now) else Int.MAX_VALUE
     val over = r.annual && r.expMs < now
-    val tone = when { r.revoked || over -> Warning; r.annual && days <= 30 -> Warning; else -> Good }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(r.name.ifBlank { r.device }, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Badge(
-                    when {
-                        r.revoked -> stringResource(R.string.cust_state_revoked)
-                        over -> stringResource(R.string.cust_state_expired)
-                        r.annual -> stringResource(R.string.cust_state_annual)
-                        else -> stringResource(R.string.cust_state_open)
-                    }, tone,
+    val tone = custTone(r, now)
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Row(Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(r.name.ifBlank { r.device }, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    StatePill(custState(r, now), tone)
+                }
+                Text(custTerm(r, now, format, days, over), fontSize = 13.sp, color = tone, maxLines = 1)
+                if (r.annual && !r.revoked) {
+                    val span = (r.expMs - r.createdMs).coerceAtLeast(DAY_MS)
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { ((r.expMs - now).toFloat() / span).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), color = tone, trackColor = tone.copy(alpha = 0.18f),
+                    )
+                }
+                Text(
+                    listOfNotNull(r.user.takeIf { it.isNotBlank() }?.let { "@$it" }, if (r.lastSeenMs > 0) android.text.format.DateUtils.getRelativeTimeSpanString(r.lastSeenMs).toString() else stringResource(R.string.cust_never)).joinToString("  ·  "),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
-                androidx.compose.foundation.layout.Box {
-                    TextButton({ menu = true }) { Text("⋮", fontSize = 22.sp) }
-                    androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-                        if (r.annual) androidx.compose.material3.DropdownMenuItem(
-                            { Text(stringResource(R.string.cust_renew)) },
-                            { menu = false; Hub.customerAction("renew", r.id, mapOf("exp" to maxOf(now, r.expMs) + 365L * DAY_MS)) },
-                        )
-                        androidx.compose.material3.DropdownMenuItem(
-                            { Text(stringResource(if (r.revoked) R.string.cust_reinstate else R.string.cust_revoke)) },
-                            { menu = false; Hub.customerAction(if (r.revoked) "reinstate" else "revoke", r.id) },
-                        )
-                        androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.acct_assign)) }, { menu = false; assigning = true })
-                        androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.cust_delete)) }, { menu = false; confirmDelete = true })
-                    }
+            }
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun custTone(r: com.sharkaawy.carlauncher.shared.LicenseRow, now: Long): Color = when {
+    r.revoked || (r.annual && r.expMs < now) -> Color(0xFFFF8A80)
+    r.annual && daysTo(r.expMs, now) <= 30 -> Warning
+    else -> Good
+}
+
+@Composable
+private fun custState(r: com.sharkaawy.carlauncher.shared.LicenseRow, now: Long) = when {
+    r.revoked -> stringResource(R.string.cust_state_revoked)
+    r.annual && r.expMs < now -> stringResource(R.string.cust_state_expired)
+    r.annual -> stringResource(R.string.cust_state_annual)
+    else -> stringResource(R.string.cust_state_open)
+}
+
+@Composable
+private fun custTerm(r: com.sharkaawy.carlauncher.shared.LicenseRow, now: Long, format: DateFormat, days: Int, over: Boolean) = when {
+    r.revoked -> stringResource(R.string.cust_term_revoked)
+    over -> stringResource(R.string.cust_term_over, -days, format.format(Date(r.expMs)))
+    r.annual -> stringResource(R.string.cust_term_left, days, format.format(Date(r.expMs)))
+    else -> stringResource(R.string.cust_term_open)
+}
+
+/** A customer in full: the term, the screen, licence and account, and the actions, each asked once more before it is done. */
+@Composable
+private fun CustomerSheet(r: com.sharkaawy.carlauncher.shared.LicenseRow, format: DateFormat, now: Long, onClose: () -> Unit) {
+    var ask by remember { mutableStateOf<String?>(null) }
+    var assigning by remember { mutableStateOf(false) }
+    var assignTo by remember { mutableStateOf(r.user) }
+    val context = LocalContext.current
+    val days = if (r.annual) daysTo(r.expMs, now) else Int.MAX_VALUE
+    val over = r.annual && r.expMs < now
+    val tone = custTone(r, now)
+    val name = r.name.ifBlank { r.device }
+    val renewTo = maxOf(now, r.expMs) + 365L * DAY_MS
+    fun copy(v: String) {
+        (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("id", v))
+        android.widget.Toast.makeText(context, R.string.cust_copied, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    DetailSheet(onClose) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(name, Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            StatePill(custState(r, now), tone)
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(custTerm(r, now, format, days, over), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = tone)
+                if (r.annual && !r.revoked) {
+                    val span = (r.expMs - r.createdMs).coerceAtLeast(DAY_MS)
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { ((r.expMs - now).toFloat() / span).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = tone, trackColor = tone.copy(alpha = 0.18f),
+                    )
                 }
             }
-            // How long it still runs.
-            Text(
-                when {
-                    r.revoked -> stringResource(R.string.cust_term_revoked)
-                    over -> stringResource(R.string.cust_term_over, -days, format.format(Date(r.expMs)))
-                    r.annual -> stringResource(R.string.cust_term_left, days, format.format(Date(r.expMs)))
-                    else -> stringResource(R.string.cust_term_open)
-                },
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = tone,
-            )
-            if (r.annual && !r.revoked) {
-                val span = (r.expMs - r.createdMs).coerceAtLeast(DAY_MS)
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { ((r.expMs - now).toFloat() / span).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = tone,
-                )
-            }
-            Text("${r.device} · ${r.id}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (r.user.isNotBlank()) Text(stringResource(R.string.acct_of, r.user), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-            Text(
+        }
+        SheetTitle(stringResource(R.string.cust_details))
+        Column {
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.PhoneAndroid, stringResource(R.string.cust_screen_id), r.device) { copy(r.device) }
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Key, stringResource(R.string.cust_licence_id), r.id) { copy(r.id) }
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Person, stringResource(R.string.acct_assign), r.user)
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Event, stringResource(R.string.cust_created), if (r.createdMs > 0) format.format(Date(r.createdMs)) else "")
+            InfoLine(
+                androidx.compose.material.icons.Icons.Rounded.Sync, stringResource(R.string.cust_last_seen),
                 if (r.lastSeenMs > 0) stringResource(R.string.cust_seen, format.format(Date(r.lastSeenMs)), r.ver) else stringResource(R.string.cust_never),
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        SheetTitle(stringResource(R.string.cust_actions))
+        if (r.annual && !r.revoked) Button({ ask = "renew" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cust_renew)) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton({ assigning = true }, Modifier.weight(1f)) { Text(stringResource(R.string.acct_assign)) }
+            OutlinedButton({ ask = if (r.revoked) "reinstate" else "revoke" }, Modifier.weight(1f)) {
+                Text(stringResource(if (r.revoked) R.string.cust_reinstate else R.string.cust_revoke), color = if (r.revoked) Good else Warning)
+            }
+        }
+        TextButton({ ask = "delete" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cust_delete), color = DangerColor) }
+        Text(stringResource(R.string.cust_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    when (ask) {
+        "renew" -> ConfirmDialog(stringResource(R.string.cust_renew_title), stringResource(R.string.cust_renew_body, name, format.format(Date(renewTo))), stringResource(R.string.cust_renew),
+            onConfirm = { Hub.customerAction("renew", r.id, mapOf("exp" to renewTo)) }, onClose = { ask = null })
+        "revoke" -> ConfirmDialog(stringResource(R.string.cust_revoke_title), stringResource(R.string.cust_revoke_body, name), stringResource(R.string.cust_revoke), danger = true,
+            onConfirm = { Hub.customerAction("revoke", r.id) }, onClose = { ask = null })
+        "reinstate" -> ConfirmDialog(stringResource(R.string.cust_reinstate_title), stringResource(R.string.cust_reinstate_body, name), stringResource(R.string.cust_reinstate),
+            onConfirm = { Hub.customerAction("reinstate", r.id) }, onClose = { ask = null })
+        "delete" -> ConfirmDialog(stringResource(R.string.cust_delete_title), stringResource(R.string.cust_delete_text), stringResource(R.string.cust_delete), danger = true,
+            onConfirm = { Hub.customerAction("delete", r.id); onClose() }, onClose = { ask = null })
     }
     if (assigning) AlertDialog(
         onDismissRequest = { assigning = false },
@@ -702,13 +780,5 @@ private fun CustomerCard(r: com.sharkaawy.carlauncher.shared.LicenseRow, format:
         },
         confirmButton = { TextButton({ assigning = false; Hub.assignLicense(r, assignTo) }) { Text(stringResource(R.string.acct_assign_ok)) } },
         dismissButton = { TextButton({ assigning = false }) { Text(stringResource(R.string.lic_cancel)) } },
-    )
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        containerColor = Color(0xFF161C2C),
-        title = { Text(stringResource(R.string.cust_delete_title)) },
-        text = { Text(stringResource(R.string.cust_delete_text), fontSize = 14.sp) },
-        confirmButton = { TextButton({ confirmDelete = false; Hub.customerAction("delete", r.id) }) { Text(stringResource(R.string.cust_delete)) } },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.lic_cancel)) } },
     )
 }

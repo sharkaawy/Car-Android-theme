@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
@@ -137,4 +139,88 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
             }
         }
     }
+}
+
+// ---- Details opened from a list: a sheet from the bottom, its lines, and the confirm step before an action ----
+internal val SheetColor = androidx.compose.ui.graphics.Color(0xFF161C2C)
+internal val DangerColor = androidx.compose.ui.graphics.Color(0xFFFF8A80)
+
+/** A sheet that rises from the bottom over a dimmed page; a tap outside or Back closes it. Its content scrolls when it is tall. */
+@Composable
+internal fun DetailSheet(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val outside = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val inside = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().clickable(interactionSource = outside, indication = null, onClick = onClose),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.88f).dp
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxWidth().heightIn(max = maxH)
+                    .clip(shape).background(SheetColor).border(1.dp, androidx.compose.ui.graphics.Color(0x1AFFFFFF), shape)
+                    .clickable(interactionSource = inside, indication = null) { }
+                    .navigationBarsPadding()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(androidx.compose.ui.graphics.Color(0x40FFFFFF)),
+                )
+                content()
+            }
+        }
+    }
+}
+
+/** One line of details: an icon, a small label and the value; [onClick] makes it a link (call, copy…). */
+@Composable
+internal fun InfoLine(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, onClick: (() -> Unit)? = null) {
+    if (value.isBlank()) return
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 6.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            androidx.compose.material3.Text(label, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.Text(value, fontSize = 15.sp, color = if (onClick != null) Orange1 else androidx.compose.ui.graphics.Color.Unspecified)
+        }
+    }
+}
+
+/** A small rounded label in a colour (a state). */
+@Composable
+internal fun StatePill(text: String, color: androidx.compose.ui.graphics.Color) {
+    androidx.compose.material3.Text(
+        text, color = color, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1,
+        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
+/** A section title inside a sheet. */
+@Composable
+internal fun SheetTitle(text: String) =
+    androidx.compose.material3.Text(text, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Orange1, modifier = Modifier.padding(top = 4.dp))
+
+/** "Are you sure?" before an action; [danger] paints the confirm button red. */
+@Composable
+internal fun ConfirmDialog(title: String, body: String, confirm: String, danger: Boolean = false, onConfirm: () -> Unit, onClose: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = SheetColor,
+        title = { androidx.compose.material3.Text(title) },
+        text = { androidx.compose.material3.Text(body, fontSize = 14.sp) },
+        confirmButton = {
+            androidx.compose.material3.TextButton({ onClose(); onConfirm() }) {
+                androidx.compose.material3.Text(confirm, color = if (danger) DangerColor else Orange1, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClose) { androidx.compose.material3.Text(stringResource(R.string.lic_cancel)) } },
+    )
 }

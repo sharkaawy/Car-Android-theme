@@ -1,6 +1,20 @@
 package com.sharkaawy.carlauncher.phone
 
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -125,43 +139,126 @@ internal fun SiteTab(part: Int) {
     }
 }
 
+private fun orderColor(status: String) = when (status) {
+    "new" -> Color(0xFF64B5F6); "contacted" -> Color(0xFFFFD740); "confirmed" -> Color(0xFFB388FF)
+    "done" -> Color(0xFF69F0AE); else -> Color(0xFFFF8A80)
+}
+
+@Composable
+private fun orderStatusName(status: String) = stringResource(ORDER_STATUSES.firstOrNull { it.first == status }?.second ?: R.string.order_new)
+
+@Composable
+private fun orderPlan(o: OrderRow): String {
+    val plan = when (o.plan) { "annual" -> stringResource(R.string.cust_type_annual); "life" -> stringResource(R.string.order_plan_life); else -> o.plan }
+    return if (o.partName.isNotBlank()) "$plan + ${o.partName}" else plan
+}
+
+private fun orderPrice(o: OrderRow) = String.format(java.util.Locale.US, "%.3f", o.price).trimEnd('0').trimEnd('.') + " " + o.currency
+
+/** The orders from the website: a short card each (who, what, how much, its state); a tap opens the details with the actions. */
 @Composable
 private fun OrdersPanel() {
     val orders by Hub.orders.collectAsStateWithLifecycle()
     val busy by Hub.siteBusy.collectAsStateWithLifecycle()
     var filter by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    var opened by remember { mutableStateOf<OrderRow?>(null) }
     LaunchedEffect(filter) { Hub.loadOrders(filter) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterBar(busy, { Hub.loadOrders(filter) }) {
-            FilterChip(filter == null, { filter = null }, label = { Text(stringResource(R.string.order_all)) })
-            for ((code, label) in ORDER_STATUSES) FilterChip(filter == code, { filter = code }, label = { Text(stringResource(label)) })
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(filter == null, { filter = null }, label = { Text(stringResource(R.string.order_all)) })
+                for ((code, label) in ORDER_STATUSES) FilterChip(filter == code, { filter = code }, label = { Text(stringResource(label)) })
+            }
+            androidx.compose.material3.IconButton({ Hub.loadOrders(filter) }, enabled = !busy) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, stringResource(R.string.site_refresh))
+            }
         }
         val list = orders
         if (list == null) Text(stringResource(R.string.site_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (list.isEmpty()) Text(stringResource(R.string.order_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list ?: emptyList(), key = { it.id }) { o ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("#${o.id}  ${o.name}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(o.phone, fontSize = 15.sp)
-                        Text("${o.plan}${if (o.partName.isNotBlank()) " + " + o.partName else ""}  ·  ${o.price} ${o.currency}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        listOf(o.city, o.email, o.device, o.note).filter { it.isNotBlank() }.forEach { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        Text(format.format(Date(o.created)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ChipFlow {
-                            for ((code, label) in ORDER_STATUSES) FilterChip(o.status == code, { if (o.status != code) Hub.setOrderStatus(o.id, code, filter) }, label = { Text(stringResource(label)) })
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val digits = o.phone.filter { it.isDigit() }
-                            OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + o.phone.filter { it.isDigit() || it == '+' })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text(stringResource(R.string.order_call)) }
-                            OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$digits")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, enabled = digits.length >= 8) { Text(stringResource(R.string.order_whatsapp)) }
-                        }
-                    }
+            items(list ?: emptyList(), key = { it.id }) { o -> OrderCard(o) { opened = o } }
+        }
+    }
+    opened?.let { o -> OrderSheet(o, onStatus = { code -> Hub.setOrderStatus(o.id, code, filter); opened = o.copy(status = code) }) { opened = null } }
+}
+
+@Composable
+private fun OrderCard(o: OrderRow, onOpen: () -> Unit) {
+    val c = orderColor(o.status)
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Row(Modifier.padding(start = 0.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The state's colour as a strip on the leading edge, readable at a glance down the list.
+            androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 14.dp).size(width = 4.dp, height = 56.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(c))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("#${o.id}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(o.name.ifBlank { o.phone }, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    StatePill(orderStatusName(o.status), c)
                 }
+                Text(orderPlan(o) + "  ·  " + orderPrice(o), fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(
+                    listOf(o.city, android.text.format.DateUtils.getRelativeTimeSpanString(o.created).toString()).filter { it.isNotBlank() }.joinToString("  ·  "),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                )
+            }
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** One order in full: the customer's details (phone and e-mail open the dialer and mail), call / WhatsApp, and its state, changed after a confirm. */
+@Composable
+private fun OrderSheet(o: OrderRow, onStatus: (String) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    var pending by remember { mutableStateOf<String?>(null) }
+    val digits = o.phone.filter { it.isDigit() }
+    fun open(i: Intent) = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val dial = { open(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + o.phone.filter { it.isDigit() || it == '+' }))) }
+    DetailSheet(onClose) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.order_number, o.id), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(o.name.ifBlank { o.phone }, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+            StatePill(orderStatusName(o.status), orderColor(o.status))
+        }
+        // What was ordered and what it costs.
+        Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(orderPlan(o), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(format.format(Date(o.created)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(orderPrice(o), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Orange1)
             }
         }
+        SheetTitle(stringResource(R.string.order_customer))
+        Column {
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Call, stringResource(R.string.order_phone), o.phone, dial)
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Email, stringResource(R.string.order_email), o.email) { open(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + o.email))) }
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Place, stringResource(R.string.order_city), o.city)
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.PhoneAndroid, stringResource(R.string.order_device), o.device)
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Notes, stringResource(R.string.order_note), o.note)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(dial, Modifier.weight(1f)) { Text(stringResource(R.string.order_call)) }
+            Button({ open(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$digits"))) }, Modifier.weight(1f), enabled = digits.length >= 8) { Text(stringResource(R.string.order_whatsapp)) }
+        }
+        SheetTitle(stringResource(R.string.order_state))
+        ChipFlow {
+            for ((code, label) in ORDER_STATUSES) FilterChip(o.status == code, { if (o.status != code) pending = code }, label = { Text(stringResource(label)) })
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+    pending?.let { code ->
+        ConfirmDialog(
+            stringResource(R.string.order_change_title),
+            stringResource(R.string.order_change_body, o.id, orderStatusName(o.status), orderStatusName(code)),
+            stringResource(R.string.inst_confirm), danger = code == "cancelled",
+            onConfirm = { onStatus(code) }, onClose = { pending = null },
+        )
     }
 }
 
