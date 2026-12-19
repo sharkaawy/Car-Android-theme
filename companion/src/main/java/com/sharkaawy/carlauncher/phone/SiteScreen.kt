@@ -214,8 +214,8 @@ private fun OrderSheet(o: OrderRow, onStatus: (String) -> Unit, onClose: () -> U
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     var pending by remember { mutableStateOf<String?>(null) }
     val digits = o.phone.filter { it.isDigit() }
-    fun open(i: Intent) = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    val dial = { open(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + o.phone.filter { it.isDigit() || it == '+' }))) }
+    fun open(i: Intent) { runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    val dial: () -> Unit = { open(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + o.phone.filter { it.isDigit() || it == '+' }))) }
     DetailSheet(onClose) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
@@ -237,7 +237,7 @@ private fun OrderSheet(o: OrderRow, onStatus: (String) -> Unit, onClose: () -> U
         SheetTitle(stringResource(R.string.order_customer))
         Column {
             InfoLine(androidx.compose.material.icons.Icons.Rounded.Call, stringResource(R.string.order_phone), o.phone, dial)
-            InfoLine(androidx.compose.material.icons.Icons.Rounded.Email, stringResource(R.string.order_email), o.email) { open(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + o.email))) }
+            InfoLine(androidx.compose.material.icons.Icons.Rounded.Email, stringResource(R.string.order_email), o.email) { open(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + o.email))); Unit }
             InfoLine(androidx.compose.material.icons.Icons.Rounded.Place, stringResource(R.string.order_city), o.city)
             InfoLine(androidx.compose.material.icons.Icons.Rounded.PhoneAndroid, stringResource(R.string.order_device), o.device)
             InfoLine(androidx.compose.material.icons.Icons.Rounded.Notes, stringResource(R.string.order_note), o.note)
