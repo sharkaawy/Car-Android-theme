@@ -687,4 +687,24 @@
     <string name="lock_trips_body">Your trips, their routes, fuel use and costs appear here once the car screen is activated.</string>
     <string name="lock_player_note">Songs play on the phone; sending them to the car screen needs activation.</string>
     <string name="lock_garage_note">You can view the car log; adding new entries needs activation.</string>
+    <string name="lock_trial_left">Free trial: %d days left</string>
+    <string name="lock_owner_closed">This app has been closed for this phone. Contact us to reopen it.</string>
+    <string name="inst_page">Installed apps</string>
+    <string name="inst_hint">Search by name or phone</string>
+    <string name="inst_close_q">Close the app for %1$s?</string>
+    <string name="inst_open_q">Open the app for %1$s?</string>
+    <string name="inst_auto_q">Return %1$s to licence rules?</string>
+    <string name="inst_close_body">The paid pages will be closed on %1$s\'s phone straight away, whatever the trial or licence.</string>
+    <string name="inst_open_body">All pages will be open on %1$s\'s phone, even without a licence.</string>
+    <string name="inst_auto_body">%1$s\'s pages will follow the trial week and the screen licence again.</string>
+    <string name="inst_confirm">Confirm</string>
+    <string name="inst_closed">Closed</string>
+    <string name="inst_opened">Opened</string>
+    <string name="inst_trial">Trial: %d days</string>
+    <string name="inst_by_licence">By licence</string>
+    <string name="inst_since">Since %s</string>
+    <string name="inst_menu">Options</string>
+    <string name="inst_close">Close the app</string>
+    <string name="inst_open">Open the app</string>
+    <string name="inst_auto">Back to licence rules</string>
 </resources>

@@ -1137,14 +1137,52 @@ object Hub {
         return false
     }
 
-    private fun updateLicensed() {
-        _licensed.value = com.sharkaawy.carlauncher.shared.LicenceGate.allowed(
-            gatePrefs.getString("unit", null), gatePrefs.getBoolean("account", false), BuildConfig.OWNER_TOOLS,
-        )
+    private val _trialDaysLeft = MutableStateFlow(0)
+    /** Days left of the customer app's free week (0 = over); shown while nothing else opens the app. */
+    val trialDaysLeft: StateFlow<Int> = _trialDaysLeft.asStateFlow()
+    private val _ownerLock = MutableStateFlow(0)
+    /** The owner's choice for this app (LicenceGate.LOCK_*). */
+    val ownerLock: StateFlow<Int> = _ownerLock.asStateFlow()
+
+    /** Now, never earlier than the server's clock last said: turning the phone's date back does not stretch the free week. */
+    private fun gateNow(): Long = maxOf(System.currentTimeMillis(), gatePrefs.getLong("server_now", 0L))
+
+    /** Looks again (the free week may have just ended while the app was open). */
+    fun updateLicensed() {
+        val start = gatePrefs.getLong("trial_start", 0L)
+        val now = gateNow()
+        val lock = gatePrefs.getInt("lock", 0)
+        _ownerLock.value = lock
+        _trialDaysLeft.value = com.sharkaawy.carlauncher.shared.LicenceGate.trialDaysLeft(start, now)
+        val unit = gatePrefs.getString("unit", null); val acct = gatePrefs.getBoolean("account", false)
+        _licensed.value = com.sharkaawy.carlauncher.shared.LicenceGate.allowed(unit, acct, BuildConfig.OWNER_TOOLS, start, now, lock)
+        // Open only thanks to the free week (the banner on the home page counts its days down).
+        _onTrial.value = _licensed.value && !com.sharkaawy.carlauncher.shared.LicenceGate.allowed(unit, acct, BuildConfig.OWNER_TOOLS, 0L, now, lock)
+    }
+    private val _onTrial = MutableStateFlow(false)
+    val onTrial: StateFlow<Boolean> = _onTrial.asStateFlow()
+
+    /** The server's answer to the app's hello: its free week counts from when the server first saw this phone (a reinstall does not restart it). */
+    fun applyInstall(info: com.sharkaawy.carlauncher.shared.InstallInfo) {
+        if (!this::app.isInitialized) return
+        val e = gatePrefs.edit()
+        if (info.createdMs > 0) e.putLong("trial_start", info.createdMs)
+        if (info.serverNowMs > 0) e.putLong("server_now", info.serverNowMs)
+        e.putInt("lock", info.lock).apply()
+        updateLicensed()
+    }
+
+    /** A push from the owner closing / opening this app. */
+    fun applyLock(lock: Int) {
+        if (!this::app.isInitialized) return
+        gatePrefs.edit().putInt("lock", lock.coerceIn(0, 2)).apply()
+        updateLicensed()
     }
 
     /** The screen's last answer and the account's licences are remembered, so the pages stay open (or closed) away from the car's Wi-Fi too. */
     private fun startLicenceGate() {
+        // Until the server answers, the free week counts from the first start of the app on this phone.
+        if (gatePrefs.getLong("trial_start", 0L) == 0L) gatePrefs.edit().putLong("trial_start", System.currentTimeMillis()).apply()
         updateLicensed()
         scope.launch { _device.collect { d -> if (d != null) { gatePrefs.edit().putString("unit", d.status).apply(); updateLicensed() } } }
         scope.launch {

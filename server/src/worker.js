@@ -489,11 +489,24 @@ async function admin(env, req, ctx) {
     }
     case 'installList': {
       const q = `%${text1(b.q, 40).replace(/[%_]/g, '')}%`;
-      const rows = await db.prepare(`SELECT i.fp, i.created, i.last, i.name, i.device, i.ver, i.push!='' AS push,
+      const rows = await db.prepare(`SELECT i.fp, i.created, i.last, i.name, i.device, i.ver, i.push!='' AS push, i.lock,
           (SELECT c.name FROM chat_fps f JOIN chats c ON c.id=f.chat WHERE f.fp=i.fp) AS chatName
         FROM installs i WHERE i.name LIKE ?1 OR i.device LIKE ?1 OR i.ver LIKE ?1 ORDER BY i.last DESC LIMIT 500`).bind(q).all();
       const n = await db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(push!=''),0) AS p FROM installs").first();
       return json({ ok: true, total: n.n, reachable: n.p, installs: rows.results.map((r) => ({ ...r, push: !!r.push, chatName: r.chatName || '' })) });
+    }
+    case 'installLock': {
+      // The owner closes (1) or opens (2) one customer app, or gives it back to the licence (0); the app hears it at once when it can be reached.
+      const fp = String(b.fp || ''), lock = Number(b.lock);
+      if (!FP_RE.test(fp) || ![0, 1, 2].includes(lock)) return json({ error: 'bad request' }, 400);
+      const i = await db.prepare('SELECT push FROM installs WHERE fp=?1').bind(fp).first();
+      if (!i) return json({ error: 'not found' }, 404);
+      await db.prepare('UPDATE installs SET lock=?2 WHERE fp=?1').bind(fp, lock).run();
+      if (i.push && env.FCM_SERVICE_ACCOUNT) await later(ctx, async () => {
+        const dead = await fcmSend(env, [i.push], { type: 'lock', lock: String(lock) });
+        if (dead.length) await db.prepare("UPDATE installs SET push='' WHERE fp=?1").bind(fp).run();
+      });
+      return json({ ok: true });
     }
     case 'notify': {
       // to: "all" (every customer app, through the topic) or one install's fingerprint
@@ -1396,7 +1409,10 @@ async function installHello(env, req) {
   }
   await db.prepare("UPDATE installs SET last=?2, push=CASE WHEN ?3!='' THEN ?3 ELSE push END, name=CASE WHEN ?4!='' THEN ?4 ELSE name END, device=CASE WHEN ?5!='' THEN ?5 ELSE device END, ver=CASE WHEN ?6!='' THEN ?6 ELSE ver END WHERE fp=?1")
     .bind(fp, now, push, name, device, ver).run();
-  return json({ ok: true });
+  // When the app was first seen (its free week counts from then, also after a reinstall) and the owner's choice for it:
+  // lock 0 = by the licence (the default), 1 = closed by the owner, 2 = opened by the owner.
+  const row = await db.prepare('SELECT created, lock FROM installs WHERE fp=?1').bind(fp).first();
+  return json({ ok: true, created: row ? row.created : now, lock: row ? (row.lock || 0) : 0, now });
 }
 
 

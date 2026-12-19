@@ -135,10 +135,13 @@ object ChatApi {
 }
 
 /** A customer app the server knows (it said hello): who, which screen, which version, and whether a notice can reach it. */
-data class InstallRow(val fp: String, val createdMs: Long, val lastMs: Long, val name: String, val device: String, val ver: String, val push: Boolean, val chatName: String) {
+data class InstallRow(val fp: String, val createdMs: Long, val lastMs: Long, val name: String, val device: String, val ver: String, val push: Boolean, val chatName: String, val lock: Int = 0) {
     /** What to call it in the owner's list: the account or chat name, else the screen ID, else a short piece of the fingerprint. */
     val title: String get() = name.ifBlank { chatName.ifBlank { device.ifBlank { "#" + fp.take(6) } } }
 }
+
+/** What the server answers a customer app's hello: when it first saw this phone, the owner's choice for it (see LicenceGate) and its clock. */
+data class InstallInfo(val createdMs: Long, val lock: Int, val serverNowMs: Long)
 
 data class InstallList(val rows: List<InstallRow>, val total: Int, val reachable: Int)
 
@@ -150,7 +153,7 @@ object NoticeApi {
     fun parseInstalls(o: JSONObject): InstallList {
         val a = o.optJSONArray("installs") ?: JSONArray()
         return InstallList((0 until a.length()).map { a.getJSONObject(it).let { r ->
-            InstallRow(r.optString("fp"), r.optLong("created"), r.optLong("last"), r.optString("name"), r.optString("device"), r.optString("ver"), r.optBoolean("push"), r.optString("chatName"))
+            InstallRow(r.optString("fp"), r.optLong("created"), r.optLong("last"), r.optString("name"), r.optString("device"), r.optString("ver"), r.optBoolean("push"), r.optString("chatName"), r.optInt("lock", 0))
         } }, o.optInt("total"), o.optInt("reachable"))
     }
 
@@ -160,7 +163,7 @@ object NoticeApi {
     }
 
     /** The customer app says it is there (at start, and when its push token changes). */
-    fun hello(base: String, fp: String, push: String, name: String, device: String, ver: String) {
+    fun hello(base: String, fp: String, push: String, name: String, device: String, ver: String): InstallInfo {
         val c = URL(base.trimEnd('/') + "/api/install").openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 10_000; c.readTimeout = 15_000
@@ -168,8 +171,11 @@ object NoticeApi {
             c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(JSONObject().put("fp", fp).put("push", push).put("name", name).put("device", device).put("ver", ver).toString().toByteArray()) }
             if (c.responseCode != 200) throw AdminError(c.responseCode, "HTTP ${c.responseCode}")
+            return parseHello(JSONObject(c.inputStream.bufferedReader().readText()))
         } finally { c.disconnect() }
     }
+
+    fun parseHello(o: JSONObject) = InstallInfo(o.optLong("created", 0L), o.optInt("lock", 0), o.optLong("now", 0L))
 
     /** The customer app's own notices (sent to everyone since it first said hello, and to it alone), newest first. */
     fun mine(base: String, fp: String): List<NoticeRow> {
@@ -188,6 +194,8 @@ object NoticeApi {
     fun unseen(rows: List<NoticeRow>, seenId: Long): Int = rows.count { it.id > seenId }
 
     fun installs(base: String, key: String, q: String = ""): InstallList = parseInstalls(AdminApi.call(base, key, "installList", mapOf("q" to q)))
+    /** The owner's choice for one customer app: 0 = by the licence, 1 = closed, 2 = opened. */
+    fun setLock(base: String, key: String, fp: String, lock: Int) { AdminApi.call(base, key, "installLock", mapOf("fp" to fp, "lock" to lock)) }
     fun notices(base: String, key: String): List<NoticeRow> = parseNotices(AdminApi.call(base, key, "noticeList"))
     /** [to] = "all" or one install's fingerprint. */
     fun send(base: String, key: String, title: String, body: String, to: String) { AdminApi.call(base, key, "notify", mapOf("title" to title, "body" to body, "to" to to)) }

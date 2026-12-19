@@ -49,7 +49,7 @@ internal object NoticeHub {
             val dev = withTimeoutOrNull(20_000) { Hub.device.first { it != null } }
             runCatching {
                 NoticeApi.hello(Hub.serverBase(), ChatHub.fingerprint(app), token.orEmpty(), Hub.account.value.user.orEmpty(), dev?.deviceId.orEmpty(), BuildConfig.VERSION_NAME)
-            }
+            }.onSuccess { Hub.applyInstall(it) }
         }
     }
 
@@ -151,4 +151,16 @@ internal object NoticeHub {
     }
 
     fun clearDone() = _state.update { it.copy(done = false) }
+
+    /** Closes (1) or opens (2) one customer app, or gives it back to the licence (0); the list shows the new state. */
+    fun setLock(fp: String, lock: Int, q: String = "") {
+        val k = Hub.owner.value ?: return
+        _state.update { it.copy(busy = true, error = null) }
+        scope.launch {
+            try {
+                NoticeApi.setLock(Hub.serverBase(), k.privateHex, fp, lock)
+                load(q)
+            } catch (e: AdminError) { _state.update { it.copy(busy = false, error = fail(e)) } }
+        }
+    }
 }

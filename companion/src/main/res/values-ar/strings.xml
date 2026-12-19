@@ -687,4 +687,24 @@
     <string name="lock_trips_body">تظهر هنا رحلاتك ومساراتها واستهلاك الوقود وتكلفته بعد تفعيل شاشة السيارة.</string>
     <string name="lock_player_note">تُشغَّل الأغاني على الهاتف، أما إرسالها إلى شاشة السيارة فيتطلب التفعيل.</string>
     <string name="lock_garage_note">يمكنك عرض سجل السيارة، أما إضافة قيود جديدة فتتطلب التفعيل.</string>
+    <string name="lock_trial_left">تجربة مجانية: بقي %d أيام</string>
+    <string name="lock_owner_closed">أُغلق هذا التطبيق على هذا الهاتف. تواصل معنا لإعادة فتحه.</string>
+    <string name="inst_page">التطبيقات المثبتة</string>
+    <string name="inst_hint">ابحث بالاسم أو الهاتف</string>
+    <string name="inst_close_q">إغلاق التطبيق لدى %1$s؟</string>
+    <string name="inst_open_q">فتح التطبيق لدى %1$s؟</string>
+    <string name="inst_auto_q">إعادة %1$s إلى قواعد الترخيص؟</string>
+    <string name="inst_close_body">ستُغلق الصفحات المدفوعة على هاتف %1$s فورًا، بصرف النظر عن التجربة أو الترخيص.</string>
+    <string name="inst_open_body">ستُفتح جميع الصفحات على هاتف %1$s حتى دون ترخيص.</string>
+    <string name="inst_auto_body">ستعود صفحات %1$s إلى اتباع الأسبوع التجريبي وترخيص الشاشة.</string>
+    <string name="inst_confirm">تأكيد</string>
+    <string name="inst_closed">مغلق</string>
+    <string name="inst_opened">مفتوح</string>
+    <string name="inst_trial">تجربة: %d أيام</string>
+    <string name="inst_by_licence">حسب الترخيص</string>
+    <string name="inst_since">منذ %s</string>
+    <string name="inst_menu">خيارات</string>
+    <string name="inst_close">إغلاق التطبيق</string>
+    <string name="inst_open">فتح التطبيق</string>
+    <string name="inst_auto">العودة إلى قواعد الترخيص</string>
 </resources>

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Edit
@@ -179,6 +180,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     val askActivation by Hub.askActivation.collectAsStateWithLifecycle()
     val lockedPages = if (licensed) emptySet() else setOf(1, 3)
     if (askActivation) ActivationDialog(onTab) { Hub.dismissActivation() }
+    // The free week can end while the app is open: look again on every page change.
+    LaunchedEffect(tab) { Hub.updateLicensed() }
     val licenceIcon = if (BuildConfig.OWNER_TOOLS) Icons.Rounded.VpnKey else Icons.Rounded.VerifiedUser
     val licenceLabel = if (BuildConfig.OWNER_TOOLS) R.string.tab_licenses else R.string.tab_activation
     // Every page, in the side menu: (page number, icon, name). The bottom bar keeps the five used most.
@@ -193,10 +196,10 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
     ) else listOf(Triple(9, Icons.Rounded.Call, R.string.tab_contact))) +
         Triple(15, Icons.Rounded.Forum, if (BuildConfig.OWNER_TOOLS) R.string.chat_title_owner else R.string.chat_title) +
-        (if (BuildConfig.OWNER_TOOLS) listOf(Triple(16, Icons.Rounded.Campaign, R.string.notice_page)) else listOf(Triple(17, Icons.Rounded.Notifications, R.string.notice_page)))
+        (if (BuildConfig.OWNER_TOOLS) listOf(Triple(16, Icons.Rounded.Campaign, R.string.notice_page), Triple(18, Icons.Rounded.PhoneAndroid, R.string.inst_page)) else listOf(Triple(17, Icons.Rounded.Notifications, R.string.notice_page)))
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(15, 16, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_customers to listOf(15, 16, 18, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
         R.string.nav_main to listOf(0, 1, 2, 3, 14, 13), R.string.nav_licence to listOf(5, 17, 15, 9), R.string.nav_system to listOf(6, 4, 7),
     )
@@ -253,6 +256,16 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 message?.let {
                     Card(Modifier.fillMaxWidth()) { Text(stringResource(it.res, *it.args.toTypedArray()), Modifier.padding(12.dp), fontSize = 16.sp) }
                 }
+                // The customer's free week, counted down on the home page, with the way to activate.
+                val onTrial by Hub.onTrial.collectAsStateWithLifecycle()
+                val trialLeft by Hub.trialDaysLeft.collectAsStateWithLifecycle()
+                if (tab == 0 && onTrial && trialLeft > 0) Card(Modifier.fillMaxWidth().clickable { onTab(5) }) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.Star, null, tint = OnOrange)
+                        Text(stringResource(R.string.lock_trial_left, trialLeft), Modifier.weight(1f), fontSize = 14.sp)
+                        Text(stringResource(R.string.lock_activate_short), color = OnOrange, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 when (tab) {
                     0 -> HomeTab(onTab)
                     1 -> if (1 in lockedPages) LockedPage(R.string.lock_files_title, R.string.lock_files_body, onTab) else FilesTab()
@@ -271,6 +284,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     15 -> ChatTab()
                     16 -> if (BuildConfig.OWNER_TOOLS) NoticesTab()
                     17 -> if (!BuildConfig.OWNER_TOOLS) MyNoticesTab()
+                    18 -> if (BuildConfig.OWNER_TOOLS) InstallsTab()
                     else -> if (BuildConfig.OWNER_TOOLS) LicensesTab(context) else ActivationTab(context, onTab)
                 }
             }

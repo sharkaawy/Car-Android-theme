@@ -14,6 +14,8 @@ class PushService : FirebaseMessagingService() {
         when (message.data["type"]) {
             "chat" -> ChatHub.onPush(applicationContext, message.data)
             "notice" -> NoticeHub.show(applicationContext, message.data["title"].orEmpty(), message.data["body"].orEmpty())
+            // The owner closed or opened this app.
+            "lock" -> if (!BuildConfig.OWNER_TOOLS) Hub.applyLock(message.data["lock"]?.toIntOrNull() ?: 0)
         }
     }
 }

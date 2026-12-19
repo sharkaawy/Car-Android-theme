@@ -19,6 +19,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +41,10 @@ internal fun LockedPage(title: Int, body: Int, onTab: (Int) -> Unit) {
                     Icon(Icons.Rounded.Lock, null, Modifier.size(38.dp), tint = OnOrange)
                 }
                 Text(stringResource(title), fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(stringResource(body), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                // Closed by the owner for this phone: say so, rather than "activate".
+                val ownerLock by Hub.ownerLock.collectAsStateWithLifecycle()
+                val closed = ownerLock == com.sharkaawy.carlauncher.shared.LicenceGate.LOCK_CLOSED
+                Text(stringResource(if (closed) R.string.lock_owner_closed else body), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Button({ onTab(5) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_activate)) }
                 OutlinedButton({ onTab(9) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_contact)) }
             }
@@ -66,7 +71,7 @@ internal fun ActivationDialog(onTab: (Int) -> Unit, onClose: () -> Unit) {
         onDismissRequest = onClose,
         icon = { Icon(Icons.Rounded.Lock, null, tint = OnOrange) },
         title = { Text(stringResource(R.string.lock_title)) },
-        text = { Text(stringResource(R.string.lock_dialog_body)) },
+        text = { Text(stringResource(if (Hub.ownerLock.value == com.sharkaawy.carlauncher.shared.LicenceGate.LOCK_CLOSED) R.string.lock_owner_closed else R.string.lock_dialog_body)) },
         confirmButton = { TextButton({ onClose(); onTab(5) }) { Text(stringResource(R.string.lock_activate), color = OnOrange) } },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.lock_later)) } },
     )

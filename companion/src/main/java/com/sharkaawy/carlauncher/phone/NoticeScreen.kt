@@ -15,6 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -153,6 +157,77 @@ internal fun NoticesTab() {
                 }
             }
         }
+    }
+}
+
+/**
+ * The owner's list of customer apps: when each was first seen (its free week), what it can use now, and a menu to close it, open it,
+ * or leave it to the licence.
+ */
+@Composable
+internal fun InstallsTab() {
+    val owner by Hub.owner.collectAsStateWithLifecycle()
+    if (owner == null) { Text(stringResource(R.string.msg_no_owner_key), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    val s by NoticeHub.state.collectAsStateWithLifecycle()
+    var q by rememberSaveable { mutableStateOf("") }
+    var ask by remember { mutableStateOf<Pair<InstallRow, Int>?>(null) }
+    LaunchedEffect(q) { if (q.isNotEmpty()) kotlinx.coroutines.delay(400); NoticeHub.load(q) }
+    val fmt = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    val now = System.currentTimeMillis()
+    val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740); val bad = Color(0xFFFF8A80)
+
+    ask?.let { (r, lock) ->
+        AlertDialog(
+            onDismissRequest = { ask = null },
+            title = { Text(stringResource(when (lock) { 1 -> R.string.inst_close_q; 2 -> R.string.inst_open_q; else -> R.string.inst_auto_q })) },
+            text = { Text(stringResource(when (lock) { 1 -> R.string.inst_close_body; 2 -> R.string.inst_open_body; else -> R.string.inst_auto_body }, r.title)) },
+            confirmButton = { TextButton({ ask = null; NoticeHub.setLock(r.fp, lock, q) }) { Text(stringResource(R.string.inst_confirm)) } },
+            dismissButton = { TextButton({ ask = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.inst_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.notice_search)) }, singleLine = true)
+                s.error?.let { Text(stringResource(R.string.chat_failed, it), color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+            }
+        }
+        val rows = s.installs?.rows.orEmpty()
+        if (s.installs == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        else if (rows.isEmpty()) item { Text(stringResource(R.string.notice_no_installs), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(rows, key = { "i" + it.fp }) { r ->
+            val trialLeft = com.sharkaawy.carlauncher.shared.LicenceGate.trialDaysLeft(r.createdMs, now)
+            val (label, color) = when (r.lock) {
+                1 -> stringResource(R.string.inst_closed) to bad
+                2 -> stringResource(R.string.inst_opened) to good
+                else -> if (trialLeft > 0) stringResource(R.string.inst_trial, trialLeft) to warn else stringResource(R.string.inst_by_licence) to MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            var menu by remember { mutableStateOf(false) }
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(r.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            listOf(r.device, r.ver.takeIf { it.isNotBlank() }?.let { "v$it" }.orEmpty(), stringResource(R.string.inst_since, fmt.format(Date(r.createdMs))))
+                                .filter { it.isNotBlank() }.joinToString("  ·  "),
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                        )
+                        Text(label, Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 12.sp, color = color, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box {
+                        androidx.compose.material3.IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.inst_menu)) }
+                        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                            if (r.lock != 1) androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.inst_close)) }, { menu = false; ask = r to 1 }, leadingIcon = { Icon(Icons.Rounded.Lock, null) })
+                            if (r.lock != 2) androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.inst_open)) }, { menu = false; ask = r to 2 }, leadingIcon = { Icon(Icons.Rounded.LockOpen, null) })
+                            if (r.lock != 0) androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.inst_auto)) }, { menu = false; ask = r to 0 }, leadingIcon = { Icon(Icons.Rounded.VerifiedUser, null) })
+                        }
+                    }
+                }
+            }
+        }
+        item { androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp)) }
     }
 }
 

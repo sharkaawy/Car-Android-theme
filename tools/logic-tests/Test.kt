@@ -1194,6 +1194,17 @@ fun homeBitsTests() {
     eq("gate unknown", LicenceGate.allowed(null, false, false), false)
     eq("gate account", LicenceGate.allowed(DeviceStatus.LOCKED, true, false), true)
     eq("gate owner app", LicenceGate.allowed(null, false, true), true)
+    val gday = 86_400_000L; val t0 = 1_700_000_000_000L
+    eq("trial day 1", LicenceGate.trialDaysLeft(t0, t0 + 1000), 7)
+    eq("trial day 7", LicenceGate.trialDaysLeft(t0, t0 + 6 * gday + 1), 1)
+    eq("trial over", LicenceGate.trialDaysLeft(t0, t0 + 7 * gday), 0)
+    eq("trial unset", LicenceGate.trialDaysLeft(0L, t0), 0)
+    eq("gate within trial", LicenceGate.allowed(DeviceStatus.LOCKED, false, false, t0, t0 + 2 * gday), true)
+    eq("gate after trial", LicenceGate.allowed(DeviceStatus.LOCKED, false, false, t0, t0 + 8 * gday), false)
+    eq("gate licensed after trial", LicenceGate.allowed(DeviceStatus.LICENSED, false, false, t0, t0 + 30 * gday), true)
+    eq("gate owner closed", LicenceGate.allowed(DeviceStatus.LICENSED, true, false, t0, t0, LicenceGate.LOCK_CLOSED), false)
+    eq("gate owner opened", LicenceGate.allowed(null, false, false, t0, t0 + 30 * gday, LicenceGate.LOCK_OPEN), true)
+    eq("gate owner app ignores lock", LicenceGate.allowed(null, false, true, 0L, 0L, LicenceGate.LOCK_CLOSED), true)
     eq("range is a tile", "range" in DashTiles.ids && DashTiles.DEFAULT.first() == "range", true)
 }
 
