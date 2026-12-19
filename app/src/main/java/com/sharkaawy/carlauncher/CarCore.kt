@@ -1559,7 +1559,11 @@ class CarCore(private val app: Application) {
 
     /** Evaluated once and shared: the monitor is stateful (hysteresis), so it must not run per collector. */
     private val rawAlerts: StateFlow<List<CarAlert>> =
-        combine(serviceObd, _thresholds, serviceSpeed) { d, t, v -> monitor.evaluate(d, t, v) }
+        combine(serviceObd, _thresholds, serviceSpeed, _fuelLevel) { d, t, v, lvl ->
+            // The low-fuel alert follows the level shown (worked out from the fill-ups when the car's reading is stuck), while the car is talking.
+            val live = d.rpm != null || d.speed != null
+            monitor.evaluate(if (live && lvl != null) d.copy(fuel = lvl.pct) else d, t, v)
+        }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The single most severe alert that hasn't been snoozed, or null. */
