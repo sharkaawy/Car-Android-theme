@@ -1174,8 +1174,7 @@ private fun MaintUrgentCard(
 ) {
     val overdue = st.state == com.sharkaawy.carlauncher.shared.MaintState.OVERDUE
     val c = maintColor(st.state)
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-    Card(Modifier.fillMaxWidth().then(if (overdue) Modifier.border(1.dp, c.copy(alpha = 0.7f), shape) else Modifier), shape = shape) {
+    Card(Modifier.fillMaxWidth(), tint = if (overdue) MaintBad.copy(alpha = 0.5f) else null) {
         Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(maintName(r.id)), Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
