@@ -710,4 +710,15 @@
     <string name="range_tank_learnt">Learnt from your fill-ups: about %1$d L (the range uses this).</string>
     <string name="range_tank_learning">The real tank size is learnt from your full fill-ups (add each fill-up right after filling).</string>
     <string name="range_reserve">Fuel reserve</string>
+    <string name="range_sub_computed">from fill-ups · %1$d km to reserve</string>
+    <string name="fuel_computed">from fill-ups</string>
+    <string name="fuel_source">Fuel level source</string>
+    <string name="fuel_source_auto">Automatic</string>
+    <string name="fuel_source_car">The car</string>
+    <string name="fuel_source_fills">Fill-ups</string>
+    <string name="fuel_sensor_stuck">The car\'s fuel reading has not moved over many kilometres (some cars always report 100 %), so the level is worked out from your fill-ups.</string>
+    <string name="fuel_sensor_ok">The car\'s fuel reading moves normally and is used.</string>
+    <string name="fuel_sensor_watching">Checking whether the car\'s fuel reading moves (needs about 80 km of driving).</string>
+    <string name="fuel_sensor_recheck">Check again</string>
+    <string name="fuel_source_hint">From fill-ups: a full fill-up counts as a full tank, then what the trips burn is taken off. Add every fill-up, and tick “full tank” when it is full.</string>
 </resources>

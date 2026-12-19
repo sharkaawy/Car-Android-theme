@@ -265,6 +265,17 @@ class Prefs(context: Context) {
     var lastFuelPct: Float
         get() = sp.getFloat("last_fuel_pct", -1f)
         set(v) = sp.edit().putFloat("last_fuel_pct", v).apply()
+    /** Watching whether the car's fuel reading ever moves (see FuelSensorWatch), and the odometer when it was last kept. */
+    var fuelWatch: String?
+        get() = sp.getString("fuel_watch", null)
+        set(v) = sp.edit().putString("fuel_watch", v).apply()
+    var fuelWatchOdo: Double
+        get() = sp.getFloat("fuel_watch_odo", 0f).toDouble()
+        set(v) = sp.edit().putFloat("fuel_watch_odo", v.toFloat()).apply()
+    /** Where the fuel level comes from: 0 automatic, 1 the car, 2 the fill-ups. */
+    var fuelSource: Int
+        get() = sp.getInt("fuel_source", 0)
+        set(v) = sp.edit().putInt("fuel_source", v).apply()
     /** Refuels seen on the fuel gauge (JSON), used to learn the real tank size. */
     var refuels: String?
         get() = sp.getString("refuels", null)

@@ -2659,5 +2659,15 @@ fun rangeTests() {
     val refuels = listOf(Refuel(10 * h, 25f, 100f), Refuel(100 * h, 40f, 100f))
     val entries = listOf(FuelEntry(1, 10 * h + 600_000, 1000.0, 48f, null, true), FuelEntry(2, 101 * h, 1500.0, 39f, null, true))
     eq("tank calibration", TankCalibration.tankLiters(refuels, entries), 65)
+    var watch = FuelSensorWatch()
+    watch = watch.add(100f, 1000.0).add(100f, 1050.0)
+    eq("sensor not sure yet", watch.stuck(1050.0), null)
+    eq("sensor stuck", watch.add(100f, 1090.0).stuck(1090.0), true)
+    eq("sensor moves", watch.add(96f, 1020.0).stuck(1020.0), false)
+    eq("sensor watch round trip", FuelSensorWatch.parse(watch.encode()), watch)
+    val fe = listOf(FuelEntry(1, 0L, 1000.0, 50f, null, true), FuelEntry(2, 50 * h, 1300.0, 10f, null, false))
+    val vt = listOf(trip(1, 100f, 10f, 60f), trip(6, 100f, 0f, 60f))   // 10 L measured, then 100 km at 10 L/100
+    eq("virtual tank", VirtualTank.percent(fe, 60, vt, null, 10f), (60f - 10f + 10f - 10f) / 60f * 100f)
+    eq("virtual tank needs a full fill-up", VirtualTank.percent(fe.drop(1), 60, vt, null, 10f), null)
     eq("tank calibration needs two", TankCalibration.tankLiters(refuels.take(1), entries.take(1)), null)
 }

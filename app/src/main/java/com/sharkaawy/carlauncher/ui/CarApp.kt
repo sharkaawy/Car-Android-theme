@@ -403,7 +403,8 @@ private fun TopBar(vm: CarCore, showPlayer: Boolean, compact: Boolean, onOpenSet
         }
         // Fuel level, with the same warning colours as the alerts.
         val th by vm.thresholds.collectAsStateWithLifecycle()
-        obd.fuel?.let { f ->
+        val level by vm.fuelLevel.collectAsStateWithLifecycle()
+        level?.pct?.let { f ->
             val tint = when {
                 f <= th.fuelDanger -> Danger
                 f <= th.fuelWarn -> Warn

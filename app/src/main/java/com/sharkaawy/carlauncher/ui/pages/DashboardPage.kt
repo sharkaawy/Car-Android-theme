@@ -98,6 +98,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val fuelSummary by vm.fuelSummary.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     val smartRange by vm.range.collectAsStateWithLifecycle()
+    val fuelLevel by vm.fuelLevel.collectAsStateWithLifecycle()
     val primary = MaterialTheme.colorScheme.primary
     val gStyle = com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries[vm.gaugeStyle.collectAsStateWithLifecycle().value.coerceIn(0, 3)]
     var fuelPopup by remember { mutableStateOf(false) }
@@ -186,12 +187,12 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                     // Fuel left as the distance it should still cover, with a segmented level bar (green, then amber and red as it runs low).
                     "range" -> {
                         val r = smartRange
-                        val f = obd.fuel
+                        val f = fuelLevel?.pct
                         StatTile(
                             stringResource(R.string.tile_range_title),
                             // "≈" while there is too little history to trust the number.
                             if (r != null) (if (r.confident) "" else "≈ ") + r.km else f.fmt(), if (r != null) "km" else "%", tile,
-                            sub = r?.let { rangeSub(it) },
+                            sub = r?.let { if (fuelLevel?.computed == true) stringResource(R.string.range_sub_computed, it.toReserveKm) else rangeSub(it) },
                             level = when {
                                 f != null && f <= th.fuelDanger -> Level.Danger
                                 f != null && f <= th.fuelWarn -> Level.Warn
@@ -241,7 +242,8 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                         StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile, onLongClick = pick)
                     }
                     "intake" -> StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile, onLongClick = pick)
-                    "fuel" -> StatTile(stringResource(R.string.tile_fuel), obd.fuel.fmt(), "%", tile, onLongClick = pick)
+                    "fuel" -> StatTile(stringResource(R.string.tile_fuel), fuelLevel?.pct.fmt(), "%", tile,
+                        sub = if (fuelLevel?.computed == true) stringResource(R.string.fuel_computed) else null, onLongClick = pick)
                     "voltage" -> StatTile(stringResource(R.string.tile_battery), obd.voltage.fmt(1), "V", tile, onLongClick = pick)
                     "map" -> StatTile(stringResource(R.string.tile_map), obd.map.fmt(), "kPa", tile, onLongClick = pick)
                     "ltft" -> StatTile(stringResource(R.string.tile_ltft), obd.ltft.fmt(1), "%", tile, onLongClick = pick)

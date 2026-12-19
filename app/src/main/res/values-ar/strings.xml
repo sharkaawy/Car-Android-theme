@@ -710,4 +710,15 @@
     <string name="range_tank_learnt">مستنتجة من تعبئاتك: نحو %1$d لترًا (يُستخدم هذا الرقم في حساب المسافة).</string>
     <string name="range_tank_learning">تُستنتج السعة الفعلية للخزان من تعبئاتك (سجّل كل تعبئة فور الانتهاء منها).</string>
     <string name="range_reserve">احتياطي الوقود</string>
+    <string name="range_sub_computed">محسوبة من التعبئات · %1$d كم حتى الاحتياطي</string>
+    <string name="fuel_computed">محسوبة من التعبئات</string>
+    <string name="fuel_source">مصدر نسبة الوقود</string>
+    <string name="fuel_source_auto">تلقائي</string>
+    <string name="fuel_source_car">السيارة</string>
+    <string name="fuel_source_fills">التعبئات</string>
+    <string name="fuel_sensor_stuck">لم تتغير قراءة الوقود من السيارة خلال مسافة طويلة (بعض السيارات تُرسل 100٪ دائمًا)، لذلك تُحسب النسبة من تعبئاتك.</string>
+    <string name="fuel_sensor_ok">قراءة الوقود من السيارة تتغير طبيعيًا وتُستخدم.</string>
+    <string name="fuel_sensor_watching">جارٍ التحقق من تغيّر قراءة الوقود من السيارة (يحتاج نحو 80 كم من القيادة).</string>
+    <string name="fuel_sensor_recheck">أعد التحقق</string>
+    <string name="fuel_source_hint">من التعبئات: تُعدّ التعبئة الكاملة خزانًا ممتلئًا، ثم يُخصم ما تستهلكه الرحلات. سجّل كل تعبئة، وحدّد «خزان ممتلئ» عند تعبئته بالكامل.</string>
 </resources>

@@ -150,3 +150,52 @@ object RefuelLog {
         (0 until a.length()).map { i -> a.getJSONObject(i).let { Refuel(it.getLong("t"), it.getDouble("b").toFloat(), it.getDouble("a").toFloat()) } }
     }.getOrDefault(emptyList())
 }
+
+/**
+ * Some cars answer the fuel-level request with the same number all the time (often 100 %). The reading is watched from an odometer
+ * reading on: if it has not moved by a point over [STUCK_KM] km of driving, the sensor is not to be trusted.
+ */
+data class FuelSensorWatch(val startOdo: Double = -1.0, val minPct: Float = 101f, val maxPct: Float = -1f) {
+    fun add(pct: Float, odo: Double): FuelSensorWatch =
+        if (startOdo < 0) FuelSensorWatch(odo, pct, pct) else copy(minPct = minOf(minPct, pct), maxPct = maxOf(maxPct, pct))
+
+    /** True = stuck; false = it moves (trusted for good); null = not enough driving yet to tell. */
+    fun stuck(odo: Double): Boolean? = when {
+        startOdo < 0 -> null
+        maxPct - minPct >= 3f -> false
+        odo - startOdo >= STUCK_KM -> true
+        else -> null
+    }
+
+    fun encode(): String = "$startOdo|$minPct|$maxPct"
+
+    companion object {
+        const val STUCK_KM = 80.0
+        fun parse(s: String?): FuelSensorWatch = runCatching {
+            val p = s!!.split('|'); FuelSensorWatch(p[0].toDouble(), p[1].toFloat(), p[2].toFloat())
+        }.getOrDefault(FuelSensorWatch())
+    }
+}
+
+/**
+ * The fuel level worked out without the car's sensor: from the last full fill-up (a full tank), plus the part fill-ups since,
+ * minus what the trips since then burnt (measured fuel flow when the car gives it, otherwise their distance at [l100]).
+ * Null without a full fill-up in the log.
+ */
+object VirtualTank {
+    fun percent(entries: List<FuelEntry>, tankLiters: Int, trips: List<Trip>, live: Trip?, l100: Float?): Float? {
+        if (tankLiters <= 0) return null
+        val full = entries.filter { it.full }.maxByOrNull { it.dateMs } ?: return null
+        fun burnt(t: Trip): Float = when {
+            t.usedLiters > 0f -> t.usedLiters
+            l100 != null -> t.distanceKm * l100 / 100f
+            else -> 0f
+        }
+        // In the order they happened, so a part fill-up tops up what was already burnt (and never more than the tank holds).
+        val events = entries.filter { !it.full && it.dateMs > full.dateMs }.map { it.dateMs to it.liters } +
+            (trips.filter { it.id != live?.id } + listOfNotNull(live)).filter { it.startMs >= full.dateMs }.map { it.startMs to -burnt(it) }
+        var liters = tankLiters.toFloat()
+        events.sortedBy { it.first }.forEach { (_, d) -> liters = (liters + d).coerceIn(0f, tankLiters.toFloat()) }
+        return (liters / tankLiters * 100f).coerceIn(0f, 100f)
+    }
+}

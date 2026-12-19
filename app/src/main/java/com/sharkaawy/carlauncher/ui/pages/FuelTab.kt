@@ -167,6 +167,21 @@ private fun FuelSettings(vm: CarCore) {
         learnt?.let { stringResource(R.string.range_tank_learnt, it) } ?: stringResource(R.string.range_tank_learning),
         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // Where the fuel level comes from: some cars always answer 100 %, then it is worked out from the fill-ups.
+    val source by vm.fuelSource.collectAsStateWithLifecycle()
+    val stuck by vm.fuelSensorStuck.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.fuel_source), fontSize = 18.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(R.string.fuel_source_auto, R.string.fuel_source_car, R.string.fuel_source_fills).forEachIndexed { i, label ->
+            androidx.compose.material3.FilterChip(source == i, { vm.setFuelSource(i) }, label = { Text(stringResource(label)) })
+        }
+    }
+    Text(
+        stringResource(when (stuck) { true -> R.string.fuel_sensor_stuck; false -> R.string.fuel_sensor_ok; null -> R.string.fuel_sensor_watching }),
+        fontSize = 13.sp, color = if (stuck == true) com.sharkaawy.carlauncher.ui.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (stuck != null) androidx.compose.material3.TextButton({ vm.resetFuelWatch() }) { Text(stringResource(R.string.fuel_sensor_recheck)) }
+    Text(stringResource(R.string.fuel_source_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val reserve by vm.fuelReserve.collectAsStateWithLifecycle()
     Stepper(stringResource(R.string.range_reserve), reserve, " L") { vm.setFuelReserve(it) }
     Text(stringResource(R.string.fuel_odo_once), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
