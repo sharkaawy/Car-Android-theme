@@ -721,4 +721,7 @@
     <string name="fuel_sensor_watching">جارٍ التحقق من تغيّر قراءة الوقود من السيارة (يحتاج نحو 80 كم من القيادة).</string>
     <string name="fuel_sensor_recheck">أعد التحقق</string>
     <string name="fuel_source_hint">من التعبئات: تُعدّ التعبئة الكاملة خزانًا ممتلئًا، ثم يُخصم ما تستهلكه الرحلات. سجّل كل تعبئة، وحدّد «خزان ممتلئ» عند تعبئته بالكامل.</string>
+    <string name="strip_time">مدة الرحلة</string>
+    <string name="strip_avg">المتوسط</string>
+    <string name="strip_heading">الاتجاه</string>
 </resources>

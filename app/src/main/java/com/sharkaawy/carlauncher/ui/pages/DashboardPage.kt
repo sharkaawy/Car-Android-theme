@@ -81,7 +81,7 @@ private fun Float?.fmt(decimals: Int = 0) =
 private const val COLD_ENGINE_C = 70f
 
 @Composable
-fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = {}, onOpenTrips: () -> Unit = {}) {
+fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = {}, onOpenTrips: () -> Unit = {}, onOpenMedia: () -> Unit = {}) {
     val restricted by vm.restricted.collectAsStateWithLifecycle()
     val obd by vm.obd.collectAsStateWithLifecycle()
     val speed by vm.speedKmh.collectAsStateWithLifecycle()
@@ -113,45 +113,53 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(0.9f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                val rpm = obd.rpm
-                ArcGauge(
-                    value = rpm,
-                    max = 8000f,
-                    valueText = if (rpm == null) "--" else "%.1f".format(rpm / 1000f),
-                    unit = stringResource(R.string.unit_rpm),
-                    color = if ((rpm ?: 0f) > 6500f) Danger else primary,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    style = gStyle,
-                )
-            }
-            Box(Modifier.weight(1.15f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                ArcGauge(
-                    value = speed,
-                    max = 240f,
-                    valueText = speed.fmt(),
-                    unit = stringResource(R.string.unit_kmh),
-                    // Red as soon as the car is above the limit set in the alerts; without a limit, amber above 120.
-                    color = when {
-                        over != null -> Danger
-                        th.speedLimit <= 0 && (speed ?: 0f) > 120f -> Warn
-                        else -> primary
-                    },
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    style = gStyle,
-                    // The car sits in the open gap at the bottom of the 270° speed arc.
-                    overlay = {
-                        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.58f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            val own = carImage
-                            if (own != null) Image(own.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-                            else Image(painterResource(R.drawable.car), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-                            val label = listOf(carName, carPlate).filter { it.isNotBlank() }.joinToString("  ·  ")
-                            if (label.isNotEmpty()) Text(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The two dials share one card, like the tiles, with a strip about the trip under way below them.
+            Glass(Modifier.weight(2.05f).fillMaxHeight(), RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(0.9f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            val rpm = obd.rpm
+                            ArcGauge(
+                                value = rpm,
+                                max = 8000f,
+                                valueText = if (rpm == null) "--" else "%.1f".format(rpm / 1000f),
+                                unit = stringResource(R.string.unit_rpm),
+                                color = if ((rpm ?: 0f) > 6500f) Danger else primary,
+                                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                                style = gStyle,
+                            )
                         }
-                    },
-                )
-                // The limit the driver set, like a road sign, and by how much it is passed.
-                if (th.speedLimit > 0) SpeedSign(th.speedLimit, over, Modifier.align(Alignment.TopEnd))
+                        Box(Modifier.weight(1.15f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            ArcGauge(
+                                value = speed,
+                                max = 240f,
+                                valueText = speed.fmt(),
+                                unit = stringResource(R.string.unit_kmh),
+                                // Red as soon as the car is above the limit set in the alerts; without a limit, amber above 120.
+                                color = when {
+                                    over != null -> Danger
+                                    th.speedLimit <= 0 && (speed ?: 0f) > 120f -> Warn
+                                    else -> primary
+                                },
+                                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                                style = gStyle,
+                                // The car sits in the open gap at the bottom of the 270° speed arc.
+                                overlay = {
+                                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.58f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        val own = carImage
+                                        if (own != null) Image(own.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+                                        else Image(painterResource(R.drawable.car), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+                                        val label = listOf(carName, carPlate).filter { it.isNotBlank() }.joinToString("  ·  ")
+                                        if (label.isNotEmpty()) Text(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                },
+                            )
+                            // The limit the driver set, like a road sign, and by how much it is passed.
+                            if (th.speedLimit > 0) SpeedSign(th.speedLimit, over, Modifier.align(Alignment.TopEnd))
+                        }
+                    }
+                    TripStrip(trip, track.headingDeg.takeIf { track.points.size >= 2 })
+                }
             }
             // Live map on top, a slim player below it.
             Column(Modifier.weight(1.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -164,6 +172,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                 Row(Modifier.fillMaxWidth().height(92.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MiniMedia(
                         media = media,
+                        onOpen = onOpenMedia,
                         onToggle = vm::mediaToggle,
                         onNext = vm::mediaNext,
                         onPrev = vm::mediaPrevious,
@@ -382,4 +391,29 @@ private fun rangeSub(r: com.sharkaawy.carlauncher.data.RangeEstimate): String {
         null -> ""
     }
     return stringResource(R.string.range_sub, r.toReserveKm, mode + String.format(java.util.Locale.US, "%.1f", r.l100))
+}
+
+/** Under the dials: how long this trip has run, its average and top speed, and the heading. Dashes while no trip is under way. */
+@Composable
+private fun TripStrip(trip: com.sharkaawy.carlauncher.data.Trip?, headingDeg: Double?) {
+    val points = stringArrayResource(R.array.compass_points)
+    val kmh = stringResource(R.string.unit_kmh)
+    val dur = trip?.let { ((System.currentTimeMillis() - it.startMs) / 60_000L).coerceAtLeast(0) }
+    val items = listOf(
+        stringResource(R.string.strip_time) to (dur?.let { stringResource(R.string.trip_duration_fmt, (it / 60).toInt(), (it % 60).toInt()) } ?: "--"),
+        stringResource(R.string.strip_avg) to (trip?.takeIf { it.movingSeconds > 0 }?.let { "${it.avgSpeed.roundToInt()} $kmh" } ?: "--"),
+        stringResource(R.string.trip_max) to (trip?.takeIf { it.maxSpeed > 0f }?.let { "${it.maxSpeed.roundToInt()} $kmh" } ?: "--"),
+        stringResource(R.string.strip_heading) to (headingDeg?.let { "${points[Compass.point(it)]} ${Compass.degrees(it)}°" } ?: "--"),
+    )
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { (label, value) ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
 }

@@ -262,8 +262,10 @@ fun MiniMedia(
     modifier: Modifier = Modifier,
     /** Smaller buttons, when the strip shares its row with another card. */
     compact: Boolean = false,
+    /** A tap on the song (outside the buttons) opens the player page. */
+    onOpen: (() -> Unit)? = null,
 ) {
-    Glass(modifier, RoundedCornerShape(24.dp)) {
+    Glass(modifier, RoundedCornerShape(24.dp), onClick = onOpen) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -242,7 +242,7 @@ fun CarApp(vm: CarCore) {
                 if (!fullscreen) TopBar(vm, showPlayer = page != Page.Dashboard.ordinal && page != Page.Media.ordinal, compact = true, onOpenSettings = { page = Page.Settings.ordinal }, onOpenMedia = { page = Page.Media.ordinal }, onOpenFaults = { page = Page.Faults.ordinal })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (Page.entries[page]) {
-                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal }, onActivate = { page = Page.Settings.ordinal }, onOpenTrips = { page = Page.Trips.ordinal })
+                        Page.Dashboard -> DashboardPage(vm, onOpenMaps = { page = Page.Maps.ordinal }, onActivate = { page = Page.Settings.ordinal }, onOpenTrips = { page = Page.Trips.ordinal }, onOpenMedia = { page = Page.Media.ordinal })
                         Page.Maps -> MapsPage(vm)
                         Page.Media -> MediaPage(vm)
                         Page.YouTube -> YouTubePage(vm, fullscreen) { fullscreen = it }

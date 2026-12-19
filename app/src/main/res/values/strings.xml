@@ -721,4 +721,7 @@
     <string name="fuel_sensor_watching">Checking whether the car\'s fuel reading moves (needs about 80 km of driving).</string>
     <string name="fuel_sensor_recheck">Check again</string>
     <string name="fuel_source_hint">From fill-ups: a full fill-up counts as a full tank, then what the trips burn is taken off. Add every fill-up, and tick “full tank” when it is full.</string>
+    <string name="strip_time">Trip time</string>
+    <string name="strip_avg">Average</string>
+    <string name="strip_heading">Heading</string>
 </resources>
