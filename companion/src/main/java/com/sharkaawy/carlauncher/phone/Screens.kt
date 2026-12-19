@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Speed
@@ -173,6 +174,11 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     val garageDue = garageReminderCount()
     val chatUnread by ChatHub.unread.collectAsStateWithLifecycle()
     val noticesUnseen by NoticeHub.unseen.collectAsStateWithLifecycle()
+    // Without an activated screen the customer app closes these pages (files and trips) and some actions (see LicenceGate).
+    val licensed by Hub.licensed.collectAsStateWithLifecycle()
+    val askActivation by Hub.askActivation.collectAsStateWithLifecycle()
+    val lockedPages = if (licensed) emptySet() else setOf(1, 3)
+    if (askActivation) ActivationDialog(onTab) { Hub.dismissActivation() }
     val licenceIcon = if (BuildConfig.OWNER_TOOLS) Icons.Rounded.VpnKey else Icons.Rounded.VerifiedUser
     val licenceLabel = if (BuildConfig.OWNER_TOOLS) R.string.tab_licenses else R.string.tab_activation
     // Every page, in the side menu: (page number, icon, name). The bottom bar keeps the five used most.
@@ -214,6 +220,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                             ) {
                                 Icon(icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else Orange1)
                                 Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else MaterialTheme.colorScheme.onSurface)
+                                if (page in lockedPages) Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = if (on) OnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (page == 15 && chatUnread > 0) androidx.compose.material3.Badge { Text(chatUnread.toString()) }
                                 else if (page == 17 && noticesUnseen > 0) androidx.compose.material3.Badge { Text(noticesUnseen.toString()) }
                                 else if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
@@ -248,9 +255,9 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                 }
                 when (tab) {
                     0 -> HomeTab(onTab)
-                    1 -> FilesTab()
+                    1 -> if (1 in lockedPages) LockedPage(R.string.lock_files_title, R.string.lock_files_body, onTab) else FilesTab()
                     2 -> PlayerTab()
-                    3 -> TripsTab()
+                    3 -> if (3 in lockedPages) LockedPage(R.string.lock_trips_title, R.string.lock_trips_body, onTab) else TripsTab()
                     4 -> LogTab(context)
                     13 -> MaintTab()
                     14 -> GarageTab()

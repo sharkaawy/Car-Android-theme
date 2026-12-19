@@ -675,4 +675,16 @@
     <string name="notice_none">No notices yet.</string>
     <string name="notice_offline">Could not reach the server. Check the internet connection.</string>
     <string name="notice_all">Everyone</string>
+    <string name="lock_title">Activation required</string>
+    <string name="lock_activate">Activate now</string>
+    <string name="lock_activate_short">Activate</string>
+    <string name="lock_contact">Contact us</string>
+    <string name="lock_later">Later</string>
+    <string name="lock_dialog_body">This feature works once your car screen is activated. Activate it from the Activation page, or contact us.</string>
+    <string name="lock_files_title">Files need activation</string>
+    <string name="lock_files_body">Sending files to the car screen and receiving files from it work once the screen is activated.</string>
+    <string name="lock_trips_title">Trips need activation</string>
+    <string name="lock_trips_body">Your trips, their routes, fuel use and costs appear here once the car screen is activated.</string>
+    <string name="lock_player_note">Songs play on the phone; sending them to the car screen needs activation.</string>
+    <string name="lock_garage_note">You can view the car log; adding new entries needs activation.</string>
 </resources>

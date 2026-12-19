@@ -1187,6 +1187,13 @@ fun homeBitsTests() {
     eq("fuel segs tiny", fuelSegments(2f), 1)
     eq("fuel segs 68", fuelSegments(68f), 7)
     eq("fuel segs full", fuelSegments(100f), 10)
+    eq("gate licensed", LicenceGate.allowed(DeviceStatus.LICENSED, false, false), true)
+    eq("gate trial", LicenceGate.allowed(DeviceStatus.TRIAL, false, false), true)
+    eq("gate open", LicenceGate.allowed(DeviceStatus.OPEN, false, false), true)
+    eq("gate locked", LicenceGate.allowed(DeviceStatus.LOCKED, false, false), false)
+    eq("gate unknown", LicenceGate.allowed(null, false, false), false)
+    eq("gate account", LicenceGate.allowed(DeviceStatus.LOCKED, true, false), true)
+    eq("gate owner app", LicenceGate.allowed(null, false, true), true)
     eq("range is a tile", "range" in DashTiles.ids && DashTiles.DEFAULT.first() == "range", true)
 }
 

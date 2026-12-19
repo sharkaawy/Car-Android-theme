@@ -134,6 +134,9 @@ internal fun PlayerTab() {
                 Tab(tab == i, { tab = i; open = null; if (i != 0) query = null }, text = { Text(stringResource(label), maxLines = 1, fontSize = 15.sp) }, selectedContentColor = Gold)
             }
         }
+        // Songs play on the phone either way; sending them to the screen needs it activated.
+        val licensed by Hub.licensed.collectAsStateWithLifecycle()
+        if (!licensed && tab != 4) Box(Modifier.padding(top = 6.dp)) { LockedNote(R.string.lock_player_note) }
         if (tab == 0 && query != null) {
             OutlinedTextField(query.orEmpty(), { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(stringResource(R.string.pm_search)) })
         }

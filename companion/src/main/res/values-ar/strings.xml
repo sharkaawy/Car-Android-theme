@@ -675,4 +675,16 @@
     <string name="notice_none">لا توجد تنبيهات بعد.</string>
     <string name="notice_offline">تعذّر الاتصال بالخادم. تحقّق من اتصال الإنترنت.</string>
     <string name="notice_all">الكل</string>
+    <string name="lock_title">يتطلب التفعيل</string>
+    <string name="lock_activate">فعّل الآن</string>
+    <string name="lock_activate_short">تفعيل</string>
+    <string name="lock_contact">تواصل معنا</string>
+    <string name="lock_later">لاحقًا</string>
+    <string name="lock_dialog_body">تعمل هذه الميزة بعد تفعيل شاشة السيارة. فعّلها من صفحة التفعيل، أو تواصل معنا.</string>
+    <string name="lock_files_title">الملفات تتطلب التفعيل</string>
+    <string name="lock_files_body">إرسال الملفات إلى شاشة السيارة واستقبالها منها متاح بعد تفعيل الشاشة.</string>
+    <string name="lock_trips_title">الرحلات تتطلب التفعيل</string>
+    <string name="lock_trips_body">تظهر هنا رحلاتك ومساراتها واستهلاك الوقود وتكلفته بعد تفعيل شاشة السيارة.</string>
+    <string name="lock_player_note">تُشغَّل الأغاني على الهاتف، أما إرسالها إلى شاشة السيارة فيتطلب التفعيل.</string>
+    <string name="lock_garage_note">يمكنك عرض سجل السيارة، أما إضافة قيود جديدة فتتطلب التفعيل.</string>
 </resources>

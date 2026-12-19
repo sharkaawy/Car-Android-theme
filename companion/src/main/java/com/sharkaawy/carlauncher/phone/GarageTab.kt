@@ -162,6 +162,9 @@ internal fun GarageTab() {
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // Without an activated screen the log can be read and browsed, but nothing new is added.
+            val licensed by Hub.licensed.collectAsStateWithLifecycle()
+            if (!licensed) { LockedNote(R.string.lock_garage_note); Spacer(Modifier.height(8.dp)) }
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (sub) {
                     0 -> {
@@ -221,7 +224,7 @@ internal fun GarageTab() {
                             }
                         }
                         item {
-                            Button({ entry = GEntry(GarageStore.newId(), now, "fuel", 0.0) }, Modifier.fillMaxWidth()) {
+                            Button({ if (Hub.requireLicence()) entry = GEntry(GarageStore.newId(), now, "fuel", 0.0) }, Modifier.fillMaxWidth()) {
                                 Icon(Icons.Rounded.LocalGasStation, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.garage_add_fuel))
                             }
                         }
@@ -250,7 +253,7 @@ internal fun GarageTab() {
                         if (missing.isNotEmpty()) item {
                             ChipFlow {
                                 missing.forEach { k ->
-                                    androidx.compose.material3.AssistChip({ doc = GDoc(GarageStore.newId(), k, "", now + 30 * Garage.DAY) }, { Text("+ " + docLabel(ctx, k, "")) })
+                                    androidx.compose.material3.AssistChip({ if (Hub.requireLicence()) doc = GDoc(GarageStore.newId(), k, "", now + 30 * Garage.DAY) }, { Text("+ " + docLabel(ctx, k, "")) })
                                 }
                             }
                         }
@@ -266,7 +269,8 @@ internal fun GarageTab() {
         }
         FloatingActionButton(
             {
-                if (sub == 2) doc = GDoc(GarageStore.newId(), "insurance", "", now + 365 * Garage.DAY)
+                if (!Hub.requireLicence()) Unit
+                else if (sub == 2) doc = GDoc(GarageStore.newId(), "insurance", "", now + 365 * Garage.DAY)
                 else entry = GEntry(GarageStore.newId(), now, if (sub == 3) "parts" else "fuel", 0.0)
             },
             Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp),

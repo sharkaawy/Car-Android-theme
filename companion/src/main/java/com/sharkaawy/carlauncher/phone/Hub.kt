@@ -326,6 +326,7 @@ object Hub {
         loadCarSet()
         loadMusicSets()
         _account.value = AccountState(acctPrefs.getString("user", null)?.takeIf { acctPrefs.getString("token", null) != null })
+        startLicenceGate()
         _fuelPrice.value = tripPrefs.getString("price", "")?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
         _currency.value = tripPrefs.getString("currency", "") ?: ""
         // An earlier version had an on/off switch (0.3 km): off becomes 0, on stays 0.3.
@@ -515,6 +516,7 @@ object Hub {
     // ---- phone -> unit ----
     /** Sends the files to the unit; with [play] the first one starts playing there as soon as it arrives and the rest join the queue. */
     fun send(uris: List<Uri>, play: Boolean = false) {
+        if (!requireLicence()) return
         val u = _unit.value ?: run { _message.value = Msg(R.string.files_not_paired); return }
         scope.launch {
             uris.forEachIndexed { i, uri -> sendOne(u, uri, if (!play) "" else if (i == 0) "1" else "queue") }
@@ -705,6 +707,7 @@ object Hub {
 
     /** Sends [song] to the screen and plays it there at once; when the screen is not reachable it is queued instead and goes at the next connection. */
     fun sendAndPlay(song: PhoneSong) {
+        if (!requireLicence()) return
         val u = _unit.value
         if (u == null || _reachable.value != true) { likeSong(song); return }
         scope.launch { if (sendOne(u, song.uri, "1")) { _sent.value = _sent.value + song.uri.toString(); saveMusicSets(); refreshItems(); delay(800); refreshNow() } }
@@ -712,6 +715,7 @@ object Hub {
 
     /** Liking a song queues it for the screen: it is sent at once when connected, otherwise by itself at the next connection. */
     fun likeSong(song: PhoneSong) {
+        if (!requireLicence()) return
         val key = song.uri.toString()
         if (key in _sent.value) return
         _queued.value = _queued.value + key
@@ -725,6 +729,7 @@ object Hub {
 
     /** Sends every liked song that is still waiting, one after another. */
     fun flushMusicQueue() {
+        if (!_licensed.value) return
         val u = _unit.value ?: return
         if (flushing || _queued.value.isEmpty()) return
         flushing = true
@@ -1056,6 +1061,7 @@ object Hub {
     }
 
     fun download(item: UnitItem) {
+        if (!requireLicence()) return
         val u = _unit.value ?: return
         scope.launch {
             val id = nextId++
@@ -1114,7 +1120,43 @@ object Hub {
     }
 
     /** What the customer's app knows about the logged-in account. */
-    data class AccountState(val user: String? = null, val licenses: List<com.sharkaawy.carlauncher.shared.AccountLicense> = emptyList(), val busy: Boolean = false)
+    // ---- what an unlicensed customer can use ----
+    private val gatePrefs get() = app.getSharedPreferences("licence_gate", 0)
+    private val _licensed = MutableStateFlow(BuildConfig.OWNER_TOOLS)
+    /** Files, trips, sending songs to the screen and adding to the car log need an activated screen (see LicenceGate). Always true in the owner app. */
+    val licensed: StateFlow<Boolean> = _licensed.asStateFlow()
+    private val _askActivation = MutableStateFlow(false)
+    /** True while the "this needs activation" dialog should show (a locked action was tried). */
+    val askActivation: StateFlow<Boolean> = _askActivation.asStateFlow()
+    fun dismissActivation() { _askActivation.value = false }
+
+    /** False (and the activation dialog opens) when the customer is not licensed; use before every locked action. */
+    fun requireLicence(): Boolean {
+        if (_licensed.value) return true
+        _askActivation.value = true
+        return false
+    }
+
+    private fun updateLicensed() {
+        _licensed.value = com.sharkaawy.carlauncher.shared.LicenceGate.allowed(
+            gatePrefs.getString("unit", null), gatePrefs.getBoolean("account", false), BuildConfig.OWNER_TOOLS,
+        )
+    }
+
+    /** The screen's last answer and the account's licences are remembered, so the pages stay open (or closed) away from the car's Wi-Fi too. */
+    private fun startLicenceGate() {
+        updateLicensed()
+        scope.launch { _device.collect { d -> if (d != null) { gatePrefs.edit().putString("unit", d.status).apply(); updateLicensed() } } }
+        scope.launch {
+            _account.collect { a ->
+                if (a.user == null) gatePrefs.edit().putBoolean("account", false).apply()
+                else if (a.loaded) gatePrefs.edit().putBoolean("account", a.licenses.any { it.active }).apply()
+                updateLicensed()
+            }
+        }
+    }
+
+    data class AccountState(val user: String? = null, val licenses: List<com.sharkaawy.carlauncher.shared.AccountLicense> = emptyList(), val busy: Boolean = false, val loaded: Boolean = false)
     private val acctPrefs get() = app.getSharedPreferences("account", 0)
     // Filled in init(): `app` does not exist yet while this object is being built.
     private val _account = MutableStateFlow(AccountState())
@@ -1156,7 +1198,7 @@ object Hub {
         scope.launch {
             try {
                 val l = com.sharkaawy.carlauncher.shared.AccountApi.licenses(serverBase(), t)
-                _account.update { it.copy(licenses = l, busy = false) }
+                _account.update { it.copy(licenses = l, busy = false, loaded = true) }
                 val d = _device.value
                 if (d != null && d.status != DeviceStatus.LICENSED && d.status != DeviceStatus.OPEN) {
                     l.firstOrNull { it.active && it.file.isNotBlank() && it.device == d.deviceId }?.let { sendAccountLicense(it) }
