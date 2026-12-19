@@ -261,6 +261,10 @@ class Prefs(context: Context) {
     var fuelReserveL: Int
         get() = sp.getInt("fuel_reserve_l", 5)
         set(v) = sp.edit().putInt("fuel_reserve_l", v).apply()
+    /** The last calmed fuel level (-1 = none), to see a refuel made while the screen was off. */
+    var lastFuelPct: Float
+        get() = sp.getFloat("last_fuel_pct", -1f)
+        set(v) = sp.edit().putFloat("last_fuel_pct", v).apply()
     /** Refuels seen on the fuel gauge (JSON), used to learn the real tank size. */
     var refuels: String?
         get() = sp.getString("refuels", null)

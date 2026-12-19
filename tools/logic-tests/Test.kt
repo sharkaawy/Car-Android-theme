@@ -2652,6 +2652,10 @@ fun rangeTests() {
     for (i in 0 until 3) rf = sm.add(10_000L + i * 1000, 95f, 0f) ?: rf
     eq("smoother refuel", rf?.let { it.beforePct to it.afterPct }, 50f to 95f)
     eq("smoother after refuel", sm.value, 95f)
+    val cold = FuelSmoother(last = 30f)
+    var rf2: Refuel? = null
+    for (i in 0 until 3) rf2 = cold.add(i * 1000L, 90f, 0f) ?: rf2
+    eq("smoother refuel while off", rf2?.beforePct, 30f)
     val refuels = listOf(Refuel(10 * h, 25f, 100f), Refuel(100 * h, 40f, 100f))
     val entries = listOf(FuelEntry(1, 10 * h + 600_000, 1000.0, 48f, null, true), FuelEntry(2, 101 * h, 1500.0, 39f, null, true))
     eq("tank calibration", TankCalibration.tankLiters(refuels, entries), 65)

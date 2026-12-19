@@ -95,10 +95,11 @@ data class Refuel(val ms: Long, val beforePct: Float, val afterPct: Float)
  * The float's reading, calmed down: the median of the last minute, so bumps, bends and slopes do not move it. A rise of 10 points or more
  * held for three readings while (almost) standing still is a refuel: it is reported and the reading starts afresh from the new level.
  */
-class FuelSmoother(private val windowMs: Long = 60_000L) {
+class FuelSmoother(private val windowMs: Long = 60_000L, last: Float? = null) {
     private val samples = ArrayDeque<Pair<Long, Float>>()
     private var jumps = 0
-    var value: Float? = null; private set
+    /** Starts from the last level kept from before the screen was off, so a fill-up made with the ignition off is still seen. */
+    var value: Float? = last; private set
 
     /** Adds a reading; returns a [Refuel] when one was just detected. */
     fun add(ms: Long, pct: Float, speedKmh: Float?): Refuel? {

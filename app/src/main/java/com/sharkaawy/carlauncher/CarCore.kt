@@ -1427,7 +1427,7 @@ class CarCore(private val app: Application) {
     fun setTankLiters(v: Int) { val c = v.coerceIn(20, 120); prefs.tankLiters = c; _tankLiters.value = c }
 
     // ---- Fuel range: a calmed fuel reading, refuels seen on the gauge, the tank size they reveal, and the blended estimate ----
-    private val fuelSmoother = com.sharkaawy.carlauncher.data.FuelSmoother()
+    private val fuelSmoother = com.sharkaawy.carlauncher.data.FuelSmoother(last = prefs.lastFuelPct.takeIf { it >= 0f })
     private val rangeHold = com.sharkaawy.carlauncher.data.RangeHold()
     private val _refuels = MutableStateFlow(com.sharkaawy.carlauncher.data.RefuelLog.parse(prefs.refuels))
     /** The tank size learnt from fill-ups (null until two fill-ups agree); it is used instead of the typed size when known. */
@@ -1452,6 +1452,8 @@ class CarCore(private val app: Application) {
                     val list = (_refuels.value + r).takeLast(12)
                     _refuels.value = list; prefs.refuels = com.sharkaawy.carlauncher.data.RefuelLog.encode(list)
                 }
+                // The level is kept every minute: the screen is usually off while filling up, and the jump is found at the next start.
+                if (tick % 60 == 0) fuelSmoother.value?.let { prefs.lastFuelPct = it }
                 // The estimate itself every five seconds (it walks the trips); right away the first time.
                 if (tick++ % 5 != 0 && _range.value != null) continue
                 val tank = calibratedTank.value ?: tankLiters.value
