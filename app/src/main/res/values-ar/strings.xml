@@ -703,4 +703,11 @@
     <string-array name="compass_points">
         <item>ش</item><item>ش.ق</item><item>ق</item><item>ج.ق</item><item>ج</item><item>ج.غ</item><item>غ</item><item>ش.غ</item>
     </string-array>
+    <string name="range_sub">%1$d كم حتى الاحتياطي · %2$s</string>
+    <string name="range_mode_city">مدينة</string>
+    <string name="range_mode_mixed">مختلط</string>
+    <string name="range_mode_highway">طريق سريع</string>
+    <string name="range_tank_learnt">مستنتجة من تعبئاتك: نحو %1$d لترًا (يُستخدم هذا الرقم في حساب المسافة).</string>
+    <string name="range_tank_learning">تُستنتج السعة الفعلية للخزان من تعبئاتك (سجّل كل تعبئة فور الانتهاء منها).</string>
+    <string name="range_reserve">احتياطي الوقود</string>
 </resources>

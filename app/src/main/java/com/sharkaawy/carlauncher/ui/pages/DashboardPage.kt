@@ -97,6 +97,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val trip by vm.liveTrip.collectAsStateWithLifecycle()
     val fuelSummary by vm.fuelSummary.collectAsStateWithLifecycle()
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
+    val smartRange by vm.range.collectAsStateWithLifecycle()
     val primary = MaterialTheme.colorScheme.primary
     val gStyle = com.sharkaawy.carlauncher.ui.components.GaugeStyle.entries[vm.gaugeStyle.collectAsStateWithLifecycle().value.coerceIn(0, 3)]
     var fuelPopup by remember { mutableStateOf(false) }
@@ -184,12 +185,13 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                 when (id) {
                     // Fuel left as the distance it should still cover, with a segmented level bar (green, then amber and red as it runs low).
                     "range" -> {
-                        val avg = tripUse ?: fuelSummary.averageL100
-                        val range = estimatedRangeKm(obd.fuel, tank, avg)
+                        val r = smartRange
                         val f = obd.fuel
                         StatTile(
                             stringResource(R.string.tile_range_title),
-                            if (range != null) range.toString() else f.fmt(), if (range != null) "km" else "%", tile,
+                            // "≈" while there is too little history to trust the number.
+                            if (r != null) (if (r.confident) "" else "≈ ") + r.km else f.fmt(), if (r != null) "km" else "%", tile,
+                            sub = r?.let { rangeSub(it) },
                             level = when {
                                 f != null && f <= th.fuelDanger -> Level.Danger
                                 f != null && f <= th.fuelWarn -> Level.Warn
@@ -221,7 +223,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                     // This trip's average, with the distance the fuel left should cover at that rate.
                     "tripavg" -> StatTile(
                         stringResource(R.string.tile_trip_use), tripUse.fmt(1), "L/100", tile,
-                        sub = estimatedRangeKm(obd.fuel, tank, tripUse ?: fuelSummary.averageL100)?.let { stringResource(R.string.tile_range, it) }, onLongClick = pick)
+                        sub = smartRange?.let { stringResource(R.string.tile_range, it.km) }, onLongClick = pick)
                     "load" -> StatTile(stringResource(R.string.tile_load), obd.load.fmt(), "%", tile, onLongClick = pick)
                     "trip" -> StatTile(
                         stringResource(R.string.tile_trip), "%.1f".format(trip?.distanceKm ?: 0f), "km", tile,
@@ -366,4 +368,16 @@ private fun WeekCard(vm: CarCore, modifier: Modifier = Modifier, onOpen: () -> U
             Text(stringResource(R.string.week_trips, week.trips) + liters, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
+}
+
+/** "340 km to reserve · open road 11.8": how far until the reserve, and the consumption the range was worked out with. */
+@Composable
+private fun rangeSub(r: com.sharkaawy.carlauncher.data.RangeEstimate): String {
+    val mode = when (r.mode) {
+        com.sharkaawy.carlauncher.data.DriveMode.City -> stringResource(R.string.range_mode_city) + " "
+        com.sharkaawy.carlauncher.data.DriveMode.Mixed -> stringResource(R.string.range_mode_mixed) + " "
+        com.sharkaawy.carlauncher.data.DriveMode.Highway -> stringResource(R.string.range_mode_highway) + " "
+        null -> ""
+    }
+    return stringResource(R.string.range_sub, r.toReserveKm, mode + String.format(java.util.Locale.US, "%.1f", r.l100))
 }

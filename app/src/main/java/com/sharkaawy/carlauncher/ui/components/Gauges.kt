@@ -180,6 +180,8 @@ fun StatTile(
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         for (i in 0 until BAR_SEGMENTS) Box(Modifier.weight(1f).height(10.dp).background(if (i < segments) on else off, RoundedCornerShape(3.dp)))
                     }
+                    // A short note under the bar (e.g. how far until the reserve).
+                    if (sub != null) Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                 } else if (sub != null) Text(sub, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }

@@ -257,6 +257,14 @@ class Prefs(context: Context) {
     var tankLiters: Int
         get() = sp.getInt("tank_liters", 64)
         set(v) = sp.edit().putInt("tank_liters", v).apply()
+    /** Litres kept as a reserve for the range ("until the reserve"). */
+    var fuelReserveL: Int
+        get() = sp.getInt("fuel_reserve_l", 5)
+        set(v) = sp.edit().putInt("fuel_reserve_l", v).apply()
+    /** Refuels seen on the fuel gauge (JSON), used to learn the real tank size. */
+    var refuels: String?
+        get() = sp.getString("refuels", null)
+        set(v) = sp.edit().putString("refuels", v).apply()
 
     /** Price of a litre of fuel, typed once in the settings and used for every fill-up (0 = not set). */
     var fuelPrice: Float

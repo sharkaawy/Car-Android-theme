@@ -1211,6 +1211,7 @@ fun homeBitsTests() {
 fun main() {
     homeBitsTests()
     maintPlanTests()
+    rangeTests()
     alertTests()
     maintenanceTests()
     maintenanceRepoTests()
@@ -2612,4 +2613,47 @@ fun maintPlanTests() {
     eq("plan groups order", g.map { it.state }, listOf(MaintState.OVERDUE, MaintState.SOON, MaintState.OK, MaintState.UNKNOWN))
     eq("plan overdue group", g[0].rows.map { it.first.id }, listOf("oil"))
     eq("plan unknown group", g[3].rows.size, 7)
+}
+
+fun rangeTests() {
+    val h = 3_600_000L
+    fun trip(i: Int, km: Float, liters: Float, kmh: Float) = Trip(i.toLong(), i * 10 * h, i * 10 * h + h, distanceKm = km, movingSeconds = (km / kmh * 3600).toInt(), usedLiters = liters)
+    eq("range mode city", RangeEstimator.mode(30f), DriveMode.City)
+    eq("range mode highway", RangeEstimator.mode(100f), DriveMode.Highway)
+    val city = (1..5).map { trip(it, 20f, 3f, 30f) }       // 15 L/100
+    val road = (6..8).map { trip(it, 100f, 9f, 100f) }    // 9 L/100
+    val w = RangeEstimator.weighted(city + road, 64, RangeEstimator.RECENT_KM)!!
+    eq("range weighted km", w.second, 300f)
+    eq("range weighted l100", Math.round(w.first * 10) / 10f, 9f)
+    val modes = RangeEstimator.byMode(city + road, 64)
+    eq("range by mode city", modes[DriveMode.City]?.first?.let { Math.round(it) }, 15)
+    eq("range by mode highway", modes[DriveMode.Highway]?.first?.let { Math.round(it) }, 9)
+    eq("range blend log only", RangeEstimator.blend(12f, null, null, null), 12f)
+    eq("range blend short live ignored", RangeEstimator.blend(12f, null, null, 30f to 1f), 12f)
+    val b = RangeEstimator.blend(12f, null, 9f to 300f, null)!!
+    eq("range blend leans to context", b in 10f..10.5f, true)
+    val e = RangeEstimator.estimate(50f, 60, 5, 10f, emptyList(), null)!!
+    eq("range km", e.km, 300)
+    eq("range to reserve", e.toReserveKm, 250)
+    eq("range confident with log", e.confident, true)
+    eq("range not confident", RangeEstimator.estimate(50f, 60, 5, null, listOf(trip(1, 20f, 2f, 40f)), null)!!.confident, false)
+    eq("range no fuel", RangeEstimator.estimate(null, 60, 5, 10f, emptyList(), null), null)
+    eq("range highway context", RangeEstimator.estimate(50f, 60, 5, null, city + road, trip(9, 40f, 3.6f, 100f))!!.mode, DriveMode.Highway)
+    val hold = RangeHold(120_000L)
+    val r1 = RangeEstimate(400, 330, 12f, null, true)
+    eq("hold first", hold.update(r1, 0)?.km, 400)
+    eq("hold keeps", hold.update(r1.copy(km = 390), 30_000)?.km, 400)
+    eq("hold moves later", hold.update(r1.copy(km = 390), 130_000)?.km, 390)
+    eq("hold jumps on refuel", hold.update(r1.copy(km = 700), 140_000)?.km, 700)
+    val sm = FuelSmoother()
+    listOf(50f, 51f, 49f, 70f, 50f).forEachIndexed { i, v -> sm.add(i * 1000L, v, 60f) }
+    eq("smoother median ignores spike", sm.value, 50f)
+    var rf: Refuel? = null
+    for (i in 0 until 3) rf = sm.add(10_000L + i * 1000, 95f, 0f) ?: rf
+    eq("smoother refuel", rf?.let { it.beforePct to it.afterPct }, 50f to 95f)
+    eq("smoother after refuel", sm.value, 95f)
+    val refuels = listOf(Refuel(10 * h, 25f, 100f), Refuel(100 * h, 40f, 100f))
+    val entries = listOf(FuelEntry(1, 10 * h + 600_000, 1000.0, 48f, null, true), FuelEntry(2, 101 * h, 1500.0, 39f, null, true))
+    eq("tank calibration", TankCalibration.tankLiters(refuels, entries), 65)
+    eq("tank calibration needs two", TankCalibration.tankLiters(refuels.take(1), entries.take(1)), null)
 }

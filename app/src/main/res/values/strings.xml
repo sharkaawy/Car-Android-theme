@@ -703,4 +703,11 @@
     <string-array name="compass_points">
         <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SW</item><item>W</item><item>NW</item>
     </string-array>
+    <string name="range_sub">%1$d km to reserve · %2$s</string>
+    <string name="range_mode_city">town</string>
+    <string name="range_mode_mixed">mixed</string>
+    <string name="range_mode_highway">open road</string>
+    <string name="range_tank_learnt">Learnt from your fill-ups: about %1$d L (the range uses this).</string>
+    <string name="range_tank_learning">The real tank size is learnt from your full fill-ups (add each fill-up right after filling).</string>
+    <string name="range_reserve">Fuel reserve</string>
 </resources>

@@ -161,6 +161,14 @@ private fun FuelSettings(vm: CarCore) {
     Text(stringResource(R.string.settings_odo_start_hint, (odoNow - odoStart).toLong(), odoNow.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     val tank by vm.tankLiters.collectAsStateWithLifecycle()
     Stepper(stringResource(R.string.settings_tank), tank, " L") { vm.setTankLiters(it) }
+    // The size learnt from fill-ups, when two of them agree; the range uses it instead of the typed one.
+    val learnt by vm.calibratedTank.collectAsStateWithLifecycle()
+    Text(
+        learnt?.let { stringResource(R.string.range_tank_learnt, it) } ?: stringResource(R.string.range_tank_learning),
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val reserve by vm.fuelReserve.collectAsStateWithLifecycle()
+    Stepper(stringResource(R.string.range_reserve), reserve, " L") { vm.setFuelReserve(it) }
     Text(stringResource(R.string.fuel_odo_once), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(stringResource(R.string.fuel_settings_sync), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

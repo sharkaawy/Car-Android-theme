@@ -1426,6 +1426,45 @@ class CarCore(private val app: Application) {
     fun setFuelPrice(v: Float?) { val c = (v ?: 0f).coerceIn(0f, 1000f); prefs.fuelPrice = c; _fuelPrice.value = c }
     fun setTankLiters(v: Int) { val c = v.coerceIn(20, 120); prefs.tankLiters = c; _tankLiters.value = c }
 
+    // ---- Fuel range: a calmed fuel reading, refuels seen on the gauge, the tank size they reveal, and the blended estimate ----
+    private val fuelSmoother = com.sharkaawy.carlauncher.data.FuelSmoother()
+    private val rangeHold = com.sharkaawy.carlauncher.data.RangeHold()
+    private val _refuels = MutableStateFlow(com.sharkaawy.carlauncher.data.RefuelLog.parse(prefs.refuels))
+    /** The tank size learnt from fill-ups (null until two fill-ups agree); it is used instead of the typed size when known. */
+    val calibratedTank: StateFlow<Int?> = combine(_refuels, fuelEntries) { r, e -> com.sharkaawy.carlauncher.data.TankCalibration.tankLiters(r, e) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+    private val _fuelReserve = MutableStateFlow(prefs.fuelReserveL)
+    /** Litres kept back as a reserve: the range also says how far until only these are left. */
+    val fuelReserve: StateFlow<Int> = _fuelReserve.asStateFlow()
+    fun setFuelReserve(v: Int) { val c = v.coerceIn(0, 20); prefs.fuelReserveL = c; _fuelReserve.value = c }
+    private val _range = MutableStateFlow<com.sharkaawy.carlauncher.data.RangeEstimate?>(null)
+    val range: StateFlow<com.sharkaawy.carlauncher.data.RangeEstimate?> = _range.asStateFlow()
+
+    init {
+        scope.launch {
+            var tick = 0
+            while (true) {
+                delay(1000)
+                val now = System.currentTimeMillis()
+                val f = obd.value.fuel
+                if (f == null) { _range.value = rangeHold.update(null, now); continue }
+                fuelSmoother.add(now, f, speedKmh.value)?.let { r ->
+                    val list = (_refuels.value + r).takeLast(12)
+                    _refuels.value = list; prefs.refuels = com.sharkaawy.carlauncher.data.RefuelLog.encode(list)
+                }
+                // The estimate itself every five seconds (it walks the trips); right away the first time.
+                if (tick++ % 5 != 0 && _range.value != null) continue
+                val tank = calibratedTank.value ?: tankLiters.value
+                val est = runCatching {
+                    com.sharkaawy.carlauncher.data.RangeEstimator.estimate(
+                        fuelSmoother.value, tank, _fuelReserve.value, fuelSummary.value.averageL100, trips.value.take(200), liveTrip.value,
+                    )
+                }.getOrNull()
+                _range.value = rangeHold.update(est, now)
+            }
+        }
+    }
+
     // ---- Alerts (temperature, battery, fuel) ----
     private val monitor = CarAlertMonitor()
     private val sound = AlertSound()
