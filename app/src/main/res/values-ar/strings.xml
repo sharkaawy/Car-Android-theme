@@ -726,4 +726,10 @@
     <string name="strip_heading">الاتجاه</string>
     <string name="gauge_digital">رقمي</string>
     <string name="gauge_ring">حلقة</string>
+    <string name="fix_title">المسافة مختلفة عن السيارة؟</string>
+    <string name="fix_hint">اكتب المسافة التي تعرضها شاشة السيارة، أو اختر مستوى مؤشر الوقود فيها، ليبدأ الحساب من جديد منها.</string>
+    <string name="fix_car_km">تعرض السيارة (كم)</string>
+    <string name="fix_apply">صحّح</string>
+    <string name="fix_gauge">أو يُظهر مؤشر الوقود في السيارة:</string>
+    <string name="fix_full">ممتلئ</string>
 </resources>

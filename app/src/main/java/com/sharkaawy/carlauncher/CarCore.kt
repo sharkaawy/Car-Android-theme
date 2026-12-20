@@ -1452,6 +1452,25 @@ class CarCore(private val app: Application) {
     /** Where the level comes from: 0 = automatic (the car, unless its reading is stuck or missing), 1 = the car, 2 = the fill-ups. */
     val fuelSource: StateFlow<Int> = _fuelSource.asStateFlow()
     fun setFuelSource(v: Int) { val c = v.coerceIn(0, 2); prefs.fuelSource = c; _fuelSource.value = c }
+    private var fuelAnchor = com.sharkaawy.carlauncher.data.FuelAnchor.parse(prefs.fuelAnchor)
+    /**
+     * Sets how much fuel is in the tank now, by hand: from then on the level is worked out from it (the fill-ups take over again at the next
+     * full one). The source becomes "fill-ups", since this is only needed when the car's own reading cannot be trusted.
+     */
+    fun setFuelNow(liters: Float) {
+        val tank = calibratedTank.value ?: tankLiters.value
+        val a = com.sharkaawy.carlauncher.data.FuelAnchor(System.currentTimeMillis(), liters.coerceIn(0f, tank.toFloat()))
+        fuelAnchor = a; prefs.fuelAnchor = a.encode()
+        setFuelSource(2)
+        rangeHold.reset(); _fuelLevel.value = null
+    }
+    /** "The car says [km] km left": the litres that distance takes at the consumption the range is using. */
+    fun setFuelFromCarRange(km: Int) {
+        val l100 = _range.value?.l100 ?: fuelSummary.value.averageL100 ?: 10f
+        setFuelNow(km * l100 / 100f)
+    }
+    /** The car's gauge shows [fraction] of a tank (¼, ½, ¾…). */
+    fun setFuelFraction(fraction: Float) = setFuelNow((calibratedTank.value ?: tankLiters.value) * fraction)
     /** Starts watching the car's fuel reading afresh (after the adapter or the car changed). */
     fun resetFuelWatch() { fuelWatch = com.sharkaawy.carlauncher.data.FuelSensorWatch(); prefs.fuelWatch = fuelWatch.encode(); _fuelSensorStuck.value = null }
 
@@ -1486,7 +1505,7 @@ class CarCore(private val app: Application) {
                 val fromCar = if (src != 2 && f != null && !(src == 0 && _fuelSensorStuck.value == true)) fuelSmoother.value else null
                 val level = if (fromCar != null) FuelLevel(fromCar, false) else if (src == 1) null else runCatching {
                     val l100 = fuelSummary.value.averageL100 ?: com.sharkaawy.carlauncher.data.RangeEstimator.weighted(all, tank, com.sharkaawy.carlauncher.data.RangeEstimator.RECENT_KM)?.first
-                    com.sharkaawy.carlauncher.data.VirtualTank.percent(fuelEntries.value, tank, all, liveTrip.value, l100)?.let { FuelLevel(it, true) }
+                    com.sharkaawy.carlauncher.data.VirtualTank.percent(fuelEntries.value, tank, all, liveTrip.value, l100, fuelAnchor)?.let { FuelLevel(it, true) }
                 }.getOrNull()
                 _fuelLevel.value = level
                 val est = runCatching {

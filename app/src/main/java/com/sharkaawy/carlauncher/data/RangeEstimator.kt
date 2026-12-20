@@ -80,6 +80,8 @@ object RangeEstimator {
 class RangeHold(private val holdMs: Long = 120_000L) {
     private var shown: RangeEstimate? = null
     private var at = 0L
+    /** The next estimate is shown at once (after the level was corrected by hand). */
+    fun reset() { shown = null }
     fun update(e: RangeEstimate?, now: Long): RangeEstimate? {
         val s = shown
         if (e == null) { shown = null; return null }
@@ -164,6 +166,8 @@ data class FuelSensorWatch(val startOdo: Double = -1.0, val minPct: Float = 101f
         startOdo < 0 -> null
         maxPct - minPct >= 3f -> false
         odo - startOdo >= STUCK_KM -> true
+        // Pinned at a full tank for 40 km is already a stuck reading (a real full tank shows a drop by then).
+        minPct >= 99.5f && odo - startOdo >= 40.0 -> true
         else -> null
     }
 
@@ -177,15 +181,29 @@ data class FuelSensorWatch(val startOdo: Double = -1.0, val minPct: Float = 101f
     }
 }
 
+/** The fuel in the tank as the driver set it by hand ([liters] at [ms]), e.g. from what the car's own display says. */
+data class FuelAnchor(val ms: Long, val liters: Float) {
+    fun encode() = "$ms|$liters"
+    companion object {
+        fun parse(s: String?): FuelAnchor? = runCatching { val p = s!!.split('|'); FuelAnchor(p[0].toLong(), p[1].toFloat()) }.getOrNull()
+    }
+}
+
 /**
  * The fuel level worked out without the car's sensor: from the last full fill-up (a full tank), plus the part fill-ups since,
  * minus what the trips since then burnt (measured fuel flow when the car gives it, otherwise their distance at [l100]).
  * Null without a full fill-up in the log.
  */
 object VirtualTank {
-    fun percent(entries: List<FuelEntry>, tankLiters: Int, trips: List<Trip>, live: Trip?, l100: Float?): Float? {
+    fun percent(entries: List<FuelEntry>, tankLiters: Int, trips: List<Trip>, live: Trip?, l100: Float?, anchor: FuelAnchor? = null): Float? {
         if (tankLiters <= 0) return null
-        val full = entries.filter { it.full }.maxByOrNull { it.dateMs } ?: return null
+        // The starting point: the last full fill-up (a full tank) or the level the driver set by hand, whichever is later.
+        val lastFull = entries.filter { it.full }.maxByOrNull { it.dateMs }
+        val full = when {
+            anchor != null && (lastFull == null || anchor.ms >= lastFull.dateMs) -> FuelEntry(-1, anchor.ms, 0.0, anchor.liters, null, true)
+            lastFull != null -> lastFull.copy(liters = tankLiters.toFloat())
+            else -> return null
+        }
         fun burnt(t: Trip): Float = when {
             t.usedLiters > 0f -> t.usedLiters
             l100 != null -> t.distanceKm * l100 / 100f
@@ -194,7 +212,7 @@ object VirtualTank {
         // In the order they happened, so a part fill-up tops up what was already burnt (and never more than the tank holds).
         val events = entries.filter { !it.full && it.dateMs > full.dateMs }.map { it.dateMs to it.liters } +
             (trips.filter { it.id != live?.id } + listOfNotNull(live)).filter { it.startMs >= full.dateMs }.map { it.startMs to -burnt(it) }
-        var liters = tankLiters.toFloat()
+        var liters = full.liters.coerceIn(0f, tankLiters.toFloat())
         events.sortedBy { it.first }.forEach { (_, d) -> liters = (liters + d).coerceIn(0f, tankLiters.toFloat()) }
         return (liters / tankLiters * 100f).coerceIn(0f, 100f)
     }

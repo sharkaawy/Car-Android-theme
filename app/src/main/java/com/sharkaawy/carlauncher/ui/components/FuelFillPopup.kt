@@ -95,6 +95,27 @@ fun FuelFillPopup(vm: CarCore, onDismiss: () -> Unit) {
                         Text(stringResource(R.string.texts_cancel), fontSize = 19.sp, modifier = Modifier.padding(vertical = 14.dp))
                     }
                 }
+                // The range does not match the car's own display: say what the car shows, and the level starts again from there.
+                Text(stringResource(R.string.fix_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.fix_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                var carKm by remember { mutableStateOf("") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        carKm, { carKm = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(stringResource(R.string.fix_car_km)) },
+                    )
+                    GlassChip(true, { carKm.toIntOrNull()?.let { vm.setFuelFromCarRange(it); onDismiss() } }, Modifier.width(140.dp)) {
+                        Text(stringResource(R.string.fix_apply), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                }
+                Text(stringResource(R.string.fix_gauge), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("¼" to 0.25f, "½" to 0.5f, "¾" to 0.75f, stringResource(R.string.fix_full) to 1f).forEach { (label, f) ->
+                        GlassChip(false, { vm.setFuelFraction(f); onDismiss() }, Modifier.weight(1f)) {
+                            Text(label, fontSize = 18.sp, modifier = Modifier.padding(vertical = 10.dp))
+                        }
+                    }
+                }
             }
         }
     }

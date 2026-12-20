@@ -726,4 +726,10 @@
     <string name="strip_heading">Heading</string>
     <string name="gauge_digital">Digital</string>
     <string name="gauge_ring">Ring</string>
+    <string name="fix_title">Range different from the car\'s?</string>
+    <string name="fix_hint">Type the distance the car\'s own display shows, or pick how full its fuel gauge is: the level starts again from there.</string>
+    <string name="fix_car_km">The car shows (km)</string>
+    <string name="fix_apply">Correct</string>
+    <string name="fix_gauge">Or the car\'s fuel gauge shows:</string>
+    <string name="fix_full">Full</string>
 </resources>

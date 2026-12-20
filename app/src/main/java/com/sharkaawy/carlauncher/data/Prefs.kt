@@ -272,6 +272,10 @@ class Prefs(context: Context) {
     var fuelWatchOdo: Double
         get() = sp.getFloat("fuel_watch_odo", 0f).toDouble()
         set(v) = sp.edit().putFloat("fuel_watch_odo", v.toFloat()).apply()
+    /** The fuel set by hand ("ms|litres"), see FuelAnchor. */
+    var fuelAnchor: String?
+        get() = sp.getString("fuel_anchor", null)
+        set(v) = sp.edit().putString("fuel_anchor", v).apply()
     /** Where the fuel level comes from: 0 automatic, 1 the car, 2 the fill-ups. */
     var fuelSource: Int
         get() = sp.getInt("fuel_source", 0)
