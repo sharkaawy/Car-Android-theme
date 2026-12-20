@@ -364,15 +364,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("map_tiles", true)
         set(v) = sp.edit().putBoolean("map_tiles", v).apply()
 
-    /** The navigation app: 0 automatic (Organic Maps when installed), 1 Organic Maps, 2 Google Maps. See [NavChoice]. */
+    /** The navigation app: 0 automatic (OsmAnd when installed), 1 OsmAnd, 2 Google Maps. See [NavChoice]. */
     var navApp: Int
         get() = sp.getInt("nav_app", NavChoice.AUTO)
         set(v) = sp.edit().putInt("nav_app", v.coerceIn(0, 2)).apply()
 
-    /** The user said the Oman map is downloaded in Organic Maps (the launcher cannot see inside that app). */
+    /** The user said the Oman map is downloaded in OsmAnd (the launcher cannot see inside that app). */
     var navMapDone: Boolean
-        get() = sp.getBoolean("nav_map_done", false)
-        set(v) = sp.edit().putBoolean("nav_map_done", v).apply()
+        get() = sp.getBoolean("nav_map_done_osmand", false)
+        set(v) = sp.edit().putBoolean("nav_map_done_osmand", v).apply()
 
     /** The last searches typed on the Maps page, newest first, one per line. */
     var navRecent: String

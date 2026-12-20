@@ -188,14 +188,15 @@ private fun NavigateTab(vm: CarCore) {
     }
 }
 
-/** "Get offline navigation ready": install Organic Maps from here, then download the map in it. Gone once both are done. */
+/** "Get offline navigation ready": install OsmAnd from here, then download the map in it. Gone once both are done. */
 @Composable
 private fun NavSetupCard(vm: CarCore) {
     val mode by vm.navApp.collectAsStateWithLifecycle()
     val mapDone by vm.navMapDone.collectAsStateWithLifecycle()
     val resumes by vm.resumes.collectAsStateWithLifecycle()
     val install by vm.navInstall.collectAsStateWithLifecycle()
-    val installed = remember(resumes, install) { vm.organicInstalled() }
+    val installed = remember(resumes, install) { vm.osmandInstalled() }
+    val play = remember(resumes) { vm.hasPlayStore() }
     LaunchedEffect(resumes) { vm.navInstallSettled() }
     if (!com.sharkaawy.carlauncher.data.NavChoice.needsSetup(mode, installed, mapDone)) return
     val label = stringResource(R.string.maps_my_car)
@@ -213,8 +214,8 @@ private fun NavSetupCard(vm: CarCore) {
             if (!installed) {
                 when (val st = install) {
                     CarCore.NavInstall.Idle -> {
-                        Text(stringResource(R.string.nav_setup_install_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_install), true, Modifier.fillMaxWidth()) { vm.installOrganicMaps() }
+                        Text(stringResource(if (play) R.string.nav_setup_install_note_play else R.string.nav_setup_install_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Action(Icons.Rounded.CloudDownload, stringResource(if (play) R.string.nav_setup_install_play else R.string.nav_setup_install), true, Modifier.fillMaxWidth()) { vm.installOsmAnd() }
                     }
                     CarCore.NavInstall.Finding -> Text(stringResource(R.string.nav_setup_finding), fontSize = 16.sp)
                     is CarCore.NavInstall.Downloading -> {
@@ -224,13 +225,13 @@ private fun NavSetupCard(vm: CarCore) {
                     }
                     is CarCore.NavInstall.Ready -> {
                         Text(stringResource(R.string.nav_setup_then_install), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_open_installer), true, Modifier.fillMaxWidth()) { vm.installOrganicMaps() }
+                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_open_installer), true, Modifier.fillMaxWidth()) { vm.installOsmAnd() }
                     }
                     CarCore.NavInstall.Failed -> {
                         Text(stringResource(R.string.nav_setup_failed), fontSize = 15.sp, color = Warn)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_retry), true, Modifier.weight(1f)) { vm.installOrganicMaps() }
-                            Action(Icons.Rounded.Map, stringResource(R.string.nav_setup_site), false, Modifier.weight(1f)) { vm.openOrganicMapsPage() }
+                            Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_retry), true, Modifier.weight(1f)) { vm.installOsmAnd() }
+                            Action(Icons.Rounded.Map, stringResource(R.string.nav_setup_site), false, Modifier.weight(1f)) { vm.openOsmAndPage() }
                         }
                     }
                 }
@@ -489,11 +490,11 @@ private fun OfflineTab(vm: CarCore) {
         }
         val resumes by vm.resumes.collectAsStateWithLifecycle()
         val navMode by vm.navApp.collectAsStateWithLifecycle()
-        val organic = remember(resumes, navMode) { vm.navPackage() != com.sharkaawy.carlauncher.data.NavChoice.GOOGLE_PKG }
-        Text(stringResource(if (organic) R.string.maps_om_intro else R.string.maps_offline_intro), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val osmand = remember(resumes, navMode) { vm.navPackage() != com.sharkaawy.carlauncher.data.NavChoice.GOOGLE_PKG }
+        Text(stringResource(if (osmand) R.string.maps_om_intro else R.string.maps_offline_intro), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                (if (organic) listOf(R.string.maps_om_1, R.string.maps_om_2, R.string.maps_om_3, R.string.maps_om_4) else listOf(R.string.maps_offline_1, R.string.maps_offline_2, R.string.maps_offline_3, R.string.maps_offline_4)).forEachIndexed { i, step ->
+                (if (osmand) listOf(R.string.maps_om_1, R.string.maps_om_2, R.string.maps_om_3, R.string.maps_om_4) else listOf(R.string.maps_offline_1, R.string.maps_offline_2, R.string.maps_offline_3, R.string.maps_offline_4)).forEachIndexed { i, step ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                             Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -505,11 +506,11 @@ private fun OfflineTab(vm: CarCore) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // At the car's position when there is a fix, so the first thing Maps shows is the area worth saving.
-            Action(Icons.Rounded.CloudDownload, stringResource(if (organic) R.string.maps_om_open else R.string.maps_offline_open), true, Modifier.weight(1f)) {
+            Action(Icons.Rounded.CloudDownload, stringResource(if (osmand) R.string.maps_om_open else R.string.maps_offline_open), true, Modifier.weight(1f)) {
                 message = if (vm.showCurrentLocation(label) || vm.openMaps()) null else R.string.maps_not_found
             }
         }
         message?.let { Text(stringResource(it), color = Warn, fontSize = 16.sp) }
-        Text(stringResource(if (organic) R.string.maps_om_note else R.string.maps_offline_note), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (osmand) R.string.maps_om_note else R.string.maps_offline_note), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

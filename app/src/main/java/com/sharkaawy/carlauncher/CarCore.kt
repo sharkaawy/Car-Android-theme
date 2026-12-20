@@ -315,7 +315,7 @@ class CarCore(private val app: Application) {
     init {
         scope.launch { gps.lastFix.collect { f -> if (f != null) liveTrack.add(GeoPoint(f.first, f.second)) } }
     }
-    // ---- Navigation app (Organic Maps or Google Maps) ----
+    // ---- Navigation app (OsmAnd or Google Maps) ----
     private val _navApp = MutableStateFlow(prefs.navApp)
     val navApp: StateFlow<Int> = _navApp.asStateFlow()
     fun setNavApp(mode: Int) { prefs.navApp = mode; _navApp.value = prefs.navApp }
@@ -337,10 +337,12 @@ class CarCore(private val app: Application) {
     val navSessionUntil: StateFlow<Long> = _navSessionUntil.asStateFlow()
     private fun handedOver(ok: Boolean): Boolean { if (ok) _navSessionUntil.value = System.currentTimeMillis() + NAV_SESSION_MS; return ok }
 
-    fun organicInstalled() = Navigation.isInstalled(app, NavChoice.ORGANIC_PKG)
+    /** The installed OsmAnd package (F-Droid/OsmAnd+ or the free Google Play one), null when there is none. */
+    fun osmandPackage(): String? = NavChoice.osmandOf { Navigation.isInstalled(app, it) }
+    fun osmandInstalled() = osmandPackage() != null
     fun mapsInstalled() = Navigation.isMapsInstalled(app)
     /** The navigation app to use now (null = none of the known ones is installed). */
-    fun navPackage(): String? = NavChoice.pick(_navApp.value, organicInstalled(), mapsInstalled())
+    fun navPackage(): String? = NavChoice.pick(_navApp.value, osmandPackage(), mapsInstalled())
     fun openMaps() = handedOver(Navigation.open(app, navPackage()))
     fun navigate(query: String) = handedOver(Navigation.navigate(app, navPackage(), query, currentSpot()))
     /** A search typed on the Maps page: remembered, then searched in the navigation app. */
@@ -355,7 +357,7 @@ class CarCore(private val app: Application) {
     fun currentSpot(): com.sharkaawy.carlauncher.data.GeoPoint? = track.value.points.lastOrNull()
     fun showCurrentLocation(label: String): Boolean = currentSpot()?.let { handedOver(Navigation.showLocation(app, navPackage(), it, label)) } ?: false
 
-    // ---- Installing Organic Maps from inside the launcher ----
+    // ---- Installing OsmAnd from inside the launcher ----
     sealed interface NavInstall {
         data object Idle : NavInstall
         data object Finding : NavInstall
@@ -366,21 +368,35 @@ class CarCore(private val app: Application) {
     private val _navInstall = MutableStateFlow<NavInstall>(NavInstall.Idle)
     val navInstall: StateFlow<NavInstall> = _navInstall.asStateFlow()
 
-    /** Downloads Organic Maps from its official releases (GitHub, else F-Droid), checks it really is that app, then opens the system installer. */
-    fun installOrganicMaps() {
+    /** Google Play on the unit: then OsmAnd is installed from there (the right build for the processor, and it updates itself). */
+    fun hasPlayStore() = app.packageManager.getLaunchIntentForPackage(NavChoice.PLAY_STORE_PKG) != null
+
+    /**
+     * Installs OsmAnd: from Google Play when the unit has it; otherwise downloads OsmAnd~ from F-Droid (the build that suits the unit's
+     * processor), checks it really is OsmAnd, then opens the system installer.
+     */
+    fun installOsmAnd() {
         val st = _navInstall.value
         if (st is NavInstall.Finding || st is NavInstall.Downloading) return
         if (st is NavInstall.Ready && st.file.isFile) { openInstaller(st.file); return }
+        if (hasPlayStore()) {
+            val ok = runCatching {
+                app.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NavChoice.PLAY_DETAILS))
+                        .setPackage(NavChoice.PLAY_STORE_PKG).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.isSuccess
+            if (ok) return
+        }
         _navInstall.value = NavInstall.Finding
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                val urls = listOfNotNull(
-                    runCatching { NavChoice.githubApk(httpGet(NavChoice.GITHUB_LATEST)) }.getOrNull(),
-                    runCatching { NavChoice.fdroidApk(httpGet(NavChoice.FDROID_PACKAGE)) }.getOrNull(),
-                )
+                val urls = runCatching { NavChoice.fdroidApks(httpGet(NavChoice.FDROID_PACKAGE)) }.getOrDefault(emptyList())
                 val dir = java.io.File(app.cacheDir, "nav").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-                val target = java.io.File(dir, "organicmaps.apk")
-                urls.firstNotNullOfOrNull { url -> runCatching { downloadApk(url, target) }.getOrNull() }
+                val target = java.io.File(dir, "osmand.apk")
+                val unitAbis = android.os.Build.SUPPORTED_ABIS.toList()
+                urls.filter { url -> runCatching { probeAbis(url) }.getOrNull()?.let { NavChoice.abiFits(it, unitAbis) } ?: true }
+                    .firstNotNullOfOrNull { url -> runCatching { downloadApk(url, target, unitAbis) }.getOrNull() }
             }
             if (file == null) { _navInstall.value = NavInstall.Failed; return@launch }
             _navInstall.value = NavInstall.Ready(file)
@@ -388,7 +404,19 @@ class CarCore(private val app: Application) {
         }
     }
 
-    private fun downloadApk(url: String, target: java.io.File): java.io.File? {
+    /** The processor types an APK on the server is built for, from its last 2 MB only; null when that cannot be told. */
+    private fun probeAbis(url: String): Set<String>? {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 20_000
+            c.setRequestProperty("User-Agent", APP_USER_AGENT)
+            c.setRequestProperty("Range", "bytes=-2097152")
+            if (c.responseCode != 206) return null
+            return NavChoice.abisInZipTail(c.inputStream.use { it.readBytes() })?.takeIf { it.isNotEmpty() }
+        } finally { c.disconnect() }
+    }
+
+    private fun downloadApk(url: String, target: java.io.File, unitAbis: List<String>): java.io.File? {
         _navInstall.value = NavInstall.Downloading(0)
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
@@ -413,10 +441,15 @@ class CarCore(private val app: Application) {
                 }
             }
         } finally { c.disconnect() }
-        // Only ever hand the installer the real Organic Maps package.
+        // Only ever hand the installer the real OsmAnd, built for this unit's processor.
         @Suppress("DEPRECATION")
         val info = app.packageManager.getPackageArchiveInfo(target.path, 0)
-        if (target.length() < 1_000_000 || info?.packageName != NavChoice.ORGANIC_PKG) { target.delete(); return null }
+        val abis = runCatching {
+            java.util.zip.ZipFile(target).use { z -> z.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") }.mapNotNull { it.split('/').getOrNull(1) }.toSet() }
+        }.getOrNull()
+        if (target.length() < 1_000_000 || info?.packageName !in NavChoice.OSMAND_PKGS || abis == null || !NavChoice.abiFits(abis, unitAbis)) {
+            target.delete(); return null
+        }
         return target
     }
 
@@ -431,16 +464,16 @@ class CarCore(private val app: Application) {
         }.onFailure { _navInstall.value = NavInstall.Failed }
     }
 
-    /** After the install: forget the downloaded APK (about 100 MB of cache). */
+    /** After the install: forget the downloaded APK (100 MB or more of cache). */
     fun navInstallSettled() {
-        if (organicInstalled()) {
+        if (osmandInstalled()) {
             java.io.File(app.cacheDir, "nav").listFiles()?.forEach { it.delete() }
             _navInstall.value = NavInstall.Idle
         }
     }
 
     /** The official page, for when the download did not work (no internet, blocked site). */
-    fun openOrganicMapsPage(): Boolean = runCatching {
+    fun openOsmAndPage(): Boolean = runCatching {
         app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NavChoice.HOME_PAGE)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     }.getOrDefault(false)

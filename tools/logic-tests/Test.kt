@@ -2678,13 +2678,16 @@ fun rangeTests() {
 
 fun navChoiceTests() {
     val N = com.sharkaawy.carlauncher.data.NavChoice
-    check("nav auto prefers organic", N.pick(N.AUTO, true, true) == N.ORGANIC_PKG)
-    check("nav auto falls back to google", N.pick(N.AUTO, false, true) == N.GOOGLE_PKG)
-    check("nav google chosen", N.pick(N.GOOGLE, true, true) == N.GOOGLE_PKG)
-    check("nav google missing -> organic", N.pick(N.GOOGLE, true, false) == N.ORGANIC_PKG)
-    check("nav none", N.pick(N.ORGANIC, false, false) == null)
+    check("nav auto prefers osmand", N.pick(N.AUTO, N.OSMAND_PLUS_PKG, true) == N.OSMAND_PLUS_PKG)
+    check("nav auto falls back to google", N.pick(N.AUTO, null, true) == N.GOOGLE_PKG)
+    check("nav google chosen", N.pick(N.GOOGLE, N.OSMAND_FREE_PKG, true) == N.GOOGLE_PKG)
+    check("nav google missing -> osmand", N.pick(N.GOOGLE, N.OSMAND_FREE_PKG, false) == N.OSMAND_FREE_PKG)
+    check("nav none", N.pick(N.OSMAND, null, false) == null)
+    check("osmand full first", N.osmandOf { true } == N.OSMAND_PLUS_PKG)
+    check("osmand free found", N.osmandOf { it == N.OSMAND_FREE_PKG } == N.OSMAND_FREE_PKG)
+    check("osmand none", N.osmandOf { false } == null)
     check("setup shown when missing", N.needsSetup(N.AUTO, false, false))
-    check("setup shown until map done", N.needsSetup(N.ORGANIC, true, false))
+    check("setup shown until map done", N.needsSetup(N.OSMAND, true, false))
     check("setup hidden when done", !N.needsSetup(N.AUTO, true, true))
     check("setup hidden for google", !N.needsSetup(N.GOOGLE, false, false))
     var r = N.addRecent(emptyList(), "  مستشفى   المدينة ")
@@ -2699,9 +2702,22 @@ fun navChoiceTests() {
     val u = N.searchUri("محطة وقود", com.sharkaawy.carlauncher.data.GeoPoint(23.5, 58.25))
     check("search uri near", u.startsWith("geo:23.500000,58.250000?q=") && !u.contains("+") && u.contains("%20")) { u }
     check("search uri no fix", N.searchUri("x", null) == "geo:0,0?q=x")
-    val gh = """{"assets":[{"browser_download_url":"https://github.com/o/r/releases/download/v1/OM-debug.apk"},{"browser_download_url":"https://github.com/o/r/releases/download/v1/OrganicMaps-24-web-release.apk"}]}"""
-    check("github apk skips debug", N.githubApk(gh) == "https://github.com/o/r/releases/download/v1/OrganicMaps-24-web-release.apk") { N.githubApk(gh).toString() }
-    check("github no apk", N.githubApk("""{"assets":[]}""") == null)
-    check("fdroid apk", N.fdroidApk("""{"packageName":"app.organicmaps","suggestedVersionCode":24081605,"packages":[]}""") == "https://f-droid.org/repo/app.organicmaps_24081605.apk")
-    check("fdroid none", N.fdroidApk("{}") == null)
+    val fd = """{"packageName":"net.osmand.plus","suggestedVersionCode":4862,"packages":[{"versionName":"4.8.6","versionCode":4861},{"versionName":"4.8.6","versionCode":4862},{"versionName":"4.8.6","versionCode":4863},{"versionName":"4.7.9","versionCode":4792}]}"""
+    val apks = N.fdroidApks(fd)
+    check("fdroid suggested first, same version next", apks == listOf(4862, 4863, 4861).map { "https://f-droid.org/repo/net.osmand.plus_$it.apk" }) { apks.toString() }
+    check("fdroid none", N.fdroidApks("{}").isEmpty())
+    check("fdroid only suggested", N.fdroidApks("""{"suggestedVersionCode":5}""") == listOf("https://f-droid.org/repo/net.osmand.plus_5.apk"))
+    fun cd(name: String): ByteArray {
+        val n = name.toByteArray()
+        val h = ByteArray(46); h[0] = 0x50; h[1] = 0x4B; h[2] = 1; h[3] = 2; h[28] = (n.size and 0xFF).toByte(); h[29] = (n.size shr 8).toByte()
+        return h + n
+    }
+    val tail = byteArrayOf(1, 2, 3) + cd("lib/armeabi-v7a/libosmand.so") + cd("classes.dex") + cd("lib/armeabi-v7a/libgnustl.so") + byteArrayOf(9)
+    val abis = N.abisInZipTail(tail)
+    check("zip tail abis", abis == setOf("armeabi-v7a")) { abis.toString() }
+    check("zip tail no lib", N.abisInZipTail(cd("classes.dex")) == emptySet<String>())
+    check("zip tail garbage", N.abisInZipTail(ByteArray(100)) == null)
+    check("abi fits", N.abiFits(setOf("armeabi-v7a"), listOf("arm64-v8a", "armeabi-v7a", "armeabi")))
+    check("abi does not fit", !N.abiFits(setOf("x86_64"), listOf("arm64-v8a", "armeabi-v7a")))
+    check("abi no native code fits", N.abiFits(emptySet(), listOf("x86")))
 }

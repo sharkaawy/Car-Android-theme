@@ -29,6 +29,8 @@ object NavHub {
         "ru.yandex.yandexnavi",
         "com.mapswithme.maps.pro",
         "app.organicmaps",
+        "net.osmand",
+        "net.osmand.plus",
     )
 
     private val _info = MutableStateFlow<NavInfo?>(null)

@@ -432,7 +432,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             val navMode by vm.navApp.collectAsStateWithLifecycle()
             Text(stringResource(R.string.settings_nav_app), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(R.string.nav_app_auto, R.string.nav_app_organic, R.string.nav_app_google).forEachIndexed { i, label ->
+                listOf(R.string.nav_app_auto, R.string.nav_app_osmand, R.string.nav_app_google).forEachIndexed { i, label ->
                     val on = navMode == i
                     GlassChip(on, { vm.setNavApp(i) }) {
                         Text(

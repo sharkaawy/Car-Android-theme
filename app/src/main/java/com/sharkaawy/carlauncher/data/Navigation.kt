@@ -6,7 +6,7 @@ import android.content.Intent
 import android.net.Uri
 
 /**
- * Hands navigation over to a navigation app: Organic Maps (light, fully offline) or Google Maps, see [NavChoice].
+ * Hands navigation over to a navigation app: OsmAnd (fully offline) or Google Maps, see [NavChoice].
  * [pkg] is the app to use; null = nothing known is installed, so any app that opens geo: links is tried.
  */
 object Navigation {
@@ -23,7 +23,7 @@ object Navigation {
     }
 
     /**
-     * Starts navigation to [query] (an address, a place name, or "lat,lng"). Google Maps starts driving at once; Organic Maps opens the
+     * Starts navigation to [query] (an address, a place name, or "lat,lng"). Google Maps starts driving at once; OsmAnd opens the
      * place (or its offline search for a name) and one tap on «Route» starts it.
      */
     fun navigate(context: Context, pkg: String?, query: String, near: GeoPoint?): Boolean {
@@ -39,7 +39,7 @@ object Navigation {
         return view(context, pkg, uri)
     }
 
-    /** Searches for [query] in the navigation app (Organic Maps searches its downloaded maps, no internet needed). */
+    /** Searches for [query] in the navigation app (OsmAnd searches its downloaded maps, no internet needed). */
     fun search(context: Context, pkg: String?, query: String, near: GeoPoint?): Boolean =
         view(context, pkg, NavChoice.searchUri(query, near))
 
