@@ -732,4 +732,21 @@
     <string name="fix_apply">صحّح</string>
     <string name="fix_gauge">أو يُظهر مؤشر الوقود في السيارة:</string>
     <string name="fix_full">ممتلئ</string>
+    <string name="maint_avg">المعدل اليومي</string>
+    <string name="maint_avg_fmt">%1$d كم/يوم</string>
+    <string name="maint_sec_overdue">متأخرة</string>
+    <string name="maint_sec_soon">قريبًا</string>
+    <string name="maint_sec_ok">سليمة</string>
+    <string name="maint_sec_unset">غير مضبوطة</string>
+    <string name="maint_snooze">أجّل أسبوعًا</string>
+    <string name="maint_snoozed">مؤجّلة حتى %1$s</string>
+    <string name="maint_eta">متوقعة نحو %1$s</string>
+    <string name="maint_set">اضبط</string>
+    <string name="maint_unset_hint">أدخل موعد آخر مرة أُجري فيها كل بند لتبدأ متابعته.</string>
+    <string name="maint_done_odo">قراءة العداد</string>
+    <string name="maint_done_when">متى أُجريت؟</string>
+    <string name="maint_today">اليوم</string>
+    <string name="maint_yesterday">أمس</string>
+    <string name="maint_week_ago">قبل أسبوع</string>
+    <string name="maint_save">حفظ</string>
 </resources>

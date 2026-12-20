@@ -732,4 +732,21 @@
     <string name="fix_apply">Correct</string>
     <string name="fix_gauge">Or the car\'s fuel gauge shows:</string>
     <string name="fix_full">Full</string>
+    <string name="maint_avg">Daily average</string>
+    <string name="maint_avg_fmt">%1$d km/day</string>
+    <string name="maint_sec_overdue">Overdue</string>
+    <string name="maint_sec_soon">Coming up</string>
+    <string name="maint_sec_ok">In good shape</string>
+    <string name="maint_sec_unset">Not set</string>
+    <string name="maint_snooze">Snooze a week</string>
+    <string name="maint_snoozed">Snoozed until %1$s</string>
+    <string name="maint_eta">Expected around %1$s</string>
+    <string name="maint_set">Set</string>
+    <string name="maint_unset_hint">Enter when each of these was last done, and tracking starts.</string>
+    <string name="maint_done_odo">Odometer reading</string>
+    <string name="maint_done_when">When was it done?</string>
+    <string name="maint_today">Today</string>
+    <string name="maint_yesterday">Yesterday</string>
+    <string name="maint_week_ago">A week ago</string>
+    <string name="maint_save">Save</string>
 </resources>
