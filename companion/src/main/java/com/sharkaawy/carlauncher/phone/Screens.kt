@@ -554,7 +554,7 @@ private fun HomeCarNow(name: String, onTab: (Int) -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ Hub.findCar() }, Modifier.weight(1.2f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                Button({ Hub.findCar() }, Modifier.weight(1.2f)) {
                     Icon(Icons.Rounded.Place, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.car_find), maxLines = 1)
                 }
                 OutlinedButton({ sending = true }, Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
