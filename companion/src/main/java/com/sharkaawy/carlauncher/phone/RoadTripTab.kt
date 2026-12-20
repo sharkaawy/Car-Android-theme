@@ -381,7 +381,7 @@ private fun DayDialog(rt: RoadTrip, d: RoadDay, home: String, onClose: () -> Uni
                 }
             }
         },
-        confirmButton = { Button({ shareText(ctx, share) }) { Text(stringResource(R.string.rt_share_day)) } },
+        confirmButton = { Button({ roadShare(ctx, share) }) { Text(stringResource(R.string.rt_share_day)) } },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.trips_settings_done)) } },
     )
 }
@@ -403,7 +403,7 @@ private fun FigureGrid(figures: List<Pair<String, String>>) {
     }
 }
 
-private fun shareText(ctx: Context, text: String) {
+private fun roadShare(ctx: Context, text: String) {
     runCatching {
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -583,7 +583,7 @@ private fun RoadTripDone(rt: RoadTrip, all: List<PhoneTrip>, home: String, onBac
                 }
             }
         }
-        item { Button({ shareText(ctx, share) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.rt_share)) } }
+        item { Button({ roadShare(ctx, share) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.rt_share)) } }
         item { SectionTitle(stringResource(R.string.rt_days)) }
         days.forEach { d -> item(key = "d" + d.day) { DayRow(d, false, rt, home) { dayOpen = d } } }
     }
