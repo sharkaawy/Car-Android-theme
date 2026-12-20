@@ -429,6 +429,37 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
 
         Section(stringResource(R.string.settings_maps), Group.Car) {
             val gpsContext = LocalContext.current
+            val navMode by vm.navApp.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.settings_nav_app), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(R.string.nav_app_auto, R.string.nav_app_organic, R.string.nav_app_google).forEachIndexed { i, label ->
+                    val on = navMode == i
+                    GlassChip(on, { vm.setNavApp(i) }) {
+                        Text(
+                            stringResource(label), fontSize = 17.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            Text(stringResource(R.string.settings_nav_app_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            val bubbleOn by vm.navBubble.collectAsStateWithLifecycle()
+            val canBubble = remember(resumes) { Settings.canDrawOverlays(gpsContext) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(bubbleOn, { vm.setNavBubble(it) })
+                Text(stringResource(R.string.settings_nav_bubble))
+            }
+            Text(stringResource(R.string.settings_nav_bubble_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            if (bubbleOn && !canBubble) {
+                Text(stringResource(R.string.settings_overlay_missing), color = Warn, fontSize = 14.sp)
+                Button({
+                    runCatching {
+                        gpsContext.startActivity(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + gpsContext.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text(stringResource(R.string.settings_overlay_grant), fontSize = 18.sp) }
+            }
             GlassChip(false, {
                 runCatching { gpsContext.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }) { Text(stringResource(R.string.settings_location_settings), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }

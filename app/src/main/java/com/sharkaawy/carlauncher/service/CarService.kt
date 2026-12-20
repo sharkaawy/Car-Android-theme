@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class CarService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var overlay: AlertOverlay? = null
+    private var bubble: NavBubble? = null
     private var screenReceiver: android.content.BroadcastReceiver? = null
 
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -55,6 +56,7 @@ class CarService : Service() {
         registerReceiver(object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context, intent: Intent) { car.maybeWelcome(); car.enforceClosed() }
         }.also { screenReceiver = it }, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
+        watchNavBubble(car)
         val banner = AlertOverlay(this) { car.dismissAlert() }.also { overlay = it }
         scope.launch {
             combine(car.alert, car.inForeground, car.overlayEnabled) { alert, inApp, enabled ->
@@ -72,7 +74,30 @@ class CarService : Service() {
         }
     }
 
+    /** The floating home button over the navigation app: up while navigation runs in another app, checked once a second. */
+    private fun watchNavBubble(car: com.sharkaawy.carlauncher.CarCore) {
+        val b = NavBubble(this, car::navBubbleSpot, car::saveNavBubbleSpot) {
+            runCatching {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        }.also { bubble = it }
+        val clock = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+        scope.launch {
+            while (true) {
+                val on = car.navBubble.value && !car.inForeground.value && System.currentTimeMillis() < car.navSessionUntil.value
+                if (!on) b.hide()
+                else {
+                    val time = clock.format(java.util.Date())
+                    val speed = car.speedKmh.value?.toInt()
+                    b.show(if (speed != null) getString(R.string.nav_bubble_info, speed, time) else time)
+                }
+                kotlinx.coroutines.delay(1000)
+            }
+        }
+    }
+
     override fun onDestroy() {
+        bubble?.hide()
         scope.cancel()
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
         overlay?.hide()

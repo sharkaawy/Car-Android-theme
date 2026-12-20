@@ -6,6 +6,7 @@ import com.sharkaawy.carlauncher.data.AlertLevel
 import com.sharkaawy.carlauncher.data.AppEntry
 import com.sharkaawy.carlauncher.data.AppsRepository
 import com.sharkaawy.carlauncher.data.Navigation
+import com.sharkaawy.carlauncher.data.NavChoice
 import com.sharkaawy.carlauncher.data.PlacesRepository
 import com.sharkaawy.carlauncher.data.formatCoordinates
 import com.sharkaawy.carlauncher.data.collectDeviceInfo
@@ -117,6 +118,8 @@ import java.util.Locale
 
 /** Identifies this app to the tile server, as the OpenStreetMap tile policy requires. */
 private const val LITE_PUBLISH_MS = 800L
+/** How long after handing a place to the navigation app the floating home button may show (a long drive at most). */
+private const val NAV_SESSION_MS = 4 * 60 * 60_000L
 private const val CAR_IMAGE_MAX_BYTES = 8 * 1024 * 1024
 private const val CAR_IMAGE_MAX_PX = 1000
 const val FONT_SCALE_MIN = 80
@@ -312,13 +315,135 @@ class CarCore(private val app: Application) {
     init {
         scope.launch { gps.lastFix.collect { f -> if (f != null) liveTrack.add(GeoPoint(f.first, f.second)) } }
     }
+    // ---- Navigation app (Organic Maps or Google Maps) ----
+    private val _navApp = MutableStateFlow(prefs.navApp)
+    val navApp: StateFlow<Int> = _navApp.asStateFlow()
+    fun setNavApp(mode: Int) { prefs.navApp = mode; _navApp.value = prefs.navApp }
+    private val _navMapDone = MutableStateFlow(prefs.navMapDone)
+    val navMapDone: StateFlow<Boolean> = _navMapDone.asStateFlow()
+    fun setNavMapDone(done: Boolean) { prefs.navMapDone = done; _navMapDone.value = done }
+    private val _navRecent = MutableStateFlow(NavChoice.decodeRecent(prefs.navRecent))
+    val navRecent: StateFlow<List<String>> = _navRecent.asStateFlow()
+    private fun rememberSearch(q: String) { val l = NavChoice.addRecent(_navRecent.value, q); prefs.navRecent = NavChoice.encodeRecent(l); _navRecent.value = l }
+    fun clearRecentSearches() { prefs.navRecent = ""; _navRecent.value = emptyList() }
+    private val _navBubble = MutableStateFlow(prefs.navBubble)
+    val navBubble: StateFlow<Boolean> = _navBubble.asStateFlow()
+    fun setNavBubble(on: Boolean) { prefs.navBubble = on; _navBubble.value = on }
+    fun navBubbleSpot(): Pair<Int, Int> = prefs.navBubbleX to prefs.navBubbleY
+    fun saveNavBubbleSpot(x: Int, y: Int) { prefs.navBubbleX = x; prefs.navBubbleY = y }
+
+    /** Until when the floating home button may show over other apps: set each time navigation is handed to the navigation app. */
+    private val _navSessionUntil = MutableStateFlow(0L)
+    val navSessionUntil: StateFlow<Long> = _navSessionUntil.asStateFlow()
+    private fun handedOver(ok: Boolean): Boolean { if (ok) _navSessionUntil.value = System.currentTimeMillis() + NAV_SESSION_MS; return ok }
+
+    fun organicInstalled() = Navigation.isInstalled(app, NavChoice.ORGANIC_PKG)
     fun mapsInstalled() = Navigation.isMapsInstalled(app)
-    fun openMaps() = Navigation.openMaps(app)
-    fun navigate(query: String) = Navigation.navigate(app, query)
+    /** The navigation app to use now (null = none of the known ones is installed). */
+    fun navPackage(): String? = NavChoice.pick(_navApp.value, organicInstalled(), mapsInstalled())
+    fun openMaps() = handedOver(Navigation.open(app, navPackage()))
+    fun navigate(query: String) = handedOver(Navigation.navigate(app, navPackage(), query, currentSpot()))
+    /** A search typed on the Maps page: remembered, then searched in the navigation app. */
+    fun searchPlace(query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        rememberSearch(q)
+        return handedOver(Navigation.search(app, navPackage(), q, currentSpot()))
+    }
 
     /** Where the car is now, from the live GPS track (null until there is a fix). */
     fun currentSpot(): com.sharkaawy.carlauncher.data.GeoPoint? = track.value.points.lastOrNull()
-    fun showCurrentLocation(label: String): Boolean = currentSpot()?.let { Navigation.showLocation(app, it, label) } ?: false
+    fun showCurrentLocation(label: String): Boolean = currentSpot()?.let { handedOver(Navigation.showLocation(app, navPackage(), it, label)) } ?: false
+
+    // ---- Installing Organic Maps from inside the launcher ----
+    sealed interface NavInstall {
+        data object Idle : NavInstall
+        data object Finding : NavInstall
+        data class Downloading(val pct: Int) : NavInstall
+        data class Ready(val file: java.io.File) : NavInstall
+        data object Failed : NavInstall
+    }
+    private val _navInstall = MutableStateFlow<NavInstall>(NavInstall.Idle)
+    val navInstall: StateFlow<NavInstall> = _navInstall.asStateFlow()
+
+    /** Downloads Organic Maps from its official releases (GitHub, else F-Droid), checks it really is that app, then opens the system installer. */
+    fun installOrganicMaps() {
+        val st = _navInstall.value
+        if (st is NavInstall.Finding || st is NavInstall.Downloading) return
+        if (st is NavInstall.Ready && st.file.isFile) { openInstaller(st.file); return }
+        _navInstall.value = NavInstall.Finding
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                val urls = listOfNotNull(
+                    runCatching { NavChoice.githubApk(httpGet(NavChoice.GITHUB_LATEST)) }.getOrNull(),
+                    runCatching { NavChoice.fdroidApk(httpGet(NavChoice.FDROID_PACKAGE)) }.getOrNull(),
+                )
+                val dir = java.io.File(app.cacheDir, "nav").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                val target = java.io.File(dir, "organicmaps.apk")
+                urls.firstNotNullOfOrNull { url -> runCatching { downloadApk(url, target) }.getOrNull() }
+            }
+            if (file == null) { _navInstall.value = NavInstall.Failed; return@launch }
+            _navInstall.value = NavInstall.Ready(file)
+            openInstaller(file)
+        }
+    }
+
+    private fun downloadApk(url: String, target: java.io.File): java.io.File? {
+        _navInstall.value = NavInstall.Downloading(0)
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 30_000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", APP_USER_AGENT)
+            if (c.responseCode != 200) return null
+            val total = c.contentLengthLong
+            var done = 0L
+            var last = -1
+            c.inputStream.use { input ->
+                target.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 99) else 0
+                        if (pct != last) { last = pct; _navInstall.value = NavInstall.Downloading(pct) }
+                    }
+                }
+            }
+        } finally { c.disconnect() }
+        // Only ever hand the installer the real Organic Maps package.
+        @Suppress("DEPRECATION")
+        val info = app.packageManager.getPackageArchiveInfo(target.path, 0)
+        if (target.length() < 1_000_000 || info?.packageName != NavChoice.ORGANIC_PKG) { target.delete(); return null }
+        return target
+    }
+
+    private fun openInstaller(file: java.io.File) {
+        runCatching {
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+            app.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { _navInstall.value = NavInstall.Failed }
+    }
+
+    /** After the install: forget the downloaded APK (about 100 MB of cache). */
+    fun navInstallSettled() {
+        if (organicInstalled()) {
+            java.io.File(app.cacheDir, "nav").listFiles()?.forEach { it.delete() }
+            _navInstall.value = NavInstall.Idle
+        }
+    }
+
+    /** The official page, for when the download did not work (no internet, blocked site). */
+    fun openOrganicMapsPage(): Boolean = runCatching {
+        app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NavChoice.HOME_PAGE)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
 
     /** Draws a trip's route in Google Maps (null link = there is no real route to draw). */
     fun showRouteOnMaps(points: List<TrackPoint>): Boolean {
@@ -373,7 +498,7 @@ class CarCore(private val app: Application) {
             place = com.sharkaawy.carlauncher.data.ShortLinks.follow(url)?.let { com.sharkaawy.carlauncher.shared.PlaceShare.parse(it) }
         }
         return when {
-            place != null && place.target.isNotEmpty() -> Navigation.navigate(app, place.target)
+            place != null && place.target.isNotEmpty() -> handedOver(Navigation.navigate(app, navPackage(), place.target, currentSpot()))
             url != null && com.sharkaawy.carlauncher.shared.PlaceShare.isPlace(text) -> Navigation.openUrl(app, url)
             else -> false
         }

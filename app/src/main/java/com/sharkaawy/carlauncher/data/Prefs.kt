@@ -364,6 +364,34 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("map_tiles", true)
         set(v) = sp.edit().putBoolean("map_tiles", v).apply()
 
+    /** The navigation app: 0 automatic (Organic Maps when installed), 1 Organic Maps, 2 Google Maps. See [NavChoice]. */
+    var navApp: Int
+        get() = sp.getInt("nav_app", NavChoice.AUTO)
+        set(v) = sp.edit().putInt("nav_app", v.coerceIn(0, 2)).apply()
+
+    /** The user said the Oman map is downloaded in Organic Maps (the launcher cannot see inside that app). */
+    var navMapDone: Boolean
+        get() = sp.getBoolean("nav_map_done", false)
+        set(v) = sp.edit().putBoolean("nav_map_done", v).apply()
+
+    /** The last searches typed on the Maps page, newest first, one per line. */
+    var navRecent: String
+        get() = sp.getString("nav_recent", "") ?: ""
+        set(v) = sp.edit().putString("nav_recent", v).apply()
+
+    /** The small home button floating over the navigation app. */
+    var navBubble: Boolean
+        get() = sp.getBoolean("nav_bubble", true)
+        set(v) = sp.edit().putBoolean("nav_bubble", v).apply()
+
+    /** Where the floating button was dragged to (pixels from the top-left); -1 = the default corner. */
+    var navBubbleX: Int
+        get() = sp.getInt("nav_bubble_x", -1)
+        set(v) = sp.edit().putInt("nav_bubble_x", v).apply()
+    var navBubbleY: Int
+        get() = sp.getInt("nav_bubble_y", -1)
+        set(v) = sp.edit().putInt("nav_bubble_y", v).apply()
+
     /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
     var alertCardSec: Int
         get() = sp.getInt("alert_card_sec", 0)

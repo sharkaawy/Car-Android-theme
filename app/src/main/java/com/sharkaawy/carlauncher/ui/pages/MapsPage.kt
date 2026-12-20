@@ -1,6 +1,14 @@
 package com.sharkaawy.carlauncher.ui.pages
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Directions
+import com.sharkaawy.carlauncher.data.GeoPoint
+import com.sharkaawy.carlauncher.data.distanceMeters
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.sharkaawy.carlauncher.data.geoPoint
@@ -82,71 +90,83 @@ fun MapsPage(vm: CarCore) {
     }
 }
 
-/** Where to go: open Google Maps, type a destination, the saved places. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Search a place (handed to the navigation app, which searches offline), the recent searches, the setup card and the saved places. */
 @Composable
 private fun NavigateTab(vm: CarCore) {
     val places by vm.places.collectAsStateWithLifecycle()
-    var destination by rememberSaveable { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf("") }
+    val recent by vm.navRecent.collectAsStateWithLifecycle()
+    val track by vm.track.collectAsStateWithLifecycle()
+    val here = track.points.lastOrNull()
+    var query by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<Int?>(null) }
+    fun search(q: String) {
+        if (q.isBlank()) return
+        message = if (vm.searchPlace(q)) null else R.string.maps_not_found
+    }
 
     Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.weight(1.25f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GlassChip(true, { message = if (vm.openMaps()) null else R.string.maps_not_found }, Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(vertical = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(Icons.Rounded.Map, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                    Text(
-                        stringResource(R.string.maps_open), fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
+            Glass(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Rounded.Search, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.TextField(
+                        query, { query = it },
+                        placeholder = { Text(stringResource(R.string.nav_search_hint), fontSize = 19.sp) },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 20.sp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search(query) }),
+                        colors = androidx.compose.material3.TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f),
                     )
+                    GlassChip(true, { search(query) }) {
+                        Text(
+                            stringResource(R.string.nav_search), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                        )
+                    }
                 }
             }
-            Text(stringResource(R.string.maps_offline_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             message?.let { Text(stringResource(it), color = Warn, fontSize = 16.sp) }
 
-            Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        destination, { destination = it },
-                        label = { Text(stringResource(R.string.maps_destination)) },
-                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+            if (recent.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.nav_recent), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.nav_recent_clear), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.clearRecentSearches() }.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
-                    OutlinedTextField(
-                        name, { name = it },
-                        label = { Text(stringResource(R.string.maps_name)) },
-                        singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GlassChip(true, {
-                            if (destination.isNotBlank()) message = if (vm.navigate(destination.trim())) null else R.string.maps_not_found
-                        }) {
-                            Text(
-                                stringResource(R.string.maps_navigate), fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
-                            )
-                        }
-                        GlassChip(false, {
-                            if (destination.isNotBlank()) { vm.savePlace(name, destination); destination = ""; name = ""; message = null }
-                        }) {
-                            Text(stringResource(R.string.maps_save_place), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp))
+                }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    recent.forEach { r ->
+                        GlassChip(false, { query = r; search(r) }) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(r, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
 
-            GlassChip(false, {
-                if (vm.saveCurrentLocation(name)) { name = ""; message = null } else message = R.string.maps_no_fix
-            }, Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.maps_save_here), fontSize = 18.sp, modifier = Modifier.padding(vertical = 14.dp))
+            NavSetupCard(vm)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Action(Icons.Rounded.Place, stringResource(R.string.maps_save_place), false, Modifier.weight(1f)) {
+                    if (query.isNotBlank()) { vm.savePlace("", query.trim()); message = null }
+                }
+                Action(Icons.Rounded.MyLocation, stringResource(R.string.maps_save_here), false, Modifier.weight(1f)) {
+                    message = if (vm.saveCurrentLocation("")) null else R.string.maps_no_fix
+                }
             }
+            Text(stringResource(R.string.nav_opens_in), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -157,7 +177,7 @@ private fun NavigateTab(vm: CarCore) {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(places, key = { it.id }) { place ->
                         PlaceCard(
-                            place,
+                            place, here,
                             onNavigate = { message = if (vm.navigate(place.query)) null else R.string.maps_not_found },
                             onDelete = { vm.deletePlace(place.id) },
                         )
@@ -168,24 +188,111 @@ private fun NavigateTab(vm: CarCore) {
     }
 }
 
+/** "Get offline navigation ready": install Organic Maps from here, then download the map in it. Gone once both are done. */
 @Composable
-private fun PlaceCard(place: SavedPlace, onNavigate: () -> Unit, onDelete: () -> Unit) {
+private fun NavSetupCard(vm: CarCore) {
+    val mode by vm.navApp.collectAsStateWithLifecycle()
+    val mapDone by vm.navMapDone.collectAsStateWithLifecycle()
+    val resumes by vm.resumes.collectAsStateWithLifecycle()
+    val install by vm.navInstall.collectAsStateWithLifecycle()
+    val installed = remember(resumes, install) { vm.organicInstalled() }
+    LaunchedEffect(resumes) { vm.navInstallSettled() }
+    if (!com.sharkaawy.carlauncher.data.NavChoice.needsSetup(mode, installed, mapDone)) return
+    val label = stringResource(R.string.maps_my_car)
+
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Explore, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.nav_setup_title), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SetupStep(1, stringResource(R.string.nav_setup_step1), done = installed, current = !installed, Modifier.weight(1f))
+                SetupStep(2, stringResource(R.string.nav_setup_step2), done = false, current = installed, Modifier.weight(1f))
+            }
+            if (!installed) {
+                when (val st = install) {
+                    CarCore.NavInstall.Idle -> {
+                        Text(stringResource(R.string.nav_setup_install_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_install), true, Modifier.fillMaxWidth()) { vm.installOrganicMaps() }
+                    }
+                    CarCore.NavInstall.Finding -> Text(stringResource(R.string.nav_setup_finding), fontSize = 16.sp)
+                    is CarCore.NavInstall.Downloading -> {
+                        Text(stringResource(R.string.nav_setup_downloading, st.pct), fontSize = 16.sp)
+                        androidx.compose.material3.LinearProgressIndicator(progress = { st.pct / 100f }, Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.nav_setup_then_install), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    is CarCore.NavInstall.Ready -> {
+                        Text(stringResource(R.string.nav_setup_then_install), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_open_installer), true, Modifier.fillMaxWidth()) { vm.installOrganicMaps() }
+                    }
+                    CarCore.NavInstall.Failed -> {
+                        Text(stringResource(R.string.nav_setup_failed), fontSize = 15.sp, color = Warn)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_retry), true, Modifier.weight(1f)) { vm.installOrganicMaps() }
+                            Action(Icons.Rounded.Map, stringResource(R.string.nav_setup_site), false, Modifier.weight(1f)) { vm.openOrganicMapsPage() }
+                        }
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.nav_setup_map_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_open_map), true, Modifier.weight(1.4f)) {
+                        if (!vm.showCurrentLocation(label)) vm.openMaps()
+                    }
+                    Action(Icons.Rounded.Check, stringResource(R.string.nav_setup_map_done), false, Modifier.weight(1f)) { vm.setNavMapDone(true) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupStep(n: Int, label: String, done: Boolean, current: Boolean, modifier: Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f))
+            .then(if (current) Modifier.border(2.dp, primary, RoundedCornerShape(14.dp)) else Modifier).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(if (done) Color(0xFF4CAF50) else if (current) primary else Color.White.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color.White)
+            else Text("$n", fontWeight = FontWeight.Bold, color = if (current) MaterialTheme.colorScheme.onPrimary else Color.White)
+        }
+        Text(label, fontSize = 15.sp, maxLines = 2)
+    }
+}
+
+@Composable
+private fun PlaceCard(place: SavedPlace, here: GeoPoint?, onNavigate: () -> Unit, onDelete: () -> Unit) {
+    // Straight-line distance from the car: the real road distance is worked out by the navigation app.
+    val away = remember(place, here) { val p = place.geoPoint(); if (p != null && here != null) distanceMeters(here, p) else null }
     Glass(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), onClick = onNavigate) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(if (place.auto) Icons.Rounded.LocalParking else Icons.Rounded.Place, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
                 Text(place.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (isCoordinates(place.query)) "GPS  ${place.query}" else place.query,
+                    when {
+                        away != null -> stringResource(R.string.nav_away, if (away < 1000) stringResource(R.string.nav_m, away.toInt()) else stringResource(R.string.nav_km, "%.1f".format(java.util.Locale.US, away / 1000)))
+                        isCoordinates(place.query) -> "GPS  ${place.query}"
+                        else -> place.query
+                    },
                     fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(Modifier.size(52.dp).clip(CircleShape).clickable(onClick = onDelete), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onDelete), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Delete, stringResource(R.string.maps_delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box(Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onNavigate), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Directions, stringResource(R.string.maps_navigate), tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
     }
@@ -198,7 +305,7 @@ private fun MapsTabs(selected: Int, onPick: (Int) -> Unit) {
     Glass(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp), RoundedCornerShape(26.dp)) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
-                Icons.Rounded.Navigation to R.string.maps_tab_navigate, Icons.Rounded.MyLocation to R.string.maps_tab_location,
+                Icons.Rounded.Search to R.string.maps_tab_navigate, Icons.Rounded.MyLocation to R.string.maps_tab_location,
                 Icons.Rounded.Route to R.string.maps_tab_trips, Icons.Rounded.CloudDownload to R.string.maps_tab_offline,
             ).forEachIndexed { i, (icon, label) ->
                 val on = selected == i
@@ -380,10 +487,13 @@ private fun OfflineTab(vm: CarCore) {
                 if (job.tooBig) Text(stringResource(R.string.maps_tiles_too_big), color = Warn, fontSize = 16.sp)
             }
         }
-        Text(stringResource(R.string.maps_offline_intro), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val resumes by vm.resumes.collectAsStateWithLifecycle()
+        val navMode by vm.navApp.collectAsStateWithLifecycle()
+        val organic = remember(resumes, navMode) { vm.navPackage() != com.sharkaawy.carlauncher.data.NavChoice.GOOGLE_PKG }
+        Text(stringResource(if (organic) R.string.maps_om_intro else R.string.maps_offline_intro), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Glass(Modifier.fillMaxWidth(), RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(R.string.maps_offline_1, R.string.maps_offline_2, R.string.maps_offline_3, R.string.maps_offline_4).forEachIndexed { i, step ->
+                (if (organic) listOf(R.string.maps_om_1, R.string.maps_om_2, R.string.maps_om_3, R.string.maps_om_4) else listOf(R.string.maps_offline_1, R.string.maps_offline_2, R.string.maps_offline_3, R.string.maps_offline_4)).forEachIndexed { i, step ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                             Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -395,11 +505,11 @@ private fun OfflineTab(vm: CarCore) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // At the car's position when there is a fix, so the first thing Maps shows is the area worth saving.
-            Action(Icons.Rounded.CloudDownload, stringResource(R.string.maps_offline_open), true, Modifier.weight(1f)) {
+            Action(Icons.Rounded.CloudDownload, stringResource(if (organic) R.string.maps_om_open else R.string.maps_offline_open), true, Modifier.weight(1f)) {
                 message = if (vm.showCurrentLocation(label) || vm.openMaps()) null else R.string.maps_not_found
             }
         }
         message?.let { Text(stringResource(it), color = Warn, fontSize = 16.sp) }
-        Text(stringResource(R.string.maps_offline_note), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (organic) R.string.maps_om_note else R.string.maps_offline_note), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

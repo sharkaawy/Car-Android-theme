@@ -1209,6 +1209,7 @@ fun homeBitsTests() {
 }
 
 fun main() {
+    navChoiceTests()
     homeBitsTests()
     maintPlanTests()
     rangeTests()
@@ -2673,4 +2674,34 @@ fun rangeTests() {
     eq("anchor round trip", FuelAnchor.parse(FuelAnchor(5L, 12.5f).encode()), FuelAnchor(5L, 12.5f))
     eq("virtual tank needs a full fill-up", VirtualTank.percent(fe.drop(1), 60, vt, null, 10f), null)
     eq("tank calibration needs two", TankCalibration.tankLiters(refuels.take(1), entries.take(1)), null)
+}
+
+fun navChoiceTests() {
+    val N = com.sharkaawy.carlauncher.data.NavChoice
+    check("nav auto prefers organic", N.pick(N.AUTO, true, true) == N.ORGANIC_PKG)
+    check("nav auto falls back to google", N.pick(N.AUTO, false, true) == N.GOOGLE_PKG)
+    check("nav google chosen", N.pick(N.GOOGLE, true, true) == N.GOOGLE_PKG)
+    check("nav google missing -> organic", N.pick(N.GOOGLE, true, false) == N.ORGANIC_PKG)
+    check("nav none", N.pick(N.ORGANIC, false, false) == null)
+    check("setup shown when missing", N.needsSetup(N.AUTO, false, false))
+    check("setup shown until map done", N.needsSetup(N.ORGANIC, true, false))
+    check("setup hidden when done", !N.needsSetup(N.AUTO, true, true))
+    check("setup hidden for google", !N.needsSetup(N.GOOGLE, false, false))
+    var r = N.addRecent(emptyList(), "  مستشفى   المدينة ")
+    check("recent trims", r == listOf("مستشفى المدينة")) { r.toString() }
+    r = N.addRecent(listOf("a", "B", "c"), "b")
+    check("recent dedupes to front", r == listOf("b", "a", "c")) { r.toString() }
+    r = (1..12).fold(emptyList<String>()) { acc, i -> N.addRecent(acc, "q$i") }
+    check("recent limit", r.size == 8 && r.first() == "q12")
+    check("recent blank ignored", N.addRecent(listOf("a"), "  ") == listOf("a"))
+    check("recent round trip", N.decodeRecent(N.encodeRecent(listOf("x y", "z"))) == listOf("x y", "z"))
+    check("recent decode null", N.decodeRecent(null).isEmpty())
+    val u = N.searchUri("محطة وقود", com.sharkaawy.carlauncher.data.GeoPoint(23.5, 58.25))
+    check("search uri near", u.startsWith("geo:23.500000,58.250000?q=") && !u.contains("+") && u.contains("%20")) { u }
+    check("search uri no fix", N.searchUri("x", null) == "geo:0,0?q=x")
+    val gh = """{"assets":[{"browser_download_url":"https://github.com/o/r/releases/download/v1/OM-debug.apk"},{"browser_download_url":"https://github.com/o/r/releases/download/v1/OrganicMaps-24-web-release.apk"}]}"""
+    check("github apk skips debug", N.githubApk(gh) == "https://github.com/o/r/releases/download/v1/OrganicMaps-24-web-release.apk") { N.githubApk(gh).toString() }
+    check("github no apk", N.githubApk("""{"assets":[]}""") == null)
+    check("fdroid apk", N.fdroidApk("""{"packageName":"app.organicmaps","suggestedVersionCode":24081605,"packages":[]}""") == "https://f-droid.org/repo/app.organicmaps_24081605.apk")
+    check("fdroid none", N.fdroidApk("{}") == null)
 }

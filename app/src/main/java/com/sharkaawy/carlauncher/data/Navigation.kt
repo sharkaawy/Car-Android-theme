@@ -6,39 +6,56 @@ import android.content.Intent
 import android.net.Uri
 
 /**
- * Hands navigation over to Google Maps. Its offline maps live inside the Maps app and cannot be drawn by
- * another app, so the launcher opens Maps (turn-by-turn works offline in downloaded areas).
+ * Hands navigation over to a navigation app: Organic Maps (light, fully offline) or Google Maps, see [NavChoice].
+ * [pkg] is the app to use; null = nothing known is installed, so any app that opens geo: links is tried.
  */
 object Navigation {
-    const val MAPS_PACKAGE = "com.google.android.apps.maps"
+    const val MAPS_PACKAGE = NavChoice.GOOGLE_PKG
 
-    fun isMapsInstalled(context: Context): Boolean =
-        context.packageManager.getLaunchIntentForPackage(MAPS_PACKAGE) != null
+    fun isInstalled(context: Context, pkg: String): Boolean =
+        context.packageManager.getLaunchIntentForPackage(pkg) != null
 
-    fun openMaps(context: Context): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(MAPS_PACKAGE) ?: return false
+    fun isMapsInstalled(context: Context): Boolean = isInstalled(context, MAPS_PACKAGE)
+
+    fun open(context: Context, pkg: String?): Boolean {
+        val intent = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: return false
         return start(context, intent)
     }
 
-    /** Starts driving navigation to [query] (an address, a place name, or "lat,lng"). */
-    fun navigate(context: Context, query: String): Boolean {
+    /**
+     * Starts navigation to [query] (an address, a place name, or "lat,lng"). Google Maps starts driving at once; Organic Maps opens the
+     * place (or its offline search for a name) and one tap on «Route» starts it.
+     */
+    fun navigate(context: Context, pkg: String?, query: String, near: GeoPoint?): Boolean {
         val encoded = Uri.encode(query, ",.-")
-        val maps = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$encoded&mode=d")).setPackage(MAPS_PACKAGE)
-        // Not Google Maps? Any app that handles geo: links (e.g. another navigation app) will do.
-        val generic = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded"))
-        return start(context, maps) || start(context, generic)
+        if (pkg == MAPS_PACKAGE) {
+            val maps = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$encoded&mode=d")).setPackage(MAPS_PACKAGE)
+            if (start(context, maps)) return true
+        }
+        val uri = if (isCoordinates(query)) {
+            val c = query.replace(" ", "")
+            "geo:$c?q=$c"
+        } else NavChoice.searchUri(query, near)
+        return view(context, pkg, uri)
     }
 
+    /** Searches for [query] in the navigation app (Organic Maps searches its downloaded maps, no internet needed). */
+    fun search(context: Context, pkg: String?, query: String, near: GeoPoint?): Boolean =
+        view(context, pkg, NavChoice.searchUri(query, near))
+
     /** Shows a spot on the map, with a marker called [label]. */
-    fun showLocation(context: Context, p: GeoPoint, label: String): Boolean {
-        val uri = Uri.parse(MapLinks.placeUri(p, label))
-        return start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(MAPS_PACKAGE)) || start(context, Intent(Intent.ACTION_VIEW, uri))
-    }
+    fun showLocation(context: Context, pkg: String?, p: GeoPoint, label: String): Boolean =
+        view(context, pkg, MapLinks.placeUri(p, label))
 
     /** Opens a web address in Google Maps (its directions links draw a route), or in the browser when Maps is not there. */
     fun openUrl(context: Context, url: String): Boolean {
         val uri = Uri.parse(url)
         return start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(MAPS_PACKAGE)) || start(context, Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun view(context: Context, pkg: String?, uri: String): Boolean {
+        val u = Uri.parse(uri)
+        return (pkg != null && start(context, Intent(Intent.ACTION_VIEW, u).setPackage(pkg))) || start(context, Intent(Intent.ACTION_VIEW, u))
     }
 
     private fun start(context: Context, intent: Intent): Boolean = try {
