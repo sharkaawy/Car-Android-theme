@@ -352,12 +352,14 @@ fun tripTests() {
         eq("no extra trips while driving on", r.trips.value.size, 2)
     }
 
-    // standing for 3 minutes ends it
+    // the engine switched off: 2 minutes of standing end it
     speed.value = 0f
-    repeat(179) { rec.tick() }
-    check("not yet ended at 179 s", rec.live.value != null)
+    obd.value = obd.value.copy(rpm = 0f)
+    repeat(119) { rec.tick() }
+    check("not yet ended at 119 s", rec.live.value != null)
     rec.tick()
-    check("ended at 180 s", rec.live.value == null)
+    check("ended at 120 s", rec.live.value == null)
+    obd.value = obd.value.copy(rpm = 2000f)
     eq("one trip saved", rec.trips.value.size, 1)
     near("saved distance ~1.1 km", rec.trips.value[0].distanceKm.toDouble(), 1.1, 0.01)
 
@@ -367,7 +369,9 @@ fun tripTests() {
     speed.value = 36f
     repeat(100) { rec.tick() }
     speed.value = 0f
-    repeat(180) { rec.tick() }
+    obd.value = obd.value.copy(rpm = 0f)
+    repeat(120) { rec.tick() }
+    obd.value = obd.value.copy(rpm = 2000f)
     eq("onTripEnded fired once", ended.size, 1)
     check("onTripEnded got a real trip", ended[0].distanceKm > 0.9f)
     rec.onTripEnded = null
@@ -376,13 +380,13 @@ fun tripTests() {
     speed.value = 36f
     repeat(110) { rec.tick() }
     speed.value = 0f
-    repeat(180) { rec.tick() }
+    repeat(900) { rec.tick() }
 
     // a tiny move is discarded (and its auto-save removed)
     speed.value = 36f
     repeat(20) { rec.tick() }
     speed.value = 0f
-    repeat(180) { rec.tick() }
+    repeat(900) { rec.tick() }
     eq("short trip discarded", rec.trips.value.size, 1)
 
     // survives restart
@@ -1209,6 +1213,8 @@ fun homeBitsTests() {
 }
 
 fun main() {
+    tripSplitTests()
+    tripAbsorbTests()
     navChoiceTests()
     homeBitsTests()
     maintPlanTests()
@@ -2720,4 +2726,118 @@ fun navChoiceTests() {
     check("abi fits", N.abiFits(setOf("armeabi-v7a"), listOf("arm64-v8a", "armeabi-v7a", "armeabi")))
     check("abi does not fit", !N.abiFits(setOf("x86_64"), listOf("arm64-v8a", "armeabi-v7a")))
     check("abi no native code fits", N.abiFits(emptySet(), listOf("x86")))
+}
+
+fun tripSplitTests() {
+    fun recorder(sp: MutableStateFlow<Float?>, obd: MutableStateFlow<ObdData>, clock: () -> Long, boot: Long = 0L, live: LongArray = longArrayOf(0L), dir: java.io.File = tmpDir()) =
+        TripRecorder(TripStore(Context(dir)), sp, obd, clock = clock, bootTimeMs = { boot }, loadLiveId = { live[0] }, saveLiveId = { live[0] = it })
+    run {
+        var now = 1_000_000_000L
+        val sp = MutableStateFlow<Float?>(50f); val obd = MutableStateFlow(ObdData(rpm = 1500f))
+        val r = recorder(sp, obd, { now })
+        repeat(60) { now += 1000; r.tick() }
+        sp.value = 0f; obd.value = ObdData(rpm = 800f)
+        repeat(10 * 60) { now += 1000; r.tick() }
+        check("engine running: a 10 min stop keeps the trip", r.live.value != null)
+        repeat(5 * 60) { now += 1000; r.tick() }
+        check("engine running: ends after 15 min", r.live.value == null)
+    }
+    run {
+        var now = 1_000_000_000L
+        val sp = MutableStateFlow<Float?>(50f); val obd = MutableStateFlow(ObdData(rpm = 1500f))
+        val r = recorder(sp, obd, { now })
+        repeat(60) { now += 1000; r.tick() }
+        sp.value = 0f; obd.value = ObdData(rpm = 0f)
+        repeat(119) { now += 1000; r.tick() }
+        check("engine off: not before 2 min", r.live.value != null)
+        now += 1000; r.tick()
+        check("engine off: ends at 2 min", r.live.value == null)
+    }
+    run {
+        var now = 1_000_000_000L
+        val sp = MutableStateFlow<Float?>(50f); val obd = MutableStateFlow(ObdData(rpm = 1500f, speed = 50f))
+        val r = recorder(sp, obd, { now })
+        repeat(60) { now += 1000; r.tick() }
+        sp.value = null; obd.value = ObdData()
+        repeat(119) { now += 1000; r.tick() }
+        check("adapter went quiet after talking: not before 2 min", r.live.value != null)
+        repeat(2) { now += 1000; r.tick() }
+        check("adapter went quiet: engine off, trip ends", r.live.value == null)
+    }
+    run {
+        var now = 1_000_000_000L
+        val sp = MutableStateFlow<Float?>(50f); val obd = MutableStateFlow(ObdData())
+        val r = recorder(sp, obd, { now })
+        repeat(60) { now += 1000; r.tick() }
+        sp.value = null
+        repeat(10 * 60) { now += 1000; r.tick() }
+        check("no speed at all (GPS only, tunnel): not a stop", r.live.value != null)
+        sp.value = 50f
+        repeat(60) { now += 1000; r.tick() }
+        eq("still one trip", r.trips.value.size + (if (r.live.value != null) 1 else 0) - r.trips.value.count { it.id == r.live.value?.id }, 1)
+    }
+    run {
+        var now = 1_000_000_000L
+        val dir = tmpDir(); val live = longArrayOf(0L)
+        val sp = MutableStateFlow<Float?>(50f); val obd = MutableStateFlow(ObdData(rpm = 1500f))
+        val r1 = recorder(sp, obd, { now }, live = live, dir = dir)
+        repeat(120) { now += 1000; r1.tick() }
+        val id = r1.live.value!!.id
+        check("live id remembered", live[0] == id)
+        // the app is killed and starts again 2 minutes later, no reboot
+        now += 120_000L
+        val r2 = recorder(sp, obd, { now }, boot = 1L, live = live, dir = dir)
+        r2.resumeCutTrip()
+        check("restart: the trip goes on", r2.live.value?.id == id)
+        repeat(60) { now += 1000; r2.tick() }
+        eq("restart: one trip only", r2.trips.value.size, 1)
+        near("restart: distance adds up", r2.live.value!!.distanceKm.toDouble(), 180 * 50 / 3600.0, 0.3)
+        // a reboot (ignition) after the trip's end: a new trip
+        val bootAfter = now + 1
+        now += 120_000L
+        val r3 = recorder(sp, obd, { now }, boot = bootAfter, live = live, dir = dir)
+        r3.resumeCutTrip()
+        check("reboot: not resumed", r3.live.value == null && live[0] == 0L)
+    }
+    run {
+        var now = 1_000_000_000L
+        val live = longArrayOf(0L); val dir = tmpDir()
+        val sp = MutableStateFlow<Float?>(50f); val obd = MutableStateFlow(ObdData(rpm = 1500f))
+        val r1 = recorder(sp, obd, { now }, live = live, dir = dir)
+        repeat(120) { now += 1000; r1.tick() }
+        now += 30 * 60_000L
+        val r2 = recorder(sp, obd, { now }, boot = 0L, live = live, dir = dir)
+        r2.resumeCutTrip()
+        check("too long ago: not resumed", r2.live.value == null)
+    }
+    // joining split trips
+    val a = Trip(1, 1_000_000L, 1_600_000L, distanceKm = 5f, maxSpeed = 80f, movingSeconds = 500, maxCoolant = 90f, fuelStart = 60f, fuelEnd = 58f, usedLiters = 0.5f)
+    val b = Trip(2, 1_840_000L, 2_400_000L, distanceKm = 3f, maxSpeed = 95f, movingSeconds = 400, maxCoolant = 97f, fuelStart = 58f, fuelEnd = 56f, usedLiters = 0.3f)
+    val j = TripRecorder.joinTrips(a, b)
+    check("join keeps first id and start", j.id == 1L && j.startMs == a.startMs && j.endMs == b.endMs)
+    near("join km", j.distanceKm.toDouble(), 8.0, 1e-4)
+    check("join max/fuel", j.maxSpeed == 95f && j.maxCoolant == 97f && j.fuelStart == 60f && j.fuelEnd == 56f && j.movingSeconds == 900)
+    near("join liters", j.usedLiters.toDouble(), 0.8, 1e-4)
+    run {
+        val st = TripStore(Context(tmpDir()))
+        val c = Trip(3, 9_000_000L, 9_500_000L, distanceKm = 2f)
+        st.save(listOf(c, b, a))
+        val r = TripRecorder(st, MutableStateFlow<Float?>(null), MutableStateFlow(ObdData()))
+        eq("merge short gaps", r.mergeShortGaps(), 1)
+        eq("merged list", r.trips.value.size, 2)
+        check("merged trip", r.trips.value.any { it.id == 1L && it.endMs == b.endMs } && r.trips.value.any { it.id == 3L })
+        check("merge previous", r.mergeWithPrevious(3L) && r.trips.value.size == 1)
+        check("merge previous: none before", !r.mergeWithPrevious(1L))
+    }
+}
+
+fun tripAbsorbTests() {
+    fun t(start: String, end: String, km: Float) = com.sharkaawy.carlauncher.shared.PhoneTrip(start, end, 5, km, 40, 80, null, null, null, null)
+    val kept = listOf(t("2026-12-20 21:42", "2026-12-20 21:46", 1.9f), t("2026-12-20 21:30", "2026-12-20 21:38", 6.6f), t("2026-12-20 17:45", "2026-12-20 17:48", 2f))
+    val fresh = listOf(t("2026-12-20 21:30", "2026-12-20 21:46", 8.5f), t("2026-12-20 17:45", "2026-12-20 17:48", 2f))
+    val gone = com.sharkaawy.carlauncher.shared.TripsCsv.absorbed(kept, fresh)
+    check("absorbed piece found", gone == listOf("2026-12-20 21:42")) { gone.toString() }
+    val m = com.sharkaawy.carlauncher.shared.TripsCsv.merge(kept, fresh)
+    check("merge drops absorbed piece", m.size == 2 && m[0].km == 8.5f) { m.toString() }
+    check("old trip outside unit's range stays", com.sharkaawy.carlauncher.shared.TripsCsv.absorbed(listOf(t("2026-01-01 10:00", "2026-01-01 10:10", 3f)), fresh).isEmpty())
 }

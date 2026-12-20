@@ -1162,7 +1162,11 @@ class CarCore(private val app: Application) {
     private val recorder = TripRecorder(
         TripDbStore(app), serviceSpeed, serviceObd, { fuelFlowLph(it.maf, it.map, it.rpm, it.intake, prefs.engineTenths / 10f) },
         position = { gps.lastFix.value }, tracks = trackStore, archive = tripArchive,
+        bootTimeMs = { System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime() },
+        loadLiveId = { prefs.tripLiveId }, saveLiveId = { prefs.tripLiveId = it },
     ).also {
+        // Drives that older versions split at short stops become one trip again (once).
+        if (!prefs.tripsJoined) { runCatching { it.mergeShortGaps() }; prefs.tripsJoined = true }
         it.start(scope)
         // The trips are in the database now, so the backup file takes them from there (and puts them back there).
         Backup.sources["trips.json"] = Backup.Source({ TripStore.encode(it.allTrips()) }, { body -> it.replaceAll(body?.let(TripStore::decode).orEmpty()) })
@@ -1191,6 +1195,11 @@ class CarCore(private val app: Application) {
     fun setAutoParking(on: Boolean) { prefs.autoParking = on; _autoParking.value = on }
     val liveTrip = recorder.live
     fun clearTrips() = recorder.clear()
+    /** Joins a trip to the one before it; returns the id of the joined trip (the earlier one), null when nothing was joined. */
+    fun mergeTripWithPrevious(id: Long): Long? {
+        val prev = recorder.trips.value.filter { it.startMs < (recorder.trips.value.firstOrNull { t -> t.id == id }?.startMs ?: return null) }.maxByOrNull { it.startMs } ?: return null
+        return if (recorder.mergeWithPrevious(id)) prev.id else null
+    }
     fun flushTrip() { recorder.flush(); odometer.flush() }
 
     init {

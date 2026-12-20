@@ -18,8 +18,10 @@ private fun Float?.maxWith(other: Float?): Float? = when {
 }
 
 /**
- * Records trips automatically: a trip starts when the car moves and ends after
- * [END_IDLE_SECONDS] of standing still. Distance is integrated from speed once a second.
+ * Records trips automatically: a trip starts when the car moves and ends when the drive is over. How long a stop may last depends on the
+ * engine: running (traffic, a drive-through) keeps the trip for [END_IDLE_ENGINE_ON] seconds, off ends it after [END_IDLE_ENGINE_OFF],
+ * and with no OBD to tell, [END_IDLE_NO_OBD]. Seconds with no speed at all (no GPS, no OBD) are not counted as standing still.
+ * Distance is integrated from speed once a second. A trip cut short by the app being restarted is carried on.
  */
 class TripRecorder(
     private val store: TripStorage,
@@ -33,6 +35,11 @@ class TripRecorder(
     private val tracks: TrackStore? = null,
     /** Where trips older than the previous month go (kept for good, opened on demand); without it the list is simply cut at [MAX_TRIPS]. */
     private val archive: TripArchiveStore? = null,
+    /** When the unit last booted (ms); a trip that ended before that is over (the ignition was off), one after it was cut by an app restart. */
+    private val bootTimeMs: () -> Long = { 0L },
+    /** The id of the trip being recorded, kept across app restarts (0 = none). */
+    private val loadLiveId: () -> Long = { 0L },
+    private val saveLiveId: (Long) -> Unit = {},
 ) {
     private val _trips = MutableStateFlow(store.load().let { l -> rollover(l).also { if (it.size != l.size) store.save(it) } })
     val trips: StateFlow<List<Trip>> = _trips.asStateFlow()
@@ -44,6 +51,9 @@ class TripRecorder(
     var onTripEnded: ((Trip) -> Unit)? = null
 
     private var idleSeconds = 0
+    private var unknownSeconds = 0
+    /** OBD gave the engine speed during this trip: losing it while standing then means the engine (and the adapter) went off. */
+    private var obdSeen = false
     private var sinceSave = 0
     private var lastTickMs = 0L
     private var lastSpeed = 0f
@@ -51,6 +61,7 @@ class TripRecorder(
     private val pendingPoints = ArrayList<TrackPoint>()
 
     fun start(scope: CoroutineScope) {
+        resumeCutTrip()
         tracks?.keepOnly((_trips.value.map { it.id } + archive?.all().orEmpty().map { it.id }).toSet())
         scope.launch(Dispatchers.Default) {
             while (isActive) {
@@ -60,9 +71,22 @@ class TripRecorder(
         }
     }
 
+    /** After an app restart: the trip that was being recorded goes on, when it was saved minutes ago and the unit did not reboot since. */
+    internal fun resumeCutTrip() {
+        val id = loadLiveId()
+        if (id == 0L || _live.value != null) return
+        val t = _trips.value.firstOrNull { it.id == id }
+        if (t != null && clock() - t.endMs in 0..RESUME_MS && bootTimeMs() < t.endMs) {
+            _live.value = t
+            idleSeconds = 0
+            unknownSeconds = 0
+        } else saveLiveId(0L)
+    }
+
     /** One second of driving. Separate from [start] so the logic can be tested without waiting. */
     internal fun tick() {
-        val v = speed.value ?: 0f
+        val known = speed.value
+        val v = known ?: 0f
         val o = obd.value
         val moving = v >= MOVING_KMH
         val now = clock()
@@ -76,17 +100,27 @@ class TripRecorder(
         if (t == null) {
             if (!moving) return
             t = Trip(id = now, startMs = now, endMs = now, fuelStart = o.fuel, fuelEnd = o.fuel)
+            obdSeen = false
+            saveLiveId(t.id)
         }
+        if (o.rpm != null) obdSeen = true
 
+        // Engine off: it says 0 rpm, or the OBD adapter (powered by the car) went quiet after having talked during this trip.
+        val engineOff = (o.rpm != null && o.rpm < ENGINE_RUNNING_RPM) || (o.rpm == null && obdSeen)
+        val engineOn = o.rpm != null && o.rpm >= ENGINE_RUNNING_RPM
         if (moving) {
             recordPoint(t.id, v, o)
             idleSeconds = 0
+            unknownSeconds = 0
             t = t.copy(
                 endMs = now,
                 distanceKm = t.distanceKm + v / 3600f,
                 movingSeconds = t.movingSeconds + 1,
                 maxSpeed = max(t.maxSpeed, v),
             )
+        } else if (known == null && !engineOff) {
+            // No speed from anywhere (a tunnel, the adapter reconnecting): not a stop. Only a very long silence ends the trip.
+            unknownSeconds++
         } else {
             idleSeconds++
         }
@@ -99,8 +133,13 @@ class TripRecorder(
         lastSpeed = v
         _live.value = t
 
+        val idleLimit = when {
+            engineOn -> END_IDLE_ENGINE_ON
+            engineOff -> END_IDLE_ENGINE_OFF
+            else -> END_IDLE_NO_OBD
+        }
         when {
-            idleSeconds >= END_IDLE_SECONDS -> finish(t)
+            idleSeconds >= idleLimit || unknownSeconds >= END_UNKNOWN_SECONDS -> finish(t)
             ++sinceSave >= SAVE_EVERY_SECONDS -> { sinceSave = 0; persist(t) }
         }
     }
@@ -128,7 +167,9 @@ class TripRecorder(
 
     private fun finish(t: Trip) {
         _live.value = null
+        saveLiveId(0L)
         idleSeconds = 0
+        unknownSeconds = 0
         sinceSave = 0
         writePoints(t.id)
         lastPoint = null
@@ -172,6 +213,37 @@ class TripRecorder(
         return list.filter { it.startMs >= cut }
     }
 
+    /** Joins trip [id] to the one just before it (one drive split in two); its route is moved over. False when there is no earlier trip. */
+    fun mergeWithPrevious(id: Long): Boolean {
+        val sorted = _trips.value.sortedBy { it.startMs }
+        val i = sorted.indexOfFirst { it.id == id }
+        if (i <= 0 || _live.value?.id == id || _live.value?.id == sorted[i - 1].id) return false
+        joinInto(sorted[i - 1], sorted[i])
+        return true
+    }
+
+    /**
+     * Joins trips that follow each other with at most [maxGapMs] between the end of one and the start of the next: drives that the
+     * older rules split at a short stop. Returns how many joins were made.
+     */
+    fun mergeShortGaps(maxGapMs: Long = MERGE_GAP_MS): Int {
+        var joins = 0
+        while (true) {
+            val sorted = _trips.value.filter { it.id != _live.value?.id }.sortedBy { it.startMs }
+            val pair = sorted.zipWithNext().firstOrNull { (a, b) -> b.startMs - a.endMs in 0..maxGapMs } ?: return joins
+            joinInto(pair.first, pair.second)
+            joins++
+        }
+    }
+
+    private fun joinInto(first: Trip, second: Trip) {
+        val joined = joinTrips(first, second)
+        tracks?.let { tr -> tr.load(second.id).takeIf { it.isNotEmpty() }?.let { tr.append(first.id, it) }; tr.delete(second.id) }
+        val list = rollover((_trips.value.filter { it.id != first.id && it.id != second.id } + joined).sortedByDescending { it.startMs })
+        _trips.value = list
+        store.save(list)
+    }
+
     /** Every trip, the archived months too (reads files: not for the main thread). */
     fun allTrips(): List<Trip> = (_trips.value + archive?.all().orEmpty()).distinctBy { it.id }.sortedByDescending { it.startMs }
 
@@ -204,9 +276,28 @@ class TripRecorder(
         tracks?.delete(id)
     }
 
-    private companion object {
+    companion object {
+        /** One drive from two pieces: [first] then [second]. */
+        fun joinTrips(first: Trip, second: Trip): Trip = first.copy(
+            endMs = maxOf(first.endMs, second.endMs),
+            distanceKm = first.distanceKm + second.distanceKm,
+            maxSpeed = max(first.maxSpeed, second.maxSpeed),
+            movingSeconds = first.movingSeconds + second.movingSeconds,
+            maxCoolant = first.maxCoolant.maxWith(second.maxCoolant),
+            maxRpm = first.maxRpm.maxWith(second.maxRpm),
+            fuelStart = first.fuelStart ?: second.fuelStart,
+            fuelEnd = second.fuelEnd ?: first.fuelEnd,
+            usedLiters = first.usedLiters + second.usedLiters,
+        )
+
         const val MOVING_KMH = 3f
-        const val END_IDLE_SECONDS = 180
+        const val ENGINE_RUNNING_RPM = 300f
+        const val END_IDLE_ENGINE_ON = 15 * 60
+        const val END_IDLE_ENGINE_OFF = 120
+        const val END_IDLE_NO_OBD = 5 * 60
+        const val END_UNKNOWN_SECONDS = 15 * 60
+        const val RESUME_MS = 10 * 60_000L
+        const val MERGE_GAP_MS = 5 * 60_000L
         const val SLEEP_GAP_MS = 60_000L
         const val SAVE_EVERY_SECONDS = 15
         const val MIN_TRIP_KM = 0.3f

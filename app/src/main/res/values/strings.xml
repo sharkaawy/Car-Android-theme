@@ -789,4 +789,6 @@
     <string name="nav_app_osmand">OsmAnd</string>
     <string name="nav_setup_install_note_play">OsmAnd: a free navigation app that works with no internet and runs well on older screens. Google Play opens on it: tap «Install».</string>
     <string name="nav_setup_install_play">Install from Google Play</string>
+    <string name="trip_merge">Join with the previous trip</string>
+    <string name="trip_merge_confirm">Tap again to join</string>
 </resources>

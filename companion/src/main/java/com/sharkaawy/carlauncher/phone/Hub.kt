@@ -929,7 +929,11 @@ object Hub {
         val parsed = TripsCsv.parse(text)
         if (parsed.isEmpty()) { if (!quiet) _message.value = Msg(R.string.trips_bad_file); return false }
         // Trips are only ever added: the unit keeps its newest ones, the phone keeps every trip it has seen (same start minute = same trip).
-        val all = try { PhoneDb.get(app).let { it.putTrips(parsed); it.trips() } } catch (_: Exception) { TripsCsv.merge(_trips.value?.trips.orEmpty(), parsed) }
+        val all = try { PhoneDb.get(app).let { val before = it.trips(); it.deleteTrips(TripsCsv.absorbed(before, parsed))
+                // A trip the unit made longer (joined pieces) gets its route fetched again.
+                val ends = before.associate { b -> b.start to b.end }
+                it.deleteRoutes(parsed.filter { f -> ends[f.start]?.let { e -> e != f.end } == true }.map { f -> f.start })
+                it.putTrips(parsed); it.trips() } } catch (_: Exception) { TripsCsv.merge(_trips.value?.trips.orEmpty(), parsed) }
         _trips.value = TripsData(source, all)
         app.getSharedPreferences("unit", 0).edit().putString("tripsSource", source).apply()
         if (!quiet) _message.value = Msg(R.string.trips_loaded, listOf(all.size))

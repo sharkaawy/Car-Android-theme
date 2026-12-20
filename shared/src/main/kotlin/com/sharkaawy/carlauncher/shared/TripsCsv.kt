@@ -82,8 +82,19 @@ object TripsCsv {
      * The trips kept on the phone plus the ones the unit sent now. A trip is the same trip when it starts at the same minute; the unit's
      * copy wins (it may have more details), and a trip the unit no longer has (it keeps only its newest 1000) stays on the phone.
      */
-    fun merge(kept: List<PhoneTrip>, fresh: List<PhoneTrip>): List<PhoneTrip> =
-        (kept.associateBy { it.start } + fresh.associateBy { it.start }).values.sortedByDescending { it.start }
+    fun merge(kept: List<PhoneTrip>, fresh: List<PhoneTrip>): List<PhoneTrip> {
+        val gone = absorbed(kept, fresh).toSet()
+        return (kept.filter { it.start !in gone }.associateBy { it.start } + fresh.associateBy { it.start }).values.sortedByDescending { it.start }
+    }
+
+    /**
+     * The trips kept on the phone that the unit has since joined into a longer one (a drive that had been split at a stop): they start inside
+     * one of the unit's trips and the unit no longer sends them. Their starts, to be deleted.
+     */
+    fun absorbed(kept: List<PhoneTrip>, fresh: List<PhoneTrip>): List<String> {
+        val sent = fresh.map { it.start }.toSet()
+        return kept.filter { k -> k.start !in sent && fresh.any { f -> k.start > f.start && k.start <= f.end } }.map { it.start }
+    }
 
     /** The phone's own copy of the trips, in the same columns [parse] reads. */
     fun toCsv(trips: List<PhoneTrip>): String {

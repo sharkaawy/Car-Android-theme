@@ -1,5 +1,6 @@
 package com.sharkaawy.carlauncher.phone
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -113,8 +114,14 @@ internal fun PlayerTab() {
     val folders = remember(songs, countFmt) {
         songs.groupBy { it.folder }.map { (k, v) -> MusicGroup(k, v.first().folderName.ifEmpty { "/" }, countFmt.format(v.size) + " · " + k, v) }.sortedBy { it.title.lowercase() }
     }
-    val groups = when (tab) { 1 -> albums; 2 -> artists; 3 -> folders; else -> emptyList() }
-    val openGroup = groups.firstOrNull { it.key == open }
+    fun groupsOf(page: Int) = when (page) { 1 -> albums; 2 -> artists; 3 -> folders; else -> emptyList() }
+    val openGroup = groupsOf(tab).firstOrNull { it.key == open }
+    // The tabs follow a swipe left or right; a tapped tab slides the pages over.
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab) { 5 }
+    val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p -> if (p != tab) { tab = p; open = null; if (p != 0) query = null } }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -131,7 +138,7 @@ internal fun PlayerTab() {
         }
         ScrollableTabRow(tab, Modifier.fillMaxWidth(), containerColor = Color.Transparent, edgePadding = 0.dp) {
             listOf(R.string.pm_songs, R.string.pm_albums, R.string.pm_artists, R.string.pm_folders, R.string.pm_screen).forEachIndexed { i, label ->
-                Tab(tab == i, { tab = i; open = null; if (i != 0) query = null }, text = { Text(stringResource(label), maxLines = 1, fontSize = 15.sp) }, selectedContentColor = Gold)
+                Tab(tab == i, { tab = i; open = null; if (i != 0) query = null; pagerScope.launch { pager.animateScrollToPage(i) } }, text = { Text(stringResource(label), maxLines = 1, fontSize = 15.sp) }, selectedContentColor = Gold)
             }
         }
         // Songs play on the phone either way; sending them to the screen needs it activated.
@@ -140,9 +147,12 @@ internal fun PlayerTab() {
         if (tab == 0 && query != null) {
             OutlinedTextField(query.orEmpty(), { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(stringResource(R.string.pm_search)) })
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 0, verticalAlignment = Alignment.Top) { page ->
+        val pageGroups = groupsOf(page)
+        val pageOpen = if (page == tab) openGroup else null
+        Box(Modifier.fillMaxSize().padding(top = 6.dp)) {
             when {
-                tab == 4 -> ScreenRemote()
+                page == 4 -> ScreenRemote()
                 !allowed -> Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.pm_permission), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,14 +166,14 @@ internal fun PlayerTab() {
                     }
                 }
                 songs.isEmpty() -> Text(stringResource(R.string.pm_empty), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                tab == 0 -> {
-                    val q = query?.trim().orEmpty().lowercase()
+                page == 0 -> {
+                    val q = (if (page == tab) query else null)?.trim().orEmpty().lowercase()
                     val shown = if (q.isEmpty()) songs else songs.filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q) }
                     SongList(shown)
                 }
-                openGroup != null -> SongList(openGroup.songs)
+                pageOpen != null -> SongList(pageOpen.songs)
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(groups, key = { it.key }) { g ->
+                    items(pageGroups, key = { it.key }) { g ->
                         Card(Modifier.fillMaxWidth().clickable { open = g.key }) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 NoteBadge(false)
@@ -176,6 +186,7 @@ internal fun PlayerTab() {
                     }
                 }
             }
+        }
         }
         // The mini player: a thin progress line, the song, and previous / play / next; tapping it opens the full player.
         val cur = songs.firstOrNull { it.id == local.songId }

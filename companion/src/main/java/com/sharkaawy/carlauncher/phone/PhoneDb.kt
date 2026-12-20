@@ -56,6 +56,23 @@ class PhoneDb private constructor(private val ctx: Context) : SQLiteOpenHelper(c
         } finally { db.endTransaction() }
     }
 
+    /** Removes the trips that start at [starts] (pieces the unit joined into one trip), with their routes. */
+    fun deleteTrips(starts: List<String>) {
+        if (starts.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (st in starts) { db.delete("trips", "start = ?", arrayOf(st)); db.delete("routes", "start = ?", arrayOf(st)) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun deleteRoutes(starts: List<String>) {
+        if (starts.isEmpty()) return
+        val db = writableDatabase
+        for (st in starts) db.delete("routes", "start = ?", arrayOf(st))
+    }
+
     fun trips(): List<PhoneTrip> = readableDatabase.rawQuery("SELECT * FROM trips ORDER BY start DESC", null).use { c ->
         val out = ArrayList<PhoneTrip>(c.count)
         while (c.moveToNext()) out += PhoneTrip(

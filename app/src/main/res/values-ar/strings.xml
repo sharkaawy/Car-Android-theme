@@ -789,4 +789,6 @@
     <string name="nav_app_osmand">OsmAnd</string>
     <string name="nav_setup_install_note_play">OsmAnd: تطبيق ملاحة مجاني يعمل دون إنترنت، ويعمل جيداً على الشاشات القديمة. سيُفتح متجر Google Play على صفحته، فاضغط «تثبيت».</string>
     <string name="nav_setup_install_play">التثبيت من Google Play</string>
+    <string name="trip_merge">دمج مع الرحلة السابقة</string>
+    <string name="trip_merge_confirm">اضغط مرة أخرى للدمج</string>
 </resources>

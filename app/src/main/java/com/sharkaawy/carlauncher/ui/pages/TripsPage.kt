@@ -101,7 +101,9 @@ private fun TripsTab(vm: CarCore) {
         val points by androidx.compose.runtime.produceState<List<com.sharkaawy.carlauncher.data.TrackPoint>?>(null, shownTrip.id) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.loadTrack(shownTrip.id) }
         }
-        TripRoute(shownTrip, points) { openTrip = null }
+        // Only a finished trip of the list that has an earlier one can be joined to it (one drive split in two).
+        val canMerge = shownTrip.id != live?.id && saved.any { it.id == shownTrip.id } && saved.any { it.startMs < shownTrip.startMs && it.id != live?.id }
+        TripRoute(shownTrip, points, onMerge = if (canMerge) ({ val prev = vm.mergeTripWithPrevious(shownTrip.id); if (prev != null) openTrip = prev }) else null) { openTrip = null }
         return
     }
     val totalKm = all.sumOf { it.distanceKm.toDouble() }.toFloat() + archived.sumOf { it.km.toDouble() }.toFloat()

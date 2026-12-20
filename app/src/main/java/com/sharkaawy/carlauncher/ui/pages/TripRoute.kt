@@ -50,7 +50,8 @@ private fun speedColor(kmh: Float): Color {
 
 /** The route of one trip drawn from its recorded points, coloured by speed, with the hard-braking and heavy-fuel-use spots marked. */
 @Composable
-fun TripRoute(trip: Trip, points: List<TrackPoint>?, onBack: () -> Unit) {
+fun TripRoute(trip: Trip, points: List<TrackPoint>?, onMerge: (() -> Unit)? = null, onBack: () -> Unit) {
+    var confirmMerge by androidx.compose.runtime.remember(trip.id) { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassChip(false, onBack) { Text(stringResource(R.string.texts_back), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)) }
@@ -58,7 +59,15 @@ fun TripRoute(trip: Trip, points: List<TrackPoint>?, onBack: () -> Unit) {
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(trip.startMs)),
                 fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
             )
-            Text(String.format(java.util.Locale.US, "%.1f km", trip.distanceKm), fontSize = 20.sp)
+            Text(String.format(java.util.Locale.US, "%.1f km", trip.distanceKm), fontSize = 20.sp, modifier = Modifier.weight(1f))
+            // Two taps: the first asks, the second joins (no dialog, so the system bars stay hidden).
+            if (onMerge != null) GlassChip(confirmMerge, { if (confirmMerge) onMerge() else confirmMerge = true }) {
+                Text(
+                    stringResource(if (confirmMerge) R.string.trip_merge_confirm else R.string.trip_merge), fontSize = 17.sp,
+                    color = if (confirmMerge) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
         }
         when {
             points == null -> Text(stringResource(R.string.route_loading), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

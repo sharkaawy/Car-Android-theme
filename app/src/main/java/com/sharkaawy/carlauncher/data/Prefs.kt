@@ -364,6 +364,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("map_tiles", true)
         set(v) = sp.edit().putBoolean("map_tiles", v).apply()
 
+    /** The trip being recorded, so an app restart carries it on (0 = none). */
+    var tripLiveId: Long
+        get() = sp.getLong("trip_live_id", 0L)
+        set(v) = sp.edit().putLong("trip_live_id", v).apply()
+
+    /** Trips that older versions split at short stops have been joined (done once). */
+    var tripsJoined: Boolean
+        get() = sp.getBoolean("trips_joined_v1", false)
+        set(v) = sp.edit().putBoolean("trips_joined_v1", v).apply()
+
     /** The navigation app: 0 automatic (OsmAnd when installed), 1 OsmAnd, 2 Google Maps. See [NavChoice]. */
     var navApp: Int
         get() = sp.getInt("nav_app", NavChoice.AUTO)
