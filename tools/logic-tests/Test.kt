@@ -1215,6 +1215,7 @@ fun homeBitsTests() {
 fun main() {
     tripSplitTests()
     tripAbsorbTests()
+    tripsViewTests()
     navChoiceTests()
     homeBitsTests()
     maintPlanTests()
@@ -2840,4 +2841,47 @@ fun tripAbsorbTests() {
     val m = com.sharkaawy.carlauncher.shared.TripsCsv.merge(kept, fresh)
     check("merge drops absorbed piece", m.size == 2 && m[0].km == 8.5f) { m.toString() }
     check("old trip outside unit's range stays", com.sharkaawy.carlauncher.shared.TripsCsv.absorbed(listOf(t("2026-01-01 10:00", "2026-01-01 10:10", 3f)), fresh).isEmpty())
+}
+
+fun tripsViewTests() {
+    val D = com.sharkaawy.carlauncher.shared.Days
+    val V = com.sharkaawy.carlauncher.shared.TripsView
+    check("day 0 is 1970-01-01", D.of("1970-01-01") == 0L)
+    check("known day number", D.of("2026-12-19") == 20806L) { D.of("2026-12-19").toString() }
+    check("round trip many days", (-800_000L..80_000L step 37).all { D.of(D.text(it)) == it })
+    check("bad dates rejected", D.of("2026-02-29") == null && D.of("2024-02-29") != null && D.of("x") == null && D.of("2026-13-01") == null)
+    check("weekday: 2026-12-19 is Saturday", D.weekday(D.of("2026-12-19")!!) == 6)
+    check("plusMonths clamps", D.text(D.plusMonths(D.of("2026-03-31")!!, -1)) == "2026-02-28" && D.text(D.plusMonths(D.of("2026-01-15")!!, -1)) == "2025-12-15")
+    val today = D.of("2026-12-19")!!
+    val m = V.range(V.MONTH, today, 0)!!
+    check("month range", D.text(m.from) == "2026-12-01" && D.text(m.to) == "2026-12-31")
+    val m1 = V.range(V.MONTH, today, 1)!!
+    check("previous month range", D.text(m1.from) == "2026-11-01" && D.text(m1.to) == "2026-11-30")
+    val c = V.compareRange(V.MONTH, today, 0)!!
+    check("running month compares same days", D.text(c.from) == "2026-11-01" && D.text(c.to) == "2026-11-19") { D.text(c.to) }
+    val c1 = V.compareRange(V.MONTH, today, 1)!!
+    check("past month compares the whole one before", D.text(c1.from) == "2026-10-01" && D.text(c1.to) == "2026-10-31")
+    val w = V.range(V.WEEK, today, 1)!!
+    check("week back one", D.text(w.from) == "2026-12-06" && D.text(w.to) == "2026-12-12")
+    check("all has no range", V.range(V.ALL, today, 0) == null)
+    val y = V.range(V.YEAR, today, 0)!!
+    check("year range", D.text(y.from) == "2026-01-01" && D.text(y.to) == "2026-12-31")
+    fun t(start: String, km: Float, liters: Float? = null, eco: Int? = null) =
+        com.sharkaawy.carlauncher.shared.PhoneTrip(start, start, 10, km, 40, 80, null, null, null, liters, eco)
+    val trips = listOf(t("2026-12-19 08:00", 10f, 1.5f, 70), t("2026-12-18 08:10", 10f, 1.5f, 90), t("2026-12-17 08:20", 10f, 1.4f, 60),
+        t("2026-12-16 12:00", 20f, 1.8f), t("2026-12-15 13:00", 20f, 1.8f), t("2026-12-14 14:00", 20f, 1.8f), t("2026-12-13 11:00", 1f, 0.2f), t("2026-12-12 11:00", 2f, 0.3f))
+    val b = V.bars(trips, V.MONTH, m, today)
+    check("month bars", b.km.size == 31 && b.km[18] == 10f && b.today == 18 && b.labels[0] == "1") { b.toString() }
+    val yb = V.bars(trips, V.ALL, null, today)
+    check("all bars: last 12 months, today last", yb.km.size == 12 && yb.today == 11 && yb.km[11] == 93f) { yb.toString() }
+    val ins = V.insights(trips, listOf(t("2026-11-10 12:00", 50f, 4f)))
+    check("fuel change found", ins.any { it is com.sharkaawy.carlauncher.shared.TripInsight.FuelChange && it.pct > 0 }) { ins.toString() }
+    check("rush hour found", ins.any { it is com.sharkaawy.carlauncher.shared.TripInsight.RushHour }) { ins.toString() }
+    check("short trips found", ins.any { it is com.sharkaawy.carlauncher.shared.TripInsight.ShortTrips && it.sharePct == 25 }) { ins.toString() }
+    check("best trip found", ins.any { it is com.sharkaawy.carlauncher.shared.TripInsight.BestTrip && it.trip.ecoScore == 90 }) { ins.toString() }
+    check("at most four", ins.size <= 4)
+    check("few trips: no findings", V.insights(trips.take(2), emptyList()).isEmpty())
+    check("kmPerDay without java.time", com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips, "2026-12-19") == 93.0 / 8) {
+        com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips, "2026-12-19").toString()
+    }
 }

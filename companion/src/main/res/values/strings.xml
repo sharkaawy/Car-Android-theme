@@ -776,4 +776,34 @@
     <string name="home_trip_line">%1$d min · avg %2$d km/h</string>
     <string name="home_eco">Score %1$d</string>
     <string name="home_next_maint">Next service</string>
+    <string name="trips_p_week">Week</string>
+    <string name="trips_p_month">Month</string>
+    <string name="trips_p_year">Year</string>
+    <string name="trips_p_all">All</string>
+    <string name="trips_p_all_title">All trips</string>
+    <string name="trips_last7">Last 7 days</string>
+    <string name="trips_older">Earlier</string>
+    <string name="trips_newer">Later</string>
+    <string name="trips_drive_time">%1$dh %2$dm driving</string>
+    <string name="trips_more">More figures ▾</string>
+    <string name="trips_less">Fewer figures ▴</string>
+    <string name="trips_insights">Insights</string>
+    <string name="ins_fuel_up">Your fuel use is %1$d%% higher than the period before.</string>
+    <string name="ins_fuel_down">Your fuel use is %1$d%% lower than the period before.</string>
+    <string name="ins_rush">Rush-hour trips (7–9 am, 4–7 pm) use %1$s L/100 km, %2$d%% more than your other trips.</string>
+    <string name="ins_short">%1$d%% of your trips are under 3 km, and short trips use the most fuel.</string>
+    <string name="ins_short_l">%1$d%% of your trips are under 3 km, using %2$s L/100 km.</string>
+    <string name="ins_best">Best trip: %1$s, scored %2$d. Tap to see it.</string>
+    <string name="ins_busy">%1$s is your busiest day: %2$d%% of your distance.</string>
+    <string name="trips_none_period">No trips in this period.</string>
+    <string name="trips_today">Today · %1$s</string>
+    <string name="trips_yesterday">Yesterday · %1$s</string>
+    <string name="trips_tiny_shown">Short trips hidden: %1$d (%2$s km)</string>
+    <string name="trips_tiny_hide">Hide the short trips ▴</string>
+    <string name="trips_eco_chip">Driving %1$d</string>
+    <string name="trips_open_file_hint">Opens trips saved as a CSV file from the screen.</string>
+    <plurals name="trips_n">
+        <item quantity="one">%d trip</item>
+        <item quantity="other">%d trips</item>
+    </plurals>
 </resources>

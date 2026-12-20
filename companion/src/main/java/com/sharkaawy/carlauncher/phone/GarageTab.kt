@@ -126,7 +126,11 @@ internal fun GarageTab() {
     val data by GarageStore.data.collectAsStateWithLifecycle()
     val curSetting by Hub.currency.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
-    var sub by remember { mutableStateOf(0) }
+    // The pages, swiped right and left or picked from the tabs. The fuel page (4) sits second: its id comes after the others so the older ones keep theirs.
+    val order = listOf(0 to R.string.garage_sub_overview, 4 to R.string.garage_sub_fuel, 1 to R.string.garage_sub_log, 2 to R.string.garage_sub_docs, 3 to R.string.garage_sub_war)
+    val pager = androidx.compose.foundation.pager.rememberPagerState { order.size }
+    val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+    val sub = order[pager.currentPage].first
     var period by remember { mutableStateOf(0) }
     var entry by remember { mutableStateOf<GEntry?>(null) }
     var doc by remember { mutableStateOf<GDoc?>(null) }
@@ -154,19 +158,27 @@ internal fun GarageTab() {
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // The fuel tab (4) sits second: its id comes after the others so the older ones keep theirs.
-            val order = listOf(0 to R.string.garage_sub_overview, 4 to R.string.garage_sub_fuel, 1 to R.string.garage_sub_log, 2 to R.string.garage_sub_docs, 3 to R.string.garage_sub_war)
-            TabRow(order.indexOfFirst { it.first == sub }, containerColor = Color.Transparent) {
-                order.forEach { (i, r) ->
-                    Tab(sub == i, { sub = i }, text = { Text(stringResource(r), fontSize = 13.sp, maxLines = 1) })
+            // Scrollable so every name shows in full; a small number beside the papers that need a look.
+            androidx.compose.material3.ScrollableTabRow(pager.currentPage, containerColor = Color.Transparent, edgePadding = 0.dp) {
+                order.forEachIndexed { i, (id, r) ->
+                    Tab(pager.currentPage == i, { pagerScope.launch { pager.animateScrollToPage(i) } }, text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(r), fontSize = 14.sp, maxLines = 1)
+                            val n = if (id == 2) reminders.count { it.doc } else if (id == 3) reminders.count { !it.doc } else 0
+                            if (n > 0) Box(Modifier.padding(start = 6.dp).size(18.dp).background(Color(0xFFFFD740), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                                Text(n.toString(), fontSize = 11.sp, color = Color(0xFF1A1A2E), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                        }
+                    })
                 }
             }
             Spacer(Modifier.height(8.dp))
             // Without an activated screen the log can be read and browsed, but nothing new is added.
             val licensed by Hub.licensed.collectAsStateWithLifecycle()
             if (!licensed) { LockedNote(R.string.lock_garage_note); Spacer(Modifier.height(8.dp)) }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (sub) {
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 0, verticalAlignment = Alignment.Top) { page ->
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (order[page].first) {
                     0 -> {
                         item { Reminders(reminders, data.docs.isEmpty()) }
                         item { Text(stringResource(R.string.garage_privacy), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -265,6 +277,7 @@ internal fun GarageTab() {
                     }
                 }
                 item { Spacer(Modifier.height(80.dp)) }
+            }
             }
         }
         FloatingActionButton(

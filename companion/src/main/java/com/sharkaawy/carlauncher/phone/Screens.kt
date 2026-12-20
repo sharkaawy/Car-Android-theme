@@ -4,6 +4,14 @@ import android.content.Intent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -657,7 +665,7 @@ private fun HomeMonth(onTab: (Int) -> Unit) {
     val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
     val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
     val thisMonth = today.take(7)
-    val lastMonth = remember(today) { java.time.LocalDate.parse(today).minusMonths(1).toString().take(7) }
+    val lastMonth = remember(today) { com.sharkaawy.carlauncher.shared.Days.text(com.sharkaawy.carlauncher.shared.Days.plusMonths(com.sharkaawy.carlauncher.shared.Days.of(today) ?: 0L, -1)).take(7) }
     val dayOfMonth = today.drop(8).take(2)
     val cur = remember(shown, thisMonth) { shown.filter { it.start.startsWith(thisMonth) } }
     // The same days of last month, so the middle of a month is not set against a whole one.
@@ -678,7 +686,7 @@ private fun HomeMonth(onTab: (Int) -> Unit) {
                     MonthFigure(fmt1(km(cur)).removeSuffix(".0"), stringResource(R.string.home_m_km), km(cur), km(prev), Modifier.weight(1f))
                     val c = TripsCsv.cost(liters(cur), price)
                     if (c != null) {
-                        MonthFigure(fmt1(c), if (currency.isBlank()) stringResource(R.string.home_m_cost) else stringResource(R.string.home_m_cost_cur, currency), c, TripsCsv.cost(liters(prev), price) ?: 0f, Modifier.weight(1f))
+                        MonthFigure(fmt1(c), if (currency.isBlank()) stringResource(R.string.home_m_cost) else stringResource(R.string.home_m_cost_cur, curSign(currency)), c, TripsCsv.cost(liters(prev), price) ?: 0f, Modifier.weight(1f))
                     } else {
                         MonthFigure(fmt1(liters(cur)), stringResource(R.string.home_m_liters), liters(cur), liters(prev), Modifier.weight(1f))
                     }
@@ -692,14 +700,14 @@ private fun HomeMonth(onTab: (Int) -> Unit) {
 }
 
 @Composable
-private fun MonthFigure(value: String, label: String, now: Float, before: Float, modifier: Modifier) {
+private fun MonthFigure(value: String, label: String, now: Float, before: Float, modifier: Modifier, higherIsBetter: Boolean = false, valueColor: Color? = null) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = valueColor ?: Color.Unspecified)
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         val change = if (before > 0f && now > 0f) ((now - before) / before * 100f).roundToInt() else null
         Text(
             when { change == null -> " "; change > 0 -> "▲ $change%"; change < 0 -> "▼ ${-change}%"; else -> "= 0%" },
-            fontSize = 12.sp, color = when { change == null || change == 0 -> MaterialTheme.colorScheme.onSurfaceVariant; change > 0 -> MaintBad; else -> MaintGood },
+            fontSize = 12.sp, color = when { change == null || change == 0 -> MaterialTheme.colorScheme.onSurfaceVariant; (change > 0) != higherIsBetter -> MaintBad; else -> MaintGood },
         )
     }
 }
@@ -722,7 +730,7 @@ private fun HomeLastTrip(onTab: (Int) -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(last.times + "  ·  " + stringResource(R.string.trips_row_km, fmt1(last.km)), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(
-                        stringResource(R.string.home_trip_line, last.minutes, last.avgKmh) + (TripsCsv.cost(last.liters, price)?.let { "  ·  " + fmt1(it) + (if (currency.isBlank()) "" else " $currency") } ?: ""),
+                        stringResource(R.string.home_trip_line, last.minutes, last.avgKmh) + (TripsCsv.cost(last.liters, price)?.let { "  ·  " + fmt1(it) + (if (currency.isBlank()) "" else " " + curSign(currency)) } ?: ""),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
                 }
@@ -1161,88 +1169,289 @@ internal fun clock(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-/** The unit's trips on the phone: load trips.csv from the paired unit (or open a copy), then totals, a day-by-day list and every trip. */
+/**
+ * The trips page: a period (week, month, year, all) with arrows to go back, the distance in one big figure over a bar a day,
+ * three figures against the period before, findings worked out from the trips, then the trips day by day (short ones folded away).
+ */
 @Composable
 private fun TripsTab() {
+    val V = com.sharkaawy.carlauncher.shared.TripsView
     val unit by Hub.unit.collectAsStateWithLifecycle()
     val data by Hub.trips.collectAsStateWithLifecycle()
     val loading by Hub.tripsLoading.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Hub.openTripsFile(uri) }
     val minKm by Hub.minKm.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
-    if (showSettings) TripsSettingsDialog { showSettings = false }
+    if (showSettings) TripsSettingsDialog(onOpenFile = {
+        runCatching { pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "*/*")) }
+    }) { showSettings = false }
     val price by Hub.fuelPrice.collectAsStateWithLifecycle()
     val currency by Hub.currency.collectAsStateWithLifecycle()
+    var period by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(V.MONTH) }
+    var back by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    var openMonths by remember { mutableStateOf<Set<String>?>(null) }
+    val todayText = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
+    val today = remember(todayText) { com.sharkaawy.carlauncher.shared.Days.of(todayText) ?: 0L }
     val all = data?.trips.orEmpty()
     val shown = remember(all, minKm) { TripsCsv.withoutTiny(all, minKm) }
-    val months = remember(shown) { TripsCsv.byMonth(shown) }
-    // Trips are kept for good, so they are shown by year, then month (tap a month to open its days): the newest month is open at first.
-    val years = remember(months) { months.map { it.month.take(4) }.distinct() }
-    var yearSel by remember { mutableStateOf<String?>(null) }
-    var openMonths by remember { mutableStateOf<Set<String>?>(null) }
-    val ys = yearSel?.takeIf { it in years }
-    val inYear = remember(shown, ys) { if (ys == null) shown else shown.filter { it.start.startsWith(ys) } }
-    val summary = remember(inYear) { TripsCsv.summary(inYear) }
-    val monthsShown = remember(months, ys) { if (ys == null) months else months.filter { it.month.startsWith(ys) } }
-    val openNow = openMonths ?: setOfNotNull(monthsShown.firstOrNull()?.month)
+    val range = remember(period, back, today) { V.range(period, today, back) }
+    val cmp = remember(period, back, today) { V.compareRange(period, today, back) }
+    val cur = remember(shown, range) { V.inRange(shown, range) }
+    val prev = remember(shown, cmp) { if (cmp == null) emptyList() else V.inRange(shown, cmp) }
+    val inPeriodAll = remember(all, range) { V.inRange(all, range) }
+    val bars = remember(shown, cur, period, range, today) { V.bars(if (period == V.ALL) shown else cur, period, range, today) }
+    val insights = remember(cur, prev) { V.insights(cur, prev) }
     // Opening the tab with a unit paired loads the latest trips by itself, once.
     LaunchedEffect(unit?.host) { if (unit != null && data == null) Hub.loadTripsFromUnit() }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(stringResource(R.string.trips_title), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                // The fuel price, the currency and the short-trip filter live here, out of the way of the figures.
-                androidx.compose.material3.IconButton({ showSettings = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.trips_settings_title)) }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ Hub.loadTripsFromUnit() }, enabled = !loading) { Text(stringResource(R.string.trips_from_unit)) }
-                OutlinedButton({ runCatching { pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "*/*")) } }) { Text(stringResource(R.string.trips_open_file)) }
-            }
-        }
-        if (unit == null && data == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
-        if (loading) item { Text(stringResource(R.string.trips_loading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        val d = data
-        if (d == null) {
-            if (!loading) item { Text(stringResource(R.string.trips_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            item { Text(stringResource(R.string.trips_source, d.source.ifEmpty { "?" }) + "  ·  " + stringResource(R.string.trips_tap_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { SummaryCards(summary, price, currency) }
-            if (years.size > 1) item {
-                ChipFlow {
-                    androidx.compose.material3.FilterChip(ys == null, { yearSel = null }, { Text(stringResource(R.string.trips_all_years)) })
-                    years.forEach { y -> androidx.compose.material3.FilterChip(ys == y, { yearSel = y }, { Text(y) }) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.weight(1f).background(Color(0x14FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(4.dp)) {
+                    listOf(R.string.trips_p_week, R.string.trips_p_month, R.string.trips_p_year, R.string.trips_p_all).forEachIndexed { i, r ->
+                        val on = period == i
+                        Box(
+                            Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(if (on) Orange1 else Color.Transparent).clickable { period = i; back = 0; openMonths = null }.padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(r), fontSize = 13.sp, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Color(0xFF2A1A10) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
+                IconButton({ Hub.loadTripsFromUnit() }, enabled = !loading && unit != null) { Icon(Icons.Rounded.Refresh, stringResource(R.string.trips_from_unit)) }
+                IconButton({ showSettings = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.trips_settings_title)) }
             }
-            item { Text(stringResource(R.string.trips_months), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
-            for (m in monthsShown) {
+        }
+        if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) }
+        if (unit == null && data == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        if (data == null) {
+            if (!loading) item { Text(stringResource(R.string.trips_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            return@LazyColumn
+        }
+        item {
+            TripsHero(period, back, range, cur, prev, bars, price, currency, onBack = { back++; openMonths = null }, onNewer = { if (back > 0) back--; openMonths = null })
+        }
+        if (insights.isNotEmpty()) item { TripInsights(insights) }
+        if (period == V.WEEK || period == V.MONTH) {
+            val days = TripsCsv.byDay(inPeriodAll)
+            if (days.isEmpty()) item { Text(stringResource(R.string.trips_none_period), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            days.forEach { d -> item(key = "d" + d.day) { TripDay(d, minKm, today, price, currency) } }
+        } else {
+            val months = TripsCsv.byMonth(cur)
+            val openNow = openMonths ?: setOfNotNull(months.firstOrNull()?.month)
+            if (months.isNotEmpty()) item { SectionTitle(stringResource(R.string.trips_months)) }
+            for (m in months) {
                 val isOpen = m.month in openNow
                 item(key = "m" + m.month) {
                     Card(Modifier.fillMaxWidth().clickable { openMonths = if (isOpen) openNow - m.month else openNow + m.month }) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(monthTitle(m.month), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Text(stringResource(R.string.trips_month_line, m.trips, fmt1(m.km), fmt1(m.liters)) + costSuffix(TripsCsv.cost(m.liters, price), currency), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    androidx.compose.ui.res.pluralStringResource(R.plurals.trips_n, m.trips, m.trips) + "  ·  " + stringResource(R.string.trips_row_km, fmt1(m.km)) +
+                                        "  ·  " + fmt1(m.liters) + " " + stringResource(R.string.home_m_liters) + costSuffix(TripsCsv.cost(m.liters, price), currency),
+                                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Text(if (isOpen) "▲" else "▼", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                if (isOpen) for (day in TripsCsv.byDay(shown.filter { it.start.startsWith(m.month) })) {
-                    item(key = "d" + day.day) {
-                        Column(Modifier.padding(top = 6.dp)) {
-                            Text(day.day, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text(
-                                stringResource(R.string.trips_day_line, day.trips.size, fmt1(day.km), day.minutes, fmt1(day.liters)) + costSuffix(TripsCsv.cost(day.liters, price), currency),
-                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(day.trips, key = { it.start + it.end }) { TripRow(it, price, currency) { Hub.openTripRoute(it) } }
+                if (isOpen) TripsCsv.byDay(inPeriodAll.filter { it.start.startsWith(m.month) }).forEach { d ->
+                    item(key = "d" + d.day) { TripDay(d, minKm, today, price, currency) }
                 }
             }
-            item { Spacer(Modifier.height(8.dp)) }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+/** A day number as text in the phone's language, e.g. "السبت 19 ديسمبر". */
+private fun dayText(e: Long, pattern: String): String {
+    val (y, m, d) = com.sharkaawy.carlauncher.shared.Days.ymd(e)
+    val c = java.util.Calendar.getInstance().apply { clear(); set(y, m - 1, d, 12, 0) }
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(c.time)
+}
+
+/** The period's name, its distance, the trips and hours, the bars, and the three figures against the period before. */
+@Composable
+private fun TripsHero(
+    period: Int, back: Int, range: com.sharkaawy.carlauncher.shared.DayRange?,
+    cur: List<com.sharkaawy.carlauncher.shared.PhoneTrip>, prev: List<com.sharkaawy.carlauncher.shared.PhoneTrip>,
+    bars: com.sharkaawy.carlauncher.shared.TripBars, price: Float?, currency: String, onBack: () -> Unit, onNewer: () -> Unit,
+) {
+    val V = com.sharkaawy.carlauncher.shared.TripsView
+    val s = remember(cur) { TripsCsv.summary(cur) }
+    var more by remember { mutableStateOf(false) }
+    val title = when {
+        range == null -> stringResource(R.string.trips_p_all_title)
+        period == V.WEEK && back == 0 -> stringResource(R.string.trips_last7)
+        period == V.WEEK -> dayText(range.from, "d MMM") + " – " + dayText(range.to, "d MMM")
+        period == V.MONTH -> monthTitle(com.sharkaawy.carlauncher.shared.Days.text(range.from).take(7))
+        else -> com.sharkaawy.carlauncher.shared.Days.ymd(range.from).first.toString()
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (range != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.trips_older)) }
+                Text(title, Modifier.weight(1f), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+                if (range != null) IconButton(onNewer, enabled = back > 0) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.trips_newer)) }
+            }
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(fmt1(s.km).removeSuffix(".0"), fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
+                Text(stringResource(R.string.unit_km), fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
+            }
+            Text(
+                androidx.compose.ui.res.pluralStringResource(R.plurals.trips_n, s.trips, s.trips) + "  ·  " + stringResource(R.string.trips_drive_time, s.minutes / 60, s.minutes % 60),
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TripBarsChart(bars)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val c = TripsCsv.cost(s.liters, price)
+                val box = Modifier.weight(1f).background(Color(0x12FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(vertical = 10.dp)
+                if (c != null) {
+                    MonthFigure(fmt1(c), if (currency.isBlank()) stringResource(R.string.home_m_cost) else stringResource(R.string.home_m_cost_cur, curSign(currency)), c, TripsCsv.cost(prev.sumOf { (it.liters ?: 0f).toDouble() }.toFloat(), price) ?: 0f, box)
+                } else {
+                    MonthFigure(fmt1(s.liters), stringResource(R.string.home_m_liters), s.liters, prev.sumOf { (it.liters ?: 0f).toDouble() }.toFloat(), box)
+                }
+                val l = V.l100(cur)
+                MonthFigure(l?.let { fmt1(it) } ?: "—", stringResource(R.string.home_m_l100), l ?: 0f, V.l100(prev) ?: 0f, box)
+                val e = V.eco(cur)
+                MonthFigure(e?.toString() ?: "—", stringResource(R.string.trips_stat_eco), (e ?: 0).toFloat(), (V.eco(prev) ?: 0).toFloat(), box, higherIsBetter = true, valueColor = e?.let { ecoColor(it) })
+            }
+            TextButton({ more = !more }, Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(if (more) R.string.trips_less else R.string.trips_more), fontSize = 13.sp)
+            }
+            if (more) SummaryCards(s, price, currency)
+        }
+    }
+}
+
+/** A bar for each day (or month): today's in yellow; laid out right to left in Arabic like the text. */
+@Composable
+private fun TripBarsChart(b: com.sharkaawy.carlauncher.shared.TripBars) {
+    if (b.km.isEmpty()) return
+    val max = (b.km.maxOrNull() ?: 0f).coerceAtLeast(1f)
+    val bar = Orange1.copy(alpha = 0.7f); val now = Color(0xFFFFD740); val empty = Color(0x1AFFFFFF)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
+            val n = b.km.size
+            val gap = 3.dp.toPx()
+            val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
+            val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+            b.km.forEachIndexed { i, v ->
+                val h = if (v <= 0f) 3.dp.toPx() else (v / max * size.height).coerceAtLeast(4.dp.toPx())
+                val x = (if (rtl) n - 1 - i else i) * (w + gap)
+                drawRoundRect(
+                    if (i == b.today) now else if (v <= 0f) empty else bar,
+                    androidx.compose.ui.geometry.Offset(x, size.height - h), androidx.compose.ui.geometry.Size(w, h),
+                    androidx.compose.ui.geometry.CornerRadius(w / 3, w / 3),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(0, b.labels.size / 2, b.labels.size - 1).distinct().forEach { Text(b.labels[it], fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** The findings in plain words, each with a small icon; the best trip opens with a tap. */
+@Composable
+private fun TripInsights(list: List<com.sharkaawy.carlauncher.shared.TripInsight>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.trips_insights))
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                list.forEachIndexed { i, ins ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    val (icon, tone, text) = when (ins) {
+                        is com.sharkaawy.carlauncher.shared.TripInsight.FuelChange ->
+                            if (ins.pct > 0) Triple(Icons.AutoMirrored.Rounded.TrendingUp, MaintBad, stringResource(R.string.ins_fuel_up, ins.pct))
+                            else Triple(Icons.AutoMirrored.Rounded.TrendingDown, MaintGood, stringResource(R.string.ins_fuel_down, -ins.pct))
+                        is com.sharkaawy.carlauncher.shared.TripInsight.RushHour -> Triple(Icons.Rounded.Schedule, MaintWarn, stringResource(R.string.ins_rush, fmt1(ins.l100), ins.pctAbove))
+                        is com.sharkaawy.carlauncher.shared.TripInsight.ShortTrips -> Triple(
+                            Icons.Rounded.Traffic, MaintBad,
+                            if (ins.l100 != null) stringResource(R.string.ins_short_l, ins.sharePct, fmt1(ins.l100)) else stringResource(R.string.ins_short, ins.sharePct),
+                        )
+                        is com.sharkaawy.carlauncher.shared.TripInsight.BestTrip -> Triple(
+                            Icons.Rounded.Star, Orange1,
+                            stringResource(R.string.ins_best, (com.sharkaawy.carlauncher.shared.Days.of(ins.trip.day)?.let { dayText(it, "EEEE d MMMM") } ?: ins.trip.day) + " " + ins.trip.start.drop(11).take(5), ins.trip.ecoScore ?: 0),
+                        )
+                        is com.sharkaawy.carlauncher.shared.TripInsight.BusiestDay -> Triple(
+                            Icons.Rounded.Today, Color(0xFF82B1FF),
+                            stringResource(R.string.ins_busy, dayText(com.sharkaawy.carlauncher.shared.Days.of(2026, 12, 13 + ins.weekday), "EEEE"), ins.sharePct),
+                        )
+                    }
+                    val click = (ins as? com.sharkaawy.carlauncher.shared.TripInsight.BestTrip)?.let { b -> { Hub.openTripRoute(b.trip) } }
+                    Row(
+                        Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier).padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.size(34.dp).background(tone.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Icon(icon, null, Modifier.size(20.dp), tint = tone)
+                        }
+                        Text(text, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One day: its name (today, yesterday or the date), its totals, its trips, and the short ones folded under one line. */
+@Composable
+private fun TripDay(d: com.sharkaawy.carlauncher.shared.DayTotals, minKm: Float, today: Long, price: Float?, currency: String) {
+    val visible = d.trips.filter { it.km >= minKm }
+    val tiny = d.trips.filter { it.km < minKm }
+    var showTiny by remember { mutableStateOf(false) }
+    val e = com.sharkaawy.carlauncher.shared.Days.of(d.day)
+    val sameYear = e != null && com.sharkaawy.carlauncher.shared.Days.ymd(e).first == com.sharkaawy.carlauncher.shared.Days.ymd(today).first
+    val name = if (e == null) d.day else dayText(e, if (sameYear) "EEEE d MMMM" else "EEEE d MMMM yyyy")
+    val title = when (e) { today -> stringResource(R.string.trips_today, name); today - 1 -> stringResource(R.string.trips_yesterday, name); else -> name }
+    val km = visible.sumOf { it.km.toDouble() }.toFloat()
+    val liters = visible.sumOf { (it.liters ?: 0f).toDouble() }.toFloat()
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 4.dp)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Orange1)
+            Text(
+                androidx.compose.ui.res.pluralStringResource(R.plurals.trips_n, visible.size, visible.size) + "  ·  " + stringResource(R.string.trips_row_km, fmt1(km)) + costSuffix(TripsCsv.cost(liters, price), currency),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        visible.forEach { t -> TripCard(t, price, currency) }
+        if (tiny.isNotEmpty()) {
+            Text(
+                if (showTiny) stringResource(R.string.trips_tiny_hide) else stringResource(R.string.trips_tiny_shown, tiny.size, fmt1(tiny.sumOf { it.km.toDouble() }.toFloat())) + " ▾",
+                Modifier.fillMaxWidth().clickable { showTiny = !showTiny }.padding(vertical = 4.dp), fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            if (showTiny) tiny.forEach { t -> TripCard(t, price, currency) }
+        }
+    }
+}
+
+/** A trip: a stripe in the colour of its driving score, the times, minutes and speeds, then the distance and the cost; a tap opens its route. */
+@Composable
+private fun TripCard(t: com.sharkaawy.carlauncher.shared.PhoneTrip, price: Float?, currency: String) {
+    val tone = t.ecoScore?.let { ecoColor(it) } ?: Color(0x33FFFFFF)
+    Card(Modifier.fillMaxWidth().clickable { Hub.openTripRoute(t) }) {
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+            Box(Modifier.width(5.dp).fillMaxHeight().background(tone))
+            Row(Modifier.weight(1f).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(t.times, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.trips_row_detail, t.minutes, t.avgKmh, t.maxKmh), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    t.ecoScore?.let { e ->
+                        Box(Modifier.padding(top = 2.dp).background(tone.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text(stringResource(R.string.trips_eco_chip, e), fontSize = 11.sp, color = tone)
+                        }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(stringResource(R.string.trips_row_km, fmt1(t.km)), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    TripsCsv.cost(t.liters, price)?.let { Text("≈ " + fmt1(it) + (if (currency.isBlank()) "" else " " + curSign(currency)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
         }
     }
 }
@@ -1524,7 +1733,7 @@ private fun MaintEditDialog(row: com.sharkaawy.carlauncher.shared.MaintRow, odo:
 
 /** The trips settings: what a litre costs, in which currency, and whether short trips are hidden. Everything typed here is kept on the phone. */
 @Composable
-private fun TripsSettingsDialog(onClose: () -> Unit) {
+private fun TripsSettingsDialog(onOpenFile: () -> Unit, onClose: () -> Unit) {
     var minText by remember { mutableStateOf(Hub.minKmText()) }
     AlertDialog(
         onDismissRequest = onClose,
@@ -1538,6 +1747,8 @@ private fun TripsSettingsDialog(onClose: () -> Unit) {
                 )
                 Text(stringResource(R.string.trips_hide_below_help), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.trips_settings_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton({ onOpenFile(); onClose() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.trips_open_file)) }
+                Text(stringResource(R.string.trips_open_file_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.trips_settings_done)) } },
@@ -1545,7 +1756,21 @@ private fun TripsSettingsDialog(onClose: () -> Unit) {
 }
 
 /** "  ·  ≈ 12.5 EGP", or nothing when the cost is not known. */
-private fun costSuffix(cost: Float?, currency: String) = if (cost == null) "" else "  ·  ≈ " + fmt1(cost) + (if (currency.isBlank()) "" else " $currency")
+@Composable
+private fun costSuffix(cost: Float?, currency: String) = if (cost == null) "" else "  ·  ≈ " + fmt1(cost) + (if (currency.isBlank()) "" else " " + curSign(currency))
+
+/** A currency as people read it: in Arabic the Gulf and Egyptian codes become their short Arabic signs ("omr" → "ر.ع"); other codes in capitals. */
+@Composable
+internal fun curSign(c: String): String {
+    val t = c.trim()
+    if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+        when (t.lowercase()) {
+            "omr" -> return "ر.ع"; "sar" -> return "ر.س"; "aed" -> return "د.إ"; "kwd" -> return "د.ك"
+            "qar" -> return "ر.ق"; "bhd" -> return "د.ب"; "egp" -> return "ج.م"; "jod" -> return "د.أ"
+        }
+    }
+    return if (t.length in 2..4 && t.all { it in 'a'..'z' || it in 'A'..'Z' }) t.uppercase() else t
+}
 
 /** The fuel price (typed once, kept on the phone) that the costs are worked out with. */
 @Composable
@@ -1590,7 +1815,7 @@ private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary, price
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val cost = TripsCsv.cost(s.liters, price)
-            Stat(R.string.trips_stat_cost, if (cost == null) "—" else fmt1(cost) + (if (currency.isBlank()) "" else " $currency"), Modifier.weight(1f))
+            Stat(R.string.trips_stat_cost, if (cost == null) "—" else fmt1(cost) + (if (currency.isBlank()) "" else " " + curSign(currency)), Modifier.weight(1f))
             Stat(R.string.trips_stat_eco, s.avgEco?.toString() ?: "—", Modifier.weight(1f))
             // The average speed over all the trips: the distance over the time driven.
             Stat(R.string.trips_stat_avg, if (s.minutes <= 0 || s.km <= 0f) "—" else fmt1(s.km / (s.minutes / 60f)), Modifier.weight(1f))
@@ -1604,7 +1829,7 @@ private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary, price
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        com.sharkaawy.carlauncher.shared.Garage.money(liters) + " L  •  " + com.sharkaawy.carlauncher.shared.Garage.money(paid) + (if (currency.isBlank()) "" else " $currency"),
+                        com.sharkaawy.carlauncher.shared.Garage.money(liters) + " L  •  " + com.sharkaawy.carlauncher.shared.Garage.money(paid) + (if (currency.isBlank()) "" else " " + curSign(currency)),
                         fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     )
                     Text(stringResource(R.string.trips_actual_fuel, fills.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1634,7 +1859,7 @@ private fun TripRow(t: com.sharkaawy.carlauncher.shared.PhoneTrip, price: Float?
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                 Text(stringResource(R.string.trips_row_km, fmt1(t.km)), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 t.lPer100?.let { Text(stringResource(R.string.trips_row_l100, fmt1(it)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                TripsCsv.cost(t.liters, price)?.let { Text("≈ " + fmt1(it) + (if (currency.isBlank()) "" else " $currency"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                TripsCsv.cost(t.liters, price)?.let { Text("≈ " + fmt1(it) + (if (currency.isBlank()) "" else " " + curSign(currency)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

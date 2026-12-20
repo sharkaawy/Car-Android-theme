@@ -27,14 +27,13 @@ object MaintPlan {
 
     /** Average km a day from the trips of the last [window] days, counted from the first trip day in that window (at least a week). Null without trips. */
     fun kmPerDay(trips: List<PhoneTrip>, today: String, window: Int = 30): Double? {
-        val end = runCatching { java.time.LocalDate.parse(today) }.getOrNull() ?: return null
-        val from = end.minusDays(window.toLong() - 1)
-        val inside = trips.mapNotNull { t -> runCatching { java.time.LocalDate.parse(t.day) }.getOrNull()?.let { it to t.km } }
-            .filter { !it.first.isBefore(from) && !it.first.isAfter(end) }
+        val end = Days.of(today) ?: return null
+        val from = end - (window - 1)
+        val inside = trips.mapNotNull { t -> Days.of(t.day)?.let { it to t.km } }.filter { it.first in from..end }
         val km = inside.sumOf { it.second.toDouble() }
         if (km <= 0.0) return null
         val first = inside.minOf { it.first }
-        val days = max(7L, java.time.temporal.ChronoUnit.DAYS.between(first, end) + 1)
+        val days = max(7L, end - first + 1)
         return km / days
     }
 
