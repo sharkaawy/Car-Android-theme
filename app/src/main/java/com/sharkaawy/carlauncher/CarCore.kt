@@ -324,7 +324,7 @@ class CarCore(private val app: Application) {
     fun setNavMapDone(done: Boolean) { prefs.navMapDone = done; _navMapDone.value = done }
     private val _navRecent = MutableStateFlow(NavChoice.decodeRecent(prefs.navRecent))
     val navRecent: StateFlow<List<String>> = _navRecent.asStateFlow()
-    private fun rememberSearch(q: String) { val l = NavChoice.addRecent(_navRecent.value, q); prefs.navRecent = NavChoice.encodeRecent(l); _navRecent.value = l }
+    private fun rememberPlaceSearch(q: String) { val l = NavChoice.addRecent(_navRecent.value, q); prefs.navRecent = NavChoice.encodeRecent(l); _navRecent.value = l }
     fun clearRecentSearches() { prefs.navRecent = ""; _navRecent.value = emptyList() }
     private val _navBubble = MutableStateFlow(prefs.navBubble)
     val navBubble: StateFlow<Boolean> = _navBubble.asStateFlow()
@@ -347,7 +347,7 @@ class CarCore(private val app: Application) {
     fun searchPlace(query: String): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return false
-        rememberSearch(q)
+        rememberPlaceSearch(q)
         return handedOver(Navigation.search(app, navPackage(), q, currentSpot()))
     }
 
