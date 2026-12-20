@@ -259,6 +259,8 @@ fun CarApp(vm: CarCore) {
         }
         }
         AlertBanner(alert, vm::dismissAlert, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+        val travel by vm.travelCard.collectAsStateWithLifecycle()
+        if (alert == null && serviceBanner == null) travel?.let { TravelBanner(it, vm::travelOk, vm::travelLater, Modifier.align(Alignment.TopCenter).padding(top = 12.dp)) }
         if (alert == null) {
             ServiceBanner(
                 serviceBanner,
@@ -520,5 +522,30 @@ private fun ServiceBanner(
             Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary)
                 .clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 12.dp),
         ) { Text(stringResource(R.string.maint_open), fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
+    }
+}
+
+/** The travel card: a break after hours of driving, the engine slowly heating, the next prayer. Calm, no sound. */
+@Composable
+private fun TravelBanner(card: com.sharkaawy.carlauncher.CarCore.TravelCard, onOk: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
+    val t = travelText(LocalContext.current, card)
+    val tone = Color(t.tone)
+    Row(
+        modifier.fillMaxWidth(0.72f).clip(RoundedCornerShape(22.dp)).background(Color(0xF21B2440))
+            .border(1.5.dp, tone, RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(t.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = tone)
+            Text(t.body, fontSize = 17.sp)
+        }
+        t.later?.let {
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onLater).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                Text(it, fontSize = 17.sp)
+            }
+        }
+        Box(Modifier.clip(RoundedCornerShape(14.dp)).background(tone).clickable(onClick = onOk).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Text(t.ok, fontSize = 17.sp, color = Color(0xFF10221A), fontWeight = FontWeight.Bold)
+        }
     }
 }

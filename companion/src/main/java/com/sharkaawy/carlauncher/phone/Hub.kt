@@ -786,7 +786,7 @@ object Hub {
     private fun loadCarSet() {
         val p = carPrefs
         _carNow.value = p.getLong("now_at", 0L).takeIf { it > 0 }?.let { at ->
-            CarNow(p.getFloat("now_fuel", -1f).takeIf { it >= 0f }, p.getInt("now_range", -1).takeIf { it >= 0 }, p.getBoolean("now_moving", false), at)
+            CarNow(p.getFloat("now_fuel", -1f).takeIf { it >= 0f }, p.getInt("now_range", -1).takeIf { it >= 0 }, p.getBoolean("now_moving", false), at, p.getInt("now_faults", -1), p.getLong("now_scan", 0L))
         }
         _carSet.value = CarSet(
             p.getString("odoStart", null)?.toDoubleOrNull(), p.getString("odoNow", null)?.toDoubleOrNull(), p.getInt("tank", 0).takeIf { it > 0 },
@@ -821,7 +821,7 @@ object Hub {
     }
 
     /** How the car stood the last time the unit answered: its fuel level (%), range (km), driving or not, and when (ms). Kept for offline. */
-    data class CarNow(val fuelPct: Float?, val rangeKm: Int?, val moving: Boolean, val atMs: Long)
+    data class CarNow(val fuelPct: Float?, val rangeKm: Int?, val moving: Boolean, val atMs: Long, val faults: Int = -1, val scanAt: Long = 0L)
     private val _carNow = MutableStateFlow<CarNow?>(null)
     val carNow: StateFlow<CarNow?> = _carNow.asStateFlow()
 
@@ -842,9 +842,10 @@ object Hub {
         val e = carPrefs.edit()
         sent.forEach { e.putBoolean("d_$it", false) }
         if (s.fuelPct >= 0.0 || s.rangeKm >= 0) {
-            val n = CarNow(s.fuelPct.takeIf { it >= 0.0 }?.toFloat(), s.rangeKm.takeIf { it >= 0 }, s.moving, System.currentTimeMillis())
+            val n = CarNow(s.fuelPct.takeIf { it >= 0.0 }?.toFloat(), s.rangeKm.takeIf { it >= 0 }, s.moving, System.currentTimeMillis(), s.faults, s.scanAt)
             _carNow.value = n
             e.putFloat("now_fuel", n.fuelPct ?: -1f).putInt("now_range", n.rangeKm ?: -1).putBoolean("now_moving", n.moving).putLong("now_at", n.atMs)
+                .putInt("now_faults", n.faults).putLong("now_scan", n.scanAt)
         }
         e.putString("odoStart", s.odoStart.toString()).putString("odoNow", s.odoNow.toString())
         if (s.tank > 0) e.putInt("tank", s.tank)

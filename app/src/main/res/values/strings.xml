@@ -791,4 +791,49 @@
     <string name="nav_setup_install_play">Install from Google Play</string>
     <string name="trip_merge">Join with the previous trip</string>
     <string name="trip_merge_confirm">Tap again to join</string>
+    <string name="travel_rest_title">☕ Time for a break</string>
+    <string name="travel_rest_body">You have been driving %1$dh %2$dm without a stop. Rest 15 minutes at the next station.</string>
+    <string name="travel_rest_ok">Taking a break</string>
+    <string name="travel_rest_later">Remind me in 20 min</string>
+    <string name="travel_ok">OK</string>
+    <string name="travel_heat_title">Engine getting hotter</string>
+    <string name="travel_heat_body">%1$d°C, up %2$d° in 15 minutes. Ease off, and stop if it keeps rising.</string>
+    <string name="travel_prayer_title">%1$s at %2$s</string>
+    <string name="travel_prayer_in">In %1$d min</string>
+    <string name="travel_prayer_now">Now</string>
+    <string-array name="prayer_names">
+        <item>Fajr</item>
+        <item>Sunrise</item>
+        <item>Dhuhr</item>
+        <item>Asr</item>
+        <item>Maghrib</item>
+        <item>Isha</item>
+    </string-array>
+    <string-array name="prayer_methods">
+        <item>Muslim World League</item>
+        <item>Umm al-Qura (Makkah)</item>
+        <item>Egypt</item>
+        <item>Karachi</item>
+        <item>North America</item>
+        <item>Gulf region</item>
+        <item>Kuwait</item>
+        <item>Qatar</item>
+        <item>Dubai</item>
+        <item>Oman</item>
+        <item>Jordan</item>
+        <item>Turkey</item>
+    </string-array>
+    <string name="settings_travel">Travel</string>
+    <string name="settings_travel_hint">Calm cards with no sound, at the top of the screen and over the navigation app (when alerts over other apps are allowed).</string>
+    <string name="settings_travel_rest">Suggest a break after driving</string>
+    <string name="settings_travel_off">Off</string>
+    <string name="settings_travel_hours">%1$s h</string>
+    <string name="settings_travel_heat">Warn when the engine heats up slowly</string>
+    <string name="settings_travel_heat_hint">Before the temperature alert: when it climbs 6° or more in a quarter hour.</string>
+    <string name="settings_travel_prayer">Next prayer card</string>
+    <string name="settings_travel_lead">%1$d min before</string>
+    <string name="settings_travel_method">Calculation method</string>
+    <string name="settings_travel_method_auto">By country</string>
+    <string name="settings_travel_in_use">In use: %1$s. Times today:</string>
+    <string name="settings_travel_no_place">The times show once the location is known (GPS).</string>
 </resources>

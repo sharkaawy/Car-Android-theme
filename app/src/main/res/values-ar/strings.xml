@@ -791,4 +791,49 @@
     <string name="nav_setup_install_play">التثبيت من Google Play</string>
     <string name="trip_merge">دمج مع الرحلة السابقة</string>
     <string name="trip_merge_confirm">اضغط مرة أخرى للدمج</string>
+    <string name="travel_rest_title">☕ وقت استراحة</string>
+    <string name="travel_rest_body">تقود منذ %1$d س و%2$d د دون توقف. استرح 15 دقيقة في أقرب محطة.</string>
+    <string name="travel_rest_ok">بدأت الاستراحة</string>
+    <string name="travel_rest_later">ذكّرني بعد 20 دقيقة</string>
+    <string name="travel_ok">حسنًا</string>
+    <string name="travel_heat_title">حرارة المحرك ترتفع</string>
+    <string name="travel_heat_body">%1$d°م، ارتفعت %2$d° خلال 15 دقيقة. خفّف السرعة، وتوقّف إن استمر الارتفاع.</string>
+    <string name="travel_prayer_title">%1$s %2$s</string>
+    <string name="travel_prayer_in">بعد %1$d دقيقة</string>
+    <string name="travel_prayer_now">حان الآن</string>
+    <string-array name="prayer_names">
+        <item>الفجر</item>
+        <item>الشروق</item>
+        <item>الظهر</item>
+        <item>العصر</item>
+        <item>المغرب</item>
+        <item>العشاء</item>
+    </string-array>
+    <string-array name="prayer_methods">
+        <item>رابطة العالم الإسلامي</item>
+        <item>أم القرى (مكة)</item>
+        <item>مصر</item>
+        <item>كراتشي</item>
+        <item>أمريكا الشمالية</item>
+        <item>منطقة الخليج</item>
+        <item>الكويت</item>
+        <item>قطر</item>
+        <item>دبي</item>
+        <item>عُمان</item>
+        <item>الأردن</item>
+        <item>تركيا</item>
+    </string-array>
+    <string name="settings_travel">السفر</string>
+    <string name="settings_travel_hint">بطاقات هادئة بلا صوت أعلى الشاشة وفوق تطبيق الملاحة (إن كان إظهار التنبيهات فوق التطبيقات مسموحًا).</string>
+    <string name="settings_travel_rest">اقتراح استراحة بعد القيادة لمدة</string>
+    <string name="settings_travel_off">إيقاف</string>
+    <string name="settings_travel_hours">%1$s ساعة</string>
+    <string name="settings_travel_heat">التنبيه حين ترتفع حرارة المحرك ببطء</string>
+    <string name="settings_travel_heat_hint">قبل تنبيه الحرارة: حين ترتفع 6 درجات أو أكثر خلال ربع ساعة.</string>
+    <string name="settings_travel_prayer">بطاقة الصلاة القادمة</string>
+    <string name="settings_travel_lead">قبلها بـ %1$d دقيقة</string>
+    <string name="settings_travel_method">طريقة الحساب</string>
+    <string name="settings_travel_method_auto">حسب البلد</string>
+    <string name="settings_travel_in_use">المستخدمة: %1$s. مواقيت اليوم:</string>
+    <string name="settings_travel_no_place">تظهر المواقيت بعد معرفة الموقع (GPS).</string>
 </resources>

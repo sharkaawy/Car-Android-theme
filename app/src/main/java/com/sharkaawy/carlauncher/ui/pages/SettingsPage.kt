@@ -130,6 +130,7 @@ fun SettingsPage(vm: CarCore) {
     if (editingTexts) TextEditor(vm) { editingTexts = false } else SettingsContent(vm) { editingTexts = true }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
     val context = LocalContext.current
@@ -425,6 +426,54 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             val engine by vm.engineTenths.collectAsStateWithLifecycle()
             Stepper(stringResource(R.string.settings_engine), engine, " L", format = { "%.1f L".format(it / 10f) }) { vm.setEngineTenths(it) }
             Text(stringResource(R.string.settings_engine_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+
+        Section(stringResource(R.string.settings_travel), Group.Alerts) {
+            val rest by vm.restMinutes.collectAsStateWithLifecycle()
+            val heatOn by vm.heatTrendOn.collectAsStateWithLifecycle()
+            val prayerOn by vm.prayerOn.collectAsStateWithLifecycle()
+            val lead by vm.prayerLead.collectAsStateWithLifecycle()
+            val method by vm.prayerMethod.collectAsStateWithLifecycle()
+            val ctx = LocalContext.current
+            Text(stringResource(R.string.settings_travel_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(stringResource(R.string.settings_travel_rest), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.sharkaawy.carlauncher.data.RestTimer.CHOICES.forEach { m ->
+                    Chip(if (m == 0) stringResource(R.string.settings_travel_off) else stringResource(R.string.settings_travel_hours, if (m % 60 == 0) (m / 60).toString() else "%.1f".format(m / 60f)), rest == m) { vm.setRestMinutes(m) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(heatOn, { vm.setHeatTrendOn(it) })
+                Column {
+                    Text(stringResource(R.string.settings_travel_heat))
+                    Text(stringResource(R.string.settings_travel_heat_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(prayerOn, { vm.setPrayerOn(it) })
+                Text(stringResource(R.string.settings_travel_prayer))
+            }
+            if (prayerOn) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(10, 15, 30).forEach { m -> Chip(stringResource(R.string.settings_travel_lead, m), lead == m) { vm.setPrayerLead(m) } }
+                }
+                val names = ctx.resources.getStringArray(R.array.prayer_methods)
+                val today = remember(method, resumes) { vm.prayerToday() }
+                Text(stringResource(R.string.settings_travel_method), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip(stringResource(R.string.settings_travel_method_auto), method < 0) { vm.setPrayerMethod(-1) }
+                    names.forEachIndexed { i, n -> Chip(n, method == i) { vm.setPrayerMethod(i) } }
+                }
+                if (today == null) Text(stringResource(R.string.settings_travel_no_place), color = Warn, fontSize = 14.sp)
+                else {
+                    val (m, times) = today
+                    Text(stringResource(R.string.settings_travel_in_use, names.getOrElse(m.ordinal) { m.name }), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                    Text(
+                        com.sharkaawy.carlauncher.data.PrayerTimes.PRAYERS.joinToString("  ·  ") { p -> com.sharkaawy.carlauncher.ui.prayerName(ctx, p) + " " + (times[p]?.let { com.sharkaawy.carlauncher.ui.clockText(it) } ?: "—") },
+                        fontSize = 16.sp,
+                    )
+                }
+            }
         }
 
         Section(stringResource(R.string.settings_maps), Group.Car) {

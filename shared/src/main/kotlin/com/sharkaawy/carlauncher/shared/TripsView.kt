@@ -186,3 +186,57 @@ object TripsView {
         return out.take(4)
     }
 }
+
+/**
+ * A long journey made of several trips: the unit ends a trip when the engine is switched off, so each break on the road starts a new one.
+ * [rests] are the breaks between them: when each began ("14:55") and how long it lasted (minutes).
+ */
+data class Journey(
+    val trips: List<PhoneTrip>,
+    val km: Float,
+    val totalMin: Int,
+    val driveMin: Int,
+    val rests: List<Pair<String, Int>>,
+    val liters: Float?,
+    val eco: Int?,
+    val maxCoolant: Int?,
+) {
+    val start: String get() = trips.first().start
+    val end: String get() = trips.last().end
+}
+
+object Journeys {
+    /** Trips this close together (minutes) are one journey. */
+    const val GAP_MIN = 90
+    /** Shorter than this (km) it is not a journey worth a summary. */
+    const val MIN_KM = 150f
+
+    /** "2026-12-25 07:38" → minutes since 1970; null when it is not such a time. */
+    fun minutes(s: String): Long? {
+        val d = Days.of(s.take(10)) ?: return null
+        val h = s.drop(11).take(2).toIntOrNull() ?: return null
+        val m = s.drop(14).take(2).toIntOrNull() ?: return null
+        return d * 1440 + h * 60 + m
+    }
+
+    /** The latest journey (trips with breaks of [GAP_MIN] minutes or less between them) when it covers [MIN_KM] or more; null otherwise. */
+    fun latest(trips: List<PhoneTrip>): Journey? {
+        val sorted = trips.filter { minutes(it.start) != null && minutes(it.end) != null }.sortedBy { it.start }
+        if (sorted.isEmpty()) return null
+        val group = ArrayList<PhoneTrip>()
+        group += sorted.last()
+        for (i in sorted.size - 2 downTo 0) {
+            val gap = minutes(group.first().start)!! - minutes(sorted[i].end)!!
+            if (gap in 0..GAP_MIN.toLong()) group.add(0, sorted[i]) else break
+        }
+        val km = group.sumOf { it.km.toDouble() }.toFloat()
+        if (km < MIN_KM) return null
+        val rests = (1 until group.size).map { i -> group[i - 1].end.drop(11).take(5) to (minutes(group[i].start)!! - minutes(group[i - 1].end)!!).toInt() }
+        val withFuel = group.filter { it.liters != null }
+        return Journey(
+            group, km, (minutes(group.last().end)!! - minutes(group.first().start)!!).toInt(), group.sumOf { it.minutes }, rests,
+            if (withFuel.isEmpty()) null else withFuel.sumOf { it.liters!!.toDouble() }.toFloat(),
+            TripsView.eco(group), group.mapNotNull { it.maxCoolantC }.maxOrNull(),
+        )
+    }
+}

@@ -332,6 +332,86 @@ class CarCore(private val app: Application) {
     fun navBubbleSpot(): Pair<Int, Int> = prefs.navBubbleX to prefs.navBubbleY
     fun saveNavBubbleSpot(x: Int, y: Int) { prefs.navBubbleX = x; prefs.navBubbleY = y }
 
+    // ---- Travel: a break after hours of driving, the engine slowly heating, the next prayer (cards only, no sound) ----
+    private val _restMinutes = MutableStateFlow(prefs.restMinutes)
+    val restMinutes: StateFlow<Int> = _restMinutes.asStateFlow()
+    fun setRestMinutes(v: Int) { prefs.restMinutes = v; _restMinutes.value = v }
+    private val _heatTrendOn = MutableStateFlow(prefs.heatTrend)
+    val heatTrendOn: StateFlow<Boolean> = _heatTrendOn.asStateFlow()
+    fun setHeatTrendOn(on: Boolean) { prefs.heatTrend = on; _heatTrendOn.value = on }
+    private val _prayerOn = MutableStateFlow(prefs.prayerOn)
+    val prayerOn: StateFlow<Boolean> = _prayerOn.asStateFlow()
+    fun setPrayerOn(on: Boolean) { prefs.prayerOn = on; _prayerOn.value = on }
+    private val _prayerLead = MutableStateFlow(prefs.prayerLead)
+    val prayerLead: StateFlow<Int> = _prayerLead.asStateFlow()
+    fun setPrayerLead(v: Int) { prefs.prayerLead = v; _prayerLead.value = v }
+    private val _prayerMethod = MutableStateFlow(prefs.prayerMethod)
+    /** The chosen [com.sharkaawy.carlauncher.data.PrayerMethod] ordinal, or -1 for the car's country. */
+    val prayerMethod: StateFlow<Int> = _prayerMethod.asStateFlow()
+    fun setPrayerMethod(v: Int) { prefs.prayerMethod = v; _prayerMethod.value = v; travelTick() }
+
+    sealed interface TravelCard {
+        data class Rest(val minutes: Int) : TravelCard
+        data class Heat(val celsius: Int, val rise: Int) : TravelCard
+        data class Prayer(val which: Int, val atMin: Int, val inMin: Int) : TravelCard
+    }
+    private val _travelCard = MutableStateFlow<TravelCard?>(null)
+    val travelCard: StateFlow<TravelCard?> = _travelCard.asStateFlow()
+    private val restTimer = com.sharkaawy.carlauncher.data.RestTimer()
+    private val heatTrend = com.sharkaawy.carlauncher.data.HeatTrend()
+    private var prayerSeen: String? = null
+
+    /** Where the car is, or the last place it was known to be. */
+    private fun place(): Pair<Double, Double>? = lastFix.value?.also { (a, b) -> prefs.lastPlace = "$a,$b" }
+        ?: prefs.lastPlace?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+
+    /** The prayer convention in use (the chosen one, or the car's country's) and today's times. Null without any place known. */
+    fun prayerToday(): Pair<com.sharkaawy.carlauncher.data.PrayerMethod, List<Int?>>? {
+        val (lat, lon) = place() ?: return null
+        val method = com.sharkaawy.carlauncher.data.PrayerMethod.entries.getOrNull(_prayerMethod.value)
+            ?: com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(lat, lon, java.util.Locale.getDefault().country)
+        val now = System.currentTimeMillis()
+        val c = java.util.Calendar.getInstance()
+        val tz = java.util.TimeZone.getDefault().getOffset(now) / 3_600_000.0
+        return method to com.sharkaawy.carlauncher.data.PrayerTimes.day(lat, lon, tz, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH), method)
+    }
+
+    private fun travelTick() {
+        val now = System.currentTimeMillis()
+        restTimer.feed(now, speedKmh.value)
+        heatTrend.feed(now, obd.value.coolant)
+        val heat = if (_heatTrendOn.value) heatTrend.rising(now, thresholds.value.coolantWarn) else null
+        _travelCard.value = when {
+            heat != null -> TravelCard.Heat(heat.first.toInt(), heat.second.toInt())
+            restTimer.due(now, _restMinutes.value) -> TravelCard.Rest(restTimer.minutes(now))
+            _prayerOn.value -> {
+                val c = java.util.Calendar.getInstance()
+                val nowMin = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+                val next = prayerToday()?.let { com.sharkaawy.carlauncher.data.PrayerTimes.next(it.second, nowMin) }
+                val key = next?.let { "${c.get(java.util.Calendar.DAY_OF_YEAR)}-${it.first}" }
+                if (next != null && next.second - nowMin <= _prayerLead.value && key != prayerSeen) TravelCard.Prayer(next.first, next.second, next.second - nowMin) else null
+            }
+            else -> null
+        }
+    }
+
+    /** The card's main button: "taking a break", or "OK" (the heat warning rests half an hour, the prayer is not shown again). */
+    fun travelOk() {
+        val now = System.currentTimeMillis()
+        when (val c = _travelCard.value) {
+            is TravelCard.Rest -> restTimer.resting(now)
+            is TravelCard.Heat -> heatTrend.snooze(now)
+            is TravelCard.Prayer -> prayerSeen = "${java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)}-${c.which}"
+            null -> Unit
+        }
+        _travelCard.value = null
+    }
+
+    /** "Remind me later" on the break card. */
+    fun travelLater() { restTimer.snooze(System.currentTimeMillis()); _travelCard.value = null }
+
+    init { scope.launch { while (true) { runCatching { travelTick() }; kotlinx.coroutines.delay(10_000) } } }
+
     /** Until when the floating home button may show over other apps: set each time navigation is handed to the navigation app. */
     private val _navSessionUntil = MutableStateFlow(0L)
     val navSessionUntil: StateFlow<Long> = _navSessionUntil.asStateFlow()
@@ -602,7 +682,10 @@ class CarCore(private val app: Application) {
             // For the phone's home page: the fuel level and range shown on the unit (-1 = unknown), and whether the car is driving.
             .put("fuelPct", fuelLevel.value?.pct?.toDouble() ?: -1.0)
             .put("rangeKm", range.value?.km ?: -1)
-            .put("moving", (speedKmh.value ?: 0f) > 5f).toString()
+            .put("moving", (speedKmh.value ?: 0f) > 5f)
+            // For the phone's travel check: the trouble codes of the last scan and when it was made (-1 / 0 without a scan).
+            .put("faults", scanHistory.value.firstOrNull()?.data?.stored?.size ?: -1)
+            .put("scanAt", scanHistory.value.firstOrNull()?.id ?: 0L).toString()
     }
 
     /** The unit's fuel log for the phone's car log: the latest 300 fill-ups, newest first. */

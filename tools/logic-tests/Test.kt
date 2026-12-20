@@ -1216,6 +1216,8 @@ fun main() {
     tripSplitTests()
     tripAbsorbTests()
     tripsViewTests()
+    travelTests()
+    journeyTests()
     navChoiceTests()
     homeBitsTests()
     maintPlanTests()
@@ -2884,4 +2886,61 @@ fun tripsViewTests() {
     check("kmPerDay without java.time", com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips, "2026-12-19") == 93.0 / 8) {
         com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips, "2026-12-19").toString()
     }
+}
+
+fun travelTests() {
+    fun hm(m: Int?) = m?.let { "%02d:%02d".format(it / 60, it % 60) } ?: "-"
+    val P = com.sharkaawy.carlauncher.data.PrayerTimes
+    val muscat = P.day(23.588, 58.383, 4.0, 2026, 12, 19, com.sharkaawy.carlauncher.data.PrayerMethod.OMAN)
+    val mecca = P.day(21.4225, 39.8262, 3.0, 2026, 12, 19, com.sharkaawy.carlauncher.data.PrayerMethod.UMM_AL_QURA)
+    println("muscat " + muscat.map(::hm) + "  mecca " + mecca.map(::hm))
+    fun near(a: Int?, h: Int, m: Int, tol: Int = 8) = a != null && kotlin.math.abs(a - (h * 60 + m)) <= tol
+    check("muscat fajr", near(muscat[0], 5, 23)); check("muscat sunrise", near(muscat[1], 6, 42)); check("muscat dhuhr", near(muscat[2], 12, 6))
+    check("muscat asr", near(muscat[3], 15, 11)); check("muscat maghrib", near(muscat[4], 17, 31)); check("muscat isha", near(muscat[5], 18, 46))
+    check("mecca isha 90 after maghrib", mecca[5]!! - mecca[4]!! == 90)
+    check("mecca dhuhr", near(mecca[2], 12, 16)); check("mecca fajr", near(mecca[0], 5, 32))
+    check("next prayer after 15:20 is maghrib", P.next(muscat, 15 * 60 + 20)?.first == P.MAGHRIB)
+    check("none after isha", P.next(muscat, 23 * 60) == null)
+    check("method from place", com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(23.6, 58.4, "US") == com.sharkaawy.carlauncher.data.PrayerMethod.OMAN && com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(21.4, 39.8, null) == com.sharkaawy.carlauncher.data.PrayerMethod.UMM_AL_QURA && com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(25.2, 55.3, null) == com.sharkaawy.carlauncher.data.PrayerMethod.DUBAI && com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(25.3, 51.5, null) == com.sharkaawy.carlauncher.data.PrayerMethod.QATAR)
+    check("method from country", com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(null, null, "eg") == com.sharkaawy.carlauncher.data.PrayerMethod.EGYPT && com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(null, null, "FR") == com.sharkaawy.carlauncher.data.PrayerMethod.MWL && com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(51.5, -0.1, "GB") == com.sharkaawy.carlauncher.data.PrayerMethod.MWL)
+
+    val r = com.sharkaawy.carlauncher.data.RestTimer()
+    var now = 0L
+    fun drive(min: Int, kmh: Float?) { repeat(min * 6) { r.feed(now, kmh); now += 10_000L } }
+    drive(60, 90f); drive(3, 0f); drive(60, 90f)
+    check("red-light stops are not a rest", r.minutes(now) in 122..124 && r.due(now, 120)) { r.minutes(now).toString() }
+    check("off when 0", !r.due(now, 0))
+    r.snooze(now); check("snoozed", !r.due(now, 120)); drive(21, 90f); check("back after snooze", r.due(now, 120))
+    drive(11, 0f); check("a real stop resets", r.minutes(now) == 0 && !r.due(now, 120))
+    drive(30, null); check("no speed is not driving", r.minutes(now) == 0)
+
+    val h = com.sharkaawy.carlauncher.data.HeatTrend()
+    now = 0L
+    for (i in 0..90) { h.feed(now, 88f + i * 0.1f); now += 10_000L }   // 15 min, +9°
+    now -= 10_000L
+    val hr = h.rising(now, 98)
+    check("slow rise found", hr != null && hr.first >= 96f && hr.second >= 6f) { hr.toString() }
+    check("above the limit is the real alert's job", h.rising(now, 96) == null)
+    h.snooze(now); check("heat snoozed", h.rising(now, 98) == null)
+    val flat = com.sharkaawy.carlauncher.data.HeatTrend(); now = 0L
+    for (i in 0..90) { flat.feed(now, 92f); now += 10_000L }
+    check("steady temperature is fine", flat.rising(now - 10_000L, 98) == null)
+}
+
+fun journeyTests() {
+    fun t(start: String, end: String, km: Float, min: Int, liters: Float? = null, cool: Int? = null) =
+        com.sharkaawy.carlauncher.shared.PhoneTrip(start, end, min, km, 80, 120, cool, null, null, liters, 80)
+    val J = com.sharkaawy.carlauncher.shared.Journeys
+    val trips = listOf(
+        t("2026-12-24 18:00", "2026-12-24 18:20", 12f, 20),
+        t("2026-12-25 07:00", "2026-12-25 10:40", 330f, 220, 30f, 95),
+        t("2026-12-25 11:05", "2026-12-25 14:55", 350f, 230, 32f, 104),
+        t("2026-12-25 15:15", "2026-12-25 18:40", 330f, 205, 31f, 99),
+    )
+    val j = J.latest(trips)
+    check("journey found", j != null && j.trips.size == 3 && j.km == 1010f) { j.toString() }
+    check("journey rests", j!!.rests == listOf("10:40" to 25, "14:55" to 20)) { j.rests.toString() }
+    check("journey times", j.totalMin == 700 && j.driveMin == 655 && j.liters == 93f && j.maxCoolant == 104 && j.eco == 80)
+    check("short day is no journey", J.latest(trips.take(1)) == null)
+    check("across midnight", J.minutes("2026-12-26 00:10")!! - J.minutes("2026-12-25 23:50")!! == 20L)
 }

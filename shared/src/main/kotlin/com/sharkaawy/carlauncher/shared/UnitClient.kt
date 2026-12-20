@@ -236,6 +236,7 @@ object UnitClient {
             return CarSettings(
                 o.optDouble("odoStart", 0.0), o.optDouble("odoNow", 0.0), o.optInt("tank", 0), o.optDouble("price", 0.0),
                 o.optDouble("fuelPct", -1.0), o.optInt("rangeKm", -1), o.optBoolean("moving", false),
+                o.optInt("faults", -1), o.optLong("scanAt", 0L),
             )
         } finally { c.disconnect() }
     }
@@ -251,6 +252,8 @@ object UnitClient {
 data class CarSettings(
     val odoStart: Double, val odoNow: Double, val tank: Int, val price: Double,
     val fuelPct: Double = -1.0, val rangeKm: Int = -1, val moving: Boolean = false,
+    /** Trouble codes stored at the last OBD scan (-1 = no scan yet, or an older unit) and when that scan was made (ms, 0 = none). */
+    val faults: Int = -1, val scanAt: Long = 0L,
 )
 
 /** One fill-up in the unit's fuel log. */

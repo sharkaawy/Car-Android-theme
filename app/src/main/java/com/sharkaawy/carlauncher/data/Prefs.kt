@@ -402,6 +402,29 @@ class Prefs(context: Context) {
         get() = sp.getInt("nav_bubble_y", -1)
         set(v) = sp.edit().putInt("nav_bubble_y", v).apply()
 
+    /** Minutes of driving before a break is suggested; 0 = off. */
+    var restMinutes: Int
+        get() = sp.getInt("travel_rest_min", 120)
+        set(v) = sp.edit().putInt("travel_rest_min", v).apply()
+    var heatTrend: Boolean
+        get() = sp.getBoolean("travel_heat_trend", true)
+        set(v) = sp.edit().putBoolean("travel_heat_trend", v).apply()
+    var prayerOn: Boolean
+        get() = sp.getBoolean("travel_prayer_on", true)
+        set(v) = sp.edit().putBoolean("travel_prayer_on", v).apply()
+    /** Minutes before the prayer that the card shows. */
+    var prayerLead: Int
+        get() = sp.getInt("travel_prayer_lead", 15)
+        set(v) = sp.edit().putInt("travel_prayer_lead", v).apply()
+    /** A [PrayerMethod] ordinal, or -1 for the car's country. */
+    var prayerMethod: Int
+        get() = sp.getInt("travel_prayer_method", -1)
+        set(v) = sp.edit().putInt("travel_prayer_method", v).apply()
+    /** The last place known, for the prayer times while there is no GPS fix yet ("lat,lon"). */
+    var lastPlace: String?
+        get() = sp.getString("travel_last_place", null)
+        set(v) = sp.edit().putString("travel_last_place", v).apply()
+
     /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
     var alertCardSec: Int
         get() = sp.getInt("alert_card_sec", 0)

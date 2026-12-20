@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class CarService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var overlay: AlertOverlay? = null
+    private var travelOverlay: TravelOverlay? = null
     private var bubble: NavBubble? = null
     private var screenReceiver: android.content.BroadcastReceiver? = null
 
@@ -57,6 +58,13 @@ class CarService : Service() {
             override fun onReceive(context: android.content.Context, intent: Intent) { car.maybeWelcome(); car.enforceClosed() }
         }.also { screenReceiver = it }, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         watchNavBubble(car)
+        // The travel card over other apps, when no alert is up there.
+        val travel = TravelOverlay(this, car::travelOk, car::travelLater).also { travelOverlay = it }
+        scope.launch {
+            combine(car.travelCard, car.inForeground, car.overlayEnabled, car.alert) { card, inApp, enabled, alert ->
+                if (enabled && !inApp && alert == null) card else null
+            }.collect { card -> if (card == null) travel.hide() else travel.show(com.sharkaawy.carlauncher.ui.travelText(this@CarService, card)) }
+        }
         val banner = AlertOverlay(this) { car.dismissAlert() }.also { overlay = it }
         scope.launch {
             combine(car.alert, car.inForeground, car.overlayEnabled) { alert, inApp, enabled ->
@@ -101,6 +109,7 @@ class CarService : Service() {
         scope.cancel()
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
         overlay?.hide()
+        travelOverlay?.hide()
         super.onDestroy()
     }
 
