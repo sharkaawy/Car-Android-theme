@@ -214,6 +214,8 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
     )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
+        // On the car log (14) a swipe moves between its pages, so there the menu opens from its button only (a swipe still closes it).
+        gesturesEnabled = tab != 14 || drawer.isOpen,
         drawerContent = {
             androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF3F2E6C), modifier = Modifier.fillMaxWidth(0.9f)) {
                 // The whole menu scrolls, so the last groups are reachable on a small screen.
