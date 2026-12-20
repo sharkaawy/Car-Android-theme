@@ -769,7 +769,7 @@
     <string name="nav_setup_failed">The download did not work. Check the internet and try again, or open the app\'s website.</string>
     <string name="nav_setup_retry">Try again</string>
     <string name="nav_setup_site">Website</string>
-    <string name="nav_setup_map_note">OsmAnd opens on your area. Download the map of Oman (menu › «Maps & Resources» › Asia › Oman, or tap «Download» when it offers it). Then tap «Done».</string>
+    <string name="nav_setup_map_note">OsmAnd opens on your area. Download the map of Oman (menu › «Maps &amp; Resources» › Asia › Oman, or tap «Download» when it offers it). Then tap «Done».</string>
     <string name="nav_setup_open_map">Open and download the map</string>
     <string name="nav_setup_map_done">Done</string>
     <string name="nav_bubble_info">%1$d km/h · %2$s</string>
@@ -781,7 +781,7 @@
     <string name="settings_nav_bubble_hint">A small button over the map takes you back to the home screen and shows the speed and time. Drag it to move it.</string>
     <string name="maps_om_intro">OsmAnd keeps its maps on the unit, so search, routes and turn-by-turn work with no internet.</string>
     <string name="maps_om_1">Tap the button below: OsmAnd opens on your location.</string>
-    <string name="maps_om_2">Menu › «Maps & Resources» › Asia › Oman › download.</string>
+    <string name="maps_om_2">Menu › «Maps &amp; Resources» › Asia › Oman › download.</string>
     <string name="maps_om_3">If OsmAnd stops or the map is slow: in its settings change «Map rendering engine» to version 1.</string>
     <string name="maps_om_4">Use Wi-Fi; OsmAnd tells you when an update of the map is ready.</string>
     <string name="maps_om_open">Open OsmAnd to download</string>
