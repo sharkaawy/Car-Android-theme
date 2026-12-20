@@ -801,6 +801,30 @@
     <string name="travel_prayer_title">%1$s at %2$s</string>
     <string name="travel_prayer_in">In %1$d min</string>
     <string name="travel_prayer_now">Now</string>
+    <string name="travel_border_title">Welcome to %1$s</string>
+    <string name="travel_border_time_same">The time is %1$s, the same as in %2$s.</string>
+    <string name="travel_border_time_behind">The time is %1$s: an hour behind %2$s.</string>
+    <string name="travel_border_time_ahead">The time is %1$s: an hour ahead of %2$s.</string>
+    <string name="travel_border_prayer">Prayer times: %1$s. %2$s in %3$d min.</string>
+    <string name="travel_border_prayer_only">Prayer times: %1$s.</string>
+    <string name="travel_border_money">Log your spending in %1$s.</string>
+    <string-array name="gcc_names">
+        <item>Oman</item>
+        <item>the UAE</item>
+        <item>Saudi Arabia</item>
+        <item>Qatar</item>
+        <item>Bahrain</item>
+        <item>Kuwait</item>
+    </string-array>
+    <string-array name="gcc_money">
+        <item>Omani rials</item>
+        <item>UAE dirhams</item>
+        <item>Saudi riyals</item>
+        <item>Qatari riyals</item>
+        <item>Bahraini dinars</item>
+        <item>Kuwaiti dinars</item>
+    </string-array>
+    <string name="settings_travel_border">A card when crossing into another Gulf country</string>
     <string-array name="prayer_names">
         <item>Fajr</item>
         <item>Sunrise</item>

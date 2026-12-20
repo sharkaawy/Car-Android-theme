@@ -354,12 +354,38 @@ class CarCore(private val app: Application) {
         data class Rest(val minutes: Int) : TravelCard
         data class Heat(val celsius: Int, val rise: Int) : TravelCard
         data class Prayer(val which: Int, val atMin: Int, val inMin: Int) : TravelCard
+        /**
+         * The car has entered another Gulf country: its local time ([localMin], minutes after midnight) and how far it is from the
+         * last country's ([shiftMin]), the prayer convention when it follows the country (null when one is chosen) with the next prayer.
+         */
+        data class Border(
+            val to: com.sharkaawy.carlauncher.shared.GccCountry, val from: com.sharkaawy.carlauncher.shared.GccCountry,
+            val localMin: Int, val shiftMin: Int, val method: com.sharkaawy.carlauncher.data.PrayerMethod?, val nextPrayer: Pair<Int, Int>?,
+        ) : TravelCard
     }
     private val _travelCard = MutableStateFlow<TravelCard?>(null)
     val travelCard: StateFlow<TravelCard?> = _travelCard.asStateFlow()
     private val restTimer = com.sharkaawy.carlauncher.data.RestTimer()
     private val heatTrend = com.sharkaawy.carlauncher.data.HeatTrend()
     private var prayerSeen: String? = null
+    private val borderWatch = com.sharkaawy.carlauncher.shared.BorderWatch(com.sharkaawy.carlauncher.shared.GccCountry.of(prefs.borderCountry))
+    private var borderCard: TravelCard.Border? = null
+    private var borderUntil = 0L
+    private val _borderCardOn = MutableStateFlow(prefs.borderCard)
+    val borderCardOn: StateFlow<Boolean> = _borderCardOn.asStateFlow()
+    fun setBorderCardOn(on: Boolean) { prefs.borderCard = on; _borderCardOn.value = on; if (!on) { borderCard = null; travelTick() } }
+
+    /** The Gulf country the car is settled in, null before the first fix there. */
+    fun currentCountry(): com.sharkaawy.carlauncher.shared.GccCountry? = borderWatch.settled
+
+    /**
+     * The calendar at the car's local time. The unit often has no SIM, so its clock does not move when the car crosses into a
+     * country an hour behind: inside the Gulf the country's own offset is used.
+     */
+    private fun localCalendar(): java.util.Calendar {
+        val c = borderWatch.settled ?: return java.util.Calendar.getInstance()
+        return java.util.Calendar.getInstance(java.util.SimpleTimeZone(c.utcMinutes * 60_000, c.code))
+    }
 
     /** Where the car is, or the last place it was known to be. */
     private fun place(): Pair<Double, Double>? = lastFix.value?.also { (a, b) -> prefs.lastPlace = "$a,$b" }
@@ -369,23 +395,43 @@ class CarCore(private val app: Application) {
     fun prayerToday(): Pair<com.sharkaawy.carlauncher.data.PrayerMethod, List<Int?>>? {
         val (lat, lon) = place() ?: return null
         val method = com.sharkaawy.carlauncher.data.PrayerMethod.entries.getOrNull(_prayerMethod.value)
+            ?: borderWatch.settled?.let { com.sharkaawy.carlauncher.data.PrayerMethod.forGcc(it) }
             ?: com.sharkaawy.carlauncher.data.PrayerMethod.forPlace(lat, lon, java.util.Locale.getDefault().country)
         val now = System.currentTimeMillis()
-        val c = java.util.Calendar.getInstance()
-        val tz = java.util.TimeZone.getDefault().getOffset(now) / 3_600_000.0
+        val c = localCalendar()
+        val tz = c.timeZone.getOffset(now) / 3_600_000.0
         return method to com.sharkaawy.carlauncher.data.PrayerTimes.day(lat, lon, tz, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH), method)
     }
 
     private fun travelTick() {
         val now = System.currentTimeMillis()
+        lastFix.value?.let { (lat, lon) ->
+            val before = borderWatch.settled
+            val crossed = borderWatch.feed(com.sharkaawy.carlauncher.shared.Gcc.countryAt(lat, lon), now)
+            if (borderWatch.settled != before) prefs.borderCountry = borderWatch.settled?.code
+            if (crossed != null && _borderCardOn.value) {
+                val local = localCalendar()
+                val localMin = local.get(java.util.Calendar.HOUR_OF_DAY) * 60 + local.get(java.util.Calendar.MINUTE)
+                val auto = _prayerMethod.value < 0
+                val next = prayerToday()?.let { com.sharkaawy.carlauncher.data.PrayerTimes.next(it.second, localMin) }
+                borderCard = TravelCard.Border(
+                    crossed.second, crossed.first, localMin, crossed.second.utcMinutes - crossed.first.utcMinutes,
+                    if (auto) com.sharkaawy.carlauncher.data.PrayerMethod.forGcc(crossed.second) else null,
+                    next?.let { it.first to (it.second - localMin) },
+                )
+                borderUntil = now + 15 * 60_000L
+            }
+        }
+        if (borderCard != null && now > borderUntil) borderCard = null
         restTimer.feed(now, speedKmh.value)
         heatTrend.feed(now, obd.value.coolant)
         val heat = if (_heatTrendOn.value) heatTrend.rising(now, thresholds.value.coolantWarn) else null
         _travelCard.value = when {
             heat != null -> TravelCard.Heat(heat.first.toInt(), heat.second.toInt())
+            borderCard != null -> borderCard
             restTimer.due(now, _restMinutes.value) -> TravelCard.Rest(restTimer.minutes(now))
             _prayerOn.value -> {
-                val c = java.util.Calendar.getInstance()
+                val c = localCalendar()
                 val nowMin = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
                 val next = prayerToday()?.let { com.sharkaawy.carlauncher.data.PrayerTimes.next(it.second, nowMin) }
                 val key = next?.let { "${c.get(java.util.Calendar.DAY_OF_YEAR)}-${it.first}" }
@@ -401,7 +447,8 @@ class CarCore(private val app: Application) {
         when (val c = _travelCard.value) {
             is TravelCard.Rest -> restTimer.resting(now)
             is TravelCard.Heat -> heatTrend.snooze(now)
-            is TravelCard.Prayer -> prayerSeen = "${java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)}-${c.which}"
+            is TravelCard.Prayer -> prayerSeen = "${localCalendar().get(java.util.Calendar.DAY_OF_YEAR)}-${c.which}"
+            is TravelCard.Border -> borderCard = null
             null -> Unit
         }
         _travelCard.value = null
@@ -704,8 +751,16 @@ class CarCore(private val app: Application) {
             if (withEco) ({ t ->
                 ecoCache[t.id] ?: com.sharkaawy.carlauncher.data.EcoScore.of(loadTrack(t.id))?.also { if (t.id !in active) ecoCache[t.id] = it }
             }) else null
-        return tripsToCsv(recorder.allTrips(), tankLiters.value, eco = score)
+        val cc: ((com.sharkaawy.carlauncher.data.Trip) -> Pair<String?, String?>)? = if (withEco) ({ t ->
+            ccCache[t.id] ?: loadTrack(t.id).let { pts ->
+                val a = pts.firstOrNull()?.let { com.sharkaawy.carlauncher.shared.Gcc.countryAt(it.lat, it.lon)?.code }
+                val b = pts.lastOrNull()?.let { com.sharkaawy.carlauncher.shared.Gcc.countryAt(it.lat, it.lon)?.code }
+                (a to b).also { if (t.id !in active) ccCache[t.id] = it }
+            }
+        }) else null
+        return tripsToCsv(recorder.allTrips(), tankLiters.value, eco = score, countries = cc)
     }
+    private val ccCache = java.util.concurrent.ConcurrentHashMap<Long, Pair<String?, String?>>()
 
     /** The reports the unit offers to a phone (and can share from the screen): file name -> content. */
     private fun exportsNow(): Map<String, String> {

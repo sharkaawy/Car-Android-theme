@@ -35,4 +35,25 @@ fun travelText(context: Context, card: CarCore.TravelCard): TravelText = when (c
         if (card.inMin <= 0) context.getString(R.string.travel_prayer_now) else context.getString(R.string.travel_prayer_in, card.inMin),
         context.getString(R.string.travel_ok), null, TRAVEL_BLUE,
     )
+    is CarCore.TravelCard.Border -> {
+        val names = context.resources.getStringArray(R.array.gcc_names)
+        val to = names.getOrElse(card.to.ordinal) { card.to.code }
+        val from = names.getOrElse(card.from.ordinal) { card.from.code }
+        val time = clockText(card.localMin)
+        val lines = mutableListOf(
+            when {
+                card.shiftMin < 0 -> context.getString(R.string.travel_border_time_behind, time, from)
+                card.shiftMin > 0 -> context.getString(R.string.travel_border_time_ahead, time, from)
+                else -> context.getString(R.string.travel_border_time_same, time, from)
+            },
+        )
+        card.method?.let { m ->
+            val name = context.resources.getStringArray(R.array.prayer_methods).getOrElse(m.ordinal) { m.name }
+            val next = card.nextPrayer
+            lines += if (next != null && next.second >= 0) context.getString(R.string.travel_border_prayer, name, prayerName(context, next.first), next.second)
+            else context.getString(R.string.travel_border_prayer_only, name)
+        }
+        lines += context.getString(R.string.travel_border_money, context.resources.getStringArray(R.array.gcc_money).getOrElse(card.to.ordinal) { card.to.currency.uppercase() })
+        TravelText(context.getString(R.string.travel_border_title, to), lines.joinToString("\n"), context.getString(R.string.travel_ok), null, TRAVEL_BLUE)
+    }
 }

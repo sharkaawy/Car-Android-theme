@@ -801,6 +801,30 @@
     <string name="travel_prayer_title">%1$s %2$s</string>
     <string name="travel_prayer_in">بعد %1$d دقيقة</string>
     <string name="travel_prayer_now">حان الآن</string>
+    <string name="travel_border_title">مرحبًا بك في %1$s</string>
+    <string name="travel_border_time_same">الساعة الآن %1$s، بتوقيت %2$s نفسه.</string>
+    <string name="travel_border_time_behind">الساعة الآن %1$s، أي متأخرة ساعة عن %2$s.</string>
+    <string name="travel_border_time_ahead">الساعة الآن %1$s، أي متقدمة ساعة على %2$s.</string>
+    <string name="travel_border_prayer">الصلاة بتقويم %1$s، و%2$s بعد %3$d دقيقة.</string>
+    <string name="travel_border_prayer_only">الصلاة بتقويم %1$s.</string>
+    <string name="travel_border_money">سجّل مصاريفك بـ%1$s.</string>
+    <string-array name="gcc_names">
+        <item>عُمان</item>
+        <item>الإمارات</item>
+        <item>السعودية</item>
+        <item>قطر</item>
+        <item>البحرين</item>
+        <item>الكويت</item>
+    </string-array>
+    <string-array name="gcc_money">
+        <item>الريال العماني</item>
+        <item>الدرهم الإماراتي</item>
+        <item>الريال السعودي</item>
+        <item>الريال القطري</item>
+        <item>الدينار البحريني</item>
+        <item>الدينار الكويتي</item>
+    </string-array>
+    <string name="settings_travel_border">بطاقة عند دخول دولة خليجية أخرى</string>
     <string-array name="prayer_names">
         <item>الفجر</item>
         <item>الشروق</item>

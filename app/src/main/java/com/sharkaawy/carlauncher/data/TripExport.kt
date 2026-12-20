@@ -5,12 +5,17 @@ import java.util.Date
 import java.util.Locale
 
 /** Trips as CSV for a spreadsheet. Locale-independent: always '.' decimals, Latin digits and ISO-like dates. */
-fun tripsToCsv(trips: List<Trip>, tankLiters: Int, eco: ((Trip) -> EcoScore.Result?)? = null): String {
+fun tripsToCsv(
+    trips: List<Trip>, tankLiters: Int, eco: ((Trip) -> EcoScore.Result?)? = null,
+    /** The Gulf country codes where each trip started and ended (from its route), for the phone's road trips; null leaves the columns out. */
+    countries: ((Trip) -> Pair<String?, String?>)? = null,
+): String {
     val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
     fun num(v: Float?, decimals: Int) = if (v == null) "" else String.format(Locale.US, "%.${decimals}f", v)
     return buildString {
         append("start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,fuel_used_pct,l_per_100km,used_liters")
         if (eco != null) append(",eco_score,hard_brakes,hard_accels")
+        if (eco != null && countries != null) append(",start_cc,end_cc")
         append('\n')
         for (t in trips.sortedBy { it.startMs }) {
             append(date.format(Date(t.startMs))).append(',')
@@ -27,6 +32,7 @@ fun tripsToCsv(trips: List<Trip>, tankLiters: Int, eco: ((Trip) -> EcoScore.Resu
             if (eco != null) {
                 val e = eco(t)
                 append(',').append(e?.score ?: "").append(',').append(e?.hardBrakes ?: "").append(',').append(e?.hardAccels ?: "")
+                if (countries != null) { val (a, b) = countries(t); append(',').append(a ?: "").append(',').append(b ?: "") }
             }
             append('\n')
         }

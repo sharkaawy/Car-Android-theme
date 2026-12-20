@@ -16,6 +16,9 @@ data class PhoneTrip(
     val ecoScore: Int? = null,
     val hardBrakes: Int? = null,
     val hardAccels: Int? = null,
+    /** The Gulf country ("OM", "SA"…) where the trip started and where it ended, from the unit's route; null when unknown. */
+    val startCc: String? = null,
+    val endCc: String? = null,
 ) {
     /** "2026-11-22": the day the trip started. */
     val day: String get() = start.take(10)
@@ -61,6 +64,7 @@ object TripsCsv {
         val iAvg = col("avg_kmh", 4); val iMax = col("max_kmh", 5); val iCool = col("max_coolant_c", 6); val iRpm = col("max_rpm", 7)
         val iL100 = col("l_per_100km", 9); val iLit = col("used_liters", 10)
         val iEco = col("eco_score", -1); val iBrakes = col("hard_brakes", -1); val iAccels = col("hard_accels", -1)
+        val iCcA = col("start_cc", -1); val iCcB = col("end_cc", -1)
         val hasHeader = "start" in header
         val out = ArrayList<PhoneTrip>()
         for (line in lines.drop(if (hasHeader) 1 else 0)) {
@@ -73,6 +77,7 @@ object TripsCsv {
                 start, end, i(iMin) ?: 0, km, i(iAvg) ?: 0, i(iMax) ?: 0, i(iCool), i(iRpm),
                 c.getOrNull(iL100)?.toFloatOrNull(), c.getOrNull(iLit)?.toFloatOrNull(),
                 i(iEco), i(iBrakes), i(iAccels),
+                c.getOrNull(iCcA)?.takeIf { it.length == 2 }?.uppercase(), c.getOrNull(iCcB)?.takeIf { it.length == 2 }?.uppercase(),
             )
         }
         return out.sortedByDescending { it.start }
@@ -98,10 +103,10 @@ object TripsCsv {
 
     /** The phone's own copy of the trips, in the same columns [parse] reads. */
     fun toCsv(trips: List<PhoneTrip>): String {
-        val sb = StringBuilder("start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,unused,l_per_100km,used_liters,eco_score,hard_brakes,hard_accels\n")
+        val sb = StringBuilder("start,end,duration_min,distance_km,avg_kmh,max_kmh,max_coolant_c,max_rpm,unused,l_per_100km,used_liters,eco_score,hard_brakes,hard_accels,start_cc,end_cc\n")
         for (t in trips) sb.append(listOf(
             t.start, t.end, t.minutes, t.km, t.avgKmh, t.maxKmh, t.maxCoolantC ?: "", t.maxRpm ?: "", "", t.lPer100 ?: "", t.liters ?: "",
-            t.ecoScore ?: "", t.hardBrakes ?: "", t.hardAccels ?: "",
+            t.ecoScore ?: "", t.hardBrakes ?: "", t.hardAccels ?: "", t.startCc ?: "", t.endCc ?: "",
         ).joinToString(",")).append('\n')
         return sb.toString()
     }

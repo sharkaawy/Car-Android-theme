@@ -449,6 +449,11 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                     Text(stringResource(R.string.settings_travel_heat_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
             }
+            val borderOn by vm.borderCardOn.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(borderOn, { vm.setBorderCardOn(it) })
+                Text(stringResource(R.string.settings_travel_border))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(prayerOn, { vm.setPrayerOn(it) })
                 Text(stringResource(R.string.settings_travel_prayer))

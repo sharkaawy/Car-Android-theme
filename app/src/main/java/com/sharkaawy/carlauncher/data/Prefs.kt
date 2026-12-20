@@ -424,6 +424,14 @@ class Prefs(context: Context) {
     var lastPlace: String?
         get() = sp.getString("travel_last_place", null)
         set(v) = sp.edit().putString("travel_last_place", v).apply()
+    /** The Gulf country the car was last settled in ("OM"…), for the border card and the local time; null before the first fix. */
+    var borderCountry: String?
+        get() = sp.getString("travel_border_cc", null)
+        set(v) = sp.edit().putString("travel_border_cc", v).apply()
+    /** Show a card when the car crosses into another Gulf country. */
+    var borderCard: Boolean
+        get() = sp.getBoolean("travel_border_card", true)
+        set(v) = sp.edit().putBoolean("travel_border_card", v).apply()
 
     /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
     var alertCardSec: Int

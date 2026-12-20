@@ -1218,6 +1218,8 @@ fun main() {
     tripsViewTests()
     travelTests()
     journeyTests()
+    gccTests()
+    roadTripTests()
     navChoiceTests()
     homeBitsTests()
     maintPlanTests()
@@ -2943,4 +2945,76 @@ fun journeyTests() {
     check("journey times", j.totalMin == 700 && j.driveMin == 655 && j.liters == 93f && j.maxCoolant == 104 && j.eco == 80)
     check("short day is no journey", J.latest(trips.take(1)) == null)
     check("across midnight", J.minutes("2026-12-26 00:10")!! - J.minutes("2026-12-25 23:50")!! == 20L)
+}
+
+fun gccTests() {
+    val G = com.sharkaawy.carlauncher.shared.Gcc
+    val places = listOf(
+        "Muscat" to Triple(23.59, 58.41, GccCountry.OM), "Sohar" to Triple(24.35, 56.73, GccCountry.OM), "Salalah" to Triple(17.02, 54.09, GccCountry.OM),
+        "Buraimi" to Triple(24.27, 55.85, GccCountry.OM), "Khasab" to Triple(26.18, 56.25, GccCountry.OM), "Nizwa" to Triple(22.93, 57.53, GccCountry.OM),
+        "Dubai" to Triple(25.20, 55.27, GccCountry.AE), "Abu Dhabi" to Triple(24.47, 54.37, GccCountry.AE), "Al Ain" to Triple(24.21, 55.74, GccCountry.AE),
+        "Sharjah" to Triple(25.35, 55.40, GccCountry.AE), "Fujairah" to Triple(25.12, 56.33, GccCountry.AE), "Ruwais" to Triple(24.11, 52.73, GccCountry.AE),
+        "Riyadh" to Triple(24.71, 46.68, GccCountry.SA), "Jeddah" to Triple(21.49, 39.19, GccCountry.SA), "Dammam" to Triple(26.43, 50.10, GccCountry.SA),
+        "Al-Ahsa" to Triple(25.38, 49.59, GccCountry.SA), "Batha" to Triple(24.05, 51.45, GccCountry.SA), "Doha" to Triple(25.29, 51.53, GccCountry.QA),
+        "Manama" to Triple(26.22, 50.58, GccCountry.BH), "Kuwait City" to Triple(29.37, 47.98, GccCountry.KW),
+    )
+    places.forEach { (n, p) -> check("gcc $n", G.countryAt(p.first, p.second) == p.third) { G.countryAt(p.first, p.second).toString() } }
+    check("gcc outside", G.countryAt(30.04, 31.24) == null && G.countryAt(31.95, 35.93) == null)
+    val w = com.sharkaawy.carlauncher.shared.BorderWatch(GccCountry.OM)
+    var out: Pair<com.sharkaawy.carlauncher.shared.GccCountry, com.sharkaawy.carlauncher.shared.GccCountry>? = null
+    for (i in 0 until 3) out = w.feed(GccCountry.AE, i * 10_000L) ?: out
+    check("border waits", out == null && w.settled == GccCountry.OM)
+    w.feed(GccCountry.OM, 30_000L)
+    for (i in 0 until 3) out = w.feed(GccCountry.AE, 40_000L + i * 10_000L) ?: out
+    check("border flicker resets", out == null)
+    out = w.feed(GccCountry.AE, 70_000L)
+    check("border crossed", out == (GccCountry.OM to GccCountry.AE) && w.settled == GccCountry.AE) { out.toString() }
+    check("border once", w.feed(GccCountry.AE, 80_000L) == null && w.feed(null, 90_000L) == null)
+    val fresh = com.sharkaawy.carlauncher.shared.BorderWatch(null)
+    var o2: Any? = null
+    for (i in 0 until 5) o2 = fresh.feed(GccCountry.SA, i * 10_000L) ?: o2
+    check("border first fix is not a crossing", o2 == null && fresh.settled == GccCountry.SA)
+}
+
+fun roadTripTests() {
+    fun t(start: String, end: String, km: Float, min: Int, liters: Float?, a: String?, b: String?, cool: Int? = null) =
+        com.sharkaawy.carlauncher.shared.PhoneTrip(start, end, min, km, 80, 120, cool, null, null, liters, null, null, null, a, b)
+    val R = com.sharkaawy.carlauncher.shared.RoadTrips
+    val all = listOf(
+        t("2026-12-16 20:00", "2026-12-16 20:20", 15f, 20, 1.5f, "OM", "OM"),
+        t("2026-12-17 06:00", "2026-12-17 08:30", 230f, 150, 23f, "OM", "OM", 95),
+        t("2026-12-17 08:50", "2026-12-17 11:20", 232f, 150, 24f, "OM", "AE", 97),
+        t("2026-12-18 07:00", "2026-12-18 09:00", 200f, 120, 21f, "AE", "AE"),
+        t("2026-12-18 09:05", "2026-12-18 12:00", 300f, 175, 32f, "AE", "SA"),
+        t("2026-12-18 13:00", "2026-12-18 17:00", 444f, 240, 47f, "SA", "SA", 101),
+    )
+    val rt = com.sharkaawy.carlauncher.shared.RoadTrip(
+        7L, "Riyadh", "2026-12-17 05:00", null,
+        listOf(
+            TripExpense(1, "2026-12-17", TripExpense.FUEL, 14.0, "omr", 60.0), TripExpense(2, "2026-12-18", TripExpense.FUEL, 141.0, "aed", 48.0),
+            TripExpense(3, "2026-12-18", TripExpense.HOTEL, 380.0, "sar"), TripExpense(4, "2026-12-18", TripExpense.FOOD, 20.0, "qar"),
+        ),
+        mapOf("aed" to 9.54, "sar" to 9.75),
+    )
+    check("road trips in range", R.tripsOf(rt, all).size == 5)
+    val days = R.days(rt, all, "2026-12-19")
+    check("road days", days.size == 3 && days.map { it.index } == listOf(1, 2, 3)) { days.map { it.day }.toString() }
+    check("road day 1", days[0].km == 462f && days[0].rests == 1 && days[0].longestStretch == 150 && days[0].countries == listOf("OM", "AE")) { days[0].toString() }
+    check("road crossings", days[0].crossings == listOf("OM" to "AE") && days[1].crossings == listOf("AE" to "SA")) { days.map { it.crossings }.toString() }
+    check("road day 2 stretch", days[1].rests == 1 && days[1].longestStretch == 295 && days[1].maxCoolant == 101) { days[1].toString() }
+    check("road empty day", days[2].trips.isEmpty() && days[2].km == 0f)
+    val s = R.summary(rt, all, "2026-12-19", "omr")
+    check("road summary km", s.km == 1406f && s.days == 3 && s.crossings == 2 && s.countries == listOf("OM", "AE", "SA")) { s.toString() }
+    check("road summary cost", Math.abs(s.total - (14.0 + 141 / 9.54 + 380 / 9.75)) < 1e-6 && s.unrated == setOf("qar")) { s.toString() }
+    check("road by country", Math.abs((s.costByCountry["SA"] ?: 0.0) - 380 / 9.75) < 1e-6 && s.kmByCountry["OM"] == 462f && s.kmByCountry["AE"] == 500f) { s.toString() }
+    check("road cheapest fuel", s.cheapestFuel?.first?.id == 1L) { s.cheapestFuel.toString() }
+    check("road longest day", s.longestDay?.index == 2)
+    check("road currencies", R.currenciesNeeded(rt, days, "omr") == listOf("aed", "sar", "qar")) { R.currenciesNeeded(rt, days, "omr").toString() }
+    val back = R.fromJson(R.toJson(listOf(rt, rt.copy(id = 8, end = "2026-12-20 18:00"))))
+    check("road json", back.size == 2 && back[0] == rt && back[1].end == "2026-12-20 18:00") { back.toString() }
+    check("road json junk", R.fromJson("nope").isEmpty() && R.fromJson(null).isEmpty())
+    check("road ended range", R.tripsOf(rt.copy(end = "2026-12-17 23:59"), all).size == 2)
+    val csv = com.sharkaawy.carlauncher.shared.TripsCsv.toCsv(all.take(3))
+    val again = com.sharkaawy.carlauncher.shared.TripsCsv.parse(csv)
+    check("csv keeps countries", again.first { it.start == "2026-12-17 08:50" }.let { it.startCc == "OM" && it.endCc == "AE" })
 }

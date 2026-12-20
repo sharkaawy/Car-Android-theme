@@ -33,6 +33,16 @@ enum class PrayerMethod(val fajr: Double, val isha: Double, val ishaMinutes: Int
          * The convention of the country the car is in: roughly from where it is (rectangles, checked small countries first), else from the
          * unit's language region, else the Muslim World League's. The owner can always pick another.
          */
+        /** The convention of a Gulf country the car is in (see [com.sharkaawy.carlauncher.shared.Gcc]). */
+        fun forGcc(c: com.sharkaawy.carlauncher.shared.GccCountry): PrayerMethod = when (c) {
+            com.sharkaawy.carlauncher.shared.GccCountry.OM -> OMAN
+            com.sharkaawy.carlauncher.shared.GccCountry.AE -> DUBAI
+            com.sharkaawy.carlauncher.shared.GccCountry.SA -> UMM_AL_QURA
+            com.sharkaawy.carlauncher.shared.GccCountry.QA -> QATAR
+            com.sharkaawy.carlauncher.shared.GccCountry.BH -> GULF
+            com.sharkaawy.carlauncher.shared.GccCountry.KW -> KUWAIT
+        }
+
         fun forPlace(lat: Double?, lon: Double?, country: String?): PrayerMethod {
             if (lat != null && lon != null) {
                 fun box(a: Double, b: Double, c: Double, d: Double) = lat in a..b && lon in c..d
