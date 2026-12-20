@@ -91,6 +91,27 @@ val CairoFamily = FontFamily(
     Font(R.font.cairo_bold, FontWeight.Bold),
 )
 
+/** Montserrat for English, in the same four weights (bundled, OFL-licensed: see licenses/Montserrat-OFL.txt). */
+val MontserratFamily = FontFamily(
+    Font(R.font.montserrat_regular, FontWeight.Normal),
+    Font(R.font.montserrat_medium, FontWeight.Medium),
+    Font(R.font.montserrat_semibold, FontWeight.SemiBold),
+    Font(R.font.montserrat_bold, FontWeight.Bold),
+)
+
+/** The app's font for the language the screen is in: Cairo for Arabic, Montserrat for English. */
+@Composable
+fun appFontFamily(): FontFamily =
+    if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) CairoFamily else MontserratFamily
+
+/** The same choice for the plain views drawn over other apps; null leaves the system font. */
+fun appTypeface(context: android.content.Context, bold: Boolean): android.graphics.Typeface? = runCatching {
+    val arabic = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+    androidx.core.content.res.ResourcesCompat.getFont(
+        context, if (arabic) (if (bold) R.font.cairo_bold else R.font.cairo_regular) else (if (bold) R.font.montserrat_bold else R.font.montserrat_regular),
+    )
+}.getOrNull()
+
 private fun Typography.withFamily(f: FontFamily) = copy(
     displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
     headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),

@@ -50,7 +50,7 @@ class AlertOverlay(private val context: Context, private val onDismiss: () -> Un
             text = "!"
             setTextColor(ink)
             textSize = 40f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(accent) }
             layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
@@ -59,13 +59,13 @@ class AlertOverlay(private val context: Context, private val onDismiss: () -> Un
             text = title
             setTextColor(accent)
             textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD
         }
         val numberTv = TextView(context).apply {
             text = number
             setTextColor(Color.WHITE)
             textSize = 46f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD
             setSingleLine()
         }
         val unitTv = TextView(context).apply {
@@ -98,7 +98,7 @@ class AlertOverlay(private val context: Context, private val onDismiss: () -> Un
             text = okText
             setTextColor(ink)
             textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD
             setPadding(dp(24), dp(14), dp(24), dp(14))
             background = GradientDrawable().apply { setColor(accent); cornerRadius = dp(16).toFloat() }
             setOnClickListener { onDismiss() }

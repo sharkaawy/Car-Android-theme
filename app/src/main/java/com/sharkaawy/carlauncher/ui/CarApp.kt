@@ -181,7 +181,7 @@ fun CarApp(vm: CarCore) {
     val railIcon by vm.railIconDp.collectAsStateWithLifecycle()
     val railSide by vm.railSide.collectAsStateWithLifecycle()
     val look by vm.look.collectAsStateWithLifecycle()
-    CarTheme(if (themed) Accents[accentIndex.coerceIn(Accents.indices)] else PlainAccent, if (useCairo && themed) CairoFamily else null, fontScale, uiScale) {
+    CarTheme(if (themed) Accents[accentIndex.coerceIn(Accents.indices)] else PlainAccent, if (useCairo && themed) appFontFamily() else null, fontScale, uiScale) {
         var page by rememberSaveable { mutableIntStateOf(0) }
         // The Radio button opens the unit's own radio app, which needs the app list.
         LaunchedEffect(Unit) { vm.refreshApps() }

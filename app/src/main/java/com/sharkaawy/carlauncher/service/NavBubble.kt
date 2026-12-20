@@ -45,7 +45,7 @@ class NavBubble(
         val home = TextView(context).apply {
             text = "⌂"
             textSize = 26f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD
             setTextColor(0xFF2A1A10.toInt())
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(accent) }

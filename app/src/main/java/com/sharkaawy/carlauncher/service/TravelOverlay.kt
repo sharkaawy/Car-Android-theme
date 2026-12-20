@@ -30,7 +30,7 @@ class TravelOverlay(private val context: Context, private val onOk: () -> Unit, 
             this.text = text
             setTextColor(if (filled) 0xFF10221A.toInt() else Color.WHITE)
             textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD
             setPadding(dp(20), dp(12), dp(20), dp(12))
             background = GradientDrawable().apply { setColor(if (filled) t.tone else 0x26FFFFFF); cornerRadius = dp(14).toFloat() }
             setOnClickListener { click() }
@@ -39,7 +39,7 @@ class TravelOverlay(private val context: Context, private val onOk: () -> Unit, 
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            addView(TextView(context).apply { text = t.title; setTextColor(t.tone); textSize = 21f; typeface = Typeface.DEFAULT_BOLD })
+            addView(TextView(context).apply { text = t.title; setTextColor(t.tone); textSize = 21f; typeface = com.sharkaawy.carlauncher.ui.appTypeface(context, true) ?: Typeface.DEFAULT_BOLD })
             addView(TextView(context).apply { text = t.body; setTextColor(Color.WHITE); textSize = 17f })
         }
         val card = LinearLayout(context).apply {

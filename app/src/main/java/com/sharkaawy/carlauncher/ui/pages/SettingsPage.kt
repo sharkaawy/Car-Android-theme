@@ -917,7 +917,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
             Chip(stringResource(R.string.settings_edit_texts), false) { onEditTexts() }
             Text(stringResource(R.string.settings_font), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Chip("Cairo", useCairo) { vm.setUseCairo(true) }
+                Chip("Cairo · Montserrat", useCairo) { vm.setUseCairo(true) }
                 Chip(stringResource(R.string.settings_font_system), !useCairo) { vm.setUseCairo(false) }
             }
             Stepper(stringResource(R.string.settings_font_size), fontScale, "%", step = 10) { vm.setFontScalePct(it) }

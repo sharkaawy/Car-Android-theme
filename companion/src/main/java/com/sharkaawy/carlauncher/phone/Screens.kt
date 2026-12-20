@@ -132,6 +132,14 @@ private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_bold, FontWeight.Bold),
 )
 
+/** Montserrat for English, Cairo for Arabic. */
+private val Montserrat = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.montserrat_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.montserrat_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(R.font.montserrat_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(R.font.montserrat_bold, FontWeight.Bold),
+)
+
 private fun androidx.compose.material3.Typography.withFamily(f: androidx.compose.ui.text.font.FontFamily) = copy(
     displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
     headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
@@ -143,8 +151,9 @@ private fun androidx.compose.material3.Typography.withFamily(f: androidx.compose
 @Composable
 fun PhoneTheme(content: @Composable () -> Unit) {
     val glass = Color(0x2EFFFFFF)
+    val font = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) Cairo else Montserrat
     MaterialTheme(
-        typography = androidx.compose.material3.Typography().withFamily(Cairo),
+        typography = androidx.compose.material3.Typography().withFamily(font),
         colorScheme = darkColorScheme(
             primary = Orange1, onPrimary = Color(0xFF22204A),
             background = Night, onBackground = Color(0xFFCFD2E6),
@@ -157,7 +166,7 @@ fun PhoneTheme(content: @Composable () -> Unit) {
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides Color(0xFFCFD2E6),
-            androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = Cairo)),
+            androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = font)),
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
