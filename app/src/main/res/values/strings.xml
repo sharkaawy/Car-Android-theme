@@ -860,4 +860,45 @@
     <string name="settings_travel_method_auto">By country</string>
     <string name="settings_travel_in_use">In use: %1$s. Times today:</string>
     <string name="settings_travel_no_place">The times show once the location is known (GPS).</string>
+    <string name="faults_title">Car check</string>
+    <string name="faults_last">Last scan: %1$s</string>
+    <string name="faults_engine_on">engine running</string>
+    <string name="faults_engine_off">engine off</string>
+    <string name="faults_back_latest">Latest scan</string>
+    <string name="faults_codes_n">Faults (%1$d)</string>
+    <string name="faults_no_codes">No faults stored in the engine computer.</string>
+    <string name="faults_causes">Common causes:</string>
+    <string name="faults_notes">Scan notes</string>
+    <string name="faults_sensors">Sensor readings</string>
+    <string name="faults_back">‹ Result</string>
+    <string name="faults_clear_title">Clear the faults?</string>
+    <string name="faults_clear_do">Clear the faults</string>
+    <string name="faults_cancel">Cancel</string>
+    <string name="faults_scanning">Scanning…</string>
+    <string name="faults_progress_hint">Keep the engine running and the car on until the scan ends (up to a minute).</string>
+    <string-array name="faults_systems">
+        <item>Engine</item>
+        <item>Fuel and air</item>
+        <item>Battery and charging</item>
+        <item>Cooling</item>
+        <item>Exhaust</item>
+        <item>Check-engine light</item>
+    </string-array>
+    <string-array name="faults_severity">
+        <item>Minor</item>
+        <item>Medium</item>
+        <item>Serious</item>
+    </string-array>
+    <string-array name="faults_kind">
+        <item>Confirmed</item>
+        <item>Pending</item>
+        <item>Permanent</item>
+    </string-array>
+    <string-array name="faults_steps">
+        <item>Reading the faults</item>
+        <item>Emissions tests</item>
+        <item>Freeze frame</item>
+        <item>Sensor readings (3 times for accuracy)</item>
+        <item>Car details</item>
+    </string-array>
 </resources>

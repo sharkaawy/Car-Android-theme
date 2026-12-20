@@ -860,4 +860,45 @@
     <string name="settings_travel_method_auto">حسب البلد</string>
     <string name="settings_travel_in_use">المستخدمة: %1$s. مواقيت اليوم:</string>
     <string name="settings_travel_no_place">تظهر المواقيت بعد معرفة الموقع (GPS).</string>
+    <string name="faults_title">فحص السيارة</string>
+    <string name="faults_last">آخر فحص: %1$s</string>
+    <string name="faults_engine_on">المحرك يعمل</string>
+    <string name="faults_engine_off">المحرك متوقف</string>
+    <string name="faults_back_latest">آخر فحص</string>
+    <string name="faults_codes_n">الأعطال (%1$d)</string>
+    <string name="faults_no_codes">لا أعطال مسجّلة في كمبيوتر المحرك.</string>
+    <string name="faults_causes">الأسباب الشائعة:</string>
+    <string name="faults_notes">ملاحظات الفحص</string>
+    <string name="faults_sensors">قراءات الحساسات</string>
+    <string name="faults_back">‹ النتيجة</string>
+    <string name="faults_clear_title">مسح الأعطال؟</string>
+    <string name="faults_clear_do">امسح الأعطال</string>
+    <string name="faults_cancel">إلغاء</string>
+    <string name="faults_scanning">جارٍ الفحص…</string>
+    <string name="faults_progress_hint">اترك المحرك يعمل ولا تطفئ السيارة حتى ينتهي الفحص (حتى دقيقة).</string>
+    <string-array name="faults_systems">
+        <item>المحرك</item>
+        <item>الوقود والهواء</item>
+        <item>البطارية والشحن</item>
+        <item>التبريد</item>
+        <item>العادم</item>
+        <item>لمبة الفحص</item>
+    </string-array>
+    <string-array name="faults_severity">
+        <item>بسيط</item>
+        <item>متوسط</item>
+        <item>خطير</item>
+    </string-array>
+    <string-array name="faults_kind">
+        <item>مؤكد</item>
+        <item>قيد المراقبة</item>
+        <item>دائم</item>
+    </string-array>
+    <string-array name="faults_steps">
+        <item>قراءة الأعطال</item>
+        <item>اختبارات العادم</item>
+        <item>لقطة الحالة</item>
+        <item>قراءة الحساسات (3 مرات للدقة)</item>
+        <item>بيانات السيارة</item>
+    </string-array>
 </resources>

@@ -179,6 +179,9 @@ object PidTable {
 
     /** The few values most worth having beside a freeze-frame code (what the car was doing when the fault was recorded). */
     val freezeFrame: List<Int> = listOf(0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11)
+
+    /** Read three times during a scan and averaged: the fuel trims, the voltage, the coolant temperature and the engine speed. */
+    val sampled: Set<Int> = setOf(0x05, 0x06, 0x07, 0x08, 0x09, 0x0C, 0x42)
 }
 
 /** Pure parsing of the ELM327's replies to the scan commands. */
@@ -253,6 +256,17 @@ object Diagnostics {
     }
 
     fun hex2(n: Int) = String.format(Locale.US, "%02X", n)
+
+    /** Several readings of the same PID averaged: the bytes are read as one big-endian number, averaged and split back. */
+    fun average(list: List<IntArray>): IntArray {
+        if (list.size == 1) return list[0]
+        val n = list[0].size
+        val nums = list.filter { it.size == n }.map { a -> a.fold(0L) { acc, b -> acc * 256 + b } }
+        var v = Math.round(nums.average())
+        val out = IntArray(n)
+        for (i in n - 1 downTo 0) { out[i] = (v % 256).toInt(); v /= 256 }
+        return out
+    }
 }
 
 private fun Elm327.readValue(spec: PidSpec, mode: Int, frame: Boolean): PidReading? {
@@ -313,10 +327,20 @@ fun Elm327.fullScan(progress: (Int) -> Unit = {}): ScanData {
 
     val supported = part(SCAN_STEP_LIVE) { readSupportedPids() }.orEmpty()
     val readings = mutableListOf<PidReading>()
+    val samples = HashMap<Int, MutableList<IntArray>>()
     for (spec in PidTable.all) {
         if (spec.pid !in supported) continue
         part(SCAN_STEP_LIVE) { readValue(spec, 1, false)?.let { readings += it } }
     }
+    // The few readings the verdict leans on are read twice more and averaged, so one odd moment does not decide it.
+    for (pass in 0 until 2) {
+        for (i in readings.indices) {
+            val r = readings[i]
+            if (r.spec.pid !in PidTable.sampled) continue
+            part(SCAN_STEP_LIVE) { readValue(r.spec, 1, false) }?.let { extra -> samples.getOrPut(r.spec.pid) { mutableListOf(r.data) } += extra.data }
+        }
+    }
+    for (i in readings.indices) samples[readings[i].spec.pid]?.let { readings[i] = PidReading(readings[i].spec, Diagnostics.average(it)) }
 
     val vin = part(SCAN_STEP_INFO) { Diagnostics.parseInfoText(send("0902", 8000), 0x02) }
     val calibration = part(SCAN_STEP_INFO) { Diagnostics.parseInfoText(send("0904", 8000), 0x04) }
