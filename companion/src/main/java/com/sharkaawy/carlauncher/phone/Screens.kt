@@ -5,6 +5,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -210,7 +211,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
         Triple(13, Icons.Rounded.Build, R.string.tab_maint), Triple(14, Icons.Rounded.ReceiptLong, R.string.tab_garage),
-        Triple(19, Icons.Rounded.Luggage, R.string.tab_travel),
+        Triple(19, Icons.Rounded.Luggage, R.string.tab_travel), Triple(20, Icons.Rounded.Public, R.string.tab_roadtrip),
     ) + (if (BuildConfig.OWNER_TOOLS) listOf(
         Triple(8, Icons.Rounded.ShoppingCart, R.string.site_orders), Triple(10, Icons.Rounded.Autorenew, R.string.site_renewals),
         Triple(11, Icons.Rounded.AttachMoney, R.string.site_prices), Triple(12, Icons.Rounded.Edit, R.string.site_texts),
@@ -219,9 +220,9 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         (if (BuildConfig.OWNER_TOOLS) listOf(Triple(16, Icons.Rounded.Campaign, R.string.notice_page), Triple(18, Icons.Rounded.PhoneAndroid, R.string.inst_page)) else listOf(Triple(17, Icons.Rounded.Notifications, R.string.notice_page)))
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19), R.string.nav_customers to listOf(15, 16, 18, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19, 20), R.string.nav_customers to listOf(15, 16, 18, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
     ) else listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19), R.string.nav_licence to listOf(5, 17, 15, 9), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19, 20), R.string.nav_licence to listOf(5, 17, 15, 9), R.string.nav_system to listOf(6, 4, 7),
     )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
@@ -297,6 +298,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     13 -> MaintTab()
                     14 -> GarageTab()
                     19 -> TravelCheckTab(onTab)
+                    20 -> RoadTripTab()
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
                     8 -> if (BuildConfig.OWNER_TOOLS) SiteTab(0)
@@ -507,12 +509,16 @@ private fun HomeTab(onTab: (Int) -> Unit) {
     LaunchedEffect(u?.host) { if (u != null) Hub.syncMaintenance(); while (unit != null) { Hub.syncCarSettings(); kotlinx.coroutines.delay(60_000) } }
     val trips by Hub.trips.collectAsStateWithLifecycle()
     LaunchedEffect(u?.host, licensed) { if (u != null && licensed && trips == null) Hub.loadTripsFromUnit() }
+    val ctx = LocalContext.current
+    remember { RoadTripStore.ensure(ctx); 0 }
+    val roadOn = RoadTripStore.trips.collectAsStateWithLifecycle().value.any { it.active }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (u == null) {
             item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
             item { PairingCard() }
         } else {
             item { HomeCarNow(u.name, onTab) }
+            if (roadOn) item { HomeRoadTrip(onTab) }
             item { HomeJourney() }
             item { HomeAlert(onTab) }
             item { HomeMonth(onTab) }
@@ -1779,9 +1785,12 @@ private fun costSuffix(cost: Float?, currency: String) = if (cost == null) "" el
 
 /** A currency as people read it: in Arabic the Gulf and Egyptian codes become their short Arabic signs ("omr" → "ر.ع"); other codes in capitals. */
 @Composable
-internal fun curSign(c: String): String {
+internal fun curSign(c: String): String = curSignOf(c, androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl)
+
+/** [curSign] outside composition: [rtl] picks the Arabic short signs. */
+internal fun curSignOf(c: String, rtl: Boolean): String {
     val t = c.trim()
-    if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+    if (rtl) {
         when (t.lowercase()) {
             "omr" -> return "ر.ع"; "sar" -> return "ر.س"; "aed" -> return "د.إ"; "kwd" -> return "د.ك"
             "qar" -> return "ر.ق"; "bhd" -> return "د.ب"; "egp" -> return "ج.م"; "jod" -> return "د.أ"
@@ -1975,6 +1984,18 @@ private fun TravelCheckTab(onTab: (Int) -> Unit) {
             }
         }
         if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = MaintWarn, fontSize = 14.sp) }
+        item {
+            Card(Modifier.fillMaxWidth().clickable { onTab(20) }) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Rounded.Public, null, tint = Orange1)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.tab_roadtrip), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.rt_tile_sub), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         item { SectionTitle(stringResource(R.string.tc_auto)) }
         item {
             Card(Modifier.fillMaxWidth()) {

@@ -859,4 +859,72 @@
         <item quantity="many">%d استراحة</item>
         <item quantity="other">%d استراحة</item>
     </plurals>
+    <string name="tab_roadtrip">رحلة طويلة</string>
+    <string name="rt_tile_sub">رحلة لأيام أو بين دول: يومًا بيوم، مع المصاريف</string>
+    <string name="rt_intro_title">رحلة لأيام أو بين دول</string>
+    <string name="rt_intro">ابدأ الرحلة قبل السفر، ويجمع التطبيق كل ما تقوده حتى تنهيها: يومًا بيوم، مع عبور الحدود والمصاريف بعملة كل دولة.</string>
+    <string name="rt_name">اسم الرحلة</string>
+    <string name="rt_name_hint">مثلًا: رحلة الرياض</string>
+    <string name="rt_default_name">رحلتي</string>
+    <string name="rt_from_today">من بداية اليوم</string>
+    <string name="rt_from_now">من الآن</string>
+    <string name="rt_start">ابدأ الرحلة</string>
+    <string name="rt_past">رحلات سابقة</string>
+    <string name="rt_started">بدأت %1$s · اليوم %2$d</string>
+    <string name="rt_so_far">المسافة حتى الآن</string>
+    <string name="rt_add_expense">إضافة مصروف</string>
+    <string name="rt_end">إنهاء الرحلة</string>
+    <string name="rt_end_q">إنهاء «%1$s»؟</string>
+    <string name="rt_end_body">لن تُضاف إليها قيادة بعد الآن، ويبقى ملخصها محفوظًا.</string>
+    <string name="rt_no_trips">تظهر الأيام بعد تحميل الرحلات من الشاشة.</string>
+    <string name="rt_days">الأيام</string>
+    <string name="rt_day">اليوم %1$d</string>
+    <string name="rt_now">الآن</string>
+    <string name="rt_no_drive">بلا قيادة</string>
+    <string name="rt_border">عبور حدود: %1$s ← %2$s</string>
+    <string name="rt_day_title">ملخص اليوم %1$d</string>
+    <string name="rt_distance">المسافة</string>
+    <string name="rt_drive">القيادة</string>
+    <string name="rt_avg">متوسط السرعة كم/س</string>
+    <string name="rt_cons">الاستهلاك ل/100 كم</string>
+    <string name="rt_hot">أعلى حرارة للمحرك</string>
+    <string name="rt_stretch">أطول قيادة متواصلة</string>
+    <string name="rt_spend_day">مصاريف اليوم</string>
+    <string name="rt_total">الإجمالي</string>
+    <string name="rt_no_rate">بلا سعر صرف</string>
+    <string name="rt_rates">سعر الصرف</string>
+    <string name="rt_rates_hint">تكتبه مرة واحدة: كم يساوي 1 %1$s من كل عملة.</string>
+    <string name="rt_rates_missing">أضف سعر صرف %1$s ليُحسب في الإجمالي.</string>
+    <string name="rt_share_day">مشاركة ملخص اليوم</string>
+    <string name="rt_share">مشاركة الرحلة</string>
+    <string name="rt_e_amount">المبلغ</string>
+    <string name="rt_e_liters">اللترات (اختياري)</string>
+    <string name="rt_e_note">ملاحظة (اختياري)</string>
+    <string name="rt_delete">حذف</string>
+    <string name="rt_delete_q">حذف هذه الرحلة وملخصها ومصاريفها؟</string>
+    <string name="rt_ended">%1$s · انتهت</string>
+    <string name="rt_summary_sub">الأيام: %1$d · الدول: %2$d · عبور الحدود: %3$d</string>
+    <string name="rt_cost_total">التكلفة الكلية</string>
+    <string name="rt_by_country">حسب الدولة</string>
+    <string name="rt_highlights">لقطات</string>
+    <string name="rt_longest_day">أطول يوم</string>
+    <string name="rt_cheapest">أوفر تفويلة</string>
+    <string name="rt_liter">لتر</string>
+    <string name="rt_fuel_l">البنزين (لتر)</string>
+    <string name="rt_back">رجوع</string>
+    <string-array name="rt_cats">
+        <item>بنزين</item>
+        <item>فندق</item>
+        <item>أكل وقهوة</item>
+        <item>طرق ورسوم</item>
+        <item>أخرى</item>
+    </string-array>
+    <string-array name="gcc_names">
+        <item>عُمان</item>
+        <item>الإمارات</item>
+        <item>السعودية</item>
+        <item>قطر</item>
+        <item>البحرين</item>
+        <item>الكويت</item>
+    </string-array>
 </resources>

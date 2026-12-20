@@ -851,4 +851,72 @@
         <item quantity="one">%d break</item>
         <item quantity="other">%d breaks</item>
     </plurals>
+    <string name="tab_roadtrip">Road trip</string>
+    <string name="rt_tile_sub">A trip of days or across borders: day by day, with spending</string>
+    <string name="rt_intro_title">A trip of several days or across borders</string>
+    <string name="rt_intro">Start the trip before you set off: everything you drive until you end it is gathered day by day, with the border crossings and the spending in each country\'s currency.</string>
+    <string name="rt_name">Trip name</string>
+    <string name="rt_name_hint">e.g. Riyadh trip</string>
+    <string name="rt_default_name">My trip</string>
+    <string name="rt_from_today">From the start of today</string>
+    <string name="rt_from_now">From now</string>
+    <string name="rt_start">Start the trip</string>
+    <string name="rt_past">Past trips</string>
+    <string name="rt_started">Started %1$s · day %2$d</string>
+    <string name="rt_so_far">Distance so far</string>
+    <string name="rt_add_expense">Add spending</string>
+    <string name="rt_end">End the trip</string>
+    <string name="rt_end_q">End “%1$s”?</string>
+    <string name="rt_end_body">No more driving will be added to it; its summary stays saved.</string>
+    <string name="rt_no_trips">The days show once the trips are loaded from the screen.</string>
+    <string name="rt_days">Days</string>
+    <string name="rt_day">Day %1$d</string>
+    <string name="rt_now">now</string>
+    <string name="rt_no_drive">No driving</string>
+    <string name="rt_border">Border: %1$s → %2$s</string>
+    <string name="rt_day_title">Day %1$d summary</string>
+    <string name="rt_distance">Distance</string>
+    <string name="rt_drive">Driving</string>
+    <string name="rt_avg">Average km/h</string>
+    <string name="rt_cons">L/100 km</string>
+    <string name="rt_hot">Hottest engine</string>
+    <string name="rt_stretch">Longest drive without a stop</string>
+    <string name="rt_spend_day">Spending of the day</string>
+    <string name="rt_total">Total</string>
+    <string name="rt_no_rate">No rate</string>
+    <string name="rt_rates">Exchange rates</string>
+    <string name="rt_rates_hint">Typed once: how much of each currency 1 %1$s buys.</string>
+    <string name="rt_rates_missing">Add a rate for %1$s to count it in the total.</string>
+    <string name="rt_share_day">Share the day</string>
+    <string name="rt_share">Share the trip</string>
+    <string name="rt_e_amount">Amount</string>
+    <string name="rt_e_liters">Litres (optional)</string>
+    <string name="rt_e_note">Note (optional)</string>
+    <string name="rt_delete">Delete</string>
+    <string name="rt_delete_q">Delete this trip with its summary and spending?</string>
+    <string name="rt_ended">%1$s · ended</string>
+    <string name="rt_summary_sub">Days: %1$d · countries: %2$d · borders: %3$d</string>
+    <string name="rt_cost_total">Total cost</string>
+    <string name="rt_by_country">By country</string>
+    <string name="rt_highlights">Highlights</string>
+    <string name="rt_longest_day">Longest day</string>
+    <string name="rt_cheapest">Cheapest fill-up</string>
+    <string name="rt_liter">L</string>
+    <string name="rt_fuel_l">Fuel (L)</string>
+    <string name="rt_back">Back</string>
+    <string-array name="rt_cats">
+        <item>Fuel</item>
+        <item>Hotel</item>
+        <item>Food &amp; coffee</item>
+        <item>Roads &amp; fees</item>
+        <item>Other</item>
+    </string-array>
+    <string-array name="gcc_names">
+        <item>Oman</item>
+        <item>UAE</item>
+        <item>Saudi Arabia</item>
+        <item>Qatar</item>
+        <item>Bahrain</item>
+        <item>Kuwait</item>
+    </string-array>
 </resources>
