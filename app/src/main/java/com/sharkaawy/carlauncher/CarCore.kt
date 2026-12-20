@@ -598,7 +598,11 @@ class CarCore(private val app: Application) {
         }
         return org.json.JSONObject()
             .put("odoStart", odometerStartKm.value).put("odoNow", odometerKm.value)
-            .put("tank", tankLiters.value).put("price", fuelPrice.value.toDouble()).toString()
+            .put("tank", tankLiters.value).put("price", fuelPrice.value.toDouble())
+            // For the phone's home page: the fuel level and range shown on the unit (-1 = unknown), and whether the car is driving.
+            .put("fuelPct", fuelLevel.value?.pct?.toDouble() ?: -1.0)
+            .put("rangeKm", range.value?.km ?: -1)
+            .put("moving", (speedKmh.value ?: 0f) > 5f).toString()
     }
 
     /** The unit's fuel log for the phone's car log: the latest 300 fill-ups, newest first. */

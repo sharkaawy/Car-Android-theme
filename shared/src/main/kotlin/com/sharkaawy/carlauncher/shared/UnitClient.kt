@@ -233,7 +233,10 @@ object UnitClient {
                 c.outputStream.use { it.write(bytes) }
             }
             val o = JSONObject(json(c))
-            return CarSettings(o.optDouble("odoStart", 0.0), o.optDouble("odoNow", 0.0), o.optInt("tank", 0), o.optDouble("price", 0.0))
+            return CarSettings(
+                o.optDouble("odoStart", 0.0), o.optDouble("odoNow", 0.0), o.optInt("tank", 0), o.optDouble("price", 0.0),
+                o.optDouble("fuelPct", -1.0), o.optInt("rangeKm", -1), o.optBoolean("moving", false),
+            )
         } finally { c.disconnect() }
     }
 
@@ -241,8 +244,14 @@ object UnitClient {
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }
 
-/** The car settings both sides edit: the odometer at the start of counting and now (km), the tank (litres) and a litre's price (0 = not set). */
-data class CarSettings(val odoStart: Double, val odoNow: Double, val tank: Int, val price: Double)
+/**
+ * The car settings both sides edit: the odometer at the start of counting and now (km), the tank (litres) and a litre's price (0 = not set).
+ * Read-only from the unit: its fuel level (%) and range (km), -1 when unknown (or an older unit), and whether the car is driving.
+ */
+data class CarSettings(
+    val odoStart: Double, val odoNow: Double, val tank: Int, val price: Double,
+    val fuelPct: Double = -1.0, val rangeKm: Int = -1, val moving: Boolean = false,
+)
 
 /** One fill-up in the unit's fuel log. */
 data class UnitFuel(val date: Long, val liters: Double, val price: Double?, val odo: Double, val full: Boolean)

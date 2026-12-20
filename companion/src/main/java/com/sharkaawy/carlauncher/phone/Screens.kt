@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
@@ -465,140 +466,361 @@ private fun HomeTile(label: String, value: String, sub: String?, color: Color, m
     }
 }
 
-/** The car log's figures for the home page: this month's spending, the fuel bought this month and the nearest reminder; a tap opens the car log. */
-@Composable
-private fun HomeCarLog(onTab: (Int) -> Unit) {
-    val data by GarageStore.data.collectAsStateWithLifecycle()
-    val curSetting by Hub.currency.collectAsStateWithLifecycle()
-    val cur = curSetting.ifBlank { stringResource(R.string.garage_cur_default) }
-    val now = System.currentTimeMillis()
-    val monthStart = remember(now / 3_600_000L) { java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
-    val month = data.entries.filter { it.ts >= monthStart }
-    val spent = com.sharkaawy.carlauncher.shared.Garage.total(month)
-    val fuel = com.sharkaawy.carlauncher.shared.Garage.total(month.filter { it.cat == "fuel" })
-    val liters = month.filter { it.cat == "fuel" }.sumOf { it.liters ?: 0.0 }
-    val next = com.sharkaawy.carlauncher.shared.Garage.reminders(data, now).firstOrNull()
-    val money = com.sharkaawy.carlauncher.shared.Garage::money
-    Column(Modifier.clickable { onTab(14) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.home_carlog))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeTile(stringResource(R.string.home_cl_spent), money(spent) + " " + cur, stringResource(R.string.home_cl_this_month), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.AttachMoney) { onTab(14) }
-            HomeTile(stringResource(R.string.home_cl_fuel), money(fuel) + " " + cur, if (liters > 0) money(liters) + " L" else null, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), icon = Icons.Rounded.LocalGasStation) { onTab(14) }
-        }
-        val ctx = LocalContext.current
-        val tone = if (next != null) Color(0xFFFFD740) else Color(0xFF69F0AE)
-        Card(Modifier.fillMaxWidth().clickable { onTab(14) }, tint = tone) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(next?.let { reminderText(ctx, it) } ?: stringResource(R.string.garage_all_ok), Modifier.weight(1f), fontSize = 15.sp, color = tone, fontWeight = FontWeight.SemiBold)
-                Icon(if (next != null) Icons.Rounded.NotificationsActive else Icons.Rounded.CheckCircle, null, tint = tone)
-            }
-        }
-    }
-}
+/** The first day of this month at 00:00, in ms. */
+private fun monthStartMs(): Long = java.util.Calendar.getInstance().apply {
+    set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+}.timeInMillis
 
-/** The home page: how the car unit stands, then a summary of everything (licence, update, trips, files) with a tap to open each. */
+/**
+ * The home page, most useful first: how the car stands now (fuel, range, driving or parked, with quick actions), one important alert,
+ * this month against the same days last month, the last trip, the next service, then the other pages in small cards.
+ */
 @Composable
 private fun HomeTab(onTab: (Int) -> Unit) {
     val unit by Hub.unit.collectAsStateWithLifecycle()
-    val reachable by Hub.reachable.collectAsStateWithLifecycle()
-    val device by Hub.device.collectAsStateWithLifecycle()
-    val version by Hub.version.collectAsStateWithLifecycle()
-    val trips by Hub.trips.collectAsStateWithLifecycle()
-    val history by Hub.history.collectAsStateWithLifecycle()
+    val licensed by Hub.licensed.collectAsStateWithLifecycle()
     val u = unit
-    val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740)
-    // The connection is checked quietly every 20 seconds while the home page is open.
+    // The connection is checked quietly every 20 seconds while the home page is open, and the car's state is read every minute.
     LaunchedEffect(u?.host) { while (unit != null) { kotlinx.coroutines.delay(20_000); Hub.ping(silent = true) } }
+    LaunchedEffect(u?.host) { if (u != null) Hub.syncMaintenance(); while (unit != null) { Hub.syncCarSettings(); kotlinx.coroutines.delay(60_000) } }
+    val trips by Hub.trips.collectAsStateWithLifecycle()
+    LaunchedEffect(u?.host, licensed) { if (u != null && licensed && trips == null) Hub.loadTripsFromUnit() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (u == null) {
             item { Text(stringResource(R.string.unit_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
             item { PairingCard() }
         } else {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val stateColor = when (reachable) { true -> good; false -> warn; null -> MaterialTheme.colorScheme.onSurfaceVariant }
-                        // The car's name on the right; on the left the connection state, and "VIP" when the licence is for life.
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(u.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                            if (device?.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && (device?.expiresMs ?: 0L) <= 0L) {
-                                Icon(Icons.Rounded.Star, null, Modifier.size(20.dp), tint = Orange1)
-                                Text(stringResource(R.string.home_vip), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Orange1)
-                            }
-                            Box(Modifier.size(10.dp).background(stateColor, androidx.compose.foundation.shape.CircleShape))
-                            Text(
-                                stringResource(when (reachable) { true -> R.string.home_state_on; false -> R.string.home_state_off; null -> R.string.home_state_connecting }),
-                                color = stateColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            )
+            item { HomeCarNow(u.name, onTab) }
+            item { HomeAlert(onTab) }
+            item { HomeMonth(onTab) }
+            item { HomeLastTrip(onTab) }
+            item { HomeNextMaint(onTab) }
+            item { HomeOthers(onTab) }
+            item { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+}
+
+/** "Your car now": the fuel ring, the range, driving or parked and when the unit last said so; then where is my car, send a place and refuel. */
+@Composable
+private fun HomeCarNow(name: String, onTab: (Int) -> Unit) {
+    val reachable by Hub.reachable.collectAsStateWithLifecycle()
+    val device by Hub.device.collectAsStateWithLifecycle()
+    val now by Hub.carNow.collectAsStateWithLifecycle()
+    val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740)
+    var sending by remember { mutableStateOf(false) }
+    if (sending) SendPlaceDialog { sending = false }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val stateColor = when (reachable) { true -> good; false -> warn; null -> MaterialTheme.colorScheme.onSurfaceVariant }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                if (device?.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && (device?.expiresMs ?: 0L) <= 0L) {
+                    Icon(Icons.Rounded.Star, null, Modifier.size(18.dp), tint = Orange1)
+                    Text(stringResource(R.string.home_vip), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Orange1)
+                }
+                Box(Modifier.size(10.dp).background(stateColor, androidx.compose.foundation.shape.CircleShape))
+                Text(
+                    stringResource(when (reachable) { true -> R.string.home_state_on; false -> R.string.home_state_off; null -> R.string.home_state_connecting }),
+                    color = stateColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                )
+                // The circular arrow turns while a connection is being tried.
+                val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
+                val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
+                IconButton({ Hub.ping(); Hub.syncCarSettings() }, enabled = reachable != null, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.Autorenew, stringResource(R.string.home_reconnect), Modifier.rotate(if (reachable == null) angle else 0f))
+                }
+            }
+            if (reachable == false) Text(stringResource(R.string.home_offline), fontSize = 13.sp, color = warn)
+            val n = now
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                FuelRing(n?.fuelPct)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.home_now), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (n == null) {
+                        Text(stringResource(R.string.home_now_unknown), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        n.rangeKm?.let {
+                            Text(stringResource(R.string.home_range, it), fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(stringResource(R.string.home_range_sub), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (reachable == false) Text(stringResource(R.string.home_offline), fontSize = 13.sp, color = warn)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Button({ Hub.findCar() }, Modifier.weight(1f)) { Text(stringResource(R.string.car_find), fontSize = 17.sp, maxLines = 1); Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
-                            // The circular arrow turns while a connection is being tried.
-                            val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
-                            val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
-                            OutlinedButton({ Hub.ping() }, enabled = reachable != null, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
-                                Icon(Icons.Rounded.Autorenew, stringResource(R.string.home_reconnect), Modifier.rotate(if (reachable == null) angle else 0f))
-                            }
-                        }
+                        Text(
+                            stringResource(if (n.moving) R.string.home_moving else R.string.home_parked),
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (n.moving) good else MaterialTheme.colorScheme.onSurface,
+                        )
+                        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(n.atMs, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+                        Text(stringResource(R.string.home_updated, ago), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
             }
-            // The car log in numbers: this month's spending, the fuel bought and the nearest reminder.
-            item { HomeCarLog(onTab) }
-            // The trips' statistics, the same figures as the Trips page.
-            trips?.let { t ->
-                item {
-                    val minKm by Hub.minKm.collectAsStateWithLifecycle()
-                    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
-                    val currency by Hub.currency.collectAsStateWithLifecycle()
-                    val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
-                    val summary = remember(shown) { TripsCsv.summary(shown) }
-                    Column(Modifier.clickable { onTab(3) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionTitle(stringResource(R.string.home_trip_stats))
-                        SummaryCards(summary, price, currency)
-                        Button({ onTab(3) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_trip_details), fontSize = 16.sp); Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ Hub.findCar() }, Modifier.weight(1.2f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Icon(Icons.Rounded.Place, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.car_find), maxLines = 1)
+                }
+                OutlinedButton({ sending = true }, Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.home_send_place), maxLines = 1)
+                }
+                OutlinedButton({ onTab(14) }, Modifier.weight(0.8f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Icon(Icons.Rounded.LocalGasStation, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.home_refuel), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** The fuel level as a ring with the percentage inside; red when a quarter or less is left, a dash when the level is not known. */
+@Composable
+private fun FuelRing(pct: Float?) {
+    val p = (pct ?: 0f).coerceIn(0f, 100f)
+    val color = if (pct != null && p <= 25f) Color(0xFFFF8A80) else Orange1
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = 9.dp.toPx()
+            val inset = w / 2
+            val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+            val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(track, 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            if (pct != null) drawArc(color, -90f, 360f * p / 100f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (pct == null) "—" else "${p.roundToInt()}%", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.home_fuel), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Sending a place to the screen: a pasted map link or coordinates, or the way to share it straight from the maps app. */
+@Composable
+private fun SendPlaceDialog(onClose: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.home_send_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.home_send_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.home_send_field)) })
+                TextButton({
+                    val maps = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { ctx.startActivity(maps) }
+                    onClose()
+                }) { Text(stringResource(R.string.home_open_maps)) }
+            }
+        },
+        confirmButton = { Button({ Hub.sendDestination(text.trim()); onClose() }, enabled = text.isNotBlank()) { Text(stringResource(R.string.home_send_go)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.lic_cancel)) } },
+    )
+}
+
+/** One alert that needs the driver: an overdue service first, else a car-log reminder (a document ending, a warranty). Nothing when all is well. */
+@Composable
+private fun HomeAlert(onTab: (Int) -> Unit) {
+    val data by Hub.maint.collectAsStateWithLifecycle()
+    val log by GarageStore.data.collectAsStateWithLifecycle()
+    val now = System.currentTimeMillis()
+    val overdue = com.sharkaawy.carlauncher.shared.MaintPlan.groups(data.rows, data.odo, now, null)
+        .firstOrNull { it.state == com.sharkaawy.carlauncher.shared.MaintState.OVERDUE }?.rows
+        ?.firstOrNull { (r, _) -> r.snoozedUntilMs <= now }
+    val ctx = LocalContext.current
+    val title: String; val sub: String; val tab: Int; val tone: Color
+    if (overdue != null) {
+        title = stringResource(maintName(overdue.first.id)) + " · " + stringResource(R.string.maint_overdue, maintParts(overdue.second))
+        sub = stringResource(R.string.home_alert_maint_sub); tab = 13; tone = MaintBad
+    } else {
+        val r = com.sharkaawy.carlauncher.shared.Garage.reminders(log, now).firstOrNull() ?: return
+        title = reminderText(ctx, r); sub = stringResource(R.string.home_alert_log_sub); tab = 14; tone = MaintWarn
+    }
+    Card(Modifier.fillMaxWidth().clickable { onTab(tab) }, tint = tone.copy(alpha = 0.5f)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(34.dp).background(tone, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                Text("!", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1A2E))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** This month in three figures (km, cost or litres, L/100 km), each with an arrow against the same days of last month; red means more spent. */
+@Composable
+private fun HomeMonth(onTab: (Int) -> Unit) {
+    val trips by Hub.trips.collectAsStateWithLifecycle()
+    val t = trips ?: return
+    val minKm by Hub.minKm.collectAsStateWithLifecycle()
+    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+    val currency by Hub.currency.collectAsStateWithLifecycle()
+    val shown = remember(t, minKm) { TripsCsv.withoutTiny(t.trips, minKm) }
+    val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
+    val thisMonth = today.take(7)
+    val lastMonth = remember(today) { java.time.LocalDate.parse(today).minusMonths(1).toString().take(7) }
+    val dayOfMonth = today.drop(8).take(2)
+    val cur = remember(shown, thisMonth) { shown.filter { it.start.startsWith(thisMonth) } }
+    // The same days of last month, so the middle of a month is not set against a whole one.
+    val prev = remember(shown, lastMonth, dayOfMonth) { shown.filter { it.start.startsWith(lastMonth) && it.day.drop(8).take(2) <= dayOfMonth } }
+    fun km(l: List<com.sharkaawy.carlauncher.shared.PhoneTrip>) = l.sumOf { it.km.toDouble() }.toFloat()
+    fun liters(l: List<com.sharkaawy.carlauncher.shared.PhoneTrip>) = l.sumOf { (it.liters ?: 0f).toDouble() }.toFloat()
+    fun l100(l: List<com.sharkaawy.carlauncher.shared.PhoneTrip>): Float? {
+        val withFuel = l.filter { it.liters != null && it.km > 0f }
+        val k = km(withFuel); return if (k < 1f) null else liters(withFuel) / k * 100f
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.home_month), Modifier.weight(1f))
+        }
+        Card(Modifier.fillMaxWidth().clickable { onTab(3) }) {
+            Column(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    MonthFigure(fmt1(km(cur)).removeSuffix(".0"), stringResource(R.string.home_m_km), km(cur), km(prev), Modifier.weight(1f))
+                    val c = TripsCsv.cost(liters(cur), price)
+                    if (c != null) {
+                        MonthFigure(fmt1(c), if (currency.isBlank()) stringResource(R.string.home_m_cost) else stringResource(R.string.home_m_cost_cur, currency), c, TripsCsv.cost(liters(prev), price) ?: 0f, Modifier.weight(1f))
+                    } else {
+                        MonthFigure(fmt1(liters(cur)), stringResource(R.string.home_m_liters), liters(cur), liters(prev), Modifier.weight(1f))
+                    }
+                    MonthFigure(l100(cur)?.let { fmt1(it) } ?: "—", stringResource(R.string.home_m_l100), l100(cur) ?: 0f, l100(prev) ?: 0f, Modifier.weight(1f))
+                }
+                Text(stringResource(R.string.home_month_vs), Modifier.fillMaxWidth(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        TextButton({ onTab(3) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_trip_details)); Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+    }
+}
+
+@Composable
+private fun MonthFigure(value: String, label: String, now: Float, before: Float, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        val change = if (before > 0f && now > 0f) ((now - before) / before * 100f).roundToInt() else null
+        Text(
+            when { change == null -> " "; change > 0 -> "▲ $change%"; change < 0 -> "▼ ${-change}%"; else -> "= 0%" },
+            fontSize = 12.sp, color = when { change == null || change == 0 -> MaterialTheme.colorScheme.onSurfaceVariant; change > 0 -> MaintBad; else -> MaintGood },
+        )
+    }
+}
+
+/** The newest trip: its times and distance, the minutes and average speed, the cost and the driving score; a tap opens its route. */
+@Composable
+private fun HomeLastTrip(onTab: (Int) -> Unit) {
+    val trips by Hub.trips.collectAsStateWithLifecycle()
+    val minKm by Hub.minKm.collectAsStateWithLifecycle()
+    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+    val currency by Hub.currency.collectAsStateWithLifecycle()
+    val last = remember(trips, minKm) { TripsCsv.withoutTiny(trips?.trips.orEmpty(), minKm).maxByOrNull { it.start } } ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.home_last_trip), Modifier.weight(1f))
+            TextButton({ onTab(3) }) { Text(stringResource(R.string.home_all_trips), fontSize = 13.sp) }
+        }
+        Card(Modifier.fillMaxWidth().clickable { Hub.openTripRoute(last) }) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(last.times + "  ·  " + stringResource(R.string.trips_row_km, fmt1(last.km)), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        stringResource(R.string.home_trip_line, last.minutes, last.avgKmh) + (TripsCsv.cost(last.liters, price)?.let { "  ·  " + fmt1(it) + (if (currency.isBlank()) "" else " $currency") } ?: ""),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    )
+                }
+                last.ecoScore?.let { e ->
+                    val c = ecoColor(e)
+                    Box(Modifier.background(c.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(stringResource(R.string.home_eco, e), fontSize = 13.sp, color = c, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val t = trips
-                    HomeTile(
-                        stringResource(R.string.tab_trips), t?.trips?.size?.toString() ?: "—",
-                        t?.let { stringResource(R.string.home_trips_km, it.trips.sumOf { x -> x.km.toDouble() }.roundToInt()) } ?: stringResource(R.string.home_trips_none),
-                        MaterialTheme.colorScheme.onSurface, Modifier.weight(1f),
-                    ) { onTab(3) }
-                    val got = history.count { it.direction == Direction.RECEIVED && it.ok }
-                    val sent = history.count { it.direction == Direction.SENT && it.ok }
-                    HomeTile(stringResource(R.string.tab_files), "⬆ $sent   ⬇ $got", stringResource(R.string.home_files_sub), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f)) { onTab(1) }
+        }
+    }
+}
+
+/** The service coming next (not the overdue one, which is the alert above), with how far off it is and a bar of the interval used. */
+@Composable
+private fun HomeNextMaint(onTab: (Int) -> Unit) {
+    val data by Hub.maint.collectAsStateWithLifecycle()
+    val trips by Hub.trips.collectAsStateWithLifecycle()
+    val now = System.currentTimeMillis()
+    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
+    val kmDay = remember(trips, today) { com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips?.trips.orEmpty(), today) }
+    val groups = com.sharkaawy.carlauncher.shared.MaintPlan.groups(data.rows, data.odo, now, kmDay)
+    val g = groups.firstOrNull { it.state == com.sharkaawy.carlauncher.shared.MaintState.SOON && it.rows.isNotEmpty() }
+        ?: groups.firstOrNull { it.state == com.sharkaawy.carlauncher.shared.MaintState.OK && it.rows.isNotEmpty() } ?: return
+    val (r, st) = g.rows.first()
+    val c = maintColor(st.state)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.home_next_maint))
+        Card(Modifier.fillMaxWidth().clickable { onTab(13) }) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(maintName(r.id)), Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    val eta = com.sharkaawy.carlauncher.shared.MaintPlan.etaDays(st, kmDay)
+                    Text(
+                        stringResource(R.string.maint_left, maintParts(st)) + (eta?.let { " · " + stringResource(R.string.maint_eta, maintDay(now + it * 86_400_000L)) } ?: ""),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1.3f),
+                    )
                 }
+                val p = com.sharkaawy.carlauncher.shared.MaintPlan.progress(r, data.odo, now) ?: 0f
+                LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth().height(6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)), color = c, trackColor = c.copy(alpha = 0.18f))
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val d = device
-                    // The same state as the Activation page: activated (yearly with the days left, or for life), in a trial with its days, or in grace after a cancel or an expiry.
-                    val licText: Triple<String, String?, Color> = when {
-                        d == null -> Triple("—", null, MaterialTheme.colorScheme.onSurfaceVariant)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.graceDaysLeft >= 0 ->
-                            Triple(stringResource(if (d.graceReason == "revoked") R.string.home_lic_revoked else R.string.home_lic_expired), stringResource(R.string.home_lic_days, d.graceDaysLeft), warn)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.expiresMs > 0 ->
-                            Triple(stringResource(R.string.home_licensed), stringResource(R.string.home_lic_days, ((d.expiresMs - System.currentTimeMillis()) / 86_400_000L + 1).toInt().coerceAtLeast(0)), good)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> Triple(stringResource(R.string.home_licensed), stringResource(R.string.home_lic_life), good)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> Triple(stringResource(R.string.home_trial), stringResource(R.string.home_lic_days, d.daysLeft), warn)
-                        d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN -> Triple(stringResource(R.string.lic_badge_open), null, good)
-                        else -> Triple(stringResource(R.string.lic_badge_off), null, warn)
-                    }
-                    HomeTile(stringResource(R.string.home_licence), licText.first, licText.second, licText.third, Modifier.weight(1f)) { onTab(5) }
-                    val newer = version.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE
-                    HomeTile(
-                        stringResource(R.string.tab_update), BuildConfig.VERSION_NAME,
-                        stringResource(if (newer) R.string.home_update_new else if (version.failed) R.string.home_update_unknown else R.string.home_update_ok),
-                        if (newer) warn else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f),
-                    ) { onTab(6) }
-                }
+        }
+    }
+}
+
+/** The other pages in small cards, two a row: this month's spending and the files (each only when there is something), the licence and the update. */
+@Composable
+private fun HomeOthers(onTab: (Int) -> Unit) {
+    val log by GarageStore.data.collectAsStateWithLifecycle()
+    val curSetting by Hub.currency.collectAsStateWithLifecycle()
+    val history by Hub.history.collectAsStateWithLifecycle()
+    val device by Hub.device.collectAsStateWithLifecycle()
+    val version by Hub.version.collectAsStateWithLifecycle()
+    val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740)
+    val cur = curSetting.ifBlank { stringResource(R.string.garage_cur_default) }
+    val monthStart = remember { monthStartMs() }
+    val spent = com.sharkaawy.carlauncher.shared.Garage.total(log.entries.filter { it.ts >= monthStart })
+    val tiles = ArrayList<@Composable (Modifier) -> Unit>()
+    if (spent > 0.0) tiles += { m ->
+        HomeTile(stringResource(R.string.home_cl_spent), com.sharkaawy.carlauncher.shared.Garage.money(spent) + " " + cur, stringResource(R.string.home_cl_this_month), MaterialTheme.colorScheme.onSurface, m, icon = Icons.Rounded.AttachMoney) { onTab(14) }
+    }
+    val got = history.count { it.direction == Direction.RECEIVED && it.ok }
+    val sent = history.count { it.direction == Direction.SENT && it.ok }
+    if (got + sent > 0) tiles += { m ->
+        HomeTile(stringResource(R.string.tab_files), "⬆ $sent   ⬇ $got", stringResource(R.string.home_files_sub), MaterialTheme.colorScheme.onSurface, m) { onTab(1) }
+    }
+    tiles += { m ->
+        val d = device
+        // The same state as the Activation page: activated (yearly with the days left, or for life), in a trial with its days, or in grace after a cancel or an expiry.
+        val licText: Triple<String, String?, Color> = when {
+            d == null -> Triple("—", null, MaterialTheme.colorScheme.onSurfaceVariant)
+            d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.graceDaysLeft >= 0 ->
+                Triple(stringResource(if (d.graceReason == "revoked") R.string.home_lic_revoked else R.string.home_lic_expired), stringResource(R.string.home_lic_days, d.graceDaysLeft), warn)
+            d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.expiresMs > 0 ->
+                Triple(stringResource(R.string.home_licensed), stringResource(R.string.home_lic_days, ((d.expiresMs - System.currentTimeMillis()) / 86_400_000L + 1).toInt().coerceAtLeast(0)), good)
+            d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED -> Triple(stringResource(R.string.home_licensed), stringResource(R.string.home_lic_life), good)
+            d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.TRIAL -> Triple(stringResource(R.string.home_trial), stringResource(R.string.home_lic_days, d.daysLeft), warn)
+            d.status == com.sharkaawy.carlauncher.shared.DeviceStatus.OPEN -> Triple(stringResource(R.string.lic_badge_open), null, good)
+            else -> Triple(stringResource(R.string.lic_badge_off), null, warn)
+        }
+        HomeTile(stringResource(R.string.home_licence), licText.first, licText.second, licText.third, m) { onTab(5) }
+    }
+    tiles += { m ->
+        val newer = version.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE
+        HomeTile(
+            stringResource(R.string.tab_update), BuildConfig.VERSION_NAME,
+            stringResource(if (newer) R.string.home_update_new else if (version.failed) R.string.home_update_unknown else R.string.home_update_ok),
+            if (newer) warn else MaterialTheme.colorScheme.onSurface, m,
+        ) { onTab(6) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { it(Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-            item { Button({ onTab(1) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.files_send), fontSize = 17.sp) } }
         }
     }
 }
