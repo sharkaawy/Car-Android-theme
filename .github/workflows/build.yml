@@ -23,7 +23,11 @@ jobs:
         run: |
           if [ -f app/src/main/assets/fuel_gcc.bin ]; then echo "already there"; exit 0; fi
           mkdir -p app/src/main/assets
-          python3 tools/stations/fetch.py app/src/main/assets/fuel_gcc.bin
+          sudo apt-get install -y -q osmium-tool
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gcc.pbf" https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
+          osmium tags-filter "$RUNNER_TEMP/gcc.pbf" nwr/amenity=fuel -o "$RUNNER_TEMP/fuel.pbf"
+          osmium export "$RUNNER_TEMP/fuel.pbf" -f geojsonseq -o "$RUNNER_TEMP/fuel.geojsonseq"
+          python3 tools/stations/fetch.py app/src/main/assets/fuel_gcc.bin "$RUNNER_TEMP/fuel.geojsonseq"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/src/main/assets/fuel_gcc.bin

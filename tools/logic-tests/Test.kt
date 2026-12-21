@@ -1142,6 +1142,40 @@ fun maintSyncWireTests() {
     server.stop()
 }
 
+fun fuelPlanTests() {
+    // A road due north from (20.0, 57.0): a station every ~0.1° of latitude (~11 km) up to 21.0, then nothing until 23.0.
+    val pts = (1..10).map { 20.0 + it * 0.1 to 57.0 } + listOf(23.0 to 57.0, 23.1 to 57.0) + listOf(20.5 to 59.0)
+    val bytes = java.nio.ByteBuffer.allocate(4 + pts.size * 8).apply { putInt(pts.size); pts.forEach { (a, b) -> putInt(Math.round(a * 1e5).toInt()); putInt(Math.round(b * 1e5).toInt()) } }.array()
+    val st = FuelStations.parse(bytes)
+    eq("stations parsed", st.size, pts.size)
+    eq("damaged file is empty", FuelStations.parse(byteArrayOf(0, 0, 0, 9)).size, 0)
+    val track = (0..30).map { GeoPoint(20.0 + it * 0.003, 57.0) }   // ~10 km driven north
+    val h = FuelPlan.heading(track)!!
+    check("heading north", h < 1.0 || h > 359.0)
+    eq("no heading on a short track", FuelPlan.heading(track.take(3)), null)
+    val here = track.last()
+    val ahead = FuelPlan.ahead(st, here, h)
+    check("the side station is not ahead", ahead.none { it.place.lon > 58 })
+    check("stations sorted", ahead.map { it.km } == ahead.map { it.km }.sorted())
+    eq("all twelve on the road ahead are seen", ahead.size, 12)
+    // Far from the gap: plenty of stations within reach, nothing to say.
+    eq("dense road, enough fuel", FuelPlan.advise(ahead, 300, null), null)
+    // At the last station before the gap (21.0), with fuel for 150 km and ~240 km to the next one.
+    val atEnd = GeoPoint(20.95, 57.0)
+    val a2 = FuelPlan.ahead(st, atEnd, 0.0)
+    val adv = FuelPlan.advise(a2, 150, FuelPlan.nearest(st, atEnd))!!
+    eq("fill up at the next", adv.kind, FuelAdvice.NEXT)
+    check("the next is the 21.0 one", kotlin.math.abs(adv.next.place.lat - 21.0) < 1e-6)
+    check("the gap is long", adv.gapKm > 200)
+    eq("enough fuel for the gap: nothing", FuelPlan.advise(a2, 300, null), null)
+    // Past the last station, inside the gap with too little fuel: no station ahead within reach.
+    val inGap = GeoPoint(21.3, 57.0)
+    val adv3 = FuelPlan.advise(FuelPlan.ahead(st, inGap, 0.0), 100, FuelPlan.nearest(st, inGap))!!
+    eq("no station within reach", adv3.kind, FuelAdvice.NOW)
+    check("nearest is the one behind", kotlin.math.abs(adv3.next.place.lat - 21.0) < 1e-6)
+    eq("lots of fuel: never", FuelPlan.advise(a2, 600, null), null)
+}
+
 fun idMaskTests() {
     eq("mask typed", License.maskId("ab12cd34ef56"), "AB12-CD34-EF56")
     eq("mask junk", License.maskId("Fdsr67hgvcfd"), "FD67-CFD")
@@ -1342,6 +1376,7 @@ fun main() {
     idMaskTests()
     maintSyncTests()
     maintSyncWireTests()
+    fuelPlanTests()
     garageTests()
     pairQrTests()
     chatTests()

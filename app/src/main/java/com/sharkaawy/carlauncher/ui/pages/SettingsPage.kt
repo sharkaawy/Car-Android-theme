@@ -454,6 +454,11 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 Switch(borderOn, { vm.setBorderCardOn(it) })
                 Text(stringResource(R.string.settings_travel_border))
             }
+            val fuelPlanOn by vm.fuelPlanOn.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(fuelPlanOn, { vm.setFuelPlanOn(it) })
+                Text(stringResource(R.string.settings_travel_fuel))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(prayerOn, { vm.setPrayerOn(it) })
                 Text(stringResource(R.string.settings_travel_prayer))

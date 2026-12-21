@@ -824,6 +824,16 @@
         <item>Bahraini dinars</item>
         <item>Kuwaiti dinars</item>
     </string-array>
+    <string name="travel_fuel_next_title">Fill up at the next station</string>
+    <string name="travel_fuel_next_body">The station is about %1$d km ahead, then about %2$d km with no known station, and the fuel lasts about %3$d km before the reserve.</string>
+    <string name="travel_fuel_now_title">No station ahead within your range</string>
+    <string name="travel_fuel_now_body">The fuel lasts about %1$d km before the reserve, and the nearest known station is about %2$d km away.</string>
+    <string name="travel_fuel_go">Open the station in navigation</string>
+    <string name="travel_fuel_later">Later</string>
+    <string name="travel_fuel_you">You</string>
+    <string name="travel_fuel_empty">Empty</string>
+    <string name="travel_fuel_km">%1$d km</string>
+    <string name="settings_travel_fuel">Fuel plan: a warning before long stretches with no station</string>
     <string name="settings_travel_border">A card when crossing into another Gulf country</string>
     <string-array name="prayer_names">
         <item>Fajr</item>

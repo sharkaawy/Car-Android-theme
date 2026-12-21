@@ -824,6 +824,16 @@
         <item>الدينار البحريني</item>
         <item>الدينار الكويتي</item>
     </string-array>
+    <string name="travel_fuel_next_title">عبّئ في المحطة القادمة</string>
+    <string name="travel_fuel_next_body">المحطة بعد نحو %1$d كم، وبعدها نحو %2$d كم بلا محطات معروفة، والبنزين يكفي نحو %3$d كم قبل الاحتياطي.</string>
+    <string name="travel_fuel_now_title">لا محطة أمامك ضمن مدى البنزين</string>
+    <string name="travel_fuel_now_body">البنزين يكفي نحو %1$d كم قبل الاحتياطي، وأقرب محطة معروفة على بعد نحو %2$d كم.</string>
+    <string name="travel_fuel_go">افتح المحطة في الملاحة</string>
+    <string name="travel_fuel_later">لاحقًا</string>
+    <string name="travel_fuel_you">أنت</string>
+    <string name="travel_fuel_empty">نفاد البنزين</string>
+    <string name="travel_fuel_km">%1$d كم</string>
+    <string name="settings_travel_fuel">خطة البنزين: تنبيه قبل المقاطع الطويلة الخالية من المحطات</string>
     <string name="settings_travel_border">بطاقة عند دخول دولة خليجية أخرى</string>
     <string-array name="prayer_names">
         <item>الفجر</item>

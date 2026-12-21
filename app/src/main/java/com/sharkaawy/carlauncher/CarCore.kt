@@ -362,6 +362,8 @@ class CarCore(private val app: Application) {
             val to: com.sharkaawy.carlauncher.shared.GccCountry, val from: com.sharkaawy.carlauncher.shared.GccCountry,
             val localMin: Int, val shiftMin: Int, val method: com.sharkaawy.carlauncher.data.PrayerMethod?, val nextPrayer: Pair<Int, Int>?,
         ) : TravelCard
+        /** Where to fill up on a long drive (see [com.sharkaawy.carlauncher.data.FuelPlan]). */
+        data class Fuel(val advice: com.sharkaawy.carlauncher.data.FuelAdvice, val emptyKm: Int) : TravelCard
     }
     private val _travelCard = MutableStateFlow<TravelCard?>(null)
     val travelCard: StateFlow<TravelCard?> = _travelCard.asStateFlow()
@@ -374,6 +376,42 @@ class CarCore(private val app: Application) {
     private val _borderCardOn = MutableStateFlow(prefs.borderCard)
     val borderCardOn: StateFlow<Boolean> = _borderCardOn.asStateFlow()
     fun setBorderCardOn(on: Boolean) { prefs.borderCard = on; _borderCardOn.value = on; if (!on) { borderCard = null; travelTick() } }
+
+    // ---- Fuel plan: the stations known ahead against the fuel left ----
+    private val _fuelPlanOn = MutableStateFlow(prefs.fuelPlan)
+    val fuelPlanOn: StateFlow<Boolean> = _fuelPlanOn.asStateFlow()
+    fun setFuelPlanOn(on: Boolean) { prefs.fuelPlan = on; _fuelPlanOn.value = on; if (!on) { fuelCard = null; travelTick() } }
+    private val fuelStations: com.sharkaawy.carlauncher.data.FuelStations by lazy {
+        runCatching { app.assets.open("fuel_gcc.bin").use { com.sharkaawy.carlauncher.data.FuelStations.parse(it.readBytes()) } }
+            .getOrDefault(com.sharkaawy.carlauncher.data.FuelStations.EMPTY)
+    }
+    private var fuelCard: TravelCard.Fuel? = null
+    private var fuelCandidate: Int? = null
+    private var fuelCheckedAt = 0L
+    private var fuelSnoozeUntil = 0L
+    /** The station the driver already answered for: no card again about it. */
+    private var fuelAnswered: com.sharkaawy.carlauncher.data.GeoPoint? = null
+
+    /** Every 30 s while driving at road speed: the advice, shown once it says the same twice in a row (a bend can turn the cone). */
+    private fun fuelTick(now: Long) {
+        if (now - fuelCheckedAt < 30_000) return
+        fuelCheckedAt = now
+        val speed = speedKmh.value ?: 0f
+        val usable = _range.value?.toReserveKm
+        val emptyKm = _range.value?.km ?: 0
+        val t = liveTrack.state.value.points
+        val here = t.lastOrNull()
+        val heading = com.sharkaawy.carlauncher.data.FuelPlan.heading(t)
+        if (!_fuelPlanOn.value || speed < 50f || usable == null || here == null || heading == null || now < fuelSnoozeUntil || fuelStations.size == 0) {
+            if (speed >= 5f || !_fuelPlanOn.value) { fuelCard = null; fuelCandidate = null }
+            return
+        }
+        val ahead = com.sharkaawy.carlauncher.data.FuelPlan.ahead(fuelStations, here, heading)
+        val advice = com.sharkaawy.carlauncher.data.FuelPlan.advise(ahead, usable, com.sharkaawy.carlauncher.data.FuelPlan.nearest(fuelStations, here))
+            ?.takeIf { a -> fuelAnswered?.let { com.sharkaawy.carlauncher.data.distanceMeters(it, a.next.place) < 500 } != true }
+        if (advice == null) { fuelCard = null; fuelCandidate = null; return }
+        if (fuelCandidate == advice.kind) fuelCard = TravelCard.Fuel(advice, emptyKm) else fuelCandidate = advice.kind
+    }
 
     /** The Gulf country the car is settled in, null before the first fix there. */
     fun currentCountry(): com.sharkaawy.carlauncher.shared.GccCountry? = borderWatch.settled
@@ -423,11 +461,13 @@ class CarCore(private val app: Application) {
             }
         }
         if (borderCard != null && now > borderUntil) borderCard = null
+        runCatching { fuelTick(now) }
         restTimer.feed(now, speedKmh.value)
         heatTrend.feed(now, obd.value.coolant)
         val heat = if (_heatTrendOn.value) heatTrend.rising(now, thresholds.value.coolantWarn) else null
         _travelCard.value = when {
             heat != null -> TravelCard.Heat(heat.first.toInt(), heat.second.toInt())
+            fuelCard != null -> fuelCard
             borderCard != null -> borderCard
             restTimer.due(now, _restMinutes.value) -> TravelCard.Rest(restTimer.minutes(now))
             _prayerOn.value -> {
@@ -449,13 +489,24 @@ class CarCore(private val app: Application) {
             is TravelCard.Heat -> heatTrend.snooze(now)
             is TravelCard.Prayer -> prayerSeen = "${localCalendar().get(java.util.Calendar.DAY_OF_YEAR)}-${c.which}"
             is TravelCard.Border -> borderCard = null
+            // "Open the station in navigation": the navigation app takes it from here, and this station is not raised again.
+            is TravelCard.Fuel -> {
+                val p = c.advice.next.place
+                fuelAnswered = p; fuelCard = null; fuelCandidate = null
+                navigate(String.format(java.util.Locale.US, "%.6f,%.6f", p.lat, p.lon))
+            }
             null -> Unit
         }
         _travelCard.value = null
     }
 
-    /** "Remind me later" on the break card. */
-    fun travelLater() { restTimer.snooze(System.currentTimeMillis()); _travelCard.value = null }
+    /** "Remind me later" on the break card, and on the fuel card (20 minutes). */
+    fun travelLater() {
+        val now = System.currentTimeMillis()
+        if (_travelCard.value is TravelCard.Fuel) { fuelSnoozeUntil = now + 20 * 60_000L; fuelCard = null; fuelCandidate = null }
+        else restTimer.snooze(now)
+        _travelCard.value = null
+    }
 
     init { scope.launch { while (true) { runCatching { travelTick() }; kotlinx.coroutines.delay(10_000) } } }
 

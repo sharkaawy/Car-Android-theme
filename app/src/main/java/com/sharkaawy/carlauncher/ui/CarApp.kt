@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -525,6 +526,48 @@ private fun ServiceBanner(
     }
 }
 
+/**
+ * The fuel plan's line: the car at the start, the stations ahead as dots, green while the fuel lasts, amber in the reserve and red
+ * past it, with the advised station ringed.
+ */
+@Composable
+private fun FuelLine(a: com.sharkaawy.carlauncher.data.FuelAdvice, emptyKm: Int, modifier: Modifier = Modifier) {
+    val span = maxOf(emptyKm + 30, a.next.km + a.gapKm, 80).coerceAtMost(com.sharkaawy.carlauncher.data.FuelPlan.MAX_KM).toFloat()
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val green = Color(0xFF69F0AE); val amber = Color(0xFFFFD740); val red = Color(0xFFFF8A80)
+    val stops = a.ahead.filter { it.km <= span }
+    Column(modifier) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(26.dp)) {
+            val y = size.height / 2
+            val pad = 13.dp.toPx()
+            val w = size.width - 2 * pad
+            fun x(km: Float): Float { val f = (km / span).coerceIn(0f, 1f); return if (rtl) size.width - pad - f * w else pad + f * w }
+            val usable = a.usableKm.coerceAtLeast(0).toFloat()
+            val reserveEnd = minOf(maxOf(emptyKm.toFloat(), usable), span)
+            val stroke = 6.dp.toPx()
+            drawLine(green, androidx.compose.ui.geometry.Offset(x(0f), y), androidx.compose.ui.geometry.Offset(x(usable), y), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(amber, androidx.compose.ui.geometry.Offset(x(usable), y), androidx.compose.ui.geometry.Offset(x(reserveEnd), y), stroke)
+            drawLine(red, androidx.compose.ui.geometry.Offset(x(reserveEnd), y), androidx.compose.ui.geometry.Offset(x(span), y), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+            stops.forEach { s ->
+                val chosen = s.km == a.next.km && a.kind == com.sharkaawy.carlauncher.data.FuelAdvice.NEXT
+                drawCircle(Color(0xFF1B2440), if (chosen) 10.dp.toPx() else 7.dp.toPx(), androidx.compose.ui.geometry.Offset(x(s.km.toFloat()), y))
+                drawCircle(if (chosen) amber else Color.White, if (chosen) 10.dp.toPx() else 7.dp.toPx(), androidx.compose.ui.geometry.Offset(x(s.km.toFloat()), y), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+            }
+            drawCircle(Color.White, 9.dp.toPx(), androidx.compose.ui.geometry.Offset(x(0f), y))
+            drawCircle(Color(0xFF1B2440), 4.dp.toPx(), androidx.compose.ui.geometry.Offset(x(0f), y))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.travel_fuel_you), fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f))
+            Spacer(Modifier.weight(1f))
+            if (a.kind == com.sharkaawy.carlauncher.data.FuelAdvice.NEXT) {
+                Text("⛽ " + stringResource(R.string.travel_fuel_km, a.next.km), fontSize = 14.sp, color = amber)
+                Spacer(Modifier.weight(1f))
+            }
+            Text(stringResource(R.string.travel_fuel_empty) + " · " + stringResource(R.string.travel_fuel_km, emptyKm.coerceAtLeast(0)), fontSize = 14.sp, color = red)
+        }
+    }
+}
+
 /** The travel card: a break after hours of driving, the engine slowly heating, the next prayer. Calm, no sound. */
 @Composable
 private fun TravelBanner(card: com.sharkaawy.carlauncher.CarCore.TravelCard, onOk: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
@@ -538,6 +581,7 @@ private fun TravelBanner(card: com.sharkaawy.carlauncher.CarCore.TravelCard, onO
         Column(Modifier.weight(1f)) {
             Text(t.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = tone)
             Text(t.body, fontSize = 17.sp)
+            if (card is com.sharkaawy.carlauncher.CarCore.TravelCard.Fuel) FuelLine(card.advice, card.emptyKm, Modifier.fillMaxWidth().padding(top = 10.dp))
         }
         t.later?.let {
             Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onLater).padding(horizontal = 18.dp, vertical = 12.dp)) {

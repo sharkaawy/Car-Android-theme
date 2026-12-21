@@ -10,6 +10,7 @@ data class TravelText(val title: String, val body: String, val ok: String, val l
 const val TRAVEL_GREEN = 0xFF69F0AE.toInt()
 const val TRAVEL_AMBER = 0xFFFFD740.toInt()
 const val TRAVEL_BLUE = 0xFF82B1FF.toInt()
+const val TRAVEL_RED = 0xFFFF8A80.toInt()
 
 /** "3:18 م" in the unit's language. */
 fun clockText(minOfDay: Int): String {
@@ -55,5 +56,17 @@ fun travelText(context: Context, card: CarCore.TravelCard): TravelText = when (c
         }
         lines += context.getString(R.string.travel_border_money, context.resources.getStringArray(R.array.gcc_money).getOrElse(card.to.ordinal) { card.to.currency.uppercase() })
         TravelText(context.getString(R.string.travel_border_title, to), lines.joinToString("\n"), context.getString(R.string.travel_ok), null, TRAVEL_BLUE)
+    }
+    is CarCore.TravelCard.Fuel -> {
+        val a = card.advice
+        if (a.kind == com.sharkaawy.carlauncher.data.FuelAdvice.NEXT) TravelText(
+            context.getString(R.string.travel_fuel_next_title),
+            context.getString(R.string.travel_fuel_next_body, a.next.km, a.gapKm, a.usableKm),
+            context.getString(R.string.travel_fuel_go), context.getString(R.string.travel_fuel_later), TRAVEL_AMBER,
+        ) else TravelText(
+            context.getString(R.string.travel_fuel_now_title),
+            context.getString(R.string.travel_fuel_now_body, a.usableKm.coerceAtLeast(0), a.next.km),
+            context.getString(R.string.travel_fuel_go), context.getString(R.string.travel_fuel_later), TRAVEL_RED,
+        )
     }
 }

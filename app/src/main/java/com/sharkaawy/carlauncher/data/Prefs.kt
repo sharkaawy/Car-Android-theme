@@ -433,6 +433,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("travel_border_card", true)
         set(v) = sp.edit().putBoolean("travel_border_card", v).apply()
 
+    /** Say on a long drive where to fill up (the last station before a long empty stretch). */
+    var fuelPlan: Boolean
+        get() = sp.getBoolean("travel_fuel_plan", true)
+        set(v) = sp.edit().putBoolean("travel_fuel_plan", v).apply()
+
     /** Seconds the alert card stays before it hides itself; 0 = until OK is pressed. */
     var alertCardSec: Int
         get() = sp.getInt("alert_card_sec", 0)
