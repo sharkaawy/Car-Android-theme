@@ -529,8 +529,20 @@ async function admin(env, req, ctx) {
       return json({ ok: true });
     }
     case 'noticeList': {
-      const rows = await db.prepare(`SELECT n.id, n.created, n.title, n.body, n.target, i.name, i.device FROM notices n LEFT JOIN installs i ON i.fp=n.target ORDER BY n.id DESC LIMIT 50`).all();
+      const base = `SELECT n.id, n.created, n.title, n.body, n.target, i.name, i.device,
+          CASE WHEN n.target='all' THEN (SELECT COUNT(*) FROM installs WHERE created<=n.created) ELSE 1 END AS recipients`;
+      const tail = ` FROM notices n LEFT JOIN installs i ON i.fp=n.target ORDER BY n.id DESC LIMIT 50`;
+      let rows;
+      try { rows = await db.prepare(base + `, (SELECT COUNT(*) FROM notice_reads r WHERE r.notice_id=n.id) AS reads` + tail).all(); }
+      catch { rows = await db.prepare(base + `, -1 AS reads` + tail).all(); } // a database before notice_reads
       return json({ ok: true, notices: rows.results.map((r) => ({ ...r, name: r.name || '', device: r.device || '' })) });
+    }
+    case 'noticeReads': {
+      // who read one notice, and when
+      const rows = await db.prepare(`SELECT r.fp, r.at, i.name, i.device,
+          (SELECT c.name FROM chat_fps f JOIN chats c ON c.id=f.chat WHERE f.fp=r.fp) AS chatName
+        FROM notice_reads r LEFT JOIN installs i ON i.fp=r.fp WHERE r.notice_id=?1 ORDER BY r.at DESC LIMIT 500`).bind(int(b.id)).all();
+      return json({ ok: true, reads: rows.results.map((r) => ({ fp: r.fp, at: r.at, name: r.name || '', device: r.device || '', chatName: r.chatName || '' })) });
     }
     case 'chatStatus': {
       if (!['open', 'closed', 'blocked'].includes(b.status)) return json({ error: 'bad request' }, 400);
@@ -1387,8 +1399,28 @@ async function myNotices(env, req) {
   if (!FP_RE.test(fp)) return json({ error: 'bad request' }, 400);
   const i = await env.DB.prepare('SELECT created FROM installs WHERE fp=?1').bind(fp).first();
   if (!i) return json({ ok: true, notices: [] });
-  const rows = await env.DB.prepare("SELECT id, created, title, body FROM notices WHERE target=?1 OR (target='all' AND created>=?2) ORDER BY id DESC LIMIT 50").bind(fp, i.created).all();
+  const q = "SELECT id, created, title, body FROM notices WHERE (target=?1 OR (target='all' AND created>=?2))";
+  let rows;
+  // a notice this app has read is gone from its list (the owner still sees it, with who read it)
+  try { rows = await env.DB.prepare(q + ' AND id NOT IN (SELECT notice_id FROM notice_reads WHERE fp=?1) ORDER BY id DESC LIMIT 50').bind(fp, i.created).all(); }
+  catch { rows = await env.DB.prepare(q + ' ORDER BY id DESC LIMIT 50').bind(fp, i.created).all(); } // a database before notice_reads
   return json({ ok: true, notices: rows.results });
+}
+
+/** The customer app opened its notices page: the ones it showed are read (they will not come back to it). */
+async function readNotices(env, req) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const fp = String(b.fp || '');
+  const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => Number(x)).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 50);
+  if (!FP_RE.test(fp)) return json({ error: 'bad request' }, 400);
+  if (!ids.length) return json({ ok: true, read: 0 });
+  const i = await env.DB.prepare('SELECT created FROM installs WHERE fp=?1').bind(fp).first();
+  if (!i) return json({ error: 'not found' }, 404);
+  const marks = ids.map((_, k) => '?' + (k + 4)).join(',');
+  const r = await env.DB.prepare(`INSERT OR IGNORE INTO notice_reads (notice_id, fp, at) SELECT id, ?1, ?3 FROM notices
+    WHERE id IN (${marks}) AND (target=?1 OR (target='all' AND created>=?2))`).bind(fp, i.created, Date.now(), ...ids).run();
+  return json({ ok: true, read: r.meta.changes });
 }
 
 // ---- installs and notices: each customer app says it is there (with its push token); the owner sends a notice to all of them or to one ----
@@ -1512,6 +1544,7 @@ async function route(request, env, ctx) {
     if (url.pathname === '/api/chat/push') return await chatPush(env, request);
     if (url.pathname === '/api/install') return await installHello(env, request);
     if (url.pathname === '/api/notices') return await myNotices(env, request);
+    if (url.pathname === '/api/notices/read') return await readNotices(env, request);
     if (url.pathname === '/api/chat/poll') return await chatPoll(env, request);
     if (url.pathname === '/api/chat/file') return await chatFileUpload(env, request, ctx);
     if (url.pathname === '/api/chat/got') return await chatFileGot(env, request);

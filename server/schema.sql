@@ -106,6 +106,8 @@ CREATE TABLE IF NOT EXISTS installs (fp TEXT PRIMARY KEY, created INTEGER NOT NU
 CREATE INDEX IF NOT EXISTS installs_last ON installs(last);
 CREATE INDEX IF NOT EXISTS installs_ip ON installs(ip, created);
 CREATE TABLE IF NOT EXISTS notices (id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, target TEXT NOT NULL DEFAULT 'all');
+-- Which customer app read which notice (gone from that app's list; the owner sees who read it).
+CREATE TABLE IF NOT EXISTS notice_reads (notice_id INTEGER NOT NULL, fp TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (notice_id, fp));
 
 -- Chat files waiting to be downloaded (the bytes are in KV under "cf:<id>"; size -1 = an upload ticket of the owner).
 CREATE TABLE IF NOT EXISTS chat_files (id TEXT PRIMARY KEY, chat INTEGER NOT NULL, sender TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, expires INTEGER NOT NULL, got INTEGER NOT NULL DEFAULT 0);

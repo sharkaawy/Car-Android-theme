@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Lock
@@ -51,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharkaawy.carlauncher.shared.InstallRow
+import com.sharkaawy.carlauncher.shared.NoticeRead
+import com.sharkaawy.carlauncher.shared.NoticeRow
 import java.text.DateFormat
 import java.util.Date
 
@@ -66,6 +70,7 @@ internal fun NoticesTab() {
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
+    var readersOf by remember { mutableStateOf<NoticeRow?>(null) }
     LaunchedEffect(Unit) { NoticeHub.load() }
     LaunchedEffect(q) { kotlinx.coroutines.delay(400); NoticeHub.load(q) }
     LaunchedEffect(s.done) { if (s.done) { title = ""; body = ""; kotlinx.coroutines.delay(4000); NoticeHub.clearDone() } }
@@ -152,12 +157,77 @@ internal fun NoticesTab() {
                             )
                         }
                         Text(n.body, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(fmt.format(Date(n.createdMs)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(fmt.format(Date(n.createdMs)), Modifier.weight(1f), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (n.reads >= 0) ReadBadge(n) { readersOf = n }
+                        }
                     }
                 }
             }
         }
     }
+    readersOf?.let { n -> ReadersDialog(n, fmt) { readersOf = null } }
+}
+
+/** How many read a sent notice: "Read by 3 of 10" for everyone, "Read" or "Not read yet" for one; a tap shows who. */
+@Composable
+private fun ReadBadge(n: NoticeRow, onClick: () -> Unit) {
+    val all = n.target == "all"
+    val read = n.reads > 0
+    val tone = if (read) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).border(1.dp, tone.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(if (read) Icons.Rounded.DoneAll else Icons.Rounded.Done, null, Modifier.size(15.dp), tint = tone)
+        Text(
+            when {
+                all -> stringResource(R.string.notice_read_n, n.reads, maxOf(n.reads, n.recipients))
+                read -> stringResource(R.string.notice_read_one)
+                else -> stringResource(R.string.notice_unread_one)
+            },
+            fontSize = 12.sp, color = tone, fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** The customer apps that read one notice, newest read first. */
+@Composable
+private fun ReadersDialog(n: NoticeRow, fmt: DateFormat, onDismiss: () -> Unit) {
+    var rows by remember(n.id) { mutableStateOf<List<NoticeRead>?>(null) }
+    var failed by remember(n.id) { mutableStateOf(false) }
+    LaunchedEffect(n.id) { val r = NoticeHub.readers(n.id); if (r == null) failed = true else rows = r }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notice_readers)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(n.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val list = rows
+                when {
+                    failed -> Text(stringResource(R.string.notice_offline), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    list.isEmpty() -> Text(stringResource(R.string.notice_readers_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(list, key = { it.fp }) { r ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Rounded.DoneAll, null, Modifier.size(18.dp), tint = Color(0xFF4CAF50))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.title, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(fmt.format(Date(r.atMs)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (n.target == "all" && rows != null) {
+                    val left = n.recipients - (rows?.size ?: 0)
+                    if (left > 0) Text(stringResource(R.string.notice_readers_left, left), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.notice_close)) } },
+    )
 }
 
 /**
@@ -240,9 +310,17 @@ internal fun MyNoticesTab() {
     val seenAtOpen = remember { ctx.getSharedPreferences("notices", 0).getLong("seen", 0L) }
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { NoticeHub.loadMine() } }
-    LaunchedEffect(s.rows) { if (s.rows != null) NoticeHub.markSeen() }
+    // what the page showed stays on it while it is open, though the server now counts it read (and will not list it again)
+    val kept = remember { androidx.compose.runtime.mutableStateListOf<NoticeRow>() }
+    LaunchedEffect(s.rows) {
+        val now = s.rows ?: return@LaunchedEffect
+        NoticeHub.markSeen()
+        val fresh = now.filter { r -> kept.none { it.id == r.id } }
+        kept.addAll(fresh); kept.sortByDescending { it.id }
+        NoticeHub.markRead(fresh.map { it.id })
+    }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    val rows = s.rows
+    val rows = if (s.rows == null && kept.isEmpty()) null else kept.toList()
     when {
         rows == null && !s.offline -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         rows.isNullOrEmpty() -> Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -264,6 +342,7 @@ internal fun MyNoticesTab() {
                     }
                 }
             }
+            item { Text(stringResource(R.string.notice_gone_hint), Modifier.fillMaxWidth().padding(vertical = 6.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

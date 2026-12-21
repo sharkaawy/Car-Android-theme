@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.sharkaawy.carlauncher.shared.AdminError
 import com.sharkaawy.carlauncher.shared.InstallList
 import com.sharkaawy.carlauncher.shared.NoticeApi
+import com.sharkaawy.carlauncher.shared.NoticeRead
 import com.sharkaawy.carlauncher.shared.NoticeRow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,18 @@ internal object NoticeHub {
         _unseen.value = 0
     }
 
+    /**
+     * The notices page showed these: the server is told they are read, so they are gone the next time (the page keeps them while it is open).
+     * A server without this (an older one) answers 404 and nothing changes.
+     */
+    fun markRead(ids: List<Long>) {
+        if (BuildConfig.OWNER_TOOLS || !::app.isInitialized || ids.isEmpty()) return
+        scope.launch {
+            runCatching { NoticeApi.read(Hub.serverBase(), ChatHub.fingerprint(app), ids) }
+                .onSuccess { _inbox.update { s -> s.copy(rows = s.rows?.filterNot { it.id in ids }) } }
+        }
+    }
+
     const val EXTRA_OPEN = "open_notices"
 
     /** A notice came: shown as a notification (each its own, so several stay). */
@@ -151,6 +164,12 @@ internal object NoticeHub {
     }
 
     fun clearDone() = _state.update { it.copy(done = false) }
+
+    /** Who read one sent notice (null when the server could not be reached). */
+    suspend fun readers(id: Long): List<NoticeRead>? {
+        val k = Hub.owner.value ?: return null
+        return kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { NoticeApi.readers(Hub.serverBase(), k.privateHex, id) }.getOrNull() }
+    }
 
     /** Closes (1) or opens (2) one customer app, or gives it back to the licence (0); the list shows the new state. */
     fun setLock(fp: String, lock: Int, q: String = "") {

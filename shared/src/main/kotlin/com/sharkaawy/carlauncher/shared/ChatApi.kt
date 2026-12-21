@@ -146,7 +146,13 @@ data class InstallInfo(val createdMs: Long, val lock: Int, val serverNowMs: Long
 data class InstallList(val rows: List<InstallRow>, val total: Int, val reachable: Int)
 
 /** A notice the owner sent: [target] "all" or one install (then [name] / [device] say whose). */
-data class NoticeRow(val id: Long, val createdMs: Long, val title: String, val body: String, val target: String, val name: String, val device: String)
+/** [reads] = how many customer apps read it (-1 when the server does not know yet); [recipients] = how many it was for. */
+data class NoticeRow(val id: Long, val createdMs: Long, val title: String, val body: String, val target: String, val name: String, val device: String, val reads: Int = -1, val recipients: Int = 0)
+
+/** One customer app that read a notice, and when. */
+data class NoticeRead(val fp: String, val atMs: Long, val name: String, val device: String, val chatName: String) {
+    val title: String get() = chatName.ifBlank { name.ifBlank { device.ifBlank { "#" + fp.take(6) } } }
+}
 
 /** Notices from the owner to the customer apps (pushed through Firebase). */
 object NoticeApi {
@@ -159,7 +165,12 @@ object NoticeApi {
 
     fun parseNotices(o: JSONObject): List<NoticeRow> {
         val a = o.optJSONArray("notices") ?: JSONArray()
-        return (0 until a.length()).map { a.getJSONObject(it).let { r -> NoticeRow(r.optLong("id"), r.optLong("created"), r.optString("title"), r.optString("body"), r.optString("target"), r.optString("name"), r.optString("device")) } }
+        return (0 until a.length()).map { a.getJSONObject(it).let { r -> NoticeRow(r.optLong("id"), r.optLong("created"), r.optString("title"), r.optString("body"), r.optString("target"), r.optString("name"), r.optString("device"), r.optInt("reads", -1), r.optInt("recipients", 0)) } }
+    }
+
+    fun parseReads(o: JSONObject): List<NoticeRead> {
+        val a = o.optJSONArray("reads") ?: JSONArray()
+        return (0 until a.length()).map { a.getJSONObject(it).let { r -> NoticeRead(r.optString("fp"), r.optLong("at"), r.optString("name"), r.optString("device"), r.optString("chatName")) } }
     }
 
     /** The customer app says it is there (at start, and when its push token changes). */
@@ -190,6 +201,18 @@ object NoticeApi {
         } catch (e: java.io.IOException) { throw AdminError(0, e.message ?: "offline") } finally { c.disconnect() }
     }
 
+    /** The customer app showed these notices: they are read, and the server will not list them for it again. */
+    fun read(base: String, fp: String, ids: List<Long>) {
+        val c = URL(base.trimEnd('/') + "/api/notices/read").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 15_000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(JSONObject().put("fp", fp).put("ids", JSONArray(ids)).toString().toByteArray()) }
+            if (c.responseCode != 200) throw AdminError(c.responseCode, "HTTP ${c.responseCode}")
+        } catch (e: java.io.IOException) { throw AdminError(0, e.message ?: "offline") } finally { c.disconnect() }
+    }
+
     /** How many of [rows] are newer than the last one seen. */
     fun unseen(rows: List<NoticeRow>, seenId: Long): Int = rows.count { it.id > seenId }
 
@@ -197,6 +220,7 @@ object NoticeApi {
     /** The owner's choice for one customer app: 0 = by the licence, 1 = closed, 2 = opened. */
     fun setLock(base: String, key: String, fp: String, lock: Int) { AdminApi.call(base, key, "installLock", mapOf("fp" to fp, "lock" to lock)) }
     fun notices(base: String, key: String): List<NoticeRow> = parseNotices(AdminApi.call(base, key, "noticeList"))
+    fun readers(base: String, key: String, id: Long): List<NoticeRead> = parseReads(AdminApi.call(base, key, "noticeReads", mapOf("id" to id)))
     /** [to] = "all" or one install's fingerprint. */
     fun send(base: String, key: String, title: String, body: String, to: String) { AdminApi.call(base, key, "notify", mapOf("title" to title, "body" to body, "to" to to)) }
 }

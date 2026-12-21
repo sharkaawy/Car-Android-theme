@@ -538,6 +538,21 @@ eq('one address cannot open many chats', lastO.status, 429);
   eq('another app sees only the ones for everyone', (await (await cpost('/api/notices', { fp: fpJ })).json()).notices.map((n) => n.title), ['New version']);
   eq('an unknown app sees none', (await (await cpost('/api/notices', { fp: '9'.repeat(64) })).json()).notices, []);
   eq('notices need a fingerprint', (await cpost('/api/notices', { fp: 'x' })).status, 400);
+  // read notices leave the customer's list; the owner sees how many read and who
+  const nAll = mine.find((n) => n.title === 'New version').id, nAli = mine.find((n) => n.title === 'Hi Ali').id;
+  eq('a read needs a fingerprint', (await cpost('/api/notices/read', { fp: 'x', ids: [nAll] })).status, 400);
+  eq('an unknown app cannot read', (await cpost('/api/notices/read', { fp: '9'.repeat(64), ids: [nAll] })).status, 404);
+  eq('nothing to read', (await (await cpost('/api/notices/read', { fp: fpI, ids: [] })).json()).read, 0);
+  eq('Ali reads both', (await (await cpost('/api/notices/read', { fp: fpI, ids: [nAll, nAli, nAli, 'x'] })).json()).read, 2);
+  eq('reading again counts once', (await (await cpost('/api/notices/read', { fp: fpI, ids: [nAll] })).json()).read, 0);
+  eq('another app cannot read a notice that is not for it', (await (await cpost('/api/notices/read', { fp: fpJ, ids: [nAli] })).json()).read, 0);
+  eq('read notices are gone from the customer list', (await (await cpost('/api/notices', { fp: fpI })).json()).notices, []);
+  eq('the other app still has its notice', (await (await cpost('/api/notices', { fp: fpJ })).json()).notices.map((n) => n.title), ['New version']);
+  const nl2 = (await adm({ action: 'noticeList' })).body.notices;
+  eq('the owner still sees them, with reads of recipients', nl2.map((n) => [n.title, n.reads, n.recipients]), [['Hi Ali', 1, 1], ['New version', 1, 2]]);
+  const rd = (await adm({ action: 'noticeReads', id: nAll })).body.reads;
+  eq('and who read', rd.map((r) => [r.fp, r.name, r.device, r.at > 0]), [[fpI, 'Ali', 'AAAA-1111-2222', true]]);
+  eq('reads are not public', (await post('/api/admin', JSON.stringify({ action: 'noticeReads', id: nAll }))).status, 401);
   // The owner closes or opens one customer app; the app learns it from its hello (and from a push right away).
   let hi = await (await cpost('/api/install', { fp: fpI }, '7.7.7.60')).json();
   eq('hello gives the first-seen time and lock 0', [hi.created > 0, hi.lock, hi.now >= hi.created], [true, 0, true]);
