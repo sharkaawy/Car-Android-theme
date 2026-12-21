@@ -1096,6 +1096,52 @@ fun maintSyncTests() {
     eq("unknown when never done", MaintSync.standing(MaintSync.defaults()[0], 1.0, now).state, MaintState.UNKNOWN)
 }
 
+/** The whole sync as it runs in the car: the phone's list over HTTP to the unit's repository and the merged answer back. */
+fun maintSyncWireTests() {
+    val store = object : MaintenanceStorage {
+        var saved: List<MaintenanceItem> = emptyList()
+        override fun load() = saved
+        override fun save(items: List<MaintenanceItem>): Boolean { saved = items; return true }
+    }
+    val repo = MaintenanceRepository(store)
+    val tokens = object : HttpReceiver.Tokens { override fun issue(device: String) = "t1"; override fun nameOf(token: String) = if (token == "t1") "Phone" else null }
+    val provider = object : HttpReceiver.Provider {
+        override fun items() = emptyList<UnitItem>()
+        override fun fileFor(id: String): java.io.File? = null
+        override fun maintenanceSync(body: String): String? {
+            val o = runCatching { org.json.JSONObject(body) }.getOrNull() ?: return null
+            val merged = repo.mergeFrom(o.optJSONArray("items") ?: return null)
+            return org.json.JSONObject().put("items", merged).put("odo", 61_234.5).toString()
+        }
+    }
+    val out = java.nio.file.Files.createTempDirectory("maint").toFile()
+    val server = HttpReceiver("1357", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
+        override fun onProgress(name: String, done: Long, total: Long) {}
+        override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) {}
+        override fun onFailed(name: String, reason: String, device: String) {}
+    }, tokens, provider)
+    val port = server.start(20165)
+    val now = System.currentTimeMillis()
+    // The unit changed the tires, the phone (later) the oil: after one sync both sides hold both changes.
+    repo.update("tires") { it.copy(intervalKm = 12_000) }
+    var phone = MaintSync.defaults().map { if (it.id == "oil") MaintSync.done(it, 60_000.0, now + 10) else it }
+    val answer = org.json.JSONObject(UnitClient.syncMaintenance("127.0.0.1", port, "t1", MaintSync.body(phone, 0.0)))
+    phone = MaintSync.merge(phone, MaintSync.parse(answer.optJSONArray("items")))
+    eq("wire: the phone gets the unit's tires", phone.first { it.id == "tires" }.km, 12_000)
+    eq("wire: the unit gets the phone's oil", repo.items.value.first { it.id == "oil" }.lastKm, 60_000.0)
+    eq("wire: the unit keeps it", store.saved.first { it.id == "oil" }.lastKm, 60_000.0)
+    eq("wire: the odometer comes back", answer.optDouble("odo"), 61_234.5)
+    eq("wire: a full list with long notes fits", MaintSync.body(phone.map { it.copy(lastKm = 9_999_999.9, lastMs = Long.MAX_VALUE / 2, mod = Long.MAX_VALUE / 2) }, 9_999_999.9).length < HttpReceiver.MAX_LICENSE_BYTES, true)
+    // A change on the unit after that reaches the phone on the next sync.
+    repo.markDone("brakes", 61_000.0, now + 20)
+    val a2 = org.json.JSONObject(UnitClient.syncMaintenance("127.0.0.1", port, "t1", MaintSync.body(phone, 0.0)))
+    phone = MaintSync.merge(phone, MaintSync.parse(a2.optJSONArray("items")))
+    eq("wire: a later unit change reaches the phone", phone.first { it.id == "brakes" }.lastKm, 61_000.0)
+    eq("wire: the phone's oil is not lost", phone.first { it.id == "oil" }.lastKm, 60_000.0)
+    eq("wire: a wrong token is refused", (runCatching { UnitClient.syncMaintenance("127.0.0.1", port, "x", MaintSync.body(phone, 0.0)) }.exceptionOrNull() as? UnitException)?.status, 403)
+    server.stop()
+}
+
 fun idMaskTests() {
     eq("mask typed", License.maskId("ab12cd34ef56"), "AB12-CD34-EF56")
     eq("mask junk", License.maskId("Fdsr67hgvcfd"), "FD67-CFD")
@@ -1295,6 +1341,7 @@ fun main() {
     prefsTests()
     idMaskTests()
     maintSyncTests()
+    maintSyncWireTests()
     garageTests()
     pairQrTests()
     chatTests()

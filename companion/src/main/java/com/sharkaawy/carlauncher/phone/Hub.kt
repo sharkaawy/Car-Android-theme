@@ -355,20 +355,23 @@ object Hub {
                 }
             }
         }
-        ping()
+        ping(resync = true)
     }
 
     fun stopDiscovery() = discovery.stop()
 
     /** [silent]: check in the background without showing "connecting" (used by the home page's periodic check). */
-    fun ping(silent: Boolean = false) {
+    /** [resync]: the app came back to the front; when the unit is still connected the service list and car settings are caught up anyway (what changed on the screen meanwhile). */
+    fun ping(silent: Boolean = false, resync: Boolean = false) {
         val u = _unit.value ?: run { _reachable.value = null; return }
         if (!silent) _reachable.value = null
         scope.launch {
             val ok = UnitClient.info(u.host, u.port) != null
             _reachable.value = ok
             // The first time the unit answers (after the app opens or the connection comes back) the phone and the unit catch up with each other.
-            if (ok && !syncedThisConnection) { syncedThisConnection = true; syncOnConnect() } else if (!ok) syncedThisConnection = false
+            if (ok && !syncedThisConnection) { syncedThisConnection = true; syncOnConnect() }
+            else if (ok && resync) { syncMaintenance(); syncCarSettings() }
+            else if (!ok) syncedThisConnection = false
         }
     }
 
@@ -399,6 +402,7 @@ object Hub {
                 com.sharkaawy.carlauncher.shared.MaintSync.merge(com.sharkaawy.carlauncher.shared.MaintSync.defaults(), saved),
                 maintPrefs.getString("odo", "0")?.toDoubleOrNull() ?: 0.0,
             )
+            _maintSync.value = MaintSyncState(maintPrefs.getLong("synced_at", 0L), null)
         }
     }
 
@@ -443,10 +447,22 @@ object Hub {
                 val answer = org.json.JSONObject(UnitClient.syncMaintenance(u.host, u.port, u.token, com.sharkaawy.carlauncher.shared.MaintSync.body(cur.rows, cur.odo)))
                 val remote = com.sharkaawy.carlauncher.shared.MaintSync.parse(answer.optJSONArray("items"))
                 val now = _maint.value
-                setMaint(MaintData(com.sharkaawy.carlauncher.shared.MaintSync.merge(now.rows, remote), answer.optDouble("odo", now.odo).takeIf { it >= 0 } ?: now.odo))
-            } catch (_: Exception) { }
+                val next = MaintData(com.sharkaawy.carlauncher.shared.MaintSync.merge(now.rows, remote), answer.optDouble("odo", now.odo).takeIf { it >= 0 } ?: now.odo)
+                if (next != now) setMaint(next)
+                _maintSync.value = MaintSyncState(System.currentTimeMillis(), null)
+                maintPrefs.edit().putLong("synced_at", System.currentTimeMillis()).apply()
+            } catch (e: Exception) {
+                // Kept (not shown as a pop-up) so the service page can say why the list did not reach the screen.
+                val why = when ((e as? UnitException)?.status) { null -> "unreach"; 403 -> "pin"; 404 -> "old"; else -> "bad" }
+                _maintSync.value = _maintSync.value.copy(error = why)
+            }
         }
     }
+
+    /** The last time the service list was exchanged with the unit (0 = never) and, when the latest try failed, why ("unreach", "pin", "old", "bad"). */
+    data class MaintSyncState(val atMs: Long, val error: String?)
+    private val _maintSync = MutableStateFlow(MaintSyncState(0L, null))
+    val maintSync: StateFlow<MaintSyncState> = _maintSync.asStateFlow()
 
     private fun save(u: SavedUnit?) {
         _unit.value = u
@@ -854,6 +870,8 @@ object Hub {
         val before = _carSet.value.odoStart
         if (before != null && "odoStart" !in sent && !carPrefs.getBoolean("d_odoStart", false)) runCatching { GarageStore.shiftOdo(s.odoStart - before) }
         _carSet.value = CarSet(s.odoStart, s.odoNow, s.tank.takeIf { it > 0 } ?: _carSet.value.tank)
+        // The reading is read every minute here, so "done now" on the service page uses today's reading rather than the one from the last sync.
+        if (s.odoNow > 0 && s.odoNow != _maint.value.odo) setMaint(_maint.value.copy(odo = s.odoNow))
         // The unit's price comes to the phone unless the phone has a newer one waiting to go.
         if (s.price > 0.0 && !carPrefs.getBoolean("d_price", false)) {
             val t = com.sharkaawy.carlauncher.shared.Garage.money(s.price)

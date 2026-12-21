@@ -302,7 +302,14 @@
     <string name="tab_maint">Maintenance</string>
     <string name="maint_odo">Screen odometer: %1$d km</string>
     <string name="maint_odo_unknown">The odometer reading is not known yet. Type the starting reading once in Car log › Fuel › Car settings.</string>
-    <string name="maint_sync_hint">The list syncs with the screen by itself when connected, and the newest change from either side is kept.</string>
+    <string name="maint_sync_now">Synced with the screen just now</string>
+    <string name="maint_sync_ago">Last synced with the screen %1$d min ago</string>
+    <string name="maint_sync_never">Not synced with the screen yet</string>
+    <string name="maint_sync_fail">Could not sync: the screen is not connected now</string>
+    <string name="maint_sync_pin">Could not sync: pair the phone with the screen again</string>
+    <string name="maint_sync_old">Could not sync: update the screen app</string>
+    <string name="maint_sync_try">Sync now</string>
+    <string name="maint_sync_hint">The list syncs with the screen by itself when connected and every minute, and the newest change from either side is kept.</string>
     <string name="maint_done_now">Done now</string>
     <string name="maint_edit">Edit</string>
     <string name="maint_unknown">Not set: tap “Done now” after your next service, or open Edit and enter when it was last done</string>

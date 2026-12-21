@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SyncProblem
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -506,7 +508,8 @@ private fun HomeTab(onTab: (Int) -> Unit) {
     val u = unit
     // The connection is checked quietly every 20 seconds while the home page is open, and the car's state is read every minute.
     LaunchedEffect(u?.host) { while (unit != null) { kotlinx.coroutines.delay(20_000); Hub.ping(silent = true) } }
-    LaunchedEffect(u?.host) { if (u != null) Hub.syncMaintenance(); while (unit != null) { Hub.syncCarSettings(); kotlinx.coroutines.delay(60_000) } }
+    // ... and the service list too, so a change made on the screen shows here within a minute.
+    LaunchedEffect(u?.host) { while (unit != null) { Hub.syncMaintenance(); Hub.syncCarSettings(); kotlinx.coroutines.delay(60_000) } }
     val trips by Hub.trips.collectAsStateWithLifecycle()
     LaunchedEffect(u?.host, licensed) { if (u != null && licensed && trips == null) Hub.loadTripsFromUnit() }
     val ctx = LocalContext.current
@@ -1505,8 +1508,9 @@ private fun MaintTab() {
     val trips by Hub.trips.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<com.sharkaawy.carlauncher.shared.MaintRow?>(null) }
     var doing by remember { mutableStateOf<com.sharkaawy.carlauncher.shared.MaintRow?>(null) }
-    // Opening the page asks the unit for its latest list.
-    LaunchedEffect(unit?.host) { Hub.syncMaintenance() }
+    val sync by Hub.maintSync.collectAsStateWithLifecycle()
+    // Opening the page asks the unit for its latest list, and again every 30 seconds while it stays open.
+    LaunchedEffect(unit?.host) { while (unit != null) { Hub.syncMaintenance(); kotlinx.coroutines.delay(30_000) } }
     val now = System.currentTimeMillis()
     val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
     val kmDay = remember(trips, today) { com.sharkaawy.carlauncher.shared.MaintPlan.kmPerDay(trips?.trips.orEmpty(), today) }
@@ -1517,6 +1521,7 @@ private fun MaintTab() {
         item { Text(stringResource(R.string.tab_maint), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         item { MaintSummary(data.odo, kmDay, groups) }
         if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = MaintWarn, fontSize = 14.sp) }
+        else item { MaintSyncLine(sync) }
         groups.filter { it.rows.isNotEmpty() }.forEach { g ->
             item(key = "h_" + g.state) { MaintHeader(g.state, g.rows.size) }
             when (g.state) {
@@ -1551,6 +1556,27 @@ private fun MaintTab() {
         }
         item { Text(stringResource(R.string.maint_sync_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+/** When the list last reached the screen, or why the latest try did not, with a button to try again now. */
+@Composable
+private fun MaintSyncLine(sync: Hub.MaintSyncState) {
+    val ago = sync.atMs.takeIf { it > 0 }?.let { ((System.currentTimeMillis() - it) / 60_000).coerceAtLeast(0) }
+    val text = when {
+        sync.error == "pin" -> stringResource(R.string.maint_sync_pin)
+        sync.error == "old" -> stringResource(R.string.maint_sync_old)
+        sync.error != null -> stringResource(R.string.maint_sync_fail)
+        ago == null -> stringResource(R.string.maint_sync_never)
+        ago == 0L -> stringResource(R.string.maint_sync_now)
+        else -> stringResource(R.string.maint_sync_ago, ago.toInt())
+    }
+    val color = if (sync.error != null) MaintWarn else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (sync.error != null) Icons.Rounded.SyncProblem else Icons.Rounded.Sync, null, Modifier.size(18.dp), tint = color)
+        Spacer(Modifier.width(6.dp))
+        Text(text, Modifier.weight(1f), fontSize = 13.sp, color = color)
+        TextButton({ Hub.syncMaintenance() }) { Text(stringResource(R.string.maint_sync_try)) }
     }
 }
 
