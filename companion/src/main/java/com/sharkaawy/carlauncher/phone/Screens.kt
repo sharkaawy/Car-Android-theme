@@ -1929,6 +1929,9 @@ private val CheckGrey = Color(0xFF9E9E9E)
  */
 @Composable
 private fun TravelCheckTab(onTab: (Int) -> Unit) {
+    // The hand-ticked checks are changed on a page of their own, which comes back here for the review.
+    var editingChecks by remember { mutableStateOf(false) }
+    if (editingChecks) { TravelChecklistEditor { editingChecks = false }; return }
     val unit by Hub.unit.collectAsStateWithLifecycle()
     val maint by Hub.maint.collectAsStateWithLifecycle()
     val now by Hub.carNow.collectAsStateWithLifecycle()
@@ -1936,8 +1939,8 @@ private fun TravelCheckTab(onTab: (Int) -> Unit) {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("travel_check", android.content.Context.MODE_PRIVATE) }
     val nowMs = System.currentTimeMillis()
-    val manualIds = listOf("tires", "fluids", "lights", "kit")
-    val manualNames = listOf(R.string.tc_m_tires, R.string.tc_m_fluids, R.string.tc_m_lights, R.string.tc_m_kit)
+    val manual = remember { TravelChecklist.load(ctx) }
+    val manualIds = manual.map { it.id }
     var ticks by remember { mutableStateOf(manualIds.associateWith { sp.getLong(it, 0L) }) }
     LaunchedEffect(unit?.host) { if (unit != null) { Hub.syncCarSettings(); Hub.syncMaintenance() } }
 
@@ -2044,11 +2047,19 @@ private fun TravelCheckTab(onTab: (Int) -> Unit) {
                 }
             }
         }
-        item { SectionTitle(stringResource(R.string.tc_manual)) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle(stringResource(R.string.tc_manual), Modifier.weight(1f))
+                TextButton({ editingChecks = true }) {
+                    Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.tc_edit))
+                }
+            }
+        }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    manualIds.forEachIndexed { i, id ->
+                    if (manual.isEmpty()) Text(stringResource(R.string.tc_manual_empty), Modifier.padding(12.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    manual.forEach { ck -> val id = ck.id
                         val on = nowMs - (ticks[id] ?: 0L) < 3 * 86_400_000L
                         Row(
                             Modifier.fillMaxWidth().clickable {
@@ -2058,7 +2069,7 @@ private fun TravelCheckTab(onTab: (Int) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             androidx.compose.material3.Checkbox(on, null)
-                            Text(stringResource(manualNames[i]), fontSize = 15.sp)
+                            Text(checkName(ck), fontSize = 15.sp)
                         }
                     }
                 }
