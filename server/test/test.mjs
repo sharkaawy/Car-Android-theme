@@ -70,6 +70,16 @@ eq('download type', d.headers.get('content-type'), 'application/vnd.android.pack
 eq('missing file', (await handle(new Request('https://x/dl/CarLauncher-v9.9.9.apk'), env)).status, 404);
 eq('only release names', (await handle(new Request('https://x/dl/manifest.json'), env)).status, 404);
 eq('no path tricks', (await handle(new Request('https://x/dl/..%2Fx'), env)).status, 404);
+{
+  const broken = { ...env, APKS: { get: async () => { throw new Error('KV down'); } } };
+  const err = console.error; console.error = () => {};
+  const page = await handle(new Request('https://x/dl/CarLauncher-v1.27.0.apk', { headers: { accept: 'text/html' } }), broken);
+  const api = await handle(new Request('https://x/dl/CarLauncher-v1.27.0.apk'), broken);
+  console.error = err;
+  eq('a storage failure is a page, not the worker error', [page.status, (page.headers.get('content-type') || '').startsWith('text/html')], [503, true]);
+  eq('a storage failure for the apps is JSON', [api.status, (await api.json()).error], [503, 'server error']);
+  eq('bad escapes are not found', (await handle(new Request('https://x/dl/%E0%A4%A'), env)).status, 404);
+}
 const rr = await reply('AAAA-BBBB-CCCC');
 eq('the unit is told the uploaded newest version', rr.json.latest && rr.json.latest.code, 52);
 kv.clear();

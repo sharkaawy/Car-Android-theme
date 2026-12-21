@@ -61,7 +61,8 @@ async function latestPublic(env) {
 /** An APK from KV, by its release file name only (nothing else can be fetched through this). */
 async function download(env, name) {
   if (!env.APKS || !/^CarLauncher(Phone|Link)?-v\d+\.\d+\.\d+\.apk$/.test(name)) return json({ error: 'not found' }, 404);
-  const body = await env.APKS.get('apk:' + name, 'arrayBuffer');
+  // Streamed, not read into memory first: the phone apps are ~14 MB.
+  const body = await env.APKS.get('apk:' + name, 'stream');
   if (!body) return json({ error: 'not found' }, 404);
   return new Response(body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'public, max-age=86400' } });
 }
@@ -1461,22 +1462,41 @@ const IMG_CACHE = {};
 const imgBytes = (k) => IMG_CACHE[k] || (IMG_CACHE[k] = Uint8Array.from(atob(IMG[k]), (c) => c.charCodeAt(0)));
 
 export async function handle(request, env, ctx) {
+  // Nothing reaches the visitor as Cloudflare's "Worker threw exception" page: a failure (a storage hiccup, a limit) becomes a short
+  // answer the apps understand, or a plain page for a browser, and is logged.
+  try {
+    return await route(request, env, ctx);
+  } catch (e) {
+    console.error('unhandled', request.method, new URL(request.url).pathname, e && e.stack || e);
+    if (/text\/html/.test(request.headers.get('accept') || '')) {
+      return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#1b2440;color:#fff;text-align:center;padding:40px 16px"><h2>تعذّر فتح الصفحة الآن</h2><p>حدث خطأ مؤقت. حاول مرة أخرى بعد قليل.</p><p dir="ltr">Something went wrong for a moment. Please try again shortly.</p></body>',
+        { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '30', 'cache-control': 'no-store' } });
+    }
+    return json({ error: 'server error' }, 503);
+  }
+}
+
+async function route(request, env, ctx) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/api/ping') return json({ ok: true, service: 'carlink' });
   // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
   if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? await sitePage(env, 'ar') : json({ ok: true, service: 'carlink' });
-  if (request.method === 'GET' && url.pathname === '/en') return sitePage(env, 'en');
-  if (request.method === 'GET' && (url.pathname === '/policies' || url.pathname === '/privacy')) return sitePage(env, 'ar', 'policies');
-  if (request.method === 'GET' && (url.pathname === '/en/policies' || url.pathname === '/en/privacy')) return sitePage(env, 'en', 'policies');
-  if (request.method === 'GET' && url.pathname === '/api/plans') return publicPlans(env);
+  if (request.method === 'GET' && url.pathname === '/en') return await sitePage(env, 'en');
+  if (request.method === 'GET' && (url.pathname === '/policies' || url.pathname === '/privacy')) return await sitePage(env, 'ar', 'policies');
+  if (request.method === 'GET' && (url.pathname === '/en/policies' || url.pathname === '/en/privacy')) return await sitePage(env, 'en', 'policies');
+  if (request.method === 'GET' && url.pathname === '/api/plans') return await publicPlans(env);
   const fo = /^\/font\/(regular|bold)\.woff2$/.exec(url.pathname);
   if (request.method === 'GET' && fo) return new Response(imgBytes('cairo_' + fo[1]), { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
   const im = /^\/img\/([a-z]+)\.webp$/.exec(url.pathname);
   if (request.method === 'GET' && im && IMG[im[1]]) return new Response(imgBytes(im[1]), { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
-  if (request.method === 'GET' && url.pathname === '/api/latest') return latestPublic(env);
-  if (request.method === 'GET' && url.pathname.startsWith('/dl/')) return download(env, decodeURIComponent(url.pathname.slice(4)));
+  if (request.method === 'GET' && url.pathname === '/api/latest') return await latestPublic(env);
+  if (request.method === 'GET' && url.pathname.startsWith('/dl/')) {
+    let name;
+    try { name = decodeURIComponent(url.pathname.slice(4)); } catch { return json({ error: 'not found' }, 404); }
+    return await download(env, name);
+  }
   const cf = /^\/api\/chat\/file\/([0-9a-f]{32})$/.exec(url.pathname);
-  if (request.method === 'GET' && cf) return chatFileGet(env, cf[1]);
+  if (request.method === 'GET' && cf) return await chatFileGet(env, cf[1]);
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
   try {
     if (url.pathname === '/api/check') return await check(env, request);
