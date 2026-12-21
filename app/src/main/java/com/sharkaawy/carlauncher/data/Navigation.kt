@@ -39,6 +39,16 @@ object Navigation {
         return view(context, pkg, uri)
     }
 
+    /**
+     * Ends the route in OsmAnd through its link interface (osmand.api://stop_navigation). Google Maps offers no way for another app
+     * to end its route, so for it this only brings Maps to the front, where its × ends it. True when the request was sent.
+     */
+    fun stop(context: Context, pkg: String?): Boolean {
+        if (pkg == null) return false
+        if (pkg in NavChoice.OSMAND_PKGS) return start(context, Intent(Intent.ACTION_VIEW, Uri.parse(NavChoice.OSMAND_STOP)).setPackage(pkg))
+        return open(context, pkg)
+    }
+
     /** Searches for [query] in the navigation app (OsmAnd searches its downloaded maps, no internet needed). */
     fun search(context: Context, pkg: String?, query: String, near: GeoPoint?): Boolean =
         view(context, pkg, NavChoice.searchUri(query, near))

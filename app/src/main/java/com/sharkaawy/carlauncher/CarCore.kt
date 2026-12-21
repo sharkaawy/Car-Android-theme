@@ -531,6 +531,31 @@ class CarCore(private val app: Application) {
         return handedOver(Navigation.search(app, navPackage(), q, currentSpot()))
     }
 
+    /** Whether a route was handed to the navigation app and not ended here yet. */
+    fun navActive(now: Long = System.currentTimeMillis()) = now < _navSessionUntil.value
+
+    /**
+     * "End route": OsmAnd is told to stop and the launcher comes back after a moment; Google Maps cannot be told, so it is brought to
+     * the front for its × (the answer is then [NavEnd.MAPS_HINT]). Either way the floating button goes away.
+     */
+    enum class NavEnd { STOPPED, MAPS_HINT, NONE }
+    fun endNavigation(): NavEnd {
+        val pkg = navPackage()
+        _navSessionUntil.value = 0L
+        if (pkg == null) return NavEnd.NONE
+        val osmand = pkg in com.sharkaawy.carlauncher.data.NavChoice.OSMAND_PKGS
+        if (!Navigation.stop(app, pkg)) return NavEnd.NONE
+        if (!osmand) return NavEnd.MAPS_HINT
+        scope.launch {
+            delay(1_500)
+            runCatching {
+                app.startActivity(android.content.Intent(app, com.sharkaawy.carlauncher.MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        }
+        return NavEnd.STOPPED
+    }
+
     /** Where the car is now, from the live GPS track (null until there is a fix). */
     fun currentSpot(): com.sharkaawy.carlauncher.data.GeoPoint? = track.value.points.lastOrNull()
     fun showCurrentLocation(label: String): Boolean = currentSpot()?.let { handedOver(Navigation.showLocation(app, navPackage(), it, label)) } ?: false

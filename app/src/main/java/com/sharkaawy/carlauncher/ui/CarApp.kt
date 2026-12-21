@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.font.FontWeight
@@ -198,6 +200,8 @@ fun CarApp(vm: CarCore) {
         // The side bar sits on the left by default, also in Arabic (Settings ← Appearance can move it to the right, or make it follow
         // the language). Only the bar's edge changes: the pages keep reading in the language's own direction.
         val textDir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val barDir = when (railSide) { 0 -> LayoutDirection.Ltr; 1 -> LayoutDirection.Rtl; else -> textDir }
         CompositionLocalProvider(LocalLayoutDirection provides barDir) {
         Row(
@@ -211,7 +215,9 @@ fun CarApp(vm: CarCore) {
                     else androidx.compose.foundation.layout.WindowInsets.safeDrawing.exclude(androidx.compose.foundation.layout.WindowInsets.ime),
                 )
                 // Space the owner chose to keep free for keys or bars the unit draws over the app (Settings → Look and screen).
-                .padding(top = marginTop.dp, bottom = marginBottom.dp),
+                .padding(top = marginTop.dp, bottom = marginBottom.dp)
+                // A tap on anything that is not a button or a field closes the keyboard (some units never close it by themselves).
+                .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus(force = true); keyboard?.hide() }) },
         ) {
             // Navigation rail sits on the start edge, so it mirrors automatically in Arabic (RTL).
             // Short screens (under 700 dp tall, common on cheap head units): icons only, and the rail scrolls.

@@ -57,6 +57,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.KeyboardHide
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,8 +103,14 @@ private fun NavigateTab(vm: CarCore) {
     val here = track.points.lastOrNull()
     var query by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<Int?>(null) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var typing by remember { mutableStateOf(false) }
+    // Some units never take the keyboard away by themselves: it is closed after every search, by its own key here, or a tap elsewhere.
+    fun hideKeyboard() { focus.clearFocus(force = true); keyboard?.hide() }
     fun search(q: String) {
         if (q.isBlank()) return
+        hideKeyboard()
         message = if (vm.searchPlace(q)) null else R.string.maps_not_found
     }
 
@@ -120,11 +129,18 @@ private fun NavigateTab(vm: CarCore) {
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 20.sp),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search(query) }),
+                        trailingIcon = if (typing) {
+                            {
+                                IconButton({ hideKeyboard() }) {
+                                    Icon(Icons.Rounded.KeyboardHide, stringResource(R.string.nav_hide_keyboard), Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        } else null,
                         colors = androidx.compose.material3.TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                         ),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).onFocusChanged { typing = it.isFocused },
                     )
                     GlassChip(true, { search(query) }) {
                         Text(
@@ -135,6 +151,7 @@ private fun NavigateTab(vm: CarCore) {
                 }
             }
             message?.let { Text(stringResource(it), color = Warn, fontSize = 16.sp) }
+            NavActiveCard(vm) { message = it }
 
             if (recent.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,11 +195,42 @@ private fun NavigateTab(vm: CarCore) {
                     items(places, key = { it.id }) { place ->
                         PlaceCard(
                             place, here,
-                            onNavigate = { message = if (vm.navigate(place.query)) null else R.string.maps_not_found },
+                            onNavigate = { hideKeyboard(); message = if (vm.navigate(place.query)) null else R.string.maps_not_found },
                             onDelete = { vm.deletePlace(place.id) },
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * While a route runs in the navigation app: back to it, or end it. OsmAnd ends it at once; Google Maps lets no other app end its route,
+ * so it is brought up with a word on where its × is.
+ */
+@Composable
+private fun NavActiveCard(vm: CarCore, onMessage: (Int?) -> Unit) {
+    val until by vm.navSessionUntil.collectAsStateWithLifecycle()
+    val resumes by vm.resumes.collectAsStateWithLifecycle()
+    val active = remember(until, resumes) { vm.navActive() }
+    if (!active) return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Rounded.Navigation, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.nav_active), Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            GlassChip(false, { vm.openMaps() }) {
+                Text(stringResource(R.string.nav_back_to_route), fontSize = 17.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
+            GlassChip(false, {
+                when (vm.endNavigation()) {
+                    CarCore.NavEnd.MAPS_HINT -> android.widget.Toast.makeText(ctx, R.string.nav_end_maps_hint, android.widget.Toast.LENGTH_LONG).show()
+                    CarCore.NavEnd.NONE -> onMessage(R.string.maps_not_found)
+                    CarCore.NavEnd.STOPPED -> onMessage(null)
+                }
+            }) {
+                Text(stringResource(R.string.nav_end), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Warn, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             }
         }
     }

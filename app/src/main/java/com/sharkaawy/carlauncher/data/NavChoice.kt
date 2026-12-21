@@ -17,6 +17,8 @@ object NavChoice {
     const val OSMAND_FREE_PKG = "net.osmand"
     val OSMAND_PKGS = listOf(OSMAND_PLUS_PKG, OSMAND_FREE_PKG)
     const val GOOGLE_PKG = "com.google.android.apps.maps"
+    /** OsmAnd's link interface: ends the route being followed. */
+    const val OSMAND_STOP = "osmand.api://stop_navigation"
 
     /** The installed OsmAnd, the full one first. */
     fun osmandOf(installed: (String) -> Boolean): String? = OSMAND_PKGS.firstOrNull(installed)

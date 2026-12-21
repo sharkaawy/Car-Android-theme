@@ -749,6 +749,11 @@
     <string name="maint_yesterday">أمس</string>
     <string name="maint_week_ago">قبل أسبوع</string>
     <string name="maint_save">حفظ</string>
+    <string name="nav_hide_keyboard">إخفاء لوحة المفاتيح</string>
+    <string name="nav_active">المسار يعمل الآن في تطبيق الملاحة</string>
+    <string name="nav_back_to_route">العودة إلى المسار</string>
+    <string name="nav_end">إنهاء المسار</string>
+    <string name="nav_end_maps_hint">لا تسمح خرائط Google لتطبيق آخر بإنهاء المسار: اضغط × أسفل الشاشة فيها لإنهائه.</string>
     <string name="nav_search_hint">ابحث عن مكان أو عنوان…</string>
     <string name="nav_search">ابحث</string>
     <string name="nav_recent">آخر عمليات البحث</string>

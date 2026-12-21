@@ -749,6 +749,11 @@
     <string name="maint_yesterday">Yesterday</string>
     <string name="maint_week_ago">A week ago</string>
     <string name="maint_save">Save</string>
+    <string name="nav_hide_keyboard">Hide keyboard</string>
+    <string name="nav_active">A route is running in the navigation app</string>
+    <string name="nav_back_to_route">Back to the route</string>
+    <string name="nav_end">End route</string>
+    <string name="nav_end_maps_hint">Google Maps lets no other app end its route: tap × at the bottom of Maps to end it.</string>
     <string name="nav_search_hint">Search for a place or address…</string>
     <string name="nav_search">Search</string>
     <string name="nav_recent">Recent searches</string>
