@@ -890,6 +890,10 @@
     <string name="rt_past">Past trips</string>
     <string name="rt_started">Started %1$s · day %2$d</string>
     <string name="rt_so_far">Distance so far</string>
+    <string name="rt_expenses">Trip expenses</string>
+    <string name="rt_edit_expense">Edit expense</string>
+    <string name="rt_show_all">Show all (%1$d)</string>
+    <string name="rt_show_less">Show less</string>
     <string name="rt_add_expense">Add spending</string>
     <string name="rt_end">End the trip</string>
     <string name="rt_end_q">End “%1$s”?</string>
@@ -936,6 +940,9 @@
         <item>Food &amp; coffee</item>
         <item>Roads &amp; fees</item>
         <item>Other</item>
+        <item>Car</item>
+        <item>Personal</item>
+        <item>Shopping &amp; gifts</item>
     </string-array>
     <string-array name="gcc_names">
         <item>Oman</item>

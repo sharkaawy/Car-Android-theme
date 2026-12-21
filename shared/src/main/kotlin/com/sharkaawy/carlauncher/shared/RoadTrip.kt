@@ -20,7 +20,12 @@ data class TripExpense(
         const val FOOD = 2
         const val ROAD = 3
         const val OTHER = 4
-        val CATS = listOf(FUEL, HOTEL, FOOD, ROAD, OTHER)
+        const val CAR = 5
+        const val PERSONAL = 6
+        const val SHOP = 7
+        const val MAX_CAT = 7
+        /** In the order they are offered ("other" last; the numbers stay as they were stored). */
+        val CATS = listOf(FUEL, HOTEL, FOOD, ROAD, CAR, PERSONAL, SHOP, OTHER)
     }
 }
 
@@ -108,7 +113,7 @@ object RoadTrips {
                 val e = ex.optJSONObject(j) ?: return@mapNotNull null
                 val amount = e.optDouble("amount", Double.NaN).takeIf { !it.isNaN() && it > 0 } ?: return@mapNotNull null
                 TripExpense(
-                    e.optLong("id"), e.optString("day").take(10), e.optInt("cat", TripExpense.OTHER).coerceIn(0, TripExpense.OTHER), amount,
+                    e.optLong("id"), e.optString("day").take(10), e.optInt("cat", TripExpense.OTHER).let { if (it in 0..TripExpense.MAX_CAT) it else TripExpense.OTHER }, amount,
                     e.optString("cur").lowercase(), e.optDouble("liters", Double.NaN).takeIf { !it.isNaN() && it > 0 }, e.optString("note"),
                 )
             }

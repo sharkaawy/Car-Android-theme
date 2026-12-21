@@ -25,6 +25,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.CarRepair
+import androidx.compose.material.icons.rounded.Toll
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Hotel
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
@@ -213,10 +221,12 @@ private fun RoadTripLive(rt: RoadTrip, all: List<PhoneTrip>, home: String, loadi
     val days = remember(rt, all, today) { RoadTrips.days(rt, all, today) }
     val s = remember(rt, all, today, home) { RoadTrips.summary(rt, all, today, home) }
     var addFor by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<TripExpense?>(null) }
     var dayOpen by remember { mutableStateOf<RoadDay?>(null) }
     var rates by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf(false) }
     addFor?.let { d -> ExpenseDialog(rt, days, d, home) { addFor = null } }
+    editing?.let { e -> ExpenseDialog(rt, days, e.day, home, e) { editing = null } }
     dayOpen?.let { d -> DayDialog(rt, d, home) { dayOpen = null } }
     if (rates) RatesDialog(rt, days, home) { rates = false }
     if (ending) AlertDialog(
@@ -257,6 +267,7 @@ private fun RoadTripLive(rt: RoadTrip, all: List<PhoneTrip>, home: String, loadi
             }
         }
         if (all.isEmpty()) item { Text(stringResource(R.string.rt_no_trips), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { TripExpenses(rt, s, home) { editing = it } }
         item { SectionTitle(stringResource(R.string.rt_days)) }
         days.forEach { d -> item(key = "d" + d.day) { DayRow(d, d.day == today, rt, home) { dayOpen = d } } }
         item { RatesCard(rt, days, s, home) { rates = true } }
@@ -265,6 +276,7 @@ private fun RoadTripLive(rt: RoadTrip, all: List<PhoneTrip>, home: String, loadi
 
 @Composable
 private fun rtl() = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+private fun numText(v: Double) = String.format(Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
 private fun rateText(v: Double) = String.format(Locale.US, "%.4f", v).trimEnd('0').trimEnd('.')
 
 @Composable
@@ -321,14 +333,87 @@ private fun DayRow(d: RoadDay, now: Boolean, rt: RoadTrip, home: String, onClick
 @Composable
 private fun catName(cat: Int): String = LocalContext.current.resources.getStringArray(R.array.rt_cats).getOrElse(cat) { "" }
 
-private val CatTone = listOf(Color(0xFFFFD740), Color(0xFFB388FF), Color(0xFF69F0AE), Color(0xFF40C4FF), Color(0xFFB0BEC5))
+private val CatTone = listOf(
+    Color(0xFFFFD740), Color(0xFFB388FF), Color(0xFF69F0AE), Color(0xFF40C4FF), Color(0xFFB0BEC5),
+    Color(0xFFFF9E80), Color(0xFFF48FB1), Color(0xFF80CBC4),
+)
+
+private fun catIcon(cat: Int) = when (cat) {
+    TripExpense.FUEL -> Icons.Rounded.LocalGasStation
+    TripExpense.HOTEL -> Icons.Rounded.Hotel
+    TripExpense.FOOD -> Icons.Rounded.Restaurant
+    TripExpense.ROAD -> Icons.Rounded.Toll
+    TripExpense.CAR -> Icons.Rounded.CarRepair
+    TripExpense.PERSONAL -> Icons.Rounded.Person
+    TripExpense.SHOP -> Icons.Rounded.ShoppingBag
+    else -> Icons.Rounded.MoreHoriz
+}
+
+/**
+ * The trip's spending so far: the share of each kind, then every expense (newest first, the last few until "show all"); a tap edits one.
+ */
+@Composable
+private fun TripExpenses(rt: RoadTrip, s: RoadSummary, home: String, onEdit: (TripExpense) -> Unit) {
+    if (rt.expenses.isEmpty()) return
+    var all by remember { mutableStateOf(false) }
+    val sign = curSign(home)
+    val list = rt.expenses.sortedWith(compareByDescending<TripExpense> { it.day }.thenByDescending { it.id })
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.rt_expenses), Modifier.weight(1f), fontWeight = FontWeight.Bold, color = Orange1)
+                if (s.total > 0) Text(f1(s.total) + " " + sign, fontWeight = FontWeight.Bold)
+            }
+            if (s.total > 0) {
+                Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
+                    s.byCat.entries.sortedBy { TripExpense.CATS.indexOf(it.key) }.forEach { (c, v) ->
+                        Box(Modifier.weight((v / s.total).toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(CatTone.getOrElse(c) { Color.Gray }))
+                    }
+                }
+                ChipFlow {
+                    s.byCat.entries.sortedByDescending { it.value }.forEach { (c, v) ->
+                        Text("● " + catName(c) + " " + f1(v), color = CatTone.getOrElse(c) { Color.Gray }, fontSize = 13.sp)
+                    }
+                }
+            }
+            (if (all) list else list.take(5)).forEachIndexed { i, e ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ExpenseRow(e, rt, home) { onEdit(e) }
+            }
+            if (list.size > 5) TextButton({ all = !all }) { Text(if (all) stringResource(R.string.rt_show_less) else stringResource(R.string.rt_show_all, list.size)) }
+        }
+    }
+}
+
+/** One expense: its kind (icon and name), note, day, the amount paid and in the home currency; a tap edits it. */
+@Composable
+private fun ExpenseRow(e: TripExpense, rt: RoadTrip, home: String, onClick: () -> Unit) {
+    val inHome = RoadTrips.toHome(e.amount, e.currency, home, rt.rates)
+    val tone = CatTone.getOrElse(e.cat) { Color.Gray }
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(tone.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(catIcon(e.cat), null, Modifier.size(18.dp), tint = tone)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(catName(e.cat) + if (e.note.isNotBlank()) " · " + e.note else "", fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(
+                roadDayName(e.day, "EEEE d/M") + "  ·  " + f1(e.amount) + " " + curSign(e.currency) +
+                    (e.liters?.let { "  ·  " + f1(it) + " " + stringResource(R.string.home_m_liters) } ?: ""),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(inHome?.let { f1(it) + " " + curSign(home) } ?: stringResource(R.string.rt_no_rate), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
 
 /** One day in full: its figures, what was paid that day (and in the home currency), and a text to share. */
 @Composable
 private fun DayDialog(rt: RoadTrip, d: RoadDay, home: String, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var add by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<TripExpense?>(null) }
     if (add) { ExpenseDialog(rt, listOf(d), d.day, home) { add = false }; return }
+    editing?.let { e -> ExpenseDialog(rt, listOf(d), d.day, home, e) { editing = null }; return }
     val live = RoadTripStore.trips.collectAsStateWithLifecycle().value.firstOrNull { it.id == rt.id } ?: rt
     val ex = live.expenses.filter { it.day == d.day }
     val withFuel = d.trips.filter { (it.liters ?: 0f) > 0f && it.km >= 0.5f }
@@ -366,7 +451,7 @@ private fun DayDialog(rt: RoadTrip, d: RoadDay, home: String, onClose: () -> Uni
                 }
                 ex.forEachIndexed { i, e ->
                     val inHome = RoadTrips.toHome(e.amount, e.currency, home, live.rates)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clickable { editing = e }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(cats[i] + if (e.note.isNotBlank()) " · " + e.note else "", fontSize = 14.sp)
                             Text(f1(e.amount) + " " + curSign(e.currency) + (e.liters?.let { "  ·  " + f1(it) + " " + stringResource(R.string.home_m_liters) } ?: ""), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -411,22 +496,26 @@ private fun roadShare(ctx: Context, text: String) {
 
 /** Adds something paid for on [day]: its kind, the amount in the currency it was paid in (the country's by default), litres for fuel. */
 @Composable
-private fun ExpenseDialog(rt: RoadTrip, days: List<RoadDay>, day: String, home: String, onClose: () -> Unit) {
+private fun ExpenseDialog(rt: RoadTrip, days: List<RoadDay>, day: String, home: String, editing: TripExpense? = null, onClose: () -> Unit) {
     val here = days.firstOrNull { it.day == day }?.countries?.lastOrNull() ?: days.lastOrNull { it.countries.isNotEmpty() }?.countries?.lastOrNull()
     val choices = (listOf(home) + listOfNotNull(GccCountry.of(here)?.currency) + rt.expenses.map { it.currency } + GccCountry.entries.map { it.currency }).distinct()
-    var cat by remember { mutableStateOf(TripExpense.FUEL) }
-    var cur by remember { mutableStateOf(GccCountry.of(here)?.currency ?: rt.expenses.lastOrNull()?.currency ?: home) }
-    var amount by remember { mutableStateOf("") }
-    var liters by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var cat by remember { mutableStateOf(editing?.cat ?: TripExpense.FUEL) }
+    var cur by remember { mutableStateOf(editing?.currency ?: GccCountry.of(here)?.currency ?: rt.expenses.lastOrNull()?.currency ?: home) }
+    var amount by remember { mutableStateOf(editing?.amount?.let { numText(it) } ?: "") }
+    var liters by remember { mutableStateOf(editing?.liters?.let { numText(it) } ?: "") }
+    var note by remember { mutableStateOf(editing?.note ?: "") }
     val dec = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val value = parseNum(amount)?.takeIf { it > 0 }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.rt_add_expense)) },
+        title = { Text(stringResource(if (editing != null) R.string.rt_edit_expense else R.string.rt_add_expense)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChipFlow { TripExpense.CATS.forEach { c -> FilterChip(cat == c, { cat = c }, { Text(catName(c)) }) } }
+                ChipFlow {
+                    TripExpense.CATS.forEach { c ->
+                        FilterChip(cat == c, { cat = c }, { Text(catName(c)) }, leadingIcon = { Icon(catIcon(c), null, Modifier.size(16.dp), tint = CatTone.getOrElse(c) { Color.Gray }) })
+                    }
+                }
                 OutlinedTextField(amount, { amount = it.take(12) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.rt_e_amount)) }, suffix = { Text(curSign(cur)) }, keyboardOptions = dec)
                 ChipFlow { choices.forEach { c -> FilterChip(cur == c, { cur = c }, { Text(curSign(c)) }) } }
                 if (cat == TripExpense.FUEL) OutlinedTextField(liters, { liters = it.take(8) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.rt_e_liters)) }, keyboardOptions = dec)
@@ -438,12 +527,21 @@ private fun ExpenseDialog(rt: RoadTrip, days: List<RoadDay>, day: String, home: 
             TextButton({
                 val v = value ?: return@TextButton
                 val live = RoadTripStore.trips.value.firstOrNull { it.id == rt.id } ?: rt
-                val e = TripExpense(System.currentTimeMillis(), day, cat, v, cur, if (cat == TripExpense.FUEL) parseNum(liters)?.takeIf { it > 0 } else null, note.trim())
-                RoadTripStore.update(live.copy(expenses = live.expenses + e))
+                val e = TripExpense(editing?.id ?: System.currentTimeMillis(), editing?.day ?: day, cat, v, cur, if (cat == TripExpense.FUEL) parseNum(liters)?.takeIf { it > 0 } else null, note.trim())
+                RoadTripStore.update(live.copy(expenses = if (editing != null) live.expenses.map { if (it.id == editing.id) e else it } else live.expenses + e))
                 onClose()
             }, enabled = value != null) { Text(stringResource(R.string.site_save)) }
         },
-        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.lic_cancel)) } },
+        dismissButton = {
+            Row {
+                if (editing != null) TextButton({
+                    val live = RoadTripStore.trips.value.firstOrNull { it.id == rt.id } ?: rt
+                    RoadTripStore.update(live.copy(expenses = live.expenses.filter { it.id != editing.id }))
+                    onClose()
+                }) { Text(stringResource(R.string.rt_delete), color = DangerColor) }
+                TextButton(onClose) { Text(stringResource(R.string.lic_cancel)) }
+            }
+        },
     )
 }
 

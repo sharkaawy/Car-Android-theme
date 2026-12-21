@@ -1142,6 +1142,19 @@ fun maintSyncWireTests() {
     server.stop()
 }
 
+fun roadTripCatTests() {
+    val rt = RoadTrip(1, "x", "2026-12-17 06:10", expenses = listOf(
+        TripExpense(1, "2026-12-17", TripExpense.PERSONAL, 5.0, "omr"), TripExpense(2, "2026-12-17", TripExpense.CAR, 3.0, "omr"),
+        TripExpense(3, "2026-12-17", TripExpense.SHOP, 2.0, "omr"),
+    ))
+    val back = RoadTrips.fromJson(RoadTrips.toJson(listOf(rt))).single()
+    eq("new kinds kept", back.expenses.map { it.cat }, listOf(TripExpense.PERSONAL, TripExpense.CAR, TripExpense.SHOP))
+    val odd = RoadTrips.toJson(listOf(rt)).replace("\"cat\":6", "\"cat\":42")
+    eq("unknown kind is other", RoadTrips.fromJson(odd).single().expenses.first().cat, TripExpense.OTHER)
+    eq("other offered last", TripExpense.CATS.last(), TripExpense.OTHER)
+    eq("every kind offered once", TripExpense.CATS.sorted(), (0..TripExpense.MAX_CAT).toList())
+}
+
 fun fuelPlanTests() {
     // A road due north from (20.0, 57.0): a station every ~0.1° of latitude (~11 km) up to 21.0, then nothing until 23.0.
     val pts = (1..10).map { 20.0 + it * 0.1 to 57.0 } + listOf(23.0 to 57.0, 23.1 to 57.0) + listOf(20.5 to 59.0)
@@ -1377,6 +1390,7 @@ fun main() {
     maintSyncTests()
     maintSyncWireTests()
     fuelPlanTests()
+    roadTripCatTests()
     garageTests()
     pairQrTests()
     chatTests()
