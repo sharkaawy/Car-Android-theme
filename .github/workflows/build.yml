@@ -11,6 +11,25 @@ on:
         default: ""
 
 jobs:
+  # The fuel plan's station list (OpenStreetMap). Fetched here once, when it is missing, and committed to the branch.
+  stations:
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the fuel stations when missing
+        run: |
+          if [ -f app/src/main/assets/fuel_gcc.bin ]; then echo "already there"; exit 0; fi
+          mkdir -p app/src/main/assets
+          python3 tools/stations/fetch.py app/src/main/assets/fuel_gcc.bin
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/fuel_gcc.bin
+          git commit -m "Fuel stations of the Gulf countries from OpenStreetMap (ODbL)"
+          git push origin HEAD:${GITHUB_REF_NAME}
+
   logic-tests:
     runs-on: ubuntu-latest
     steps:
