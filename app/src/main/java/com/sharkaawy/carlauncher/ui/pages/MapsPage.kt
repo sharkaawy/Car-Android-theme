@@ -236,6 +236,45 @@ private fun NavActiveCard(vm: CarCore, onMessage: (Int?) -> Unit) {
     }
 }
 
+/**
+ * Only the Google Play OsmAnd is on the unit: its free map downloads run out after a few, so a second country cannot be added. The full
+ * OsmAnd~ (free, no limit) is installed next to it from here, and the launcher uses it from then on.
+ */
+@Composable
+private fun OsmAndFullCard(vm: CarCore, install: CarCore.NavInstall) {
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Explore, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.nav_full_title), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+            when (val st = install) {
+                CarCore.NavInstall.Idle -> {
+                    Text(stringResource(R.string.nav_full_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_full_install), true, Modifier.fillMaxWidth()) { vm.installOsmAnd() }
+                }
+                CarCore.NavInstall.Finding -> Text(stringResource(R.string.nav_setup_finding), fontSize = 16.sp)
+                is CarCore.NavInstall.Downloading -> {
+                    Text(stringResource(R.string.nav_setup_downloading, st.pct), fontSize = 16.sp)
+                    androidx.compose.material3.LinearProgressIndicator(progress = { st.pct / 100f }, Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.nav_setup_then_install), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is CarCore.NavInstall.Ready -> {
+                    Text(stringResource(R.string.nav_setup_then_install), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_open_installer), true, Modifier.fillMaxWidth()) { vm.installOsmAnd() }
+                }
+                CarCore.NavInstall.Failed -> {
+                    Text(stringResource(R.string.nav_setup_failed), fontSize = 15.sp, color = Warn)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_retry), true, Modifier.weight(1f)) { vm.installOsmAnd() }
+                        Action(Icons.Rounded.Map, stringResource(R.string.nav_setup_site), false, Modifier.weight(1f)) { vm.openOsmAndPage() }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** "Get offline navigation ready": install OsmAnd from here, then download the map in it. Gone once both are done. */
 @Composable
 private fun NavSetupCard(vm: CarCore) {
@@ -244,8 +283,9 @@ private fun NavSetupCard(vm: CarCore) {
     val resumes by vm.resumes.collectAsStateWithLifecycle()
     val install by vm.navInstall.collectAsStateWithLifecycle()
     val installed = remember(resumes, install) { vm.osmandInstalled() }
-    val play = remember(resumes) { vm.hasPlayStore() }
+    val limited = remember(resumes, install) { vm.osmandLimited() }
     LaunchedEffect(resumes) { vm.navInstallSettled() }
+    if (mode != com.sharkaawy.carlauncher.data.NavChoice.GOOGLE && limited) { OsmAndFullCard(vm, install); return }
     if (!com.sharkaawy.carlauncher.data.NavChoice.needsSetup(mode, installed, mapDone)) return
     val label = stringResource(R.string.maps_my_car)
 
@@ -262,8 +302,8 @@ private fun NavSetupCard(vm: CarCore) {
             if (!installed) {
                 when (val st = install) {
                     CarCore.NavInstall.Idle -> {
-                        Text(stringResource(if (play) R.string.nav_setup_install_note_play else R.string.nav_setup_install_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Action(Icons.Rounded.CloudDownload, stringResource(if (play) R.string.nav_setup_install_play else R.string.nav_setup_install), true, Modifier.fillMaxWidth()) { vm.installOsmAnd() }
+                        Text(stringResource(R.string.nav_setup_install_note), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Action(Icons.Rounded.CloudDownload, stringResource(R.string.nav_setup_install), true, Modifier.fillMaxWidth()) { vm.installOsmAnd() }
                     }
                     CarCore.NavInstall.Finding -> Text(stringResource(R.string.nav_setup_finding), fontSize = 16.sp)
                     is CarCore.NavInstall.Downloading -> {

@@ -383,6 +383,10 @@ class Prefs(context: Context) {
     var navMapDone: Boolean
         get() = sp.getBoolean("nav_map_done_osmand", false)
         set(v) = sp.edit().putBoolean("nav_map_done_osmand", v).apply()
+    /** The full OsmAnd~ is being installed next to the Google Play one: once it is there, its maps still have to be downloaded. */
+    var navUpgrade: Boolean
+        get() = sp.getBoolean("nav_upgrade_full", false)
+        set(v) = sp.edit().putBoolean("nav_upgrade_full", v).apply()
 
     /** The last searches typed on the Maps page, newest first, one per line. */
     var navRecent: String

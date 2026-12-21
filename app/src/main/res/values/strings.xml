@@ -762,10 +762,13 @@
     <string name="nav_away">%1$s away</string>
     <string name="nav_m">%1$d m</string>
     <string name="nav_km">%1$s km</string>
+    <string name="nav_full_title">Download maps of more countries, no limit</string>
+    <string name="nav_full_note">The OsmAnd installed from Google Play lets only a few maps be downloaded for free. Install the full free OsmAnd~ from F-Droid (next to it, 100 MB or more, Wi-Fi is better), then download in it the maps of every country you travel to. The launcher uses it by itself, and you can then remove the Google Play one.</string>
+    <string name="nav_full_install">Install the full version</string>
     <string name="nav_setup_title">Get offline navigation ready</string>
     <string name="nav_setup_step1">Install the navigation app</string>
-    <string name="nav_setup_step2">Download the map of Oman</string>
-    <string name="nav_setup_install_note">OsmAnd: a free navigation app that works with no internet and runs well on older screens. It is downloaded from F-Droid (100 MB or more, Wi-Fi is better).</string>
+    <string name="nav_setup_step2">Download the maps</string>
+    <string name="nav_setup_install_note">OsmAnd~: a free navigation app that works with no internet, with no limit on maps, and runs well on older screens. It is downloaded from F-Droid (100 MB or more, Wi-Fi is better).</string>
     <string name="nav_setup_install">Install</string>
     <string name="nav_setup_finding">Looking for the latest version…</string>
     <string name="nav_setup_downloading">Downloading… %1$d%%</string>
@@ -774,7 +777,7 @@
     <string name="nav_setup_failed">The download did not work. Check the internet and try again, or open the app\'s website.</string>
     <string name="nav_setup_retry">Try again</string>
     <string name="nav_setup_site">Website</string>
-    <string name="nav_setup_map_note">OsmAnd opens on your area. Download the map of Oman (menu › «Maps &amp; Resources» › Asia › Oman, or tap «Download» when it offers it). Then tap «Done».</string>
+    <string name="nav_setup_map_note">OsmAnd opens on your area. Download the map of your country and of the countries you travel to (menu › «Maps &amp; Resources» › Asia, then the country, or tap «Download» when it offers it). Then tap «Done».</string>
     <string name="nav_setup_open_map">Open and download the map</string>
     <string name="nav_setup_map_done">Done</string>
     <string name="nav_bubble_info">%1$d km/h · %2$s</string>

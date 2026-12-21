@@ -762,10 +762,13 @@
     <string name="nav_away">على بُعد %1$s</string>
     <string name="nav_m">%1$d م</string>
     <string name="nav_km">%1$s كم</string>
+    <string name="nav_full_title">نزّل خرائط دول أكثر بلا حد</string>
+    <string name="nav_full_note">نسخة OsmAnd المثبتة من Google Play تسمح بتنزيل عدد محدود من الخرائط مجانًا. ثبّت النسخة الكاملة المجانية OsmAnd~ من F-Droid (بجانبها، 100 ميغابايت أو أكثر، ويُفضَّل الواي فاي)، ثم نزّل فيها خرائط كل الدول التي تسافر إليها. سيستخدمها التطبيق تلقائيًا، ويمكنك بعدها حذف نسخة Google Play.</string>
+    <string name="nav_full_install">تثبيت النسخة الكاملة</string>
     <string name="nav_setup_title">جهّز الملاحة بدون إنترنت</string>
     <string name="nav_setup_step1">تثبيت تطبيق الملاحة</string>
-    <string name="nav_setup_step2">تنزيل خريطة عُمان</string>
-    <string name="nav_setup_install_note">OsmAnd: تطبيق ملاحة مجاني يعمل دون إنترنت، ويعمل جيداً على الشاشات القديمة. يُنزَّل من F-Droid (100 ميغابايت أو أكثر، ويُفضَّل الواي فاي).</string>
+    <string name="nav_setup_step2">تنزيل الخرائط</string>
+    <string name="nav_setup_install_note">OsmAnd~: تطبيق ملاحة مجاني يعمل دون إنترنت، بلا حد لعدد الخرائط، ويعمل جيداً على الشاشات القديمة. يُنزَّل من F-Droid (100 ميغابايت أو أكثر، ويُفضَّل الواي فاي).</string>
     <string name="nav_setup_install">تثبيت</string>
     <string name="nav_setup_finding">جارٍ البحث عن أحدث إصدار…</string>
     <string name="nav_setup_downloading">جارٍ التنزيل… %1$d٪</string>
@@ -774,7 +777,7 @@
     <string name="nav_setup_failed">تعذّر التنزيل. تحقّق من الإنترنت وأعد المحاولة، أو افتح موقع التطبيق.</string>
     <string name="nav_setup_retry">أعد المحاولة</string>
     <string name="nav_setup_site">موقع التطبيق</string>
-    <string name="nav_setup_map_note">يُفتح OsmAnd على منطقتك. نزّل خريطة عُمان (القائمة › «الخرائط والموارد» › آسيا › عُمان، أو اضغط «تنزيل» حين يعرضه عليك). ثم اضغط «تم».</string>
+    <string name="nav_setup_map_note">يُفتح OsmAnd على منطقتك. نزّل خريطة بلدك وخرائط الدول التي تسافر إليها (القائمة › «الخرائط والموارد» › آسيا، ثم اختر الدولة، أو اضغط «تنزيل» حين يعرضه عليك). ثم اضغط «تم».</string>
     <string name="nav_setup_open_map">افتح ونزّل الخريطة</string>
     <string name="nav_setup_map_done">تم</string>
     <string name="nav_bubble_info">%1$d كم/س · %2$s</string>

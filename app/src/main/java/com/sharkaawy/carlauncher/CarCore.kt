@@ -575,22 +575,15 @@ class CarCore(private val app: Application) {
     fun hasPlayStore() = app.packageManager.getLaunchIntentForPackage(NavChoice.PLAY_STORE_PKG) != null
 
     /**
-     * Installs OsmAnd: from Google Play when the unit has it; otherwise downloads OsmAnd~ from F-Droid (the build that suits the unit's
-     * processor), checks it really is OsmAnd, then opens the system installer.
+     * Installs OsmAnd~ from F-Droid (free, with no limit on maps; the build that suits the unit's processor), checks it really is
+     * OsmAnd, then opens the system installer. Also used next to an OsmAnd from Google Play, whose free maps run out after a few.
      */
     fun installOsmAnd() {
         val st = _navInstall.value
         if (st is NavInstall.Finding || st is NavInstall.Downloading) return
         if (st is NavInstall.Ready && st.file.isFile) { openInstaller(st.file); return }
-        if (hasPlayStore()) {
-            val ok = runCatching {
-                app.startActivity(
-                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NavChoice.PLAY_DETAILS))
-                        .setPackage(NavChoice.PLAY_STORE_PKG).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }.isSuccess
-            if (ok) return
-        }
+        // Always the full OsmAnd~ from F-Droid: the Google Play OsmAnd lets only a few maps be downloaded, so a second country could not be.
+        if (osmandLimited()) prefs.navUpgrade = true
         _navInstall.value = NavInstall.Finding
         scope.launch {
             val file = withContext(Dispatchers.IO) {
@@ -669,11 +662,18 @@ class CarCore(private val app: Application) {
 
     /** After the install: forget the downloaded APK (100 MB or more of cache). */
     fun navInstallSettled() {
-        if (osmandInstalled()) {
+        if (osmandFull() || (osmandInstalled() && !prefs.navUpgrade)) {
             java.io.File(app.cacheDir, "nav").listFiles()?.forEach { it.delete() }
             _navInstall.value = NavInstall.Idle
         }
+        // The full one has just arrived next to the Google Play one: it starts with no maps, so the setup card asks for them again.
+        if (prefs.navUpgrade && osmandFull()) { prefs.navUpgrade = false; setNavMapDone(false) }
     }
+
+    /** OsmAnd~ / OsmAnd+ (no limit on maps) is installed. */
+    fun osmandFull() = Navigation.isInstalled(app, NavChoice.OSMAND_PLUS_PKG)
+    /** Only the Google Play OsmAnd is installed, whose free map downloads are limited. */
+    fun osmandLimited() = !osmandFull() && Navigation.isInstalled(app, NavChoice.OSMAND_FREE_PKG)
 
     /** The official page, for when the download did not work (no internet, blocked site). */
     fun openOsmAndPage(): Boolean = runCatching {
