@@ -459,6 +459,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 Switch(fuelPlanOn, { vm.setFuelPlanOn(it) })
                 Text(stringResource(R.string.settings_travel_fuel))
             }
+            if (fuelPlanOn) Text(stringResource(R.string.settings_travel_fuel_note), fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Switch(prayerOn, { vm.setPrayerOn(it) })
                 Text(stringResource(R.string.settings_travel_prayer))

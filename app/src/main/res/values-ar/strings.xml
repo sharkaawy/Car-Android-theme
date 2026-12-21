@@ -834,6 +834,7 @@
     <string name="travel_fuel_empty">نفاد البنزين</string>
     <string name="travel_fuel_km">%1$d كم</string>
     <string name="settings_travel_fuel">خطة البنزين: تنبيه قبل المقاطع الطويلة الخالية من المحطات</string>
+    <string name="settings_travel_fuel_note">مواقع المحطات من بيانات OpenStreetMap (© مساهمو OpenStreetMap) محفوظة على الشاشة، فتعمل دون إنترنت. والمسافات تقريبية لأن مسار الملاحة غير معروف للتطبيق.</string>
     <string name="settings_travel_border">بطاقة عند دخول دولة خليجية أخرى</string>
     <string-array name="prayer_names">
         <item>الفجر</item>

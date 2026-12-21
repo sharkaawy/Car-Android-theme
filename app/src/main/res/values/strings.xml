@@ -834,6 +834,7 @@
     <string name="travel_fuel_empty">Empty</string>
     <string name="travel_fuel_km">%1$d km</string>
     <string name="settings_travel_fuel">Fuel plan: a warning before long stretches with no station</string>
+    <string name="settings_travel_fuel_note">Station locations come from OpenStreetMap data (© OpenStreetMap contributors) kept on the unit, so it works offline. Distances are approximate, since the app does not know the navigation route.</string>
     <string name="settings_travel_border">A card when crossing into another Gulf country</string>
     <string-array name="prayer_names">
         <item>Fajr</item>
