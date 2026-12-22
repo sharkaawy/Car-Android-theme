@@ -1006,4 +1006,5 @@
     <string name="home_trial_line">Trial · days left: %1$d</string>
     <string name="home_activate">Activate</string>
     <string name="home_last_known">Last known state</string>
+    <string name="home_car_parked">The car is parked</string>
 </resources>

@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -592,14 +593,14 @@ private fun HomeCarNow(onTab: (Int) -> Unit) {
                         Text(stringResource(R.string.home_range_label), fontSize = 11.sp, color = muted, maxLines = 1)
                         Figure(n.rangeKm?.toString() ?: "—", stringResource(R.string.unit_km), 38.sp, 15.sp)
                         Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // "Driving now" only while the screen is reached and said so in the last minutes; else the last known state, in grey
-                            val fresh = reachable == true && System.currentTimeMillis() - n.atMs < 5 * 60_000L
-                            val c = when { n.moving && fresh -> HomeGood; fresh -> MaterialTheme.colorScheme.onSurface; else -> muted }
+                            // not connected, connecting, driving now, or parked: what the screen says only while it is reached
+                            val (label, c) = when (reachable) {
+                                false -> R.string.home_state_off to HomeWarn
+                                null -> R.string.home_state_connecting to muted
+                                true -> if (n.moving) R.string.home_moving to HomeGood else R.string.home_car_parked to MaterialTheme.colorScheme.onSurface
+                            }
                             Box(Modifier.size(8.dp).background(c, androidx.compose.foundation.shape.CircleShape))
-                            Text(
-                                stringResource(when { n.moving && fresh -> R.string.home_moving; n.moving -> R.string.home_last_known; else -> R.string.home_parked }),
-                                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c,
-                            )
+                            Text(stringResource(label), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c)
                         }
                     }
                 }
@@ -642,7 +643,7 @@ private fun MetaItem(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 private fun FuelGauge(pct: Float?) {
     val p = (pct ?: 0f).coerceIn(0f, 100f)
     val low = pct != null && p <= 20f
-    Box(Modifier.size(width = 136.dp, height = 104.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.width(136.dp).then(Modifier.heightIn(min = 100.dp)), contentAlignment = Alignment.TopCenter) {
         androidx.compose.foundation.Canvas(Modifier.size(width = 136.dp, height = 76.dp)) {
             val w = 11.dp.toPx()
             val d = size.width - w
