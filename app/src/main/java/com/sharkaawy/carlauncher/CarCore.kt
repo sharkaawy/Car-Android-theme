@@ -391,6 +391,7 @@ class CarCore(private val app: Application) {
     private var fuelSnoozeUntil = 0L
     /** The station the driver already answered for: no card again about it. */
     private var fuelAnswered: com.sharkaawy.carlauncher.data.GeoPoint? = null
+    private var fuelLastLitres: Float? = null
 
     /** Every 30 s while driving at road speed: the advice, shown once it says the same twice in a row (a bend can turn the cone). */
     private fun fuelTick(now: Long) {
@@ -398,6 +399,13 @@ class CarCore(private val app: Application) {
         fuelCheckedAt = now
         val speed = speedKmh.value ?: 0f
         val usable = _range.value?.toReserveKm
+        // a fill-up (the fuel left rose; litres, not km, which also move with the driving): the station answered for and a "later"
+        // are forgotten, so the next trip past it is advised again
+        _range.value?.let { r ->
+            val litres = r.km * r.l100 / 100f
+            fuelLastLitres?.let { if (litres > it + 8f) { fuelAnswered = null; fuelSnoozeUntil = 0L } }
+            fuelLastLitres = litres
+        }
         val emptyKm = _range.value?.km ?: 0
         val t = liveTrack.state.value.points
         val here = t.lastOrNull()
