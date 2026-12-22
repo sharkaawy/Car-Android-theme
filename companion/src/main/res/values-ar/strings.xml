@@ -1015,4 +1015,17 @@
     <string name="home_activate">فعّل الآن</string>
     <string name="home_last_known">آخر حالة معروفة</string>
     <string name="home_car_parked">السيارة متوقفة</string>
+    <string name="trips_longest_day">أطول يوم: %1$s · %2$s كم</string>
+    <string name="trips_avg_km">المتوسط %1$s كم</string>
+    <string name="trips_consumption">الاستهلاك</string>
+    <string name="trips_unit_l">لتر</string>
+    <string name="trips_unit_l100">لتر/100</string>
+    <plurals name="trips_days_n">
+        <item quantity="zero">لا أيام</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%d أيام</item>
+        <item quantity="many">%d يومًا</item>
+        <item quantity="other">%d يوم</item>
+    </plurals>
 </resources>

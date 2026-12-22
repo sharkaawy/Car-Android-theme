@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Sync
@@ -1057,19 +1059,6 @@ private fun SendPlaceDialog(onClose: () -> Unit) {
     )
 }
 
-@Composable
-private fun MonthFigure(value: String, label: String, now: Float, before: Float, modifier: Modifier, higherIsBetter: Boolean = false, valueColor: Color? = null) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = valueColor ?: Color.Unspecified)
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        val change = if (before > 0f && now > 0f) ((now - before) / before * 100f).roundToInt() else null
-        Text(
-            when { change == null -> " "; change > 0 -> "▲ $change%"; change < 0 -> "▼ ${-change}%"; else -> "= 0%" },
-            fontSize = 12.sp, color = when { change == null || change == 0 -> MaterialTheme.colorScheme.onSurfaceVariant; (change > 0) != higherIsBetter -> MaintBad; else -> MaintGood },
-        )
-    }
-}
-
 /** Finding a unit on the Wi-Fi, or typing its address and the PIN it shows. */
 /** Opens Google's QR scanner and pairs with the unit whose code is read (address and PIN in one). */
 private fun scanToPair(ctx: android.content.Context) {
@@ -1527,67 +1516,152 @@ private fun TripsHero(
         period == V.MONTH -> monthTitle(com.sharkaawy.carlauncher.shared.Days.text(range.from).take(7))
         else -> com.sharkaawy.carlauncher.shared.Days.ymd(range.from).first.toString()
     }
+    val HF = com.sharkaawy.carlauncher.shared.HomeFigures
+    val days = remember(cur) { TripsCsv.byDay(cur) }
+    val longest = days.filter { it.km > 0f }.maxByOrNull { it.km }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (range != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.trips_older)) }
-                Text(title, Modifier.weight(1f), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+                Text(title, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
                 if (range != null) IconButton(onNewer, enabled = back > 0) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.trips_newer)) }
             }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(fmt1(s.km).removeSuffix(".0"), fontSize = 36.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
-                Text(stringResource(R.string.unit_km), fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
-            }
-            Text(
-                androidx.compose.ui.res.pluralStringResource(R.plurals.trips_n, s.trips, s.trips) + "  ·  " + stringResource(R.string.trips_drive_time, s.minutes / 60, s.minutes % 60),
-                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TripBarsChart(bars)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val c = TripsCsv.cost(s.liters, price)
-                val box = Modifier.weight(1f).background(Color(0x12FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(vertical = 10.dp)
-                if (c != null) {
-                    MonthFigure(fmt1(c), if (currency.isBlank()) stringResource(R.string.home_m_cost) else stringResource(R.string.home_m_cost_cur, curSign(currency)), c, TripsCsv.cost(prev.sumOf { (it.liters ?: 0f).toDouble() }.toFloat(), price) ?: 0f, box)
-                } else {
-                    MonthFigure(fmt1(s.liters), stringResource(R.string.home_m_liters), s.liters, prev.sumOf { (it.liters ?: 0f).toDouble() }.toFloat(), box)
+            // the distance with its change against the period before, then trips, driving time and days
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(fmt1(s.km).removeSuffix(".0"), fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
+                        Text(stringResource(R.string.unit_km), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = muted, modifier = Modifier.padding(bottom = 5.dp))
+                    }
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.trips_n, s.trips, s.trips) + " · " +
+                            stringResource(R.string.trips_drive_time, s.minutes / 60, s.minutes % 60) +
+                            (if (days.isNotEmpty()) " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.trips_days_n, days.size, days.size) else ""),
+                        fontSize = 12.sp, color = muted, maxLines = 1,
+                    )
                 }
+                if (range != null) HF.changePct(s.km, prev.sumOf { it.km.toDouble() }.toFloat())?.let { ch ->
+                    // more distance is neither good nor bad: shown in a neutral tone
+                    Text(
+                        when { ch > 0 -> "▲ $ch%"; ch < 0 -> "▼ ${-ch}%"; else -> "= 0%" },
+                        Modifier.padding(bottom = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(Color(0x1AFFFFFF)).padding(horizontal = 9.dp, vertical = 2.dp),
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            TripBarsChart(bars)
+            if (longest != null && days.size > 1) {
+                val d = com.sharkaawy.carlauncher.shared.Days.of(longest.day)?.let { dayText(it, "d MMMM") } ?: longest.day
+                Text(
+                    stringResource(R.string.trips_longest_day, d, fmt1(longest.km).removeSuffix(".0")),
+                    Modifier.padding(top = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 9.dp, vertical = 2.dp),
+                    fontSize = 11.sp, color = muted, maxLines = 1,
+                )
+            }
+            // the three figures in one strip, split by thin lines, each against the period before
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(Color(0x38090C1E))
+                    .border(1.dp, Color(0x14FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+            ) {
+                val cell = Modifier.weight(1f).padding(vertical = 9.dp)
+                val line = @Composable { Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x14FFFFFF))) }
+                val c = TripsCsv.cost(s.liters, price)
+                val prevL = prev.sumOf { (it.liters ?: 0f).toDouble() }.toFloat()
+                if (c != null) StripFigure(String.format(java.util.Locale.US, "%.2f", c), curSign(currency).ifBlank { null }, stringResource(R.string.home_m_cost), HF.changePct(c, TripsCsv.cost(prevL, price) ?: 0f), false, cell)
+                else StripFigure(fmt1(s.liters), stringResource(R.string.trips_unit_l), stringResource(R.string.home_m_liters), HF.changePct(s.liters, prevL), false, cell)
+                line()
                 val l = V.l100(cur)
-                MonthFigure(l?.let { fmt1(it) } ?: "—", stringResource(R.string.home_m_l100), l ?: 0f, V.l100(prev) ?: 0f, box)
-                val e = V.eco(cur)
-                MonthFigure(e?.toString() ?: "—", stringResource(R.string.trips_stat_eco), (e ?: 0).toFloat(), (V.eco(prev) ?: 0).toFloat(), box, higherIsBetter = true, valueColor = e?.let { ecoColor(it) })
+                StripFigure(l?.let { fmt1(it) } ?: "—", stringResource(R.string.trips_unit_l100), stringResource(R.string.trips_consumption), l?.let { HF.changePct(it, V.l100(prev) ?: 0f) }, false, cell)
+                line()
+                val e = V.eco(cur); val pe = V.eco(prev)
+                StripFigure(
+                    e?.toString() ?: "—", "/100", stringResource(R.string.trips_stat_eco), null, true, cell, valueColor = e?.let { ecoColor(it) },
+                    points = if (e != null && pe != null && pe > 0) e - pe else null,
+                )
             }
             TextButton({ more = !more }, Modifier.align(Alignment.CenterHorizontally)) {
-                Text(stringResource(if (more) R.string.trips_less else R.string.trips_more), fontSize = 13.sp)
+                Text(stringResource(if (more) R.string.trips_less else R.string.trips_more), fontSize = 12.5.sp)
+                Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
             }
-            if (more) SummaryCards(s, price, currency)
+            if (more) { SummaryCards(s, price, currency); Spacer(Modifier.height(8.dp)) }
         }
     }
 }
 
-/** A bar for each day (or month): today's in yellow; laid out right to left in Arabic like the text. */
+/** One figure of the strip: the value with its unit, its name, and the change (or points) against the period before. */
+@Composable
+private fun StripFigure(value: String, unit: String?, label: String, change: Int?, higherIsBetter: Boolean, modifier: Modifier, valueColor: Color? = null, points: Int? = null) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = valueColor ?: Color.Unspecified, lineHeight = 22.sp)
+            if (unit != null) Text(unit, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
+        }
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        val d = points ?: change
+        if (d != null) {
+            val good = if (d == 0) null else (d > 0) == higherIsBetter
+            Text(
+                when { d > 0 -> "▲ $d"; d < 0 -> "▼ ${-d}"; else -> "= 0" } + if (points == null) "%" else "",
+                fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                color = when (good) { null -> MaterialTheme.colorScheme.onSurfaceVariant; true -> MaintGood; false -> MaintBad },
+            )
+        }
+    }
+}
+
+/** A bar for each day (or month): today's in yellow, empty days left blank, a dashed line at the average of the days driven;
+ *  laid out right to left in Arabic like the text. */
 @Composable
 private fun TripBarsChart(b: com.sharkaawy.carlauncher.shared.TripBars) {
     if (b.km.isEmpty()) return
     val max = (b.km.maxOrNull() ?: 0f).coerceAtLeast(1f)
-    val bar = Orange1.copy(alpha = 0.7f); val now = Color(0xFFFFD740); val empty = Color(0x1AFFFFFF)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
-            val n = b.km.size
-            val gap = 3.dp.toPx()
-            val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
-            val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-            b.km.forEachIndexed { i, v ->
-                val h = if (v <= 0f) 3.dp.toPx() else (v / max * size.height).coerceAtLeast(4.dp.toPx())
-                val x = (if (rtl) n - 1 - i else i) * (w + gap)
-                drawRoundRect(
-                    if (i == b.today) now else if (v <= 0f) empty else bar,
-                    androidx.compose.ui.geometry.Offset(x, size.height - h), androidx.compose.ui.geometry.Size(w, h),
-                    androidx.compose.ui.geometry.CornerRadius(w / 3, w / 3),
+    val driven = b.km.filter { it > 0f }
+    val avg = if (driven.size > 1) driven.sum() / driven.size else null
+    val bar = Orange1.copy(alpha = 0.75f); val now = Color(0xFFFFD740)
+    val base = Color(0x1FFFFFFF); val avgLine = Color(0x59FFFFFF)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.fillMaxWidth().height(84.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val n = b.km.size
+                val gap = (if (n > 20) 3.dp else 6.dp).toPx()
+                val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
+                val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                val top = 14.dp.toPx() // room for the average label
+                val h0 = size.height - top
+                b.km.forEachIndexed { i, v ->
+                    if (v <= 0f) return@forEachIndexed
+                    val h = (v / max * h0).coerceAtLeast(4.dp.toPx())
+                    val x = (if (rtl) n - 1 - i else i) * (w + gap)
+                    drawRoundRect(
+                        if (i == b.today) now else bar,
+                        androidx.compose.ui.geometry.Offset(x, size.height - h), androidx.compose.ui.geometry.Size(w, h),
+                        androidx.compose.ui.geometry.CornerRadius(minOf(w / 3, 4.dp.toPx())),
+                    )
+                }
+                drawLine(base, androidx.compose.ui.geometry.Offset(0f, size.height - 0.5f), androidx.compose.ui.geometry.Offset(size.width, size.height - 0.5f), 1.dp.toPx())
+                if (avg != null) {
+                    val y = size.height - avg / max * h0
+                    drawLine(avgLine, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+                }
+            }
+            if (avg != null) {
+                // the label sits at the far end of the average line, just above it
+                val frac = avg / max
+                Text(
+                    stringResource(R.string.trips_avg_km, fmt1(avg).removeSuffix(".0")),
+                    Modifier.align(Alignment.BottomEnd).padding(bottom = (70.dp * frac) + 2.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(Color(0xCC33305E)).padding(horizontal = 5.dp),
+                    fontSize = 9.5.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
                 )
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(0, b.labels.size / 2, b.labels.size - 1).distinct().forEach { Text(b.labels[it], fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            listOf(0, b.labels.size / 2, b.labels.size - 1).distinct().forEach { Text(b.labels[it], fontSize = 10.sp, color = muted) }
         }
     }
 }
