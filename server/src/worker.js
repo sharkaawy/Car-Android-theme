@@ -544,6 +544,30 @@ async function admin(env, req, ctx) {
         FROM notice_reads r LEFT JOIN installs i ON i.fp=r.fp WHERE r.notice_id=?1 ORDER BY r.at DESC LIMIT 500`).bind(int(b.id)).all();
       return json({ ok: true, reads: rows.results.map((r) => ({ fp: r.fp, at: r.at, name: r.name || '', device: r.device || '', chatName: r.chatName || '' })) });
     }
+    case 'noticeResend': {
+      // the notice again, as a push, to the recipients that have not read it yet (it is still in their list); no new notice is made
+      const n = await db.prepare('SELECT id, created, title, body, target FROM notices WHERE id=?1').bind(int(b.id)).first();
+      if (!n) return json({ error: 'not found' }, 404);
+      if (!env.FCM_SERVICE_ACCOUNT) return json({ error: 'push off' }, 503);
+      const all = n.target === 'all';
+      let rows;
+      try {
+        rows = await db.prepare(`SELECT i.fp, i.push FROM installs i WHERE ${all ? 'i.created<=?2' : 'i.fp=?2'} AND i.push!=''
+          AND i.fp NOT IN (SELECT fp FROM notice_reads WHERE notice_id=?1) ORDER BY i.last DESC LIMIT 40`).bind(n.id, all ? n.created : n.target).all();
+      } catch { return json({ error: 'not ready' }, 503); } // a database before notice_reads
+      const tokens = rows.results.map((r) => r.push);
+      const dead = await fcmSend(env, tokens, { type: 'notice', title: n.title, body: n.body });
+      for (const t of dead) await db.prepare("UPDATE installs SET push='' WHERE push=?1").bind(t).run();
+      return json({ ok: true, sent: tokens.length - dead.length });
+    }
+    case 'noticeDelete': {
+      // gone for the owner and from every customer list
+      const id = int(b.id);
+      const r = await db.prepare('DELETE FROM notices WHERE id=?1').bind(id).run();
+      if (!r.meta.changes) return json({ error: 'not found' }, 404);
+      try { await db.prepare('DELETE FROM notice_reads WHERE notice_id=?1').bind(id).run(); } catch { /* a database before notice_reads */ }
+      return json({ ok: true });
+    }
     case 'chatStatus': {
       if (!['open', 'closed', 'blocked'].includes(b.status)) return json({ error: 'bad request' }, 400);
       const r = await db.prepare("UPDATE chats SET status=?2 WHERE id=?1 AND status!='merged'").bind(int(b.cid), b.status).run();
@@ -1408,6 +1432,8 @@ async function myNotices(env, req) {
 }
 
 /** The customer app opened its notices page: the ones it showed are read (they will not come back to it). */
+const NOTICE_READS_SQL = 'CREATE TABLE IF NOT EXISTS notice_reads (notice_id INTEGER NOT NULL, fp TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (notice_id, fp))';
+
 async function readNotices(env, req) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
@@ -1418,8 +1444,11 @@ async function readNotices(env, req) {
   const i = await env.DB.prepare('SELECT created FROM installs WHERE fp=?1').bind(fp).first();
   if (!i) return json({ error: 'not found' }, 404);
   const marks = ids.map((_, k) => '?' + (k + 4)).join(',');
-  const r = await env.DB.prepare(`INSERT OR IGNORE INTO notice_reads (notice_id, fp, at) SELECT id, ?1, ?3 FROM notices
+  const mark = () => env.DB.prepare(`INSERT OR IGNORE INTO notice_reads (notice_id, fp, at) SELECT id, ?1, ?3 FROM notices
     WHERE id IN (${marks}) AND (target=?1 OR (target='all' AND created>=?2))`).bind(fp, i.created, Date.now(), ...ids).run();
+  let r;
+  // a database made before 1.76.0 has no notice_reads yet: it is made here, so no manual migration is needed
+  try { r = await mark(); } catch { await env.DB.prepare(NOTICE_READS_SQL).run(); r = await mark(); }
   return json({ ok: true, read: r.meta.changes });
 }
 

@@ -540,6 +540,7 @@ eq('one address cannot open many chats', lastO.status, 429);
   eq('notices need a fingerprint', (await cpost('/api/notices', { fp: 'x' })).status, 400);
   // read notices leave the customer's list; the owner sees how many read and who
   const nAll = mine.find((n) => n.title === 'New version').id, nAli = mine.find((n) => n.title === 'Hi Ali').id;
+  sql.exec('DROP TABLE notice_reads'); // a database made before 1.76.0: the first read makes the table
   eq('a read needs a fingerprint', (await cpost('/api/notices/read', { fp: 'x', ids: [nAll] })).status, 400);
   eq('an unknown app cannot read', (await cpost('/api/notices/read', { fp: '9'.repeat(64), ids: [nAll] })).status, 404);
   eq('nothing to read', (await (await cpost('/api/notices/read', { fp: fpI, ids: [] })).json()).read, 0);
@@ -553,6 +554,23 @@ eq('one address cannot open many chats', lastO.status, 429);
   const rd = (await adm({ action: 'noticeReads', id: nAll })).body.reads;
   eq('and who read', rd.map((r) => [r.fp, r.name, r.device, r.at > 0]), [[fpI, 'Ali', 'AAAA-1111-2222', true]]);
   eq('reads are not public', (await post('/api/admin', JSON.stringify({ action: 'noticeReads', id: nAll }))).status, 401);
+  // again to those that did not read; deleting
+  sql.prepare('UPDATE installs SET push=? WHERE fp=?').run('tokTwo_' + 'w'.repeat(40), fpJ);
+  sent.length = 0;
+  eq('again to the ones that did not read', (await adm({ action: 'noticeResend', id: nAll })).body.sent, 1);
+  eq('only they get it, as the same notice', sent.map((m) => [m.token, m.data.type, m.data.title]), [['tokTwo_' + 'w'.repeat(40), 'notice', 'New version']]);
+  sent.length = 0;
+  eq('a notice read by its one customer goes to nobody', [(await adm({ action: 'noticeResend', id: nAli })).body.sent, sent.length], [0, 0]);
+  eq('no new notice is made', (await adm({ action: 'noticeList' })).body.notices.length, 2);
+  eq('resend an unknown notice', (await adm({ action: 'noticeResend', id: 999 })).status, 404);
+  eq('resending is for the owner only', (await post('/api/admin', JSON.stringify({ action: 'noticeResend', id: nAll }))).status, 401);
+  sql.prepare("UPDATE installs SET push='' WHERE fp=?").run(fpJ);
+  eq('delete a notice', (await adm({ action: 'noticeDelete', id: nAll })).body.ok, true);
+  eq('gone for the owner', (await adm({ action: 'noticeList' })).body.notices.map((n) => n.title), ['Hi Ali']);
+  eq('and for the customers', (await (await cpost('/api/notices', { fp: fpJ })).json()).notices, []);
+  eq('its reads go with it', sql.prepare('SELECT COUNT(*) AS n FROM notice_reads WHERE notice_id=?').get(nAll).n, 0);
+  eq('delete it again', (await adm({ action: 'noticeDelete', id: nAll })).status, 404);
+  eq('deleting is for the owner only', (await post('/api/admin', JSON.stringify({ action: 'noticeDelete', id: nAli }))).status, 401);
   // The owner closes or opens one customer app; the app learns it from its hello (and from a push right away).
   let hi = await (await cpost('/api/install', { fp: fpI }, '7.7.7.60')).json();
   eq('hello gives the first-seen time and lock 0', [hi.created > 0, hi.lock, hi.now >= hi.created], [true, 0, true]);

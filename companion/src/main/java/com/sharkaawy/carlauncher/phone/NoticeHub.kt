@@ -171,6 +171,25 @@ internal object NoticeHub {
         return kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { NoticeApi.readers(Hub.serverBase(), k.privateHex, id) }.getOrNull() }
     }
 
+    /** The notice again to whoever has not read it: how many it went to, or null on a failure (the error is in the state). */
+    suspend fun resend(id: Long): Int? {
+        val k = Hub.owner.value ?: return null
+        return kotlinx.coroutines.withContext(Dispatchers.IO) {
+            try { NoticeApi.resend(Hub.serverBase(), k.privateHex, id) } catch (e: AdminError) { _state.update { it.copy(error = fail(e)) }; null }
+        }
+    }
+
+    /** Deletes one sent notice; it leaves the list at once. */
+    fun delete(id: Long) {
+        val k = Hub.owner.value ?: return
+        scope.launch {
+            try {
+                NoticeApi.delete(Hub.serverBase(), k.privateHex, id)
+                _state.update { s -> s.copy(sent = s.sent.filterNot { it.id == id }, error = null) }
+            } catch (e: AdminError) { _state.update { it.copy(error = fail(e)) } }
+        }
+    }
+
     /** Closes (1) or opens (2) one customer app, or gives it back to the licence (0); the list shows the new state. */
     fun setLock(fp: String, lock: Int, q: String = "") {
         val k = Hub.owner.value ?: return

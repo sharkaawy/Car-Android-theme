@@ -154,6 +154,9 @@ data class NoticeRead(val fp: String, val atMs: Long, val name: String, val devi
     val title: String get() = chatName.ifBlank { name.ifBlank { device.ifBlank { "#" + fp.take(6) } } }
 }
 
+/** [ratePct] is -1 when the server does not count reads (or no one could read yet). */
+data class NoticeStats(val sent: Int, val ratePct: Int, val unread: Int)
+
 /** Notices from the owner to the customer apps (pushed through Firebase). */
 object NoticeApi {
     fun parseInstalls(o: JSONObject): InstallList {
@@ -221,6 +224,16 @@ object NoticeApi {
     fun setLock(base: String, key: String, fp: String, lock: Int) { AdminApi.call(base, key, "installLock", mapOf("fp" to fp, "lock" to lock)) }
     fun notices(base: String, key: String): List<NoticeRow> = parseNotices(AdminApi.call(base, key, "noticeList"))
     fun readers(base: String, key: String, id: Long): List<NoticeRead> = parseReads(AdminApi.call(base, key, "noticeReads", mapOf("id" to id)))
+    /** The notice again, as a push, to its recipients that have not read it: how many it went to. */
+    fun resend(base: String, key: String, id: Long): Int = AdminApi.call(base, key, "noticeResend", mapOf("id" to id)).optInt("sent", 0)
+    /** Gone for the owner and from every customer list. */
+    fun delete(base: String, key: String, id: Long) { AdminApi.call(base, key, "noticeDelete", mapOf("id" to id)) }
+    /** The owner's page: how many were sent, the share of recipients that read them, and how many no one read. */
+    fun stats(rows: List<NoticeRow>): NoticeStats {
+        val known = rows.filter { it.reads >= 0 }
+        val reach = known.sumOf { maxOf(it.recipients, it.reads) }
+        return NoticeStats(rows.size, if (known.isEmpty() || reach == 0) -1 else known.sumOf { it.reads } * 100 / reach, known.count { it.reads == 0 })
+    }
     /** [to] = "all" or one install's fingerprint. */
     fun send(base: String, key: String, title: String, body: String, to: String) { AdminApi.call(base, key, "notify", mapOf("title" to title, "body" to body, "to" to to)) }
 }
