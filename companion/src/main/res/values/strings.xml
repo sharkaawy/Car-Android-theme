@@ -978,4 +978,31 @@
         <item>Bahrain</item>
         <item>Kuwait</item>
     </string-array>
+    <string name="home_hello_morning">Good morning</string>
+    <string name="home_hello_evening">Good evening</string>
+    <string name="home_fuel_low">Low</string>
+    <string name="home_range_label">Range left (about)</string>
+    <string name="home_faults_none">No faults</string>
+    <string name="home_faults_n">%1$d faults</string>
+    <string name="home_alert_off_t">The screen is not connected</string>
+    <string name="home_alert_off_s">Join the Wi-Fi the screen is on, and make sure the phone link is on in the screen\'s settings.</string>
+    <string name="home_retry">Try again</string>
+    <string name="home_alert_update_t">Version %1$s is out</string>
+    <string name="home_alert_update_s">Tap to update the app.</string>
+    <string name="home_details">Details</string>
+    <string name="home_month_vs2">Against the same days of last month</string>
+    <string name="home_day_of">Day %1$d of %2$d</string>
+    <string name="home_k_km">Distance</string>
+    <string name="home_k_l100">Consumption</string>
+    <string name="home_k_fuel">Fuel</string>
+    <string name="home_k_spent">Expenses</string>
+    <string name="home_maint">Service</string>
+    <string name="home_next">Next</string>
+    <string name="home_trip_min">%1$d min</string>
+    <string name="home_trip_kmh">%1$d km/h</string>
+    <string name="home_sc_log">Expenses</string>
+    <string name="home_sc_maint">Service</string>
+    <string name="home_sc_trips">Trips</string>
+    <string name="home_trial_line">Trial · days left: %1$d</string>
+    <string name="home_activate">Activate</string>
 </resources>

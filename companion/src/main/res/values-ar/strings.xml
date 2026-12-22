@@ -986,4 +986,31 @@
         <item>البحرين</item>
         <item>الكويت</item>
     </string-array>
+    <string name="home_hello_morning">صباح الخير</string>
+    <string name="home_hello_evening">مساء الخير</string>
+    <string name="home_fuel_low">منخفض</string>
+    <string name="home_range_label">المدى المتبقي تقريبًا</string>
+    <string name="home_faults_none">لا أعطال</string>
+    <string name="home_faults_n">الأعطال: %1$d</string>
+    <string name="home_alert_off_t">الشاشة غير متصلة</string>
+    <string name="home_alert_off_s">اتصل بشبكة الواي فاي التي تتصل بها الشاشة، وتأكد أن الربط مع الهاتف مفعّل في إعدادات الشاشة.</string>
+    <string name="home_retry">إعادة المحاولة</string>
+    <string name="home_alert_update_t">الإصدار %1$s متاح</string>
+    <string name="home_alert_update_s">اضغط لتحديث التطبيق.</string>
+    <string name="home_details">التفاصيل</string>
+    <string name="home_month_vs2">مقارنة بالأيام نفسها من الشهر الماضي</string>
+    <string name="home_day_of">اليوم %1$d من %2$d</string>
+    <string name="home_k_km">المسافة</string>
+    <string name="home_k_l100">الاستهلاك</string>
+    <string name="home_k_fuel">الوقود</string>
+    <string name="home_k_spent">المصروفات</string>
+    <string name="home_maint">الصيانة</string>
+    <string name="home_next">القادمة</string>
+    <string name="home_trip_min">%1$d دقيقة</string>
+    <string name="home_trip_kmh">%1$d كم/س</string>
+    <string name="home_sc_log">المصروفات</string>
+    <string name="home_sc_maint">الصيانة</string>
+    <string name="home_sc_trips">الرحلات</string>
+    <string name="home_trial_line">الفترة التجريبية · الأيام المتبقية: %1$d</string>
+    <string name="home_activate">فعّل الآن</string>
 </resources>

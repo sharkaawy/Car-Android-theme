@@ -12,10 +12,14 @@ object AppLocale {
         else -> null
     }
 
-    /** [base] with the chosen language (and its text direction) applied, and the same set as the default for dates and numbers. */
+    /** [base] with the chosen language (and its text direction) applied, and the same set as the default for dates and numbers (always written 0-9). */
     fun wrap(base: Context, code: String): Context {
         var ctx = base
-        localeFor(code)?.let { locale ->
+        // numbers are always 0-9, also when the words are Arabic
+        @Suppress("DEPRECATION") val shown = base.resources.configuration.locale
+        val chosen = localeFor(code)
+        val locale = com.sharkaawy.carlauncher.shared.LatinDigits.of(chosen ?: shown)
+        if (chosen != null || locale != shown) {
             Locale.setDefault(locale)
             val config = Configuration(base.resources.configuration)
             config.setLocale(locale)

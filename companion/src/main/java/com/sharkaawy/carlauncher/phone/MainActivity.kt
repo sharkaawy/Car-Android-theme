@@ -11,17 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
-    /** The language chosen inside the app (Arabic / English); none = the phone's own language. */
-    override fun attachBaseContext(base: android.content.Context) {
-        val lang = base.getSharedPreferences("ui", 0).getString("lang", "").orEmpty()
-        if (lang.isEmpty()) { super.attachBaseContext(base); return }
-        val locale = java.util.Locale(lang)
-        java.util.Locale.setDefault(locale)
-        val cfg = android.content.res.Configuration(base.resources.configuration)
-        cfg.setLocale(locale)
-        cfg.setLayoutDirection(locale)
-        super.attachBaseContext(base.createConfigurationContext(cfg))
-    }
+    /** The language chosen inside the app (Arabic / English); none = the phone's own language. Numbers are always 0-9. */
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(PhoneLocale.wrap(base))
 
     private var tab by mutableIntStateOf(0)
 
