@@ -14,6 +14,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.BuildCircle
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -149,16 +156,9 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
     val canSend = !ui.busy && plans != null && (if (isRenew) unitOk && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else (unitId.isEmpty() || unitOk) && name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        // The quickest way to reach the owner: the chat page (the answer comes back there and as a notification).
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.chat_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.chat_contact_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button({ onTab(15) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.chat_open)) }
-                }
-            }
-        }
+        // The quickest way to reach the owner: a question or a technical problem goes as the first message of the chat,
+        // tagged with its kind (a problem also carries the app and phone versions); the answer comes back there.
+        item { AskCard(onTab) }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -287,5 +287,41 @@ internal fun RenewalsPanel() {
             text = { OutlinedTextField(reason, { reason = it.take(200) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.renew_reason)) }, minLines = 2) },
             confirmButton = { TextButton({ Hub.decideRenewal(r.id, false, reason, filter); rejecting = null }) { Text(stringResource(R.string.renew_reject)) } },
             dismissButton = { TextButton({ rejecting = null }) { Text(stringResource(R.string.cust_close)) } })
+    }
+}
+
+/** A question or a technical problem: its kind, the words, and send; it opens the chat where the message goes and the answer comes. */
+@Composable
+private fun AskCard(onTab: (Int) -> Unit) {
+    var tech by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf("") }
+    val tagQ = stringResource(R.string.ask_tag_question)
+    val tagT = stringResource(R.string.ask_tag_tech)
+    val appV = stringResource(R.string.ask_app_v, BuildConfig.VERSION_NAME)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.ask_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!tech, { tech = false }, label = { Text(stringResource(R.string.ask_question)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.HelpOutline, null, Modifier.size(18.dp)) })
+                FilterChip(tech, { tech = true }, label = { Text(stringResource(R.string.ask_tech)) },
+                    leadingIcon = { Icon(Icons.Rounded.BuildCircle, null, Modifier.size(18.dp)) })
+            }
+            Text(stringResource(if (tech) R.string.ask_hint_tech else R.string.ask_hint_question), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(
+                text, { text = it.take(1000) }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(if (tech) R.string.ask_field_tech else R.string.ask_field_question)) }, minLines = 3, maxLines = 6,
+            )
+            Button(
+                {
+                    val tail = if (tech) "\n—\n$appV · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}" else ""
+                    ChatHub.pending = "【" + (if (tech) tagT else tagQ) + "】\n" + text.trim() + tail
+                    text = ""
+                    onTab(15)
+                },
+                Modifier.fillMaxWidth(), enabled = text.trim().length >= 3,
+            ) { Text(stringResource(R.string.ask_send)) }
+            TextButton({ onTab(15) }, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.chat_open)) }
+        }
     }
 }

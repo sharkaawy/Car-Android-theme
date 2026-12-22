@@ -175,6 +175,9 @@ internal object ChatHub {
         }
     }
 
+    /** A message written on the contact page, sent once the chat is open. */
+    @Volatile var pending: String? = null
+
     fun sendMine(text: String) {
         val body = text.trim()
         val token = prefs.getString("token", null)

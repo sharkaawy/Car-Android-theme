@@ -91,6 +91,8 @@ private fun CustomerChat() {
     val s by ChatHub.mine.collectAsStateWithLifecycle()
     var first by remember { mutableStateOf(true) }
     WhileShown(Unit, 3000) { if (first) { first = false; ChatHub.openMine() } else ChatHub.pollMine() }
+    // a question or a problem written on the contact page goes as soon as the chat is open
+    LaunchedEffect(s.loaded) { if (s.loaded) ChatHub.pending?.let { ChatHub.pending = null; ChatHub.sendMine(it) } }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChatError(s.error)
         Messages(s.messages, mineIsOwner = false, loaded = s.loaded, empty = R.string.chat_empty_customer)

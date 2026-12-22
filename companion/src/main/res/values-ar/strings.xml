@@ -1028,4 +1028,15 @@
         <item quantity="many">%d يومًا</item>
         <item quantity="other">%d يوم</item>
     </plurals>
+    <string name="ask_title">الاستفسارات والدعم</string>
+    <string name="ask_question">استفسار</string>
+    <string name="ask_tech">مشكلة فنية</string>
+    <string name="ask_hint_question">اسأل عن أي شيء يخص التطبيق أو الشاشة، ويصلك الرد في المحادثة وبإشعار.</string>
+    <string name="ask_hint_tech">اذكر ما حدث وأين، وكيف يمكن أن يتكرر. يُضاف إصدار التطبيق والهاتف تلقائيًا، ويمكنك إرفاق صورة في المحادثة بعد الإرسال.</string>
+    <string name="ask_field_question">سؤالك</string>
+    <string name="ask_field_tech">صف المشكلة</string>
+    <string name="ask_send">أرسل</string>
+    <string name="ask_tag_question">استفسار</string>
+    <string name="ask_tag_tech">مشكلة فنية</string>
+    <string name="ask_app_v">التطبيق %1$s</string>
 </resources>

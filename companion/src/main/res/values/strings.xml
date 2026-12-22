@@ -1016,4 +1016,15 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
+    <string name="ask_title">Questions and support</string>
+    <string name="ask_question">Question</string>
+    <string name="ask_tech">Technical problem</string>
+    <string name="ask_hint_question">Ask anything about the app or the screen; the answer comes in the chat and as a notification.</string>
+    <string name="ask_hint_tech">Say what happened, where, and how to make it happen again. The app and phone versions are added for you, and you can attach a picture in the chat after sending.</string>
+    <string name="ask_field_question">Your question</string>
+    <string name="ask_field_tech">Describe the problem</string>
+    <string name="ask_send">Send</string>
+    <string name="ask_tag_question">Question</string>
+    <string name="ask_tag_tech">Technical problem</string>
+    <string name="ask_app_v">App %1$s</string>
 </resources>
