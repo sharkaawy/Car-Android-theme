@@ -185,7 +185,9 @@ class PhoneReceiver(
         try {
             val port = r.start()
             server = r
+            this.port = port
             announce(port)
+            watchNetwork()
             _state.update { State(running = true, urls = localAddresses().map { "http://$it:$port" }, pin = pin, paired = paired.values.sorted()) }
         } catch (e: Exception) {
             _state.update { State(error = e.message ?: e.javaClass.simpleName, paired = paired.values.sorted()) }
@@ -193,10 +195,52 @@ class PhoneReceiver(
     }
 
     fun stop() {
+        unwatchNetwork()
         unannounce()
         server?.stop()
         server = null
         _state.update { it.copy(running = false, current = null) }
+    }
+
+    private var port = 0
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private val refresh = Runnable { networkChanged() }
+
+    /**
+     * The unit joined (or left) a Wi-Fi network after the server started, as at every ignition: the announcement is made again on the
+     * new network so the phone finds the unit by itself, and the address shown is brought up to date. Settles 2 s after the last change.
+     */
+    private fun watchNetwork() {
+        if (netCallback != null) return
+        runCatching {
+            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                private fun later() { main.removeCallbacks(refresh); main.postDelayed(refresh, 2_000) }
+                override fun onAvailable(network: android.net.Network) = later()
+                override fun onLost(network: android.net.Network) = later()
+                override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) = later()
+            }
+            // every network, not only Wi-Fi: a unit on the phone's hotspot, or with Ethernet, is found the same way
+            cm.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), cb)
+            netCallback = cb
+        }
+    }
+
+    private fun unwatchNetwork() {
+        main.removeCallbacks(refresh)
+        val cb = netCallback ?: return
+        netCallback = null
+        runCatching { (app.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(cb) }
+    }
+
+    private fun networkChanged() {
+        if (server == null) return
+        val urls = localAddresses().map { "http://$it:$port" }
+        // announced again even at the same address: after the network dropped, the old announcement no longer reaches anyone
+        unannounce()
+        if (urls.isNotEmpty()) main.postDelayed({ if (server != null && registration == null) announce(port) }, 500)
+        _state.update { it.copy(urls = urls) }
     }
 
     /** Lets phones on the same network find the unit by name (no address to type). */

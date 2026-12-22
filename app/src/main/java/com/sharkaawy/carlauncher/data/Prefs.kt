@@ -179,9 +179,9 @@ class Prefs(context: Context) {
         get() = sp.getInt("ui_scale_pct", 0)
         set(v) = sp.edit().putInt("ui_scale_pct", v).apply()
 
-    /** Keep the phone-link server running while the launcher runs, not only while its settings panel is open. */
+    /** Keep the phone-link server running while the launcher runs, not only while its settings panel is open (on unless switched off). */
     var receiverAlways: Boolean
-        get() = sp.getBoolean("receiver_always", false)
+        get() = sp.getBoolean("receiver_always", true)
         set(v) = sp.edit().putBoolean("receiver_always", v).apply()
 
     /** When the trial of the theme started (0 = not yet), and a random id for units that report no usable Android id. */

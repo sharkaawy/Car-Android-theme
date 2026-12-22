@@ -335,6 +335,7 @@ object Hub {
         val sp = a.getSharedPreferences("unit", 0)
         val token = sp.getString("token", null)
         if (token != null) _unit.value = SavedUnit(sp.getString("name", "") ?: "", sp.getString("host", "") ?: "", sp.getInt("port", 8765), token)
+        watchWifi()
     }
 
     fun clearMessage() { _message.value = null }
@@ -342,23 +343,61 @@ object Hub {
 
     // ---- finding the unit ----
     fun startDiscovery() {
+        onScreen = true
         discovery.start()
         startInbox()
-        // The unit's address changes between networks (a hotspot hands out new ones): follow it by name when it shows up.
-        scope.launch {
-            repeat(20) {
-                delay(1500)
-                val saved = _unit.value ?: return@repeat
-                for (f in discovery.found.value) {
-                    val info = UnitClient.info(f.host, f.port) ?: continue
-                    if (info.unitName == saved.name && (f.host != saved.host || f.port != saved.port)) save(saved.copy(host = f.host, port = f.port))
-                }
-            }
-        }
+        followUnit()
         ping(resync = true)
     }
 
-    fun stopDiscovery() = discovery.stop()
+    fun stopDiscovery() { onScreen = false; discovery.stop() }
+
+    @Volatile private var onScreen = false
+    private var followJob: kotlinx.coroutines.Job? = null
+
+    /** The unit's address changes between networks (a hotspot hands out new ones): it is followed by name when it shows up. */
+    private fun followUnit() {
+        followJob?.cancel()
+        followJob = scope.launch {
+            repeat(20) {
+                delay(1500)
+                if (followByName()) ping(silent = true)
+            }
+        }
+    }
+
+    /** True when the saved unit was found at a new address (which is saved). */
+    private fun followByName(): Boolean {
+        val saved = _unit.value ?: return false
+        for (f in discovery.found.value) {
+            if (f.host == saved.host && f.port == saved.port) continue
+            val info = UnitClient.info(f.host, f.port) ?: continue
+            if (info.unitName == saved.name) { save(saved.copy(host = f.host, port = f.port)); return true }
+        }
+        return false
+    }
+
+    /**
+     * The phone joined a Wi-Fi network (the car's, or home): the unit is looked for again and connected to straight away, with no need to
+     * reopen the app. The search is restarted because Android's stops finding anything once the network under it changes.
+     */
+    private fun watchWifi() {
+        runCatching {
+            val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val req = android.net.NetworkRequest.Builder().addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI).build()
+            cm.registerNetworkCallback(req, object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) { scope.launch { delay(2_000); wifiChanged() } }
+                // the unit may still be reachable another way (the phone's own hotspot): checked rather than assumed gone
+                override fun onLost(network: android.net.Network) { scope.launch { delay(1_500); ping(silent = true) } }
+            })
+        }
+    }
+
+    private fun wifiChanged() {
+        if (_unit.value == null) return
+        if (onScreen) { discovery.stop(); discovery.start(); followUnit() }
+        ping(silent = true)
+    }
 
     /** [silent]: check in the background without showing "connecting" (used by the home page's periodic check). */
     /** [resync]: the app came back to the front; when the unit is still connected the service list and car settings are caught up anyway (what changed on the screen meanwhile). */
@@ -366,7 +405,8 @@ object Hub {
         val u = _unit.value ?: run { _reachable.value = null; return }
         if (!silent) _reachable.value = null
         scope.launch {
-            val ok = UnitClient.info(u.host, u.port) != null
+            // not at the saved address: maybe at a new one on this network (found by name)
+            val ok = UnitClient.info(u.host, u.port) != null || (followByName() && _unit.value?.let { UnitClient.info(it.host, it.port) } != null)
             _reachable.value = ok
             // The first time the unit answers (after the app opens or the connection comes back) the phone and the unit catch up with each other.
             if (ok && !syncedThisConnection) { syncedThisConnection = true; syncOnConnect() }
