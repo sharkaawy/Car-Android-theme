@@ -1005,4 +1005,5 @@
     <string name="home_sc_trips">Trips</string>
     <string name="home_trial_line">Trial · days left: %1$d</string>
     <string name="home_activate">Activate</string>
+    <string name="home_last_known">Last known state</string>
 </resources>

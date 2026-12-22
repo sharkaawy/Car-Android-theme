@@ -575,6 +575,7 @@ private fun ConnChip() {
 @Composable
 private fun HomeCarNow(onTab: (Int) -> Unit) {
     val now by Hub.carNow.collectAsStateWithLifecycle()
+    val reachable by Hub.reachable.collectAsStateWithLifecycle()
     var sending by remember { mutableStateOf(false) }
     if (sending) SendPlaceDialog { sending = false }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -591,9 +592,14 @@ private fun HomeCarNow(onTab: (Int) -> Unit) {
                         Text(stringResource(R.string.home_range_label), fontSize = 11.sp, color = muted, maxLines = 1)
                         Figure(n.rangeKm?.toString() ?: "—", stringResource(R.string.unit_km), 38.sp, 15.sp)
                         Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val c = if (n.moving) HomeGood else MaterialTheme.colorScheme.onSurface
+                            // "Driving now" only while the screen is reached and said so in the last minutes; else the last known state, in grey
+                            val fresh = reachable == true && System.currentTimeMillis() - n.atMs < 5 * 60_000L
+                            val c = when { n.moving && fresh -> HomeGood; fresh -> MaterialTheme.colorScheme.onSurface; else -> muted }
                             Box(Modifier.size(8.dp).background(c, androidx.compose.foundation.shape.CircleShape))
-                            Text(stringResource(if (n.moving) R.string.home_moving else R.string.home_parked), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c)
+                            Text(
+                                stringResource(when { n.moving && fresh -> R.string.home_moving; n.moving -> R.string.home_last_known; else -> R.string.home_parked }),
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c,
+                            )
                         }
                     }
                 }
@@ -636,7 +642,7 @@ private fun MetaItem(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 private fun FuelGauge(pct: Float?) {
     val p = (pct ?: 0f).coerceIn(0f, 100f)
     val low = pct != null && p <= 20f
-    Box(Modifier.size(width = 136.dp, height = 100.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.size(width = 136.dp, height = 104.dp), contentAlignment = Alignment.TopCenter) {
         androidx.compose.foundation.Canvas(Modifier.size(width = 136.dp, height = 76.dp)) {
             val w = 11.dp.toPx()
             val d = size.width - w
@@ -651,9 +657,9 @@ private fun FuelGauge(pct: Float?) {
         }
         Column(Modifier.padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (pct == null) "—" else "${p.roundToInt()}%", fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
-            Text(stringResource(R.string.home_fuel), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_fuel), fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (low) Box(Modifier.padding(top = 6.dp)) { Pill(stringResource(R.string.home_fuel_low), Color(0xFFFF8A65), Color(0x24FF8A65)) }
         }
-        if (low) Box(Modifier.align(Alignment.BottomCenter)) { Pill(stringResource(R.string.home_fuel_low), Color(0xFFFF8A65), Color(0x24FF8A65)) }
     }
 }
 
@@ -804,8 +810,9 @@ private fun Kpi(icon: androidx.compose.ui.graphics.vector.ImageVector, label: St
         Box(Modifier.padding(top = 4.dp)) { Figure(value, unit, 22.sp, 11.sp) }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val tone = when { change == null || change == 0 -> muted; change > 0 -> HomeRed; else -> HomeGood }
-            Text(
-                when { change == null -> "—"; change > 0 -> "▲ $change%"; change < 0 -> "▼ ${-change}%"; else -> "= 0%" },
+            // no pill when there is nothing to set it against (nothing on the same days of last month)
+            if (change != null) Text(
+                when { change > 0 -> "▲ $change%"; change < 0 -> "▼ ${-change}%"; else -> "= 0%" },
                 Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(tone.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 1.dp),
                 fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = tone, maxLines = 1,
             )

@@ -1013,4 +1013,5 @@
     <string name="home_sc_trips">الرحلات</string>
     <string name="home_trial_line">الفترة التجريبية · الأيام المتبقية: %1$d</string>
     <string name="home_activate">فعّل الآن</string>
+    <string name="home_last_known">آخر حالة معروفة</string>
 </resources>
