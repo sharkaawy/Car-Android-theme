@@ -145,6 +145,14 @@ class Elm327(private val transport: ObdTransport) : Closeable {
 
     fun open() {
         transport.connect()
+        init()
+    }
+
+    /**
+     * Resets the adapter and sets it up again on the open link. After the car was switched off and on, many adapters stay
+     * stuck on the dead bus ("STOPPED", "UNABLE TO CONNECT") until reset: the same as unplugging and reconnecting it.
+     */
+    fun init() {
         send("ATZ", 3000)
         send("ATE0")   // no echo
         send("ATL0")   // no linefeeds

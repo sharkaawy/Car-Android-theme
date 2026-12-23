@@ -135,23 +135,20 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
             var tick = 0
             var lastPublish = 0L
             var ecuAnswered = false
+            var silentSince = 0L // when the car stopped answering (0 = it answers)
+            var resets = 0
             try {
             while (currentCoroutineContext().isActive) {
                 runPendingRequests(client)
                 var cycleOk = false
+                val missed = mutableListOf<Pid>()
                 for (pid in Pid.entries) {
                     currentCoroutineContext().ensureActive()
                     if (pid in unsupported || (pid.slow && tick % 10 != 0)) continue
                     if (basicOnly && pid != Pid.SPEED && pid != Pid.RPM) continue
                     val v = client.read(pid)
                     if (v == null) {
-                        // Only blacklist a PID once the ECU has answered something, otherwise an engine-off
-                        // "UNABLE TO CONNECT" would disable everything for the rest of the session.
-                        if (ecuAnswered) {
-                            val n = (misses[pid] ?: 0) + 1
-                            misses[pid] = n
-                            if (n >= 3) unsupported += pid
-                        }
+                        missed += pid
                     } else {
                         ecuAnswered = true
                         cycleOk = true
@@ -164,6 +161,29 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                             else -> v
                         }
                         snapshot = snapshot.with(pid, value)
+                    }
+                }
+                val now0 = android.os.SystemClock.elapsedRealtime()
+                if (cycleOk) {
+                    // A PID counts as unsupported only when it alone stays silent while the car answers others; a pass where
+                    // nothing answered means the car was switched off, and must not disable every PID for the rest of the session.
+                    for (pid in missed) {
+                        val n = (misses[pid] ?: 0) + 1
+                        misses[pid] = n
+                        if (n >= 3) unsupported += pid
+                    }
+                    silentSince = 0L; resets = 0
+                } else if (ecuAnswered || unsupported.isNotEmpty() || resets > 0) {
+                    // The car went quiet (switched off, or the adapter stuck on the old bus after a restart).
+                    if (silentSince == 0L) silentSince = now0
+                    val quietMs = now0 - silentSince
+                    if (quietMs >= SILENT_RESET_MS * (resets + 1)) {
+                        // Forget what was learnt on the old bus and reset the adapter, as unplugging it would.
+                        _data.value = ObdData(); _mil.value = null
+                        snapshot = ObdData(); misses.clear(); unsupported.clear(); ecuAnswered = false
+                        resets++
+                        if (resets > RESETS_BEFORE_RECONNECT) throw IOException("The car stopped answering; reconnecting the adapter")
+                        runCatching { client.init() }
                     }
                 }
                 // One publish per pass over the PIDs (~5 Hz) instead of one per PID: far fewer recompositions.
@@ -207,5 +227,8 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
         const val FUEL_ALPHA = 0.25f
         const val MAF_ALPHA = 0.4f
         const val MIL_EVERY = 150
+        /** Quiet time before the adapter is reset (then twice, three times as long…); after a few resets the link is opened again. */
+        const val SILENT_RESET_MS = 15_000L
+        const val RESETS_BEFORE_RECONNECT = 3
     }
 }
