@@ -2716,6 +2716,13 @@ fun chatTests() {
     eq("latin digits in Arabic", String.format(LatinDigits.of(java.util.Locale("ar")), "%d km %.1f", 110, 5.25f), "110 km 5.3")
     eq("latin digits keep the language", LatinDigits.of(java.util.Locale("ar")).language, "ar")
     eq("other languages as they are", LatinDigits.of(java.util.Locale.ENGLISH), java.util.Locale.ENGLISH)
+    run {
+        val old = LatinDigits.of(java.util.Locale("ar", "OM"), 27)
+        eq("android 8: no -u- ending the resources cannot read", old.toLanguageTag().contains("-u-"), false)
+        eq("android 8: still Arabic", old.language, "ar")
+        eq("android 8: digits 0-9", String.format(old, "%d", 1234), "1234")
+        eq("android 9+: the ending", LatinDigits.of(java.util.Locale("ar"), 28).toLanguageTag(), "ar-u-nu-latn")
+    }
     eq("morning and evening", listOf(3, 4, 11, 12, 23).map { HomeFigures.morning(it) }, listOf(false, true, true, false, false))
     eq("running month", HomeFigures.running(listOf(1 to 2f, 3 to 1f, 3 to 1f, 9 to 5f), 4), listOf(2f, 2f, 4f, 4f))
     eq("running l/100", HomeFigures.runningL100(listOf(1 to 100f, 2 to 100f), listOf(2 to 20f), 2), listOf(10f))

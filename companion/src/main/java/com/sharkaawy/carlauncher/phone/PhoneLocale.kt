@@ -9,7 +9,7 @@ internal object PhoneLocale {
     fun wrap(base: Context): Context {
         val lang = base.getSharedPreferences("ui", 0).getString("lang", "").orEmpty()
         @Suppress("DEPRECATION") val shown = base.resources.configuration.locale
-        val locale = com.sharkaawy.carlauncher.shared.LatinDigits.of(if (lang.isEmpty()) shown else Locale(lang))
+        val locale = com.sharkaawy.carlauncher.shared.LatinDigits.of(if (lang.isEmpty()) shown else Locale(lang), android.os.Build.VERSION.SDK_INT)
         if (lang.isEmpty() && locale == shown) return base
         Locale.setDefault(locale)
         val cfg = Configuration(base.resources.configuration)

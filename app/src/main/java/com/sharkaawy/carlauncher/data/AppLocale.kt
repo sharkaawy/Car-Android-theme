@@ -18,7 +18,7 @@ object AppLocale {
         // numbers are always 0-9, also when the words are Arabic
         @Suppress("DEPRECATION") val shown = base.resources.configuration.locale
         val chosen = localeFor(code)
-        val locale = com.sharkaawy.carlauncher.shared.LatinDigits.of(chosen ?: shown)
+        val locale = com.sharkaawy.carlauncher.shared.LatinDigits.of(chosen ?: shown, android.os.Build.VERSION.SDK_INT)
         if (chosen != null || locale != shown) {
             Locale.setDefault(locale)
             val config = Configuration(base.resources.configuration)

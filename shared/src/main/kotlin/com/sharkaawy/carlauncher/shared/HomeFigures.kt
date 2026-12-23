@@ -4,8 +4,16 @@ import java.util.Locale
 
 /** Numbers in 0-9 even when the words are Arabic: the locale given to the screens, dates and formats. */
 object LatinDigits {
-    fun of(l: Locale): Locale =
-        if (l.language == "ar") Locale.Builder().setLocale(l).setUnicodeLocaleKeyword("nu", "latn").build() else l
+    /**
+     * [sdk]: the Android version. Before Android 9 the resource system does not understand the "-u-nu-latn" ending: the
+     * screen then turns right to left but every word stays English. There Arabic as written in Libya is used instead, which
+     * has the same words, months and direction and writes its numbers 0-9.
+     */
+    fun of(l: Locale, sdk: Int = 99): Locale = when {
+        l.language != "ar" -> l
+        sdk < 28 -> Locale("ar", "LY")
+        else -> Locale.Builder().setLocale(l).setUnicodeLocaleKeyword("nu", "latn").build()
+    }
 }
 
 /** The small figures of the phone's home page. */
