@@ -759,10 +759,13 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
         }
 
         Section(stringResource(R.string.recv_title), Group.Phone) {
+            // "Always on" (the default) keeps the receiver running from start-up and on every Wi-Fi: the panel shows by itself, no Start button
+            val always by vm.receiverAlways.collectAsStateWithLifecycle()
+            val running = vm.phoneReceiver.state.collectAsStateWithLifecycle().value.running
             var open by remember { mutableStateOf(false) }
-            if (open) {
+            if (always || open || running) {
                 ReceivePanel(vm) { open = false }
-                Chip(stringResource(R.string.recv_stop), false) { open = false }
+                if (!always) Chip(stringResource(R.string.recv_stop), false) { open = false; vm.phoneReceiver.stop() }
             } else {
                 Text(stringResource(R.string.recv_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                 Chip(stringResource(R.string.recv_start), true) { open = true }
