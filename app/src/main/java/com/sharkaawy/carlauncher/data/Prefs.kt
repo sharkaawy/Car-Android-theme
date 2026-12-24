@@ -217,6 +217,11 @@ class Prefs(context: Context) {
         get() = sp.getString("car_name", "") ?: ""
         set(v) = sp.edit().putString("car_name", v).apply()
 
+    /** How big the car picture is inside the speedometer, in % of the normal size (60–150). */
+    var carImagePct: Int
+        get() = sp.getInt("car_image_pct", 100)
+        set(v) = sp.edit().putInt("car_image_pct", v).apply()
+
     var carPlate: String
         get() = sp.getString("car_plate", "") ?: ""
         set(v) = sp.edit().putString("car_plate", v).apply()

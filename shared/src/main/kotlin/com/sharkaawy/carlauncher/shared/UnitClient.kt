@@ -240,6 +240,11 @@ object UnitClient {
                 look = if (o.has("look")) o.optInt("look") else null, accent = if (o.has("accent")) o.optInt("accent") else null,
                 carName = if (o.has("carName")) o.optString("carName") else null, carPlate = if (o.has("carPlate")) o.optString("carPlate") else null,
                 carImage = o.optBoolean("carImage", false),
+                carPct = if (o.has("carPct")) o.optInt("carPct") else null, gauge = if (o.has("gauge")) o.optInt("gauge") else null,
+                font = if (o.has("font")) o.optInt("font") else null, ui = if (o.has("ui")) o.optInt("ui") else null,
+                railSide = if (o.has("railSide")) o.optInt("railSide") else null, lang = if (o.has("lang")) o.optString("lang") else null,
+                tiles = o.optJSONArray("tiles")?.let { a -> (0 until a.length()).map { a.optString(it) } },
+                tileOptions = o.optJSONArray("tileOptions")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { t -> t.optString("id") to t.optString("name") } } },
             )
         } finally { c.disconnect() }
     }
@@ -289,6 +294,10 @@ data class CarSettings(
     val faults: Int = -1, val scanAt: Long = 0L,
     /** The unit's look (0-3) and accent colour (0-4), the car's name and plate under its picture, and whether it has its own picture. Null: an older unit. */
     val look: Int? = null, val accent: Int? = null, val carName: String? = null, val carPlate: String? = null, val carImage: Boolean = false,
+    /** More of the unit's look (null: an older unit): the car picture's size (%), the gauge style (0-5), text size (%), screen size (%, 0 = auto),
+     *  side bar (0 left, 1 right, 2 the language's side), language ("" the unit's own, "ar", "en"), the six bottom tiles and what they can show (id, name). */
+    val carPct: Int? = null, val gauge: Int? = null, val font: Int? = null, val ui: Int? = null, val railSide: Int? = null, val lang: String? = null,
+    val tiles: List<String>? = null, val tileOptions: List<Pair<String, String>>? = null,
 )
 
 /** One fill-up in the unit's fuel log. */

@@ -1370,6 +1370,7 @@ fun main() {
     themeAccessTests()
     licenseOverWifiTests()
     carLookOverWifiTests()
+    lookPickTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3208,9 +3209,32 @@ fun carLookOverWifiTests() {
     eq("back to the app's picture", UnitClient.carImage(h, port, "t1"), null)
     eq("the picture needs the token", (runCatching { UnitClient.setCarImage(h, port, "bad", pic) }.exceptionOrNull() as? UnitException)?.status, 403)
     eq("an older unit: no look in its answer", CarSettings(0.0, 0.0, 0, 0.0).look, null)
+    settings.put("tiles", org.json.JSONArray(listOf("range", "coolant"))).put("tileOptions", org.json.JSONArray().put(org.json.JSONObject().put("id", "oil").put("name", "Oil")))
+    val s2 = UnitClient.carSettings(h, port, "t1", org.json.JSONObject().put("gauge", 4).put("font", 110).put("ui", 0).put("railSide", 2).put("carPct", 130).put("lang", "ar").toString())
+    eq("gauge style sent", s2.gauge, 4)
+    eq("text size sent", s2.font, 110)
+    eq("screen size auto", s2.ui, 0)
+    eq("side bar sent", s2.railSide, 2)
+    eq("car picture size sent", s2.carPct, 130)
+    eq("language sent", s2.lang, "ar")
+    eq("tiles read", s2.tiles, listOf("range", "coolant"))
+    eq("tile choices read with names", s2.tileOptions, listOf("oil" to "Oil"))
     eq("no screenshot while another app is in front", (runCatching { UnitClient.screenshot(h, port, "t1") }.exceptionOrNull() as? UnitException)?.status, 409)
     UnitClient.setCarImage(h, port, "t1", pic)
     check("a screenshot comes as sent", UnitClient.screenshot(h, port, "t1").contentEquals(byteArrayOf(1, 2, 3)))
     eq("a screenshot needs the token", (runCatching { UnitClient.screenshot(h, port, "bad") }.exceptionOrNull() as? UnitException)?.status, 403)
     server.stop()
+}
+
+
+fun lookPickTests() {
+    fun px(r: Int, g: Int, b: Int, a: Int = 255) = (a shl 24) or (r shl 16) or (g shl 8) or b
+    val red = IntArray(100) { if (it < 60) px(200, 30, 45) else px(0, 0, 0, 0) }
+    eq("a red car suggests pink (nearest to red)", LookPick.mainHue(red)?.let { LookPick.nearestAccent(it) }, 3)
+    val blue = IntArray(100) { px(40, 170, 210) }
+    eq("a light blue car suggests cyan", LookPick.mainHue(blue)?.let { LookPick.nearestAccent(it) }, 1)
+    val white = IntArray(100) { px(240, 240, 240) }
+    eq("a white car has no colour to follow", LookPick.mainHue(white), null)
+    eq("orange hue gives orange", LookPick.nearestAccent(25f), 0)
+    eq("around the wheel: 355 is near pink", LookPick.nearestAccent(355f), 3)
 }

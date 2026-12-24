@@ -122,6 +122,8 @@ private const val LITE_PUBLISH_MS = 800L
 private const val NAV_SESSION_MS = 4 * 60 * 60_000L
 private const val CAR_IMAGE_MAX_BYTES = 8 * 1024 * 1024
 private const val CAR_IMAGE_MAX_PX = 1000
+const val CAR_PCT_MIN = 60
+const val CAR_PCT_MAX = 150
 const val FONT_SCALE_MIN = 80
 const val FONT_SCALE_MAX = 130
 const val RAIL_ICON_MIN = 32
@@ -811,6 +813,16 @@ class CarCore(private val app: Application) {
             if (o.has("accent")) o.optInt("accent", -1).takeIf { it in 0 until ACCENTS }?.let { setAccent(it) }
             if (o.has("carName")) setCarName(o.optString("carName").trim().take(40))
             if (o.has("carPlate")) setCarPlate(o.optString("carPlate").trim().take(20))
+            if (o.has("carPct")) setCarImagePct(o.optInt("carPct", 100))
+            if (o.has("gauge")) setGaugeStyle(o.optInt("gauge", 0))
+            if (o.has("font")) setFontScalePct(o.optInt("font", 100))
+            if (o.has("ui")) setUiScalePct(o.optInt("ui", 0))
+            if (o.has("railSide")) o.optInt("railSide", -1).takeIf { it in 0..2 }?.let { setRailSide(it) }
+            o.optJSONArray("tiles")?.let { a -> for (i in 0 until minOf(a.length(), com.sharkaawy.carlauncher.data.DashTiles.SLOTS)) setDashTile(i, a.optString(i)) }
+            // a new language restarts the app: after the answer has gone
+            if (o.has("lang")) o.optString("lang").takeIf { it in listOf(com.sharkaawy.carlauncher.data.Language.SYSTEM, com.sharkaawy.carlauncher.data.Language.ARABIC, com.sharkaawy.carlauncher.data.Language.ENGLISH) && it != prefs.language }?.let { code ->
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ setLanguage(code) }, 1500)
+            }
         }
         return org.json.JSONObject()
             .put("odoStart", odometerStartKm.value).put("odoNow", odometerKm.value)
@@ -824,7 +836,16 @@ class CarCore(private val app: Application) {
             .put("scanAt", scanHistory.value.firstOrNull()?.id ?: 0L)
             .put("look", look.value).put("accent", accentIndex.value)
             .put("carName", carName.value).put("carPlate", carPlate.value)
-            .put("carImage", carImage.value != null).toString()
+            .put("carImage", carImage.value != null).put("carPct", carImagePct.value)
+            .put("gauge", gaugeStyle.value).put("font", fontScalePct.value).put("ui", uiScalePct.value)
+            .put("railSide", railSide.value).put("lang", prefs.language)
+            .put("tiles", org.json.JSONArray(dashTiles.value))
+            // the tiles to choose from, named in the unit's language
+            .put("tileOptions", org.json.JSONArray().also { a ->
+                com.sharkaawy.carlauncher.data.DashTiles.ids.forEach { id ->
+                    com.sharkaawy.carlauncher.ui.pages.DashTileNames[id]?.let { a.put(org.json.JSONObject().put("id", id).put("name", app.getString(it))) }
+                }
+            }).toString()
     }
 
     /** The unit's fuel log for the phone's car log: the latest 300 fill-ups, newest first. */
@@ -967,7 +988,7 @@ class CarCore(private val app: Application) {
         fuelFrom = ::addFuelFromPhone,
         fuelJson = ::fuelListJson,
         carSettingsFor = ::carSettingsJson,
-        carImageBytes = { if (carFile.isFile) runCatching { carFile.readBytes() }.getOrNull() else null },
+        carImageBytes = ::carImagePng,
         carImageSet = { png -> if (png == null) { resetCarImage(); null } else setCarImageBytes(png) },
         screenshot = ::screenshotJpeg,
     )
@@ -1542,6 +1563,22 @@ class CarCore(private val app: Application) {
     private val _carPlate = MutableStateFlow(prefs.carPlate)
     val carPlate: StateFlow<String> = _carPlate.asStateFlow()
     fun setCarName(v: String) { prefs.carName = v; _carName.value = v }
+    private val _carImagePct = MutableStateFlow(prefs.carImagePct.coerceIn(CAR_PCT_MIN, CAR_PCT_MAX))
+    /** The car picture's size in the speedometer, % of normal. */
+    val carImagePct: StateFlow<Int> = _carImagePct.asStateFlow()
+    fun setCarImagePct(v: Int) { val c = v.coerceIn(CAR_PCT_MIN, CAR_PCT_MAX); prefs.carImagePct = c; _carImagePct.value = c }
+
+    /** The picture the dashboard shows as PNG: the user's own, or the one that comes with the app drawn at 600 px. */
+    fun carImagePng(): ByteArray? {
+        if (carFile.isFile) return runCatching { carFile.readBytes() }.getOrNull()
+        return runCatching {
+            val d = androidx.core.content.ContextCompat.getDrawable(app, R.drawable.car) ?: return null
+            val w = 600; val h = (w.toLong() * d.intrinsicHeight.coerceAtLeast(1) / d.intrinsicWidth.coerceAtLeast(1)).toInt().coerceIn(60, 600)
+            val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            d.setBounds(0, 0, w, h); d.draw(android.graphics.Canvas(b))
+            java.io.ByteArrayOutputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() }
+        }.getOrNull()
+    }
     fun setCarPlate(v: String) { prefs.carPlate = v; _carPlate.value = v }
 
     private fun loadCarImage(): android.graphics.Bitmap? =

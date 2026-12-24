@@ -920,4 +920,5 @@
         <item>قراءة الحساسات (3 مرات للدقة)</item>
         <item>بيانات السيارة</item>
     </string-array>
+    <string name="car_image_size">حجم الصورة</string>
 </resources>

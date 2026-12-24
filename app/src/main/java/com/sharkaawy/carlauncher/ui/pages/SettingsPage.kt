@@ -709,6 +709,14 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                 }
             }
             carMessage?.let { Text(it, color = Warn, fontSize = 15.sp) }
+            // the picture's size inside the speedometer
+            val carPct by vm.carImagePct.collectAsStateWithLifecycle()
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.car_image_size), fontSize = 16.sp)
+                Chip("−", false) { vm.setCarImagePct(carPct - 10) }
+                Text("$carPct%", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Chip("+", false) { vm.setCarImagePct(carPct + 10) }
+            }
             Text(stringResource(R.string.car_image_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             OutlinedTextField(carName, { vm.setCarName(it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.car_name_label)) })
             OutlinedTextField(carPlate, { vm.setCarPlate(it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.car_plate_label)) })

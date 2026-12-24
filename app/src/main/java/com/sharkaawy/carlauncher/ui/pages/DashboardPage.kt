@@ -91,6 +91,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val tilesOn by vm.mapTiles.collectAsStateWithLifecycle()
     val lite by vm.liteMode.collectAsStateWithLifecycle()
     val carImage by vm.carImage.collectAsStateWithLifecycle()
+    val carPct by vm.carImagePct.collectAsStateWithLifecycle()
     val carName by vm.carName.collectAsStateWithLifecycle()
     val carPlate by vm.carPlate.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
@@ -145,7 +146,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                                 style = gStyle,
                                 // The car sits in the open gap at the bottom of the 270° speed arc.
                                 overlay = {
-                                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.58f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth((0.58f * carPct / 100f).coerceIn(0.3f, 0.9f)), horizontalAlignment = Alignment.CenterHorizontally) {
                                         val own = carImage
                                         if (own != null) Image(own.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
                                         else Image(painterResource(R.drawable.car), null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)

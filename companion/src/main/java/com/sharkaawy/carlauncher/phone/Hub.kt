@@ -872,7 +872,12 @@ object Hub {
 
     // ---- The "Look and car" page: the look (see PhoneLook), and the car's name, plate and picture on the unit's dashboard ----
     /** [supported]: the unit answered with these (an older unit does not); [hasPicture]: it shows its own car picture. */
-    data class CarLook(val name: String = "", val plate: String = "", val supported: Boolean = false, val hasPicture: Boolean = false)
+    data class CarLook(
+        val name: String = "", val plate: String = "", val supported: Boolean = false, val hasPicture: Boolean = false,
+        /** The rest of the unit's look, null until an up-to-date unit answered: picture size %, gauge style, text size %, screen size % (0 auto), side bar, language, tiles. */
+        val carPct: Int? = null, val gauge: Int? = null, val font: Int? = null, val ui: Int? = null, val railSide: Int? = null, val lang: String? = null,
+        val tiles: List<String>? = null, val tileOptions: List<Pair<String, String>> = emptyList(),
+    )
     private val _carLook = MutableStateFlow(CarLook())
     val carLook: StateFlow<CarLook> = _carLook.asStateFlow()
     private val _carPicture = MutableStateFlow<ByteArray?>(null)
@@ -885,6 +890,32 @@ object Hub {
         val p = carPrefs
         _carLook.value = CarLook(p.getString("carName", "").orEmpty(), p.getString("carPlate", "").orEmpty())
     }
+
+    // Changes to the rest of the unit's look wait here (and in prefs, for when the unit is offline) until the unit took them.
+    private fun pending(): org.json.JSONObject = runCatching { org.json.JSONObject(carPrefs.getString("pend", "{}")!!) }.getOrDefault(org.json.JSONObject())
+    private fun setPending(key: String, value: Any) {
+        val p = pending().put(key, value); carPrefs.edit().putString("pend", p.toString()).apply(); pushCarSettings()
+    }
+    fun setCarPct(v: Int) { val c = v.coerceIn(60, 150); _carLook.value = _carLook.value.copy(carPct = c); setPending("carPct", c) }
+    fun setGauge(v: Int) { _carLook.value = _carLook.value.copy(gauge = v); setPending("gauge", v) }
+    fun setFont(v: Int) { val c = v.coerceIn(80, 130); _carLook.value = _carLook.value.copy(font = c); setPending("font", c) }
+    fun setUiScale(v: Int) { val c = if (v == 0) 0 else v.coerceIn(60, 150); _carLook.value = _carLook.value.copy(ui = c); setPending("ui", c) }
+    fun setRailSide(v: Int) { _carLook.value = _carLook.value.copy(railSide = v); setPending("railSide", v) }
+    fun setUnitLang(v: String) { _carLook.value = _carLook.value.copy(lang = v); setPending("lang", v) }
+    fun setTile(slot: Int, id: String) {
+        val t = (_carLook.value.tiles ?: return).toMutableList().also { if (slot in it.indices) it[slot] = id }
+        _carLook.value = _carLook.value.copy(tiles = t); setPending("tiles", org.json.JSONArray(t))
+    }
+
+    /** A picture of the unit's screen for the page's small live view, quietly (null when it cannot be had now). */
+    suspend fun thumb(): ByteArray? {
+        val u = _unit.value ?: return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { UnitClient.screenshot(u.host, u.port, u.token) }.onSuccess { _reachable.value = true }.getOrNull()
+        }
+    }
+    /** Opens the big picture view with a picture already taken. */
+    fun showShot(b: ByteArray) { _shot.value = b }
 
     fun setLook(look: Int) { PhoneLook.set(app, look, PhoneLook.LookAccent.getOrElse(look) { 0 }, dirty = true); pushCarSettings() }
     fun setAccent(accent: Int) { PhoneLook.set(app, PhoneLook.look, accent, dirty = true); pushCarSettings() }
@@ -1044,6 +1075,8 @@ object Hub {
         if (p.getBoolean("d_accent", false)) body.put("accent", PhoneLook.accentIndex)
         if (p.getBoolean("d_carName", false)) body.put("carName", p.getString("carName", "").orEmpty())
         if (p.getBoolean("d_carPlate", false)) body.put("carPlate", p.getString("carPlate", "").orEmpty())
+        val pend = pending()
+        pend.keys().forEach { body.put(it, pend.get(it)) }
         val sent = body.keys().asSequence().toList()
         val s = try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UnitClient.carSettings(u.host, u.port, u.token, if (sent.isEmpty()) null else body.toString()) }
@@ -1056,6 +1089,21 @@ object Hub {
         if (s.carName != null && !waiting("carName")) { e.putString("carName", s.carName); _carLook.value = _carLook.value.copy(name = s.carName!!) }
         if (s.carPlate != null && !waiting("carPlate")) { e.putString("carPlate", s.carPlate); _carLook.value = _carLook.value.copy(plate = s.carPlate!!) }
         if (s.look != null) _carLook.value = _carLook.value.copy(supported = true, hasPicture = s.carImage)
+        // what was sent is no longer waiting (unless changed again meanwhile); the unit's values fill in the rest
+        val left = pending()
+        pend.keys().forEach { k -> if (left.opt(k)?.toString() == pend.opt(k)?.toString()) left.remove(k) }
+        e.putString("pend", left.toString())
+        val c = _carLook.value
+        _carLook.value = c.copy(
+            carPct = if (left.has("carPct")) c.carPct else s.carPct ?: c.carPct,
+            gauge = if (left.has("gauge")) c.gauge else s.gauge ?: c.gauge,
+            font = if (left.has("font")) c.font else s.font ?: c.font,
+            ui = if (left.has("ui")) c.ui else s.ui ?: c.ui,
+            railSide = if (left.has("railSide")) c.railSide else s.railSide ?: c.railSide,
+            lang = if (left.has("lang")) c.lang else s.lang ?: c.lang,
+            tiles = if (left.has("tiles")) c.tiles else s.tiles ?: c.tiles,
+            tileOptions = s.tileOptions ?: c.tileOptions,
+        )
         if (s.fuelPct >= 0.0 || s.rangeKm >= 0) {
             val n = CarNow(s.fuelPct.takeIf { it >= 0.0 }?.toFloat(), s.rangeKm.takeIf { it >= 0 }, s.moving, System.currentTimeMillis(), s.faults, s.scanAt)
             _carNow.value = n

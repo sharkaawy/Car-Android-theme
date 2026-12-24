@@ -920,4 +920,5 @@
         <item>Sensor readings (3 times for accuracy)</item>
         <item>Car details</item>
     </string-array>
+    <string name="car_image_size">Picture size</string>
 </resources>
