@@ -1078,4 +1078,12 @@
     <string name="shot_live">مباشر</string>
     <string name="shot_live_stop">أوقف المباشر</string>
     <string name="shot_live_on">مباشر</string>
+    <string name="shot_save">حفظ</string>
+    <string name="shot_saved">حُفظت في المعرض (الصور › Car Launcher).</string>
+    <string name="shot_save_failed">تعذّر الحفظ. اسمح للتطبيق بحفظ الملفات وحاول مرة أخرى.</string>
+    <string name="shot_rec">تسجيل فيديو</string>
+    <string name="shot_rec_stop">أوقف واحفظ</string>
+    <string name="shot_rec_on">تسجيل</string>
+    <string name="shot_rec_saved">حُفظ الفيديو في المعرض (الأفلام › Car Launcher).</string>
+    <string name="shot_rec_failed">تعذّر بدء التسجيل على هذا الهاتف.</string>
 </resources>

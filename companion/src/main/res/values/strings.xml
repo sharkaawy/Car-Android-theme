@@ -1066,4 +1066,12 @@
     <string name="shot_live">Live</string>
     <string name="shot_live_stop">Stop live</string>
     <string name="shot_live_on">LIVE</string>
+    <string name="shot_save">Save</string>
+    <string name="shot_saved">Saved in the gallery (Pictures › Car Launcher).</string>
+    <string name="shot_save_failed">Could not save. Allow the app to save files and try again.</string>
+    <string name="shot_rec">Record video</string>
+    <string name="shot_rec_stop">Stop and save</string>
+    <string name="shot_rec_on">REC</string>
+    <string name="shot_rec_saved">The video was saved in the gallery (Movies › Car Launcher).</string>
+    <string name="shot_rec_failed">This phone could not start recording.</string>
 </resources>

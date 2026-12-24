@@ -21,6 +21,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -173,39 +180,68 @@ internal fun ScreenshotButton(modifier: Modifier = Modifier) {
         Text("  " + stringResource(if (busy) R.string.shot_taking else R.string.shot_take), maxLines = 1)
     }
     val b = shot ?: return
+    val recording by Hub.recording.collectAsStateWithLifecycle()
+    val recStart by Hub.recordStart.collectAsStateWithLifecycle()
     val bmp = remember(b) { runCatching { android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }.getOrNull() }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { Hub.closeShot() },
-        title = {
+    androidx.compose.ui.window.Dialog({ Hub.closeShot() }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF231F44))
+                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.shot_title))
-                if (live) Text(
-                    stringResource(R.string.shot_live_on), Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE53935)).padding(horizontal = 7.dp, vertical = 1.dp),
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                Text(stringResource(R.string.shot_title), Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                if (recording) {
+                    // the recording's length, ticking every second
+                    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
+                    val sec = ((now - recStart) / 1000).coerceAtLeast(0)
+                    Text(
+                        "● " + stringResource(R.string.shot_rec_on) + String.format(java.util.Locale.US, " %02d:%02d", sec / 60, sec % 60),
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE53935)).padding(horizontal = 8.dp, vertical = 2.dp),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                    )
+                } else if (live) Text(
+                    stringResource(R.string.shot_live_on), Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE53935)).padding(horizontal = 8.dp, vertical = 2.dp),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 )
             }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (bmp != null) Image(bmp, null, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.FillWidth)
-                Text(stringResource(R.string.shot_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton({
-                Hub.shotUri()?.let { uri ->
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg")
-                        .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            if (bmp != null) Image(bmp, null, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.FillWidth)
+            // picture: save, share, take again | video: live, record
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShotAction(Icons.Rounded.Download, R.string.shot_save, Modifier.weight(1f)) { Hub.saveShot() }
+                ShotAction(Icons.Rounded.Share, R.string.shot_share, Modifier.weight(1f)) {
+                    Hub.shotUri()?.let { uri ->
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg")
+                            .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
                 }
-            }) { Text(stringResource(R.string.shot_share)) }
-        },
-        dismissButton = {
-            Row {
-                androidx.compose.material3.TextButton({ if (live) Hub.stopLive() else Hub.startLive() }) { Text(stringResource(if (live) R.string.shot_live_stop else R.string.shot_live)) }
-                if (!live) androidx.compose.material3.TextButton({ Hub.takeScreenshot() }, enabled = !busy) { Text(stringResource(R.string.shot_again)) }
-                androidx.compose.material3.TextButton({ Hub.closeShot() }) { Text(stringResource(R.string.shot_close)) }
+                ShotAction(Icons.Rounded.Refresh, R.string.shot_again, Modifier.weight(1f), enabled = !busy && !live) { Hub.takeScreenshot() }
             }
-        },
-    )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShotAction(if (live) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (live) R.string.shot_live_stop else R.string.shot_live, Modifier.weight(1f), enabled = !recording) {
+                    if (live) Hub.stopLive() else Hub.startLive()
+                }
+                ShotAction(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, if (recording) R.string.shot_rec_stop else R.string.shot_rec, Modifier.weight(1f), tint = Color(0xFFFF6E66)) {
+                    if (recording) Hub.stopRecording() else Hub.startRecording()
+                }
+            }
+            Text(stringResource(R.string.shot_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
+            androidx.compose.material3.TextButton({ Hub.closeShot() }, Modifier.align(Alignment.End)) { Text(stringResource(R.string.shot_close)) }
+        }
+    }
+}
+
+/** One action under the picture: an icon over its name. */
+@Composable
+private fun ShotAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, modifier: Modifier, enabled: Boolean = true, tint: Color = Orange1, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick).padding(vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) tint else tint.copy(alpha = 0.35f))
+        Text(stringResource(label), fontSize = 12.sp, maxLines = 1, color = if (enabled) Color.White else Color(0x66FFFFFF))
+    }
 }

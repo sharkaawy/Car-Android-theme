@@ -932,13 +932,50 @@ object Hub {
     val shot: StateFlow<ByteArray?> = _shot.asStateFlow()
     private val _shotBusy = MutableStateFlow(false)
     val shotBusy: StateFlow<Boolean> = _shotBusy.asStateFlow()
-    fun closeShot() { stopLive(); _shot.value = null }
+    fun closeShot() { stopRecording(); stopLive(); _shot.value = null }
+
+    /** Keeps the shown picture in the phone's gallery (Pictures/Car Launcher). */
+    fun saveShot() {
+        val b = _shot.value ?: return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val f = File(File(app.cacheDir, "share").apply { mkdirs() }, "CarLauncher-screen-${System.currentTimeMillis()}.jpg").apply { writeBytes(b) }
+            say(Msg(if (ScreenMedia.save(app, f, "image/jpeg", video = false)) R.string.shot_saved else R.string.shot_save_failed))
+            f.delete()
+        }
+    }
+
+    private var recorder: ScreenRecorder? = null
+    private val _recording = MutableStateFlow(false)
+    /** A video of the live view is being recorded. */
+    val recording: StateFlow<Boolean> = _recording.asStateFlow()
+    private val _recordStart = MutableStateFlow(0L)
+    val recordStart: StateFlow<Long> = _recordStart.asStateFlow()
+
+    /** Records the live view as a video (starts the live view if needed); stop with [stopRecording], which saves it in the gallery. */
+    fun startRecording() {
+        val first = _shot.value ?: return
+        if (recorder != null) return
+        val r = ScreenRecorder(File(app.cacheDir, "rec"))
+        if (!r.start(first)) return say(Msg(R.string.shot_rec_failed))
+        recorder = r; _recording.value = true; _recordStart.value = System.currentTimeMillis()
+        startLive()
+    }
+
+    fun stopRecording() {
+        val r = recorder ?: return
+        recorder = null; _recording.value = false
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val f = r.stop()
+            say(Msg(if (f != null && ScreenMedia.save(app, f, "video/mp4", video = true)) R.string.shot_rec_saved else R.string.shot_save_failed))
+            f?.delete()
+        }
+    }
 
     private val _live = MutableStateFlow(false)
     /** Live view: a new picture of the screen about every second while the picture is open, like a video. */
     val live: StateFlow<Boolean> = _live.asStateFlow()
     private var liveJob: kotlinx.coroutines.Job? = null
-    fun stopLive() { liveJob?.cancel(); liveJob = null; _live.value = false }
+    fun stopLive() { stopRecording(); liveJob?.cancel(); liveJob = null; _live.value = false }
     fun startLive() {
         val u = _unit.value ?: return
         if (liveJob != null) return
@@ -946,11 +983,11 @@ object Hub {
         liveJob = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             var misses = 0
             while (true) {
-                try { _shot.value = UnitClient.screenshot(u.host, u.port, u.token); misses = 0 }
+                try { val b = UnitClient.screenshot(u.host, u.port, u.token); _shot.value = b; recorder?.add(b); _reachable.value = true; misses = 0 }
                 catch (e: Exception) {
                     val away = (e as? com.sharkaawy.carlauncher.shared.UnitException)?.status == 409
                     // another app in front: keep the last picture and wait; anything else three times running ends the live view
-                    if (!away && ++misses >= 3) { say(Msg(R.string.shot_failed)); break }
+                    if (!away && ++misses >= 3) { say(Msg(R.string.shot_failed)); stopRecording(); break }
                 }
                 kotlinx.coroutines.delay(800)
             }
@@ -963,7 +1000,7 @@ object Hub {
         if (_shotBusy.value) return
         _shotBusy.value = true
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            try { _shot.value = UnitClient.screenshot(u.host, u.port, u.token) }
+            try { _shot.value = UnitClient.screenshot(u.host, u.port, u.token); _reachable.value = true }
             catch (e: Exception) {
                 val st = (e as? com.sharkaawy.carlauncher.shared.UnitException)?.status
                 say(Msg(when (st) { 409 -> R.string.shot_away; 404 -> R.string.look_unit_old; else -> R.string.shot_failed }))
