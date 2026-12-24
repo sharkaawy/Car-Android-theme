@@ -130,7 +130,14 @@ internal fun LookTab() {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    else Text(stringResource(if (unit == null) R.string.look_state_nounit else R.string.look_live_wait), fontSize = 12.5.sp, color = muted, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
+                    else Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val away = reachable == false
+                        Text(
+                            stringResource(when { unit == null -> R.string.look_state_nounit; away -> R.string.look_away; else -> R.string.look_live_wait }),
+                            fontSize = 12.5.sp, color = if (away) Color(0xFFFFD740) else muted, textAlign = TextAlign.Center, lineHeight = 18.sp,
+                        )
+                        if (unit != null && away) OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.look_retry)) }
+                    }
                     if (bmp != null) Text(
                         stringResource(if (fresh) R.string.look_live_ok else R.string.look_live_old),
                         Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -138,8 +145,7 @@ internal fun LookTab() {
                     )
                 }
                 val note = when {
-                    unit == null -> R.string.look_state_nounit
-                    thumb == null && reachable == false -> R.string.look_state_off
+                    unit == null || (thumb == null && reachable == false) -> null
                     reachable == true && !car.supported -> R.string.look_unit_old
                     else -> null
                 }
@@ -255,6 +261,12 @@ internal fun LookTab() {
             }
         }
 
+        if (!canMore && unit != null) item {
+            Card(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.look_more_wait), Modifier.padding(14.dp), fontSize = 12.5.sp, color = muted, lineHeight = 18.sp)
+            }
+        }
+
         // ④ text, size, side bar and language
         if (canMore) item {
             LookCard(R.string.look_size, null) {
@@ -300,7 +312,7 @@ internal fun LookTab() {
                     Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                         val w = (0.58f * pct / 100f).coerceIn(0.3f, 0.9f) / 0.9f
                         if (bmp != null) Image(bmp, null, Modifier.fillMaxWidth(w), contentScale = ContentScale.Fit)
-                        else Icon(Icons.Rounded.DirectionsCar, null, Modifier.size((90 * pct / 100).dp), tint = Color(0x99FFFFFF))
+                        else Image(androidx.compose.ui.res.painterResource(R.drawable.car), null, Modifier.fillMaxWidth(w), contentScale = ContentScale.Fit)
                     }
                     Text(car.name.ifBlank { stringResource(R.string.look_name_empty) }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (car.name.isBlank()) muted else Color.White, textAlign = TextAlign.Center, maxLines = 1)
                     if (car.plate.isNotBlank()) Text(

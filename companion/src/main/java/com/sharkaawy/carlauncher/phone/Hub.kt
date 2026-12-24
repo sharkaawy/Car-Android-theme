@@ -888,7 +888,34 @@ object Hub {
 
     private fun loadCarLook() {
         val p = carPrefs
-        _carLook.value = CarLook(p.getString("carName", "").orEmpty(), p.getString("carPlate", "").orEmpty())
+        // the rest as the unit last told it, with the changes still waiting to go on top
+        val k = runCatching { org.json.JSONObject(p.getString("lk", "{}")!!) }.getOrDefault(org.json.JSONObject())
+        val w = pending()
+        fun int(key: String) = when { w.has(key) -> w.optInt(key); k.has(key) -> k.optInt(key); else -> null }
+        fun list(a: org.json.JSONArray?) = a?.let { x -> (0 until x.length()).map { x.optString(it) } }
+        _carLook.value = CarLook(
+            p.getString("carName", "").orEmpty(), p.getString("carPlate", "").orEmpty(),
+            supported = k.optBoolean("supported"), hasPicture = k.optBoolean("hasPicture"),
+            carPct = int("carPct"), gauge = int("gauge"), font = int("font"), ui = int("ui"), railSide = int("railSide"),
+            lang = if (w.has("lang")) w.optString("lang") else if (k.has("lang")) k.optString("lang") else null,
+            tiles = list(w.optJSONArray("tiles")) ?: list(k.optJSONArray("tiles")),
+            tileOptions = k.optJSONArray("tileOptions")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { t -> t.optString("id") to t.optString("name") } } }.orEmpty(),
+        )
+        // the car picture last seen, for when the unit is away
+        if (_carPicture.value == null) runCatching { java.io.File(app.filesDir, "car-picture.png").takeIf { it.isFile }?.readBytes() }.getOrNull()?.let { _carPicture.value = it }
+    }
+
+    /** Keeps what the unit said about its look, for the page to show while the unit is away. */
+    private fun saveCarLook(c: CarLook) {
+        val o = org.json.JSONObject().put("supported", c.supported).put("hasPicture", c.hasPicture)
+        c.carPct?.let { o.put("carPct", it) }; c.gauge?.let { o.put("gauge", it) }; c.font?.let { o.put("font", it) }
+        c.ui?.let { o.put("ui", it) }; c.railSide?.let { o.put("railSide", it) }; c.lang?.let { o.put("lang", it) }
+        c.tiles?.let { o.put("tiles", org.json.JSONArray(it)) }
+        o.put("tileOptions", org.json.JSONArray().also { a -> c.tileOptions.forEach { (id, n) -> a.put(org.json.JSONObject().put("id", id).put("name", n)) } })
+        carPrefs.edit().putString("lk", o.toString()).apply()
+    }
+    private fun keepPicture(b: ByteArray?) {
+        runCatching { val f = java.io.File(app.filesDir, "car-picture.png"); if (b == null) f.delete() else f.writeBytes(b) }
     }
 
     // Changes to the rest of the unit's look wait here (and in prefs, for when the unit is offline) until the unit took them.
@@ -932,7 +959,7 @@ object Hub {
     fun loadCarPicture() {
         val u = _unit.value ?: return
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { UnitClient.carImage(u.host, u.port, u.token) }.onSuccess { _carPicture.value = it }
+            runCatching { UnitClient.carImage(u.host, u.port, u.token) }.onSuccess { _carPicture.value = it; keepPicture(it) }
         }
     }
 
@@ -948,8 +975,10 @@ object Hub {
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 UnitClient.setCarImage(u.host, u.port, u.token, png)
-                _carPicture.value = png
+                _carPicture.value = png; keepPicture(png)
                 _carLook.value = _carLook.value.copy(hasPicture = png != null)
+                // back to the original: fetch the one the unit now shows
+                if (png == null) loadCarPicture()
                 say(Msg(R.string.look_pic_sent))
             } catch (e: Exception) {
                 say(Msg(if (e is com.sharkaawy.carlauncher.shared.UnitException && e.status == 404) R.string.look_unit_old else R.string.look_pic_failed))
@@ -1104,6 +1133,7 @@ object Hub {
             tiles = if (left.has("tiles")) c.tiles else s.tiles ?: c.tiles,
             tileOptions = s.tileOptions ?: c.tileOptions,
         )
+        if (s.look != null) saveCarLook(_carLook.value)
         if (s.fuelPct >= 0.0 || s.rangeKm >= 0) {
             val n = CarNow(s.fuelPct.takeIf { it >= 0.0 }?.toFloat(), s.rangeKm.takeIf { it >= 0 }, s.moving, System.currentTimeMillis(), s.faults, s.scanAt)
             _carNow.value = n

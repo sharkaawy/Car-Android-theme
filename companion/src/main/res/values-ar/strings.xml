@@ -1129,4 +1129,7 @@
     <string name="look_changed_ui">تغيّر حجم الواجهة</string>
     <string name="look_changed_rail">انتقل الشريط الجانبي</string>
     <string name="look_changed_pic">تغيّر حجم الصورة</string>
+    <string name="look_away">الشاشة لا تستجيب الآن. تأكد أن السيارة تعمل وأن الهاتف على شبكة Wi-Fi نفسها التي عليها الشاشة. ما تغيّره هنا يُحفظ ويصل إلى الشاشة عند اتصالها.</string>
+    <string name="look_retry">حاول مرة أخرى</string>
+    <string name="look_more_wait">تظهر هنا العدادات والمربعات وحجم الخط وحجم صورة السيارة بعد اتصال الشاشة وهي على النسخة 1.81.0 أو أحدث.</string>
 </resources>

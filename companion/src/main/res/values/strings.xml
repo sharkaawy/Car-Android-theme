@@ -1117,4 +1117,7 @@
     <string name="look_changed_ui">The screen size changed</string>
     <string name="look_changed_rail">The side bar moved</string>
     <string name="look_changed_pic">The picture size changed</string>
+    <string name="look_away">The screen is not answering now. Make sure the car is on and the phone is on the same Wi-Fi as the screen. What you change here is kept and reaches the screen when it connects.</string>
+    <string name="look_retry">Try again</string>
+    <string name="look_more_wait">The gauges, the bottom tiles, text size and the car picture size appear here once the screen connects with version 1.81.0 or newer.</string>
 </resources>
