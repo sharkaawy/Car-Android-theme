@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -80,6 +81,8 @@ internal fun LookTab() {
             }
             Text(stringResource(text), fontSize = 13.sp, color = tone, lineHeight = 19.sp)
         }
+        // to see the result on the screen without walking to the car
+        if (unit != null) item { ScreenshotButton(Modifier.fillMaxWidth()) }
 
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -155,4 +158,54 @@ internal fun LookTab() {
             }
         }
     }
+}
+
+/** "Picture of the screen": asks the unit for a picture of what it shows, then shows it with a share button. */
+@Composable
+internal fun ScreenshotButton(modifier: Modifier = Modifier) {
+    val busy by Hub.shotBusy.collectAsStateWithLifecycle()
+    val shot by Hub.shot.collectAsStateWithLifecycle()
+    val unit by Hub.unit.collectAsStateWithLifecycle()
+    val live by Hub.live.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    OutlinedButton({ Hub.takeScreenshot() }, modifier, enabled = unit != null && !busy) {
+        Icon(Icons.Rounded.Screenshot, null, Modifier.size(18.dp))
+        Text("  " + stringResource(if (busy) R.string.shot_taking else R.string.shot_take), maxLines = 1)
+    }
+    val b = shot ?: return
+    val bmp = remember(b) { runCatching { android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }.getOrNull() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { Hub.closeShot() },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.shot_title))
+                if (live) Text(
+                    stringResource(R.string.shot_live_on), Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE53935)).padding(horizontal = 7.dp, vertical = 1.dp),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (bmp != null) Image(bmp, null, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.FillWidth)
+                Text(stringResource(R.string.shot_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton({
+                Hub.shotUri()?.let { uri ->
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg")
+                        .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            }) { Text(stringResource(R.string.shot_share)) }
+        },
+        dismissButton = {
+            Row {
+                androidx.compose.material3.TextButton({ if (live) Hub.stopLive() else Hub.startLive() }) { Text(stringResource(if (live) R.string.shot_live_stop else R.string.shot_live)) }
+                if (!live) androidx.compose.material3.TextButton({ Hub.takeScreenshot() }, enabled = !busy) { Text(stringResource(R.string.shot_again)) }
+                androidx.compose.material3.TextButton({ Hub.closeShot() }) { Text(stringResource(R.string.shot_close)) }
+            }
+        },
+    )
 }

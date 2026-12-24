@@ -1066,4 +1066,16 @@
     <string name="look_pic_not_png">هذا الملف ليس صورة PNG.</string>
     <string name="look_pic_not_clear">ليست للصورة خلفية شفافة (مستطيل مصمت). استخدم صورة بخلفية شفافة.</string>
     <string name="look_pic_too_big">الملف كبير جدًا (أكثر من 8 ميغابايت).</string>
+    <string name="shot_take">صورة للشاشة</string>
+    <string name="shot_taking">جارٍ التصوير…</string>
+    <string name="shot_title">الشاشة الآن</string>
+    <string name="shot_note">تُصوَّر صفحات هذا التطبيق فقط؛ ولا يمكن تصوير تطبيق آخر مفتوح على الشاشة (مثل الخريطة).</string>
+    <string name="shot_share">مشاركة</string>
+    <string name="shot_again">مرة أخرى</string>
+    <string name="shot_close">إغلاق</string>
+    <string name="shot_away">تطبيق آخر مفتوح على الشاشة (مثل الخريطة). افتح Car Launcher على الشاشة وحاول مرة أخرى.</string>
+    <string name="shot_failed">تعذّر التقاط الصورة. هل الشاشة متصلة؟</string>
+    <string name="shot_live">مباشر</string>
+    <string name="shot_live_stop">أوقف المباشر</string>
+    <string name="shot_live_on">مباشر</string>
 </resources>

@@ -1054,4 +1054,16 @@
     <string name="look_pic_not_png">This file is not a PNG picture.</string>
     <string name="look_pic_not_clear">The picture has no see-through background (a solid rectangle). Use one with a see-through background.</string>
     <string name="look_pic_too_big">The file is too big (over 8 MB).</string>
+    <string name="shot_take">Picture of the screen</string>
+    <string name="shot_taking">Taking…</string>
+    <string name="shot_title">The screen now</string>
+    <string name="shot_note">Only this app\'s pages can be pictured; another app in front (like the map) cannot.</string>
+    <string name="shot_share">Share</string>
+    <string name="shot_again">Again</string>
+    <string name="shot_close">Close</string>
+    <string name="shot_away">Another app is in front on the screen (like the map). Open Car Launcher on the screen and try again.</string>
+    <string name="shot_failed">Could not take the picture. Is the screen connected?</string>
+    <string name="shot_live">Live</string>
+    <string name="shot_live_stop">Stop live</string>
+    <string name="shot_live_on">LIVE</string>
 </resources>

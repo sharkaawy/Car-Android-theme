@@ -3175,6 +3175,7 @@ fun carLookOverWifiTests() {
             return settings.put("carImage", picture != null).toString()
         }
         override fun carImage() = picture
+        override fun screenshot(): ByteArray? = if (picture != null) byteArrayOf(1, 2, 3) else null
         override fun setCarImage(png: ByteArray?): String? = when {
             png == null -> { picture = null; null }
             !PngCheck.hasTransparency(png) -> "not transparent"
@@ -3207,5 +3208,9 @@ fun carLookOverWifiTests() {
     eq("back to the app's picture", UnitClient.carImage(h, port, "t1"), null)
     eq("the picture needs the token", (runCatching { UnitClient.setCarImage(h, port, "bad", pic) }.exceptionOrNull() as? UnitException)?.status, 403)
     eq("an older unit: no look in its answer", CarSettings(0.0, 0.0, 0, 0.0).look, null)
+    eq("no screenshot while another app is in front", (runCatching { UnitClient.screenshot(h, port, "t1") }.exceptionOrNull() as? UnitException)?.status, 409)
+    UnitClient.setCarImage(h, port, "t1", pic)
+    check("a screenshot comes as sent", UnitClient.screenshot(h, port, "t1").contentEquals(byteArrayOf(1, 2, 3)))
+    eq("a screenshot needs the token", (runCatching { UnitClient.screenshot(h, port, "bad") }.exceptionOrNull() as? UnitException)?.status, 403)
     server.stop()
 }

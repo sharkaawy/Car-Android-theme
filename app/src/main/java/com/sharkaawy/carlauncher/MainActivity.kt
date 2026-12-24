@@ -57,12 +57,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hideSystemBars()
         vm.setInForeground(true)
+        vm.shownActivity = java.lang.ref.WeakReference(this)
         vm.onPermissionsReady() // picks up notification access granted from system settings
     }
 
     override fun onPause() {
         super.onPause()
         vm.setInForeground(false)
+        if (vm.shownActivity?.get() === this) vm.shownActivity = null
     }
 
     override fun onStop() {

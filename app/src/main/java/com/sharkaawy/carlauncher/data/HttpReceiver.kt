@@ -78,6 +78,8 @@ class HttpReceiver(
         fun carImage(): ByteArray? = null
         /** Sets the car's picture from a PNG, or with null goes back to the app's own. Null when it worked, otherwise why not. */
         fun setCarImage(png: ByteArray?): String? = "unsupported"
+        /** A picture of the unit's screen (JPEG) while the app is in front, or null when another app is. */
+        fun screenshot(): ByteArray? = null
         /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
         fun carSpot(): CarSpot? = null
         /** What the user sent to the phone from the unit's screen and the phone has not taken yet. */
@@ -216,6 +218,7 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/api/carsettings" -> carSettings(req, input, out)
             req.method == "GET" && req.path == "/api/carimage" -> { authorize(req, out)?.let { provider.carImage()?.let { replyBytes(out, "image/png", it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
             req.method == "POST" && req.path == "/api/carimage" -> carImage(req, input, out)
+            req.method == "GET" && req.path == "/api/screenshot" -> { authorize(req, out)?.let { runCatching { provider.screenshot() }.getOrNull()?.let { replyBytes(out, "image/jpeg", it) } ?: reply(out, 409, JSON, """{"error":"away"}""") } }
             req.method == "GET" && req.path == "/api/fuel" -> { authorize(req, out)?.let { provider.fuelList()?.let { reply(out, 200, JSON, it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }

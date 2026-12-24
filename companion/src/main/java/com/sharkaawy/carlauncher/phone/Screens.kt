@@ -1145,6 +1145,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
                         OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.files_refresh)) }
                         TextButton({ Hub.forget() }) { Text(stringResource(R.string.unit_forget)) }
                     }
+                    ScreenshotButton()
                 }
             }
         }

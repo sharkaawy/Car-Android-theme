@@ -969,6 +969,7 @@ class CarCore(private val app: Application) {
         carSettingsFor = ::carSettingsJson,
         carImageBytes = { if (carFile.isFile) runCatching { carFile.readBytes() }.getOrNull() else null },
         carImageSet = { png -> if (png == null) { resetCarImage(); null } else setCarImageBytes(png) },
+        screenshot = ::screenshotJpeg,
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
@@ -1501,6 +1502,35 @@ class CarCore(private val app: Application) {
     fun setRailSide(v: Int) { prefs.railSide = v; _railSide.value = v }
 
     val language: String get() = prefs.language
+
+    // ---- A picture of the screen for the phone (only while this app is in front: other apps need a permission asked every time) ----
+    @Volatile var shownActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    /** The app's screen as JPEG (at most 1280 px wide), or null when another app is in front. Call off the main thread. */
+    fun screenshotJpeg(): ByteArray? {
+        val activity = shownActivity?.get()?.takeIf { !it.isFinishing } ?: return null
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val done = java.util.concurrent.CountDownLatch(1)
+        var bitmap: android.graphics.Bitmap? = null
+        main.post {
+            runCatching {
+                val view = activity.window.decorView
+                if (view.width <= 0 || view.height <= 0) { done.countDown(); return@runCatching }
+                val b = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    // PixelCopy reads what is really on the glass (also hardware-drawn layers)
+                    android.view.PixelCopy.request(activity.window, b, { r ->
+                        if (r == android.view.PixelCopy.SUCCESS) bitmap = b else runCatching { view.draw(android.graphics.Canvas(b)); bitmap = b }
+                        done.countDown()
+                    }, main)
+                } else { view.draw(android.graphics.Canvas(b)); bitmap = b; done.countDown() }
+            }.onFailure { done.countDown() }
+        }
+        if (!done.await(5, java.util.concurrent.TimeUnit.SECONDS)) return null
+        val b = bitmap ?: return null
+        val scaled = if (b.width > 1280) android.graphics.Bitmap.createScaledBitmap(b, 1280, b.height * 1280 / b.width, true) else b
+        return java.io.ByteArrayOutputStream().use { scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it); it.toByteArray() }
+    }
 
     // ---- The car's picture and name on the dashboard ----
     private val carFile = java.io.File(app.filesDir, "car_logo.png")

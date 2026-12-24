@@ -265,6 +265,15 @@ object UnitClient {
         } finally { c.disconnect() }
     }
 
+    /** A picture of the unit's screen (JPEG). Throws [UnitException] 409 when another app is in front, 404 from an older unit. */
+    fun screenshot(host: String, port: Int, token: String): ByteArray {
+        val c = open(host, port, "/api/screenshot?token=${enc(token)}", "GET", 8_000)
+        try {
+            if (c.responseCode != 200) fail(c)
+            return c.inputStream.use { it.readBytes() }
+        } finally { c.disconnect() }
+    }
+
     /** Plays one of the audio files the unit listed (see [list]). */
     fun playItem(host: String, port: Int, token: String, id: String) = post(host, port, "/api/play?token=${enc(token)}&id=${enc(id)}")
 }

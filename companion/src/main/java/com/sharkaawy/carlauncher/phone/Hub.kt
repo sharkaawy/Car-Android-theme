@@ -926,6 +926,60 @@ object Hub {
         }
     }
 
+    // ---- A picture of the unit's screen ----
+    private val _shot = MutableStateFlow<ByteArray?>(null)
+    /** The last picture taken of the unit's screen, shown with a share button until closed. */
+    val shot: StateFlow<ByteArray?> = _shot.asStateFlow()
+    private val _shotBusy = MutableStateFlow(false)
+    val shotBusy: StateFlow<Boolean> = _shotBusy.asStateFlow()
+    fun closeShot() { stopLive(); _shot.value = null }
+
+    private val _live = MutableStateFlow(false)
+    /** Live view: a new picture of the screen about every second while the picture is open, like a video. */
+    val live: StateFlow<Boolean> = _live.asStateFlow()
+    private var liveJob: kotlinx.coroutines.Job? = null
+    fun stopLive() { liveJob?.cancel(); liveJob = null; _live.value = false }
+    fun startLive() {
+        val u = _unit.value ?: return
+        if (liveJob != null) return
+        _live.value = true
+        liveJob = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            var misses = 0
+            while (true) {
+                try { _shot.value = UnitClient.screenshot(u.host, u.port, u.token); misses = 0 }
+                catch (e: Exception) {
+                    val away = (e as? com.sharkaawy.carlauncher.shared.UnitException)?.status == 409
+                    // another app in front: keep the last picture and wait; anything else three times running ends the live view
+                    if (!away && ++misses >= 3) { say(Msg(R.string.shot_failed)); break }
+                }
+                kotlinx.coroutines.delay(800)
+            }
+            liveJob = null; _live.value = false
+        }
+    }
+
+    fun takeScreenshot() {
+        val u = _unit.value ?: return say(Msg(R.string.home_offline))
+        if (_shotBusy.value) return
+        _shotBusy.value = true
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try { _shot.value = UnitClient.screenshot(u.host, u.port, u.token) }
+            catch (e: Exception) {
+                val st = (e as? com.sharkaawy.carlauncher.shared.UnitException)?.status
+                say(Msg(when (st) { 409 -> R.string.shot_away; 404 -> R.string.look_unit_old; else -> R.string.shot_failed }))
+            } finally { _shotBusy.value = false }
+        }
+    }
+
+    /** The picture as a file other apps can take (WhatsApp, the gallery…). */
+    fun shotUri(): Uri? {
+        val b = _shot.value ?: return null
+        val dir = File(app.cacheDir, "share").apply { mkdirs() }
+        dir.listFiles { f -> f.name.startsWith("screen-") }?.forEach { it.delete() }
+        val f = File(dir, "screen-${System.currentTimeMillis()}.jpg").apply { writeBytes(b) }
+        return androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", f)
+    }
+
     private var carSetJob: kotlinx.coroutines.Job? = null
     /** Sends the changes after a short pause, so typing a number sends it once. */
     private fun pushCarSettings() {

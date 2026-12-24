@@ -50,6 +50,7 @@ class PhoneReceiver(
     private val carSettingsFor: (String?) -> String? = { null },
     private val carImageBytes: () -> ByteArray? = { null },
     private val carImageSet: (ByteArray?) -> String? = { "unsupported" },
+    private val screenshot: () -> ByteArray? = { null },
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -148,6 +149,7 @@ class PhoneReceiver(
         override fun carSettings(body: String?): String? = carSettingsFor(body)
         override fun carImage(): ByteArray? = carImageBytes()
         override fun setCarImage(png: ByteArray?): String? = carImageSet(png)
+        override fun screenshot(): ByteArray? = this@PhoneReceiver.screenshot()
     }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */
