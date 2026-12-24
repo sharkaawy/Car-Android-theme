@@ -1,4 +1,4 @@
-package com.sharkaawy.carlauncher.data
+package com.sharkaawy.carlauncher.shared
 
 /** Looks inside a file to see whether it is a PNG that has a see-through background. No decoding, so it is cheap and exact. */
 object PngCheck {

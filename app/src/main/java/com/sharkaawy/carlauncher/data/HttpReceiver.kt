@@ -74,6 +74,10 @@ class HttpReceiver(
         fun fuelList(): String? = null
         /** The car settings shared with the phone (odometer start, tank, fuel price): [body] = the fields the phone changed (JSON), or null to only read. Answers with all of them as JSON. */
         fun carSettings(body: String?): String? = null
+        /** The car's own picture on the dashboard (PNG), or null for the one that comes with the app. */
+        fun carImage(): ByteArray? = null
+        /** Sets the car's picture from a PNG, or with null goes back to the app's own. Null when it worked, otherwise why not. */
+        fun setCarImage(png: ByteArray?): String? = "unsupported"
         /** Where the car is: its parked spot or, while driving, its live position. Null when it has no position yet. */
         fun carSpot(): CarSpot? = null
         /** What the user sent to the phone from the unit's screen and the phone has not taken yet. */
@@ -210,6 +214,8 @@ class HttpReceiver(
             req.method == "POST" && req.path == "/api/fuel" -> fuel(req, input, out)
             req.method == "GET" && req.path == "/api/carsettings" -> { authorize(req, out)?.let { provider.carSettings(null)?.let { reply(out, 200, JSON, it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
             req.method == "POST" && req.path == "/api/carsettings" -> carSettings(req, input, out)
+            req.method == "GET" && req.path == "/api/carimage" -> { authorize(req, out)?.let { provider.carImage()?.let { replyBytes(out, "image/png", it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
+            req.method == "POST" && req.path == "/api/carimage" -> carImage(req, input, out)
             req.method == "GET" && req.path == "/api/fuel" -> { authorize(req, out)?.let { provider.fuelList()?.let { reply(out, 200, JSON, it) } ?: reply(out, 404, JSON, """{"error":"none"}""") } }
             req.method == "GET" && req.path == "/api/nowplaying" -> { authorize(req, out)?.let { reply(out, 200, JSON, NowPlaying.toJson(player.nowPlaying())) } }
             req.method == "POST" && req.path == "/api/control" -> { authorize(req, out)?.let { player.control(req.query["cmd"].orEmpty(), req.query["pos"]?.toLongOrNull() ?: 0); reply(out, 200, JSON, """{"ok":true}""") } }
@@ -306,6 +312,28 @@ class HttpReceiver(
         val res = runCatching { provider.carSettings(String(body, Charsets.UTF_8)) }.getOrNull()
         if (res != null) reply(out, 200, JSON, res) else reply(out, 400, JSON, """{"error":"bad"}""")
     }
+    /** The phone sends the car's picture (a PNG with a see-through background), or ?reset=1 to go back to the app's own. */
+    private fun carImage(req: Request, input: InputStream, out: OutputStream) {
+        authorize(req, out) ?: return
+        if (req.query["reset"] == "1") {
+            val why = runCatching { provider.setCarImage(null) }.getOrElse { it.message ?: "failed" }
+            return if (why == null) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, JSONObject().put("error", why).toString())
+        }
+        val length = req.headers["content-length"]?.toIntOrNull() ?: return reply(out, 411, JSON, """{"error":"length"}""")
+        if (length !in 34..MAX_CAR_IMAGE_BYTES) return reply(out, 413, JSON, """{"error":"size"}""")
+        val body = ByteArray(length)
+        var read = 0
+        while (read < length) { val n = input.read(body, read, length - read); if (n < 0) return; read += n }
+        val why = runCatching { provider.setCarImage(body) }.getOrElse { it.message ?: "failed" }
+        if (why == null) reply(out, 200, JSON, """{"ok":true}""") else reply(out, 400, JSON, JSONObject().put("error", why).toString())
+    }
+
+    private fun replyBytes(out: OutputStream, type: String, bytes: ByteArray) {
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
+        out.write(bytes)
+        out.flush()
+    }
+
     private fun tripRoute(req: Request, out: OutputStream) {
         val url = provider.tripRoute(req.query["start"].orEmpty())
             ?: return reply(out, 404, JSON, """{"error":"noroute"}""")
@@ -411,6 +439,7 @@ class HttpReceiver(
     companion object {
         const val MAX_WRONG_PINS = 8
         const val MAX_LICENSE_BYTES = 8 * 1024
+        const val MAX_CAR_IMAGE_BYTES = 8 * 1024 * 1024
         const val MIN_FREE_BYTES = 50L * 1024 * 1024
         private const val JSON = "application/json; charset=utf-8"
     }

@@ -48,6 +48,8 @@ class PhoneReceiver(
     private val fuelFrom: (String) -> Boolean = { false },
     private val fuelJson: () -> String? = { null },
     private val carSettingsFor: (String?) -> String? = { null },
+    private val carImageBytes: () -> ByteArray? = { null },
+    private val carImageSet: (ByteArray?) -> String? = { "unsupported" },
 ) {
     data class Current(val name: String, val done: Long, val total: Long)
     data class State(
@@ -144,6 +146,8 @@ class PhoneReceiver(
         override fun addFuel(body: String): Boolean = fuelFrom(body)
         override fun fuelList(): String? = fuelJson()
         override fun carSettings(body: String?): String? = carSettingsFor(body)
+        override fun carImage(): ByteArray? = carImageBytes()
+        override fun setCarImage(png: ByteArray?): String? = carImageSet(png)
     }
 
     /** The shared folder when the app may write there (Movies/Music/Download → "CarLauncher"), otherwise the app's own storage. */

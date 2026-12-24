@@ -840,6 +840,7 @@ object Hub {
     val carSet: StateFlow<CarSet> = _carSet.asStateFlow()
 
     private fun loadCarSet() {
+        loadCarLook()
         val p = carPrefs
         _carNow.value = p.getLong("now_at", 0L).takeIf { it > 0 }?.let { at ->
             CarNow(p.getFloat("now_fuel", -1f).takeIf { it >= 0f }, p.getInt("now_range", -1).takeIf { it >= 0 }, p.getBoolean("now_moving", false), at, p.getInt("now_faults", -1), p.getLong("now_scan", 0L))
@@ -869,6 +870,62 @@ object Hub {
         pushCarSettings()
     }
 
+    // ---- The "Look and car" page: the look (see PhoneLook), and the car's name, plate and picture on the unit's dashboard ----
+    /** [supported]: the unit answered with these (an older unit does not); [hasPicture]: it shows its own car picture. */
+    data class CarLook(val name: String = "", val plate: String = "", val supported: Boolean = false, val hasPicture: Boolean = false)
+    private val _carLook = MutableStateFlow(CarLook())
+    val carLook: StateFlow<CarLook> = _carLook.asStateFlow()
+    private val _carPicture = MutableStateFlow<ByteArray?>(null)
+    /** The car picture the unit shows (fetched when the page opens), or null for the app's own. */
+    val carPicture: StateFlow<ByteArray?> = _carPicture.asStateFlow()
+    private val _pictureBusy = MutableStateFlow(false)
+    val pictureBusy: StateFlow<Boolean> = _pictureBusy.asStateFlow()
+
+    private fun loadCarLook() {
+        val p = carPrefs
+        _carLook.value = CarLook(p.getString("carName", "").orEmpty(), p.getString("carPlate", "").orEmpty())
+    }
+
+    fun setLook(look: Int) { PhoneLook.set(app, look, PhoneLook.LookAccent.getOrElse(look) { 0 }, dirty = true); pushCarSettings() }
+    fun setAccent(accent: Int) { PhoneLook.set(app, PhoneLook.look, accent, dirty = true); pushCarSettings() }
+    fun setCarName(v: String) {
+        val t = v.take(40); carPrefs.edit().putString("carName", t).putBoolean("d_carName", true).apply()
+        _carLook.value = _carLook.value.copy(name = t); pushCarSettings()
+    }
+    fun setCarPlate(v: String) {
+        val t = v.take(20); carPrefs.edit().putString("carPlate", t).putBoolean("d_carPlate", true).apply()
+        _carLook.value = _carLook.value.copy(plate = t); pushCarSettings()
+    }
+
+    /** Fetches the picture the unit shows, for the page's preview. */
+    fun loadCarPicture() {
+        val u = _unit.value ?: return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { UnitClient.carImage(u.host, u.port, u.token) }.onSuccess { _carPicture.value = it }
+        }
+    }
+
+    /** Sends a picture picked on the phone (a PNG with a see-through background) to the unit, or with null goes back to the app's own. */
+    fun setCarPicture(png: ByteArray?) {
+        val u = _unit.value ?: return say(Msg(R.string.home_offline))
+        if (png != null) {
+            if (png.size > 8 * 1024 * 1024) return say(Msg(R.string.look_pic_too_big))
+            if (!com.sharkaawy.carlauncher.shared.PngCheck.isPng(png)) return say(Msg(R.string.look_pic_not_png))
+            if (!com.sharkaawy.carlauncher.shared.PngCheck.hasTransparency(png)) return say(Msg(R.string.look_pic_not_clear))
+        }
+        _pictureBusy.value = true
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                UnitClient.setCarImage(u.host, u.port, u.token, png)
+                _carPicture.value = png
+                _carLook.value = _carLook.value.copy(hasPicture = png != null)
+                say(Msg(R.string.look_pic_sent))
+            } catch (e: Exception) {
+                say(Msg(if (e is com.sharkaawy.carlauncher.shared.UnitException && e.status == 404) R.string.look_unit_old else R.string.look_pic_failed))
+            } finally { _pictureBusy.value = false }
+        }
+    }
+
     private var carSetJob: kotlinx.coroutines.Job? = null
     /** Sends the changes after a short pause, so typing a number sends it once. */
     private fun pushCarSettings() {
@@ -891,12 +948,23 @@ object Hub {
         if (p.getBoolean("d_odoStart", false)) p.getString("odoStart", null)?.toDoubleOrNull()?.let { body.put("odoStart", it) }
         if (p.getBoolean("d_tank", false)) p.getInt("tank", 0).takeIf { it > 0 }?.let { body.put("tank", it) }
         if (p.getBoolean("d_price", false)) body.put("price", (_fuelPrice.value ?: 0f).toDouble())
+        // the look and the car's name and plate from the "Look and car" page
+        if (p.getBoolean("d_look", false)) body.put("look", PhoneLook.look)
+        if (p.getBoolean("d_accent", false)) body.put("accent", PhoneLook.accentIndex)
+        if (p.getBoolean("d_carName", false)) body.put("carName", p.getString("carName", "").orEmpty())
+        if (p.getBoolean("d_carPlate", false)) body.put("carPlate", p.getString("carPlate", "").orEmpty())
         val sent = body.keys().asSequence().toList()
         val s = try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UnitClient.carSettings(u.host, u.port, u.token, if (sent.isEmpty()) null else body.toString()) }
         } catch (_: Exception) { return }
         val e = carPrefs.edit()
         sent.forEach { e.putBoolean("d_$it", false) }
+        // What was changed on the unit comes here, unless the phone has a newer change waiting to go
+        val waiting = { k: String -> k !in sent && carPrefs.getBoolean("d_$k", false) }
+        if (s.look != null && s.accent != null && !waiting("look") && !waiting("accent")) PhoneLook.set(app, s.look!!, s.accent!!, dirty = false)
+        if (s.carName != null && !waiting("carName")) { e.putString("carName", s.carName); _carLook.value = _carLook.value.copy(name = s.carName!!) }
+        if (s.carPlate != null && !waiting("carPlate")) { e.putString("carPlate", s.carPlate); _carLook.value = _carLook.value.copy(plate = s.carPlate!!) }
+        if (s.look != null) _carLook.value = _carLook.value.copy(supported = true, hasPicture = s.carImage)
         if (s.fuelPct >= 0.0 || s.rangeKm >= 0) {
             val n = CarNow(s.fuelPct.takeIf { it >= 0.0 }?.toFloat(), s.rangeKm.takeIf { it >= 0 }, s.moving, System.currentTimeMillis(), s.faults, s.scanAt)
             _carNow.value = n

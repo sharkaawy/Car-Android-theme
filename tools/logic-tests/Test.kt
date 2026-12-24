@@ -1369,6 +1369,7 @@ fun main() {
     ownerKeyTests()
     themeAccessTests()
     licenseOverWifiTests()
+    carLookOverWifiTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3158,4 +3159,53 @@ fun roadTripTests() {
     val csv = com.sharkaawy.carlauncher.shared.TripsCsv.toCsv(all.take(3))
     val again = com.sharkaawy.carlauncher.shared.TripsCsv.parse(csv)
     check("csv keeps countries", again.first { it.start == "2026-12-17 08:50" }.let { it.startCc == "OM" && it.endCc == "AE" })
+}
+
+
+fun carLookOverWifiTests() {
+    val out = java.nio.file.Files.createTempDirectory("look").toFile()
+    val tokens = object : HttpReceiver.Tokens { override fun issue(device: String) = "t1"; override fun nameOf(token: String) = if (token == "t1") "Phone" else null }
+    var picture: ByteArray? = null
+    var settings = org.json.JSONObject().put("look", 0).put("accent", 0).put("carName", "").put("carPlate", "").put("odoStart", 0.0).put("odoNow", 0.0).put("tank", 60).put("price", 0.0)
+    val provider = object : HttpReceiver.Provider {
+        override fun items() = emptyList<UnitItem>()
+        override fun fileFor(id: String): java.io.File? = null
+        override fun carSettings(body: String?): String? {
+            if (body != null) { val o = org.json.JSONObject(body); o.keys().forEach { settings.put(it, o.get(it)) } }
+            return settings.put("carImage", picture != null).toString()
+        }
+        override fun carImage() = picture
+        override fun setCarImage(png: ByteArray?): String? = when {
+            png == null -> { picture = null; null }
+            !PngCheck.hasTransparency(png) -> "not transparent"
+            else -> { picture = png; null }
+        }
+    }
+    val server = HttpReceiver("2222", { k -> java.io.File(out, k.name) }, object : HttpReceiver.Listener {
+        override fun onProgress(name: String, done: Long, total: Long) {}
+        override fun onSaved(file: java.io.File, kind: ReceiveKind, device: String) {}
+        override fun onFailed(name: String, reason: String, device: String) {}
+    }, tokens, provider)
+    val port = server.start(19971)
+    val h = "127.0.0.1"
+    val s1 = UnitClient.carSettings(h, port, "t1", org.json.JSONObject().put("look", 3).put("accent", 1).put("carName", "Santa Fe 2019").put("carPlate", "1234 AB").toString())
+    eq("look sent from the phone", s1.look, 3)
+    eq("accent sent from the phone", s1.accent, 1)
+    eq("car name sent", s1.carName, "Santa Fe 2019")
+    eq("plate sent", s1.carPlate, "1234 AB")
+    eq("no picture yet", s1.carImage, false)
+    eq("no picture to fetch", UnitClient.carImage(h, port, "t1"), null)
+    fun png(colorType: Int) = ByteArray(40).also { b ->
+        byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A).copyInto(b); b[25] = colorType.toByte()
+    }
+    val pic = png(6)
+    UnitClient.setCarImage(h, port, "t1", pic)
+    check("picture arrives as sent", UnitClient.carImage(h, port, "t1")?.contentEquals(pic) == true)
+    eq("settings say it has a picture", UnitClient.carSettings(h, port, "t1", null).carImage, true)
+    eq("an opaque picture is refused", (runCatching { UnitClient.setCarImage(h, port, "t1", png(2)) }.exceptionOrNull() as? UnitException)?.status, 400)
+    UnitClient.setCarImage(h, port, "t1", null)
+    eq("back to the app's picture", UnitClient.carImage(h, port, "t1"), null)
+    eq("the picture needs the token", (runCatching { UnitClient.setCarImage(h, port, "bad", pic) }.exceptionOrNull() as? UnitException)?.status, 403)
+    eq("an older unit: no look in its answer", CarSettings(0.0, 0.0, 0, 0.0).look, null)
+    server.stop()
 }

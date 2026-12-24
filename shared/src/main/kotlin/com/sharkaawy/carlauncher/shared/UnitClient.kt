@@ -237,7 +237,31 @@ object UnitClient {
                 o.optDouble("odoStart", 0.0), o.optDouble("odoNow", 0.0), o.optInt("tank", 0), o.optDouble("price", 0.0),
                 o.optDouble("fuelPct", -1.0), o.optInt("rangeKm", -1), o.optBoolean("moving", false),
                 o.optInt("faults", -1), o.optLong("scanAt", 0L),
+                look = if (o.has("look")) o.optInt("look") else null, accent = if (o.has("accent")) o.optInt("accent") else null,
+                carName = if (o.has("carName")) o.optString("carName") else null, carPlate = if (o.has("carPlate")) o.optString("carPlate") else null,
+                carImage = o.optBoolean("carImage", false),
             )
+        } finally { c.disconnect() }
+    }
+
+    /** The car's own picture on the unit's dashboard (PNG), or null when it shows the app's picture (or the unit is too old to say). */
+    fun carImage(host: String, port: Int, token: String): ByteArray? {
+        val c = open(host, port, "/api/carimage?token=${enc(token)}", "GET")
+        try {
+            if (c.responseCode == 404) return null
+            if (c.responseCode != 200) fail(c)
+            return c.inputStream.use { it.readBytes() }
+        } finally { c.disconnect() }
+    }
+
+    /** Sets the car's picture on the unit ([png] with a see-through background), or with null goes back to the app's picture. */
+    fun setCarImage(host: String, port: Int, token: String, png: ByteArray?) {
+        val c = open(host, port, "/api/carimage?token=${enc(token)}" + if (png == null) "&reset=1" else "", "POST")
+        try {
+            val bytes = png ?: ByteArray(0)
+            c.doOutput = true; c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            json(c)
         } finally { c.disconnect() }
     }
 
@@ -254,6 +278,8 @@ data class CarSettings(
     val fuelPct: Double = -1.0, val rangeKm: Int = -1, val moving: Boolean = false,
     /** Trouble codes stored at the last OBD scan (-1 = no scan yet, or an older unit) and when that scan was made (ms, 0 = none). */
     val faults: Int = -1, val scanAt: Long = 0L,
+    /** The unit's look (0-3) and accent colour (0-4), the car's name and plate under its picture, and whether it has its own picture. Null: an older unit. */
+    val look: Int? = null, val accent: Int? = null, val carName: String? = null, val carPlate: String? = null, val carImage: Boolean = false,
 )
 
 /** One fill-up in the unit's fuel log. */

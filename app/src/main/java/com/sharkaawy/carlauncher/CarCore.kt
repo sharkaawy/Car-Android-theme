@@ -23,7 +23,7 @@ import com.sharkaawy.carlauncher.data.AppRules
 import com.sharkaawy.carlauncher.data.Backup
 import com.sharkaawy.carlauncher.data.ManagedApp
 import com.sharkaawy.carlauncher.data.MemoryState
-import com.sharkaawy.carlauncher.data.PngCheck
+import com.sharkaawy.carlauncher.shared.PngCheck
 import com.sharkaawy.carlauncher.data.ReleaseInfo
 import com.sharkaawy.carlauncher.data.SavedScan
 import com.sharkaawy.carlauncher.data.TrackPoint
@@ -806,6 +806,11 @@ class CarCore(private val app: Application) {
             if (o.has("odoStart")) o.optDouble("odoStart", -1.0).takeIf { it in 0.0..2_000_000.0 }?.let { setOdometerStart(it) }
             if (o.has("tank")) o.optInt("tank", 0).takeIf { it > 0 }?.let { setTankLiters(it) }
             if (o.has("price")) o.optDouble("price", -1.0).takeIf { it >= 0.0 }?.let { setFuelPrice(it.toFloat()) }
+            // The look, the car's name and plate, set from the phone's "Look and car" page
+            if (o.has("look")) o.optInt("look", -1).takeIf { it in 0 until LOOKS }?.let { val c = it; prefs.look = c; _look.value = c }
+            if (o.has("accent")) o.optInt("accent", -1).takeIf { it in 0 until ACCENTS }?.let { setAccent(it) }
+            if (o.has("carName")) setCarName(o.optString("carName").trim().take(40))
+            if (o.has("carPlate")) setCarPlate(o.optString("carPlate").trim().take(20))
         }
         return org.json.JSONObject()
             .put("odoStart", odometerStartKm.value).put("odoNow", odometerKm.value)
@@ -816,7 +821,10 @@ class CarCore(private val app: Application) {
             .put("moving", (speedKmh.value ?: 0f) > 5f)
             // For the phone's travel check: the trouble codes of the last scan and when it was made (-1 / 0 without a scan).
             .put("faults", scanHistory.value.firstOrNull()?.data?.stored?.size ?: -1)
-            .put("scanAt", scanHistory.value.firstOrNull()?.id ?: 0L).toString()
+            .put("scanAt", scanHistory.value.firstOrNull()?.id ?: 0L)
+            .put("look", look.value).put("accent", accentIndex.value)
+            .put("carName", carName.value).put("carPlate", carPlate.value)
+            .put("carImage", carImage.value != null).toString()
     }
 
     /** The unit's fuel log for the phone's car log: the latest 300 fill-ups, newest first. */
@@ -959,6 +967,8 @@ class CarCore(private val app: Application) {
         fuelFrom = ::addFuelFromPhone,
         fuelJson = ::fuelListJson,
         carSettingsFor = ::carSettingsJson,
+        carImageBytes = { if (carFile.isFile) runCatching { carFile.readBytes() }.getOrNull() else null },
+        carImageSet = { png -> if (png == null) { resetCarImage(); null } else setCarImageBytes(png) },
     )
 
     // ---- Theme licence: the full look needs a licence signed on the owner's phone for this unit (see ThemeAccess) ----
@@ -1511,6 +1521,11 @@ class CarCore(private val app: Application) {
     fun setCarImage(uri: android.net.Uri): String? {
         val bytes = runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             ?: return app.getString(R.string.car_image_unreadable)
+        return setCarImageBytes(bytes)
+    }
+
+    /** The same from the picture's bytes (also sent by the phone). Null when it worked, otherwise the text to show. */
+    fun setCarImageBytes(bytes: ByteArray): String? {
         if (bytes.size > CAR_IMAGE_MAX_BYTES) return app.getString(R.string.car_image_too_big)
         if (!PngCheck.isPng(bytes)) return app.getString(R.string.car_image_not_png)
         if (!PngCheck.hasTransparency(bytes)) return app.getString(R.string.car_image_not_transparent)
@@ -2234,6 +2249,7 @@ class CarCore(private val app: Application) {
 
     private companion object {
         const val LOOKS = 4
+        const val ACCENTS = 5
         const val SNOOZE_MS = 120_000L
         const val FUEL_SNOOZE_MS = 15 * 60_000L
     }

@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Luggage
@@ -136,8 +137,7 @@ import java.util.Date
 private val Night = Color(0xFF0A0E14)
 
 /** The car unit's palette (plum → indigo → blue, slightly deepened for night), as gradient stops. */
-private val PhoneBands = listOf(0xFF7A3070, 0xFF673072, 0xFF543074, 0xFF422F76, 0xFF2F2F78, 0xFF2B3A7E, 0xFF274485, 0xFF234F8C, 0xFF1F5A92)
-    .map { androidx.compose.ui.graphics.lerp(Color(it), Night, 0.14f) }.let { c -> Array(c.size) { i -> (i + 0.5f) / c.size to c[i] } }
+private val PhoneBands: Array<Pair<Float, Color>> get() = PhoneLook.bandStops
 
 private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
@@ -175,7 +175,7 @@ fun PhoneTheme(content: @Composable () -> Unit) {
             surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFF9DA2C2),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
             surfaceContainerHigh = Color(0xFF3A3068), surfaceContainerHighest = glass,
-            secondaryContainer = Color(0x4DFF9230), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
+            secondaryContainer = PhoneLook.accent.copy(alpha = 0.3f), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
         ),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
@@ -223,6 +223,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         Triple(2, Icons.Rounded.MusicNote, R.string.tab_player), Triple(3, Icons.Rounded.Route, R.string.tab_trips),
         Triple(5, licenceIcon, licenceLabel), Triple(6, Icons.Rounded.SystemUpdate, R.string.tab_update),
         Triple(4, Icons.Rounded.History, R.string.tab_log), Triple(7, Icons.Rounded.Settings, R.string.tab_settings),
+        Triple(21, Icons.Rounded.Palette, R.string.tab_look),
         Triple(13, Icons.Rounded.Build, R.string.tab_maint), Triple(14, Icons.Rounded.ReceiptLong, R.string.tab_garage),
         Triple(19, Icons.Rounded.Luggage, R.string.tab_travel), Triple(20, Icons.Rounded.Public, R.string.tab_roadtrip),
     ) + (if (BuildConfig.OWNER_TOOLS) listOf(
@@ -233,9 +234,9 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         (if (BuildConfig.OWNER_TOOLS) listOf(Triple(16, Icons.Rounded.Campaign, R.string.notice_page), Triple(18, Icons.Rounded.PhoneAndroid, R.string.inst_page)) else listOf(Triple(17, Icons.Rounded.Notifications, R.string.notice_page)))
     // The side menu in groups: (group title, the pages in it).
     val groups = if (BuildConfig.OWNER_TOOLS) listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19, 20), R.string.nav_customers to listOf(15, 16, 18, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19, 20), R.string.nav_customers to listOf(15, 16, 18, 5), R.string.nav_site to listOf(8, 10, 11, 12), R.string.nav_system to listOf(21, 6, 4, 7),
     ) else listOf(
-        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19, 20), R.string.nav_licence to listOf(5, 17, 15, 9), R.string.nav_system to listOf(6, 4, 7),
+        R.string.nav_main to listOf(0, 1, 2, 3, 14, 13, 19, 20), R.string.nav_licence to listOf(5, 17, 15, 9), R.string.nav_system to listOf(21, 6, 4, 7),
     )
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawer,
@@ -312,6 +313,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                     14 -> GarageTab()
                     19 -> TravelCheckTab(onTab)
                     20 -> RoadTripTab()
+                    21 -> LookTab()
                     6 -> UpdateTab()
                     7 -> SettingsTab(onTab)
                     8 -> if (BuildConfig.OWNER_TOOLS) SiteTab(0)
@@ -1116,6 +1118,15 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
     val account by Hub.account.collectAsStateWithLifecycle()
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { SettingsSection(stringResource(R.string.lang_title)) { LanguageRow() } }
+        item {
+            SettingsSection(stringResource(R.string.tab_look)) {
+                Text(stringResource(R.string.look_open), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PhoneLook.Accents.forEachIndexed { i, c -> Box(Modifier.size(if (i == PhoneLook.accentIndex) 22.dp else 16.dp).background(c, androidx.compose.foundation.shape.CircleShape)) }
+                }
+                OutlinedButton({ onTab(21) }) { Text(stringResource(R.string.tab_look)) }
+            }
+        }
         item {
             SettingsSection(stringResource(R.string.settings_unit)) {
                 val u = unit

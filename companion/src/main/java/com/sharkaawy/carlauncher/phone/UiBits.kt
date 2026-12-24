@@ -61,12 +61,14 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
 }
 
 // ---- The look of the design: frosted cards with a fine light border, orange gradient buttons, orange section titles, a floating bottom bar. ----
-internal val Orange1 = androidx.compose.ui.graphics.Color(0xFFE3A55C)
-internal val Orange2 = androidx.compose.ui.graphics.Color(0xFFD98A5A)
+// The accent follows the look chosen on the "Look and car" page (orange by default); the names stay from the original orange design.
+internal val Orange1: androidx.compose.ui.graphics.Color get() = PhoneLook.accent
+internal val Orange2: androidx.compose.ui.graphics.Color get() =
+    if (PhoneLook.accentIndex == 0) androidx.compose.ui.graphics.Color(0xFFD98A5A) else androidx.compose.ui.graphics.lerp(PhoneLook.accent, androidx.compose.ui.graphics.Color.Black, 0.12f)
 /** The orange controls (buttons, the open tab, the open menu item): a glass tile with a fine orange edge and orange text. */
-internal val OnOrange = androidx.compose.ui.graphics.Color(0xFFEDB777)
-internal val OrangeEdge = androidx.compose.ui.graphics.Color(0xB3E3A55C)
-internal val OrangeBrush: androidx.compose.ui.graphics.Brush get() = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color(0x24E3A55C))
+internal val OnOrange: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.lerp(PhoneLook.accent, androidx.compose.ui.graphics.Color.White, 0.15f)
+internal val OrangeEdge: androidx.compose.ui.graphics.Color get() = PhoneLook.accent.copy(alpha = 0.7f)
+internal val OrangeBrush: androidx.compose.ui.graphics.Brush get() = androidx.compose.ui.graphics.SolidColor(PhoneLook.accent.copy(alpha = 0.14f))
 internal val CardShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
 /** The app's card: a frosted-glass panel with a fine light edge. [tint] colours it (a warning, a success). Replaces the stock Material card in this package. */
