@@ -921,4 +921,10 @@
         <item>بيانات السيارة</item>
     </string-array>
     <string name="car_image_size">حجم الصورة</string>
+    <string name="gearbox_title">الجير</string>
+    <string name="gearbox_gear_now">النمرة الآن</string>
+    <string name="gearbox_gear_hint">تُحسب من دوران المحرك وسرعة السيارة: يتعلّم التطبيق جيرك في المشاوير الأولى ثم يعرض النمرة بجانب عدّاد الدوران. لا تظهر أثناء التبديل أو الوقوف.</string>
+    <string name="gearbox_read">اقرأ الجير</string>
+    <string name="gearbox_reading">جارٍ القراءة…</string>
+    <string name="gearbox_read_hint">والمحرك يعمل والسيارة واقفة: يسأل كمبيوتر الجير عن بياناته (قراءة فقط ولا يُغيَّر شيء) ويعرض الردود كما هي. أرسل صورة منها لتُضاف حرارة زيت الجير وبقية القراءات لسيارتك.</string>
 </resources>

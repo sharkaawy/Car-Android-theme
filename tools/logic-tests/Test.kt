@@ -1371,6 +1371,7 @@ fun main() {
     licenseOverWifiTests()
     carLookOverWifiTests()
     lookPickTests()
+    gearTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3237,4 +3238,28 @@ fun lookPickTests() {
     eq("a white car has no colour to follow", LookPick.mainHue(white), null)
     eq("orange hue gives orange", LookPick.nearestAccent(25f), 0)
     eq("around the wheel: 355 is near pink", LookPick.nearestAccent(355f), 3)
+}
+
+
+fun gearTests() {
+    // a 6-speed: rpm per km/h in each gear
+    val real = listOf(118f, 72f, 47f, 35f, 26f, 20f)
+    val g = GearEstimator()
+    eq("no gear before learning", g.gear(2000f, 50f), null)
+    val rnd = java.util.Random(3)
+    for (k in 0 until 6000) {
+        val gear = rnd.nextInt(6); val kmh = 15f + rnd.nextInt(100)
+        val rpm = real[gear] * kmh * (1f + (rnd.nextFloat() - 0.5f) * 0.03f)
+        if (rpm in 800f..5500f) g.add(rpm, kmh)
+        if (k % 7 == 0) g.add(900f + rnd.nextInt(3000), 15f + rnd.nextInt(90))   // shifting and slipping noise
+    }
+    val rs = g.ratios()
+    eq("six gears learnt", rs.size, 6)
+    eq("first gear ratio near 118", rs.isNotEmpty() && kotlin.math.abs(rs[0] - 118f) < 6f, true)
+    eq("third gear named", g.gear(47f * 60f, 60f), 3)
+    eq("sixth gear named", g.gear(20f * 110f, 110f), 6)
+    eq("between gears: not sure", g.gear(41f * 60f, 60f), null)
+    eq("standing: no gear", g.gear(800f, 0f), null)
+    val h = GearEstimator(); h.load(g.save())
+    eq("kept and read back", h.gear(26f * 90f, 90f), 5)
 }

@@ -921,4 +921,10 @@
         <item>Car details</item>
     </string-array>
     <string name="car_image_size">Picture size</string>
+    <string name="gearbox_title">Gearbox</string>
+    <string name="gearbox_gear_now">Gear now</string>
+    <string name="gearbox_gear_hint">Worked out from the engine speed and the car\'s speed: it learns your gearbox over the first drives, then shows the gear on the RPM gauge. While shifting or standing it shows nothing.</string>
+    <string name="gearbox_read">Read the gearbox</string>
+    <string name="gearbox_reading">Reading…</string>
+    <string name="gearbox_read_hint">With the engine running and the car parked: asks the gearbox computer for its data (read only, nothing is changed) and shows the raw answers. Send a picture of them so the fluid temperature and the other readings can be added for your car.</string>
 </resources>

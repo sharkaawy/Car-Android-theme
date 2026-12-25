@@ -86,6 +86,7 @@ private const val VIEW_SENSORS = 1
 private const val VIEW_TESTS = 2
 private const val VIEW_CAR = 3
 private const val VIEW_HISTORY = 4
+private const val VIEW_GEARBOX = 5
 
 /**
  * The car check: one button runs the full scan; the result comes first (a verdict with what to do), then the six parts of
@@ -128,6 +129,7 @@ fun FaultsPage(vm: CarCore) {
                 }
             }
             if (viewing != null) TopChip(stringResource(R.string.faults_back_latest), false) { viewing = null }
+            TopChip(stringResource(R.string.gearbox_title), view == VIEW_GEARBOX) { view = if (view == VIEW_GEARBOX) VIEW_RESULT else VIEW_GEARBOX }
             TopChip(stringResource(R.string.scan_tab_history), view == VIEW_HISTORY) { view = if (view == VIEW_HISTORY) VIEW_RESULT else VIEW_HISTORY }
             TopChip(stringResource(R.string.faults_clear), false) { if (!busy) askClear = true }
             GlassChip(true, { if (!busy) vm.runScan() }) {
@@ -145,6 +147,7 @@ fun FaultsPage(vm: CarCore) {
             val s = state
             when {
                 s is ScanState.Busy -> ScanProgress(s.step)
+                view == VIEW_GEARBOX -> DetailFrame({ view = VIEW_RESULT }) { GearboxView(vm) }
                 view == VIEW_HISTORY -> HistoryView(vm, history, shown?.id) { viewing = it; view = VIEW_RESULT }
                 shown == null -> Text(stringResource(R.string.faults_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
                 view == VIEW_SENSORS -> DetailFrame({ view = VIEW_RESULT }) { SensorsView(shown.data, arabic) }
@@ -461,6 +464,40 @@ private fun HistoryView(vm: CarCore, history: List<SavedScan>, shownId: Long?, o
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** The gearbox: the gear worked out now, and the raw answers of the gearbox computer, for finding where its readings sit. */
+@Composable
+private fun GearboxView(vm: CarCore) {
+    val gear by vm.gear.collectAsStateWithLifecycle()
+    val raw by vm.gearbox.collectAsStateWithLifecycle()
+    val busy by vm.gearboxBusy.collectAsStateWithLifecycle()
+    val obdStatus by vm.obdStatus.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.gearbox_gear_now), fontSize = 18.sp)
+            Text(gear?.let { "D$it" } ?: "—", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+        Text(stringResource(R.string.gearbox_gear_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassChip(true, { vm.probeGearbox() }) {
+                Text(
+                    stringResource(if (busy) R.string.gearbox_reading else R.string.gearbox_read), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                )
+            }
+            if (obdStatus != ObdStatus.Connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 15.sp)
+        }
+        Text(stringResource(R.string.gearbox_read_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        raw?.let {
+            Text(
+                it, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
+                fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 17.sp,
+                style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+            )
         }
     }
 }

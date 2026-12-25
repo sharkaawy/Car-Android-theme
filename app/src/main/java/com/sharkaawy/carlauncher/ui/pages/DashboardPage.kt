@@ -92,6 +92,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
     val lite by vm.liteMode.collectAsStateWithLifecycle()
     val carImage by vm.carImage.collectAsStateWithLifecycle()
     val carPct by vm.carImagePct.collectAsStateWithLifecycle()
+    val gear by vm.gear.collectAsStateWithLifecycle()
     val carName by vm.carName.collectAsStateWithLifecycle()
     val carPlate by vm.carPlate.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
@@ -124,7 +125,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                                 value = rpm,
                                 max = 8000f,
                                 valueText = if (rpm == null) "--" else "%.1f".format(rpm / 1000f),
-                                unit = stringResource(R.string.unit_rpm),
+                                unit = stringResource(R.string.unit_rpm) + (gear?.let { "  ·  D$it" } ?: ""),
                                 color = if ((rpm ?: 0f) > 6500f) Danger else primary,
                                 modifier = Modifier.fillMaxHeight().aspectRatio(1f),
                                 style = gStyle,

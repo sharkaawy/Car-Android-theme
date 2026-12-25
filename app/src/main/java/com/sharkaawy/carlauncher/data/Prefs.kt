@@ -222,6 +222,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("car_image_pct", 100)
         set(v) = sp.edit().putInt("car_image_pct", v).apply()
 
+    /** What the gear finder learnt from the driving (see shared GearEstimator). */
+    var gearBins: String
+        get() = sp.getString("gear_bins", "").orEmpty()
+        set(v) = sp.edit().putString("gear_bins", v).apply()
+
     var carPlate: String
         get() = sp.getString("car_plate", "") ?: ""
         set(v) = sp.edit().putString("car_plate", v).apply()

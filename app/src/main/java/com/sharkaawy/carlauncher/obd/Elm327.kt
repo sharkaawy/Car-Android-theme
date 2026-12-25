@@ -161,6 +161,30 @@ class Elm327(private val transport: ObdTransport) : Closeable {
         send("ATSP0")  // auto protocol
     }
 
+    /**
+     * Asks the gearbox computer (CAN address 7E1, answers from 7E9) for its data blocks, read-only (the manufacturer's
+     * "read data" services 21 and 22 only), and returns every question with the raw answer, for working out where the
+     * fluid temperature, the gear and the shaft speeds sit. The adapter is reset to its normal setup afterwards.
+     */
+    fun probeGearbox(): String {
+        val out = StringBuilder()
+        fun ask(cmd: String, ms: Long = 3000) {
+            val r = runCatching { send(cmd, ms).replace('\r', ' ').trim() }.getOrElse { "(" + (it.message ?: "no answer") + ")" }
+            out.append(cmd).append(" → ").append(r.ifEmpty { "-" }).append('\n')
+        }
+        try {
+            ask("0100", 6000)          // wakes the protocol search
+            ask("ATDP")                // which protocol the car speaks
+            ask("01A4")                // standard "gear in use" (few cars answer)
+            ask("ATH1")                // show who answers
+            ask("ATSH7E1")             // talk to the gearbox computer
+            for (c in GEARBOX_QUERIES) ask(c)
+        } finally {
+            runCatching { init() }    // back to the normal setup for the dashboard
+        }
+        return out.toString()
+    }
+
     /** Returns the decoded value, or null when the car doesn't answer this PID. */
     fun read(pid: Pid): Float? {
         val resp = send("01${pid.code}", 5000).replace("\\s".toRegex(), "").uppercase()
@@ -223,3 +247,6 @@ class Elm327(private val transport: ObdTransport) : Closeable {
 
     override fun close() = transport.close()
 }
+
+/** Read-only questions for the gearbox computer: KWP "read data by local id" blocks, then UDS "read data by id" ones Hyundai and Kia use. */
+private val GEARBOX_QUERIES = listOf("2101", "2102", "2103", "2104", "2105", "2106", "2107", "2108", "220100", "220101", "220102", "22E001", "22E002", "22E003")

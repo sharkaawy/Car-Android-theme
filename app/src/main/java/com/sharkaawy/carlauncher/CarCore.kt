@@ -1247,6 +1247,40 @@ class CarCore(private val app: Application) {
         }
     }
 
+    // ---- The gearbox ----
+    private val gearFinder = com.sharkaawy.carlauncher.shared.GearEstimator().also { it.load(prefs.gearBins) }
+    private val _gear = MutableStateFlow<Int?>(null)
+    /** The gear in use, worked out from engine and road speed; null when not sure. */
+    val gear: StateFlow<Int?> = _gear.asStateFlow()
+    private var gearSavedAt = 0L
+    private fun watchGear() = scope.launch {
+        obd.collect { d ->
+            val rpm = d.rpm; val kmh = d.speed
+            if (rpm != null && kmh != null) gearFinder.add(rpm, kmh)
+            _gear.value = gearFinder.gear(rpm, kmh)
+            val now = System.currentTimeMillis()
+            if (now - gearSavedAt > 60_000) { gearSavedAt = now; prefs.gearBins = gearFinder.save() }
+        }
+    }
+    init { watchGear() }
+    private val _gearbox = MutableStateFlow<String?>(null)
+    /** The raw answers of the gearbox computer, from the last "read the gearbox". */
+    val gearbox: StateFlow<String?> = _gearbox.asStateFlow()
+    private val _gearboxBusy = MutableStateFlow(false)
+    val gearboxBusy: StateFlow<Boolean> = _gearboxBusy.asStateFlow()
+    fun probeGearbox() {
+        if (_gearboxBusy.value || _scan.value is ScanState.Busy) return
+        _gearboxBusy.value = true
+        scope.launch {
+            _gearbox.value = try {
+                val raw = withTimeout(90_000) { obdRepo.withClient { it.probeGearbox() } }
+                val learnt = gearFinder.ratios().joinToString(" · ") { String.format(java.util.Locale.US, "%.1f", it) }
+                raw + "learnt rpm/kmh → " + learnt.ifEmpty { "-" } + "\n"
+            } catch (e: Exception) { "Failed: " + (e.message ?: e.javaClass.simpleName) }
+            _gearboxBusy.value = false
+        }
+    }
+
     // ---- Apps ----
     private val appsRepo = AppsRepository(app)
     val apps = appsRepo.apps
