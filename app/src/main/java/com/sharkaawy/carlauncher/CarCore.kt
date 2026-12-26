@@ -1469,6 +1469,8 @@ class CarCore(private val app: Application) {
     ).also {
         // Drives that older versions split at short stops become one trip again (once).
         if (!prefs.tripsJoined) { runCatching { it.mergeShortGaps() }; prefs.tripsJoined = true }
+        // Trips counted short by a late timer get their distance from their route (once).
+        if (!prefs.tripsRouteFixed) { runCatching { it.repairFromRoutes() }; prefs.tripsRouteFixed = true }
         it.start(scope)
         // The trips are in the database now, so the backup file takes them from there (and puts them back there).
         Backup.sources["trips.json"] = Backup.Source({ TripStore.encode(it.allTrips()) }, { body -> it.replaceAll(body?.let(TripStore::decode).orEmpty()) })

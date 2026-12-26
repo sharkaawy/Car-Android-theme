@@ -205,10 +205,14 @@ class Odometer(
         }
     }
 
+    private var lastTickMs = 0L
     internal fun tick() {
+        val now = System.currentTimeMillis()
+        val secs = TripRecorder.tickSeconds(lastTickMs, now)
+        lastTickMs = now
         val v = speed.value ?: 0f
         if (v >= 3f) {
-            driven += v / 3600.0
+            driven += v * secs / 3600.0
             _km.value = start + driven
             if (++sinceSave >= 15) flush()
         }

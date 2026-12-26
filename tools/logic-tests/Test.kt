@@ -1373,6 +1373,7 @@ fun main() {
     lookPickTests()
     gearTests()
     gearFirstMissedTests()
+    lateTickTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3288,4 +3289,30 @@ fun gearFirstMissedTests() {
     for (k in 0 until 400) g.add(98f * 25f, 25f)
     eq("never more gears than the gearbox has", g.ratios().size <= 6, true)
     eq("second gear still 2 with the smear", g.gear(75f * 40f, 40f), 2)
+}
+
+
+fun lateTickTests() {
+    eq("on time: one second", TripRecorder.tickSeconds(10_000, 11_000), 1f)
+    eq("clock not moving: one second", TripRecorder.tickSeconds(10_000, 10_000), 1f)
+    eq("late tick counts its length", TripRecorder.tickSeconds(10_000, 12_500), 2.5f)
+    eq("very late tick capped", TripRecorder.tickSeconds(10_000, 40_000), 10f)
+    eq("waking from sleep: one second", TripRecorder.tickSeconds(10_000, 10_000 + 3600_000), 1f)
+    // a busy unit ticking every 2 s at 60 km/h for 10 minutes: 10 km, not 5
+    var now = 1_000_000L
+    val sp = MutableStateFlow<Float?>(60f)
+    val r = TripRecorder(TripStore(Context(tmpDir())), sp, MutableStateFlow(ObdData()), clock = { now })
+    repeat(300) { r.tick(); now += 2000 }
+    val t = r.live.value!!
+    eq("distance with late ticks", kotlin.math.abs(t.distanceKm - 10f) < 0.1f, true)
+    eq("moving time with late ticks", t.movingSeconds in 595..600, true)
+    eq("average stays right", kotlin.math.abs(t.avgSpeed - 60f) < 1f, true)
+    // the route corrects a trip counted short
+    val pts = (0..80).map { TrackPoint(23.5 + it * 0.0005, 58.4, 50f) }   // 80 steps of ~55 m = ~4.4 km
+    val short = Trip(id = 1, startMs = 0, endMs = 600_000, distanceKm = 2.2f, movingSeconds = 160)
+    val fixed = TripRecorder.checkedByRoute(short, pts)
+    eq("route length used", kotlin.math.abs(fixed.distanceKm - 4.45f) < 0.1f, true)
+    eq("moving time scaled with it", fixed.movingSeconds in 315..330, true)
+    eq("route not longer: kept", TripRecorder.checkedByRoute(short.copy(distanceKm = 4.4f), pts).distanceKm, 4.4f)
+    eq("too few points: kept", TripRecorder.checkedByRoute(short, pts.take(5)).distanceKm, 2.2f)
 }

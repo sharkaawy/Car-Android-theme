@@ -385,6 +385,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putLong("trip_live_id", v).apply()
 
     /** Trips that older versions split at short stops have been joined (done once). */
+    var tripsRouteFixed: Boolean
+        get() = sp.getBoolean("trips_route_fixed_v1", false)
+        set(v) = sp.edit().putBoolean("trips_route_fixed_v1", v).apply()
+
     var tripsJoined: Boolean
         get() = sp.getBoolean("trips_joined_v1", false)
         set(v) = sp.edit().putBoolean("trips_joined_v1", v).apply()

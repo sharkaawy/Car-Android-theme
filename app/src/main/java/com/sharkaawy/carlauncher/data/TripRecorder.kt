@@ -57,6 +57,7 @@ class TripRecorder(
     private var sinceSave = 0
     private var lastTickMs = 0L
     private var lastSpeed = 0f
+    private var movingCarry = 0f
     private var lastPoint: GeoPoint? = null
     private val pendingPoints = ArrayList<TrackPoint>()
 
@@ -94,6 +95,7 @@ class TripRecorder(
         // The head unit sleeps with the ignition. The timer stops with it, so the stop never counts up to "trip
         // over" and the next drive would be glued to the last one. A long gap between two ticks is such a stop.
         if (lastTickMs != 0L && now - lastTickMs > SLEEP_GAP_MS) _live.value?.let(::finish)
+        val secs = tickSeconds(lastTickMs, now)
         lastTickMs = now
 
         var t = _live.value
@@ -112,10 +114,12 @@ class TripRecorder(
             recordPoint(t.id, v, o)
             idleSeconds = 0
             unknownSeconds = 0
+            movingCarry += secs
+            val whole = movingCarry.toInt(); movingCarry -= whole
             t = t.copy(
                 endMs = now,
-                distanceKm = t.distanceKm + v / 3600f,
-                movingSeconds = t.movingSeconds + 1,
+                distanceKm = t.distanceKm + v * secs / 3600f,
+                movingSeconds = t.movingSeconds + whole,
                 maxSpeed = max(t.maxSpeed, v),
             )
         } else if (known == null && !engineOff) {
@@ -128,7 +132,7 @@ class TripRecorder(
             maxCoolant = t.maxCoolant.maxWith(o.coolant),
             maxRpm = t.maxRpm.maxWith(o.rpm),
             fuelEnd = o.fuel ?: t.fuelEnd,
-            usedLiters = t.usedLiters + (fuelFlowLph(o) ?: 0f) / 3600f,
+            usedLiters = t.usedLiters + (fuelFlowLph(o) ?: 0f) * secs / 3600f,
         )
         lastSpeed = v
         _live.value = t
@@ -173,9 +177,11 @@ class TripRecorder(
         sinceSave = 0
         writePoints(t.id)
         lastPoint = null
-        if (t.distanceKm >= MIN_TRIP_KM) {
-            persist(t)
-            onTripEnded?.invoke(t)
+        movingCarry = 0f
+        val fixed = tracks?.let { checkedByRoute(t, it.load(t.id)) } ?: t
+        if (fixed.distanceKm >= MIN_TRIP_KM) {
+            persist(fixed)
+            onTripEnded?.invoke(fixed)
         } else {
             remove(t.id)
         }
@@ -244,6 +250,20 @@ class TripRecorder(
         store.save(list)
     }
 
+    /**
+     * Trips recorded before the distance was counted by the real time between readings: where the trip's route says it was longer,
+     * its distance (and the moving time, in step) is set from the route. Returns how many trips were corrected.
+     */
+    fun repairFromRoutes(): Int {
+        val tr = tracks ?: return 0
+        var n = 0
+        val list = _trips.value.map { t ->
+            if (t.id == _live.value?.id) t else checkedByRoute(t, tr.load(t.id)).also { if (it !== t) n++ }
+        }
+        if (n > 0) { _trips.value = list; store.save(list) }
+        return n
+    }
+
     /** Every trip, the archived months too (reads files: not for the main thread). */
     fun allTrips(): List<Trip> = (_trips.value + archive?.all().orEmpty()).distinctBy { it.id }.sortedByDescending { it.startMs }
 
@@ -290,6 +310,34 @@ class TripRecorder(
             usedLiters = first.usedLiters + second.usedLiters,
         )
 
+        /**
+         * How long the last reading stands for. The timer asks every second, but a busy unit can be late; a late tick counts its
+         * real length (up to [MAX_TICK_S]) so no distance is lost. Ticks on time (or a clock that does not move) count one second.
+         */
+        fun tickSeconds(lastMs: Long, nowMs: Long): Float {
+            val d = (nowMs - lastMs) / 1000f
+            // a gap longer than a sleep is the unit waking up, not driving
+            return if (lastMs == 0L || d < 1.5f || nowMs - lastMs > SLEEP_GAP_MS) 1f else d.coerceAtMost(MAX_TICK_S)
+        }
+
+        /** The length of a route: the steps between its points, leaving out jumps too long to be one step (a lost fix). */
+        fun routeKm(points: List<TrackPoint>): Float =
+            (points.zipWithNext().sumOf { (a, b) -> distanceMeters(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)).takeIf { it < MAX_STEP_M } ?: 0.0 } / 1000.0).toFloat()
+
+        /** [t] with its distance set from its route when the route is clearly longer (the counted distance missed some driving). */
+        fun checkedByRoute(t: Trip, points: List<TrackPoint>): Trip {
+            if (points.size < 10) return t
+            val km = routeKm(points)
+            if (km < MIN_TRIP_KM || km <= t.distanceKm * ROUTE_LONGER) return t
+            val scale = if (t.distanceKm > 0f) km / t.distanceKm else 1f
+            val span = ((t.endMs - t.startMs) / 1000).toInt()
+            val moving = (t.movingSeconds * scale).toInt().coerceAtMost(span.coerceAtLeast(t.movingSeconds))
+            return t.copy(distanceKm = km, movingSeconds = moving)
+        }
+
+        const val MAX_TICK_S = 10f
+        const val MAX_STEP_M = 2000.0
+        const val ROUTE_LONGER = 1.08f
         const val MOVING_KMH = 3f
         const val ENGINE_RUNNING_RPM = 300f
         const val END_IDLE_ENGINE_ON = 15 * 60
