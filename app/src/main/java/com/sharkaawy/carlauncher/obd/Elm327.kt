@@ -188,16 +188,17 @@ class Elm327(private val transport: ObdTransport) : Closeable {
             ask("0100", 6000)
             ask("ATDP")
             ask("ATH1")
-            ask("ATSH7E1")             // the gearbox computer
-            sweep(GEARBOX_DIDS.map { "22" + it })
-            // some readings only open in the extended diagnostic session (reading only; it falls back by itself)
-            ask("1003")
-            sweep(listOf("2101", "2102", "2103") + GEARBOX_DIDS.take(48).map { "22" + it })
-            ask("1001")
+            val lids = (0x00..0xFF).map { String.format(java.util.Locale.US, "21%02X", it) }
+            // The car names its engine computer "ECM/TCM": the gearbox may be run by the engine computer (7E0), so both are asked.
+            ask("ATSH7E1"); out.append("— 7E1 (gearbox) —\n")
+            sweep(lids)
+            ask("ATSH7E0"); out.append("— 7E0 (engine) —\n")
+            sweep(lids)
+            sweep(GEARBOX_DIDS.filter { it.startsWith("01") || it.startsWith("21") || it.startsWith("E0") }.map { "22" + it })
         } finally {
             runCatching { init() }
         }
-        out.append("refused: ").append(refused.entries.joinToString(" · ") { "${it.key} ×${it.value}" }.ifEmpty { "-" }).append('\n')
+        out.append("refused (all): ").append(refused.entries.joinToString(" · ") { "${it.key} ×${it.value}" }.ifEmpty { "-" }).append('\n')
         return out.toString()
     }
 
