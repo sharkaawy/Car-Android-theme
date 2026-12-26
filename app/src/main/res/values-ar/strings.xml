@@ -927,4 +927,5 @@
     <string name="gearbox_read">اقرأ الجير</string>
     <string name="gearbox_reading">جارٍ القراءة…</string>
     <string name="gearbox_read_hint">والمحرك يعمل والسيارة واقفة: يسأل كمبيوتر الجير عن بياناته (قراءة فقط ولا يُغيَّر شيء) ويعرض الردود التي فيها بيانات (من دقيقتين إلى أربع دقائق). أرسل صورة منها لتُضاف حرارة زيت الجير وبقية القراءات لسيارتك.</string>
+    <string name="gearbox_count">عدد النمر</string>
 </resources>

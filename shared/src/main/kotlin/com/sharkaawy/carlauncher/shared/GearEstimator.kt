@@ -34,15 +34,45 @@ class GearEstimator {
         return kept.take(MAX_GEARS).map { ratioOf(it) }.sortedDescending()
     }
 
+    /** How many forward gears the gearbox has (6 by default); gears not learnt yet are placed by the usual spacing. */
+    var gears: Int = 6
+
+    /**
+     * Every gear's ratio, first gear first, with whether it was learnt (true) or placed from the ones learnt (false).
+     * First gear is often missed (the torque converter slips and it is left quickly), so the learnt ones are lined up
+     * against the usual step between gears to find which gears they are.
+     */
+    fun table(): List<Pair<Float, Boolean>> {
+        val rs = ratios()
+        if (rs.size < 3) return emptyList()
+        val n = gears.coerceAtLeast(rs.size)
+        val steps = stepsFor(n)
+        val missing = n - rs.size
+        val k = if (missing == 0) 0 else (0..missing).minByOrNull { off ->
+            (0 until rs.size - 1).sumOf { i -> abs(ln(rs[i] / rs[i + 1]) - ln(steps[off + i])) }
+        } ?: missing
+        val out = arrayOfNulls<Pair<Float, Boolean>>(n)
+        rs.forEachIndexed { i, r -> out[k + i] = r to true }
+        for (g in k - 1 downTo 0) out[g] = (out[g + 1]!!.first * steps[g]).toFloat() to false
+        for (g in k + rs.size until n) out[g] = (out[g - 1]!!.first / steps[g - 1]).toFloat() to false
+        return out.map { it!! }
+    }
+
     /** The gear (1 = first) for this moment, or null when not sure (standing, shifting, slipping, or still learning). */
     fun gear(rpm: Float?, kmh: Float?): Int? {
         if (rpm == null || kmh == null || kmh < 5f || rpm < MIN_RPM) return null
-        val rs = ratios()
-        if (rs.size < 3) return null
+        val t = table()
+        if (t.isEmpty()) return null
         val r = rpm / kmh
-        val i = rs.indices.minByOrNull { abs(ln(rs[it] / r)) } ?: return null
-        return if (abs(ln(rs[i] / r)) <= TOLERANCE) i + 1 else null
+        val i = t.indices.minByOrNull { abs(ln(t[it].first / r)) } ?: return null
+        val d = ln(r / t[i].first)   // above 0: the engine turns faster than the gear alone would (converter slip)
+        val ok = if (t[i].second) abs(d) <= TOLERANCE else d in -TOLERANCE..PLACED_TOLERANCE
+        return if (ok) i + 1 else null
     }
+
+    /** The step from each gear to the next: a common 6-speed automatic's spacing, or an even spacing for other counts. */
+    private fun stepsFor(n: Int): List<Double> =
+        if (n == 6) listOf(1.64, 1.54, 1.33, 1.39, 1.30) else List(n - 1) { 1.0 + 0.6 * (n - 1 - it) / (n - 1) }
 
     fun save(): String = bins.joinToString(",")
     fun load(s: String?) {
@@ -70,5 +100,6 @@ class GearEstimator {
         private const val MIN_GAP_BINS = 10   // gears at least ~15 % apart
         private const val MAX_GEARS = 8
         private const val TOLERANCE = 0.06    // within 6 % of a learnt ratio
+        private const val PLACED_TOLERANCE = 0.18 // a placed (not learnt) low gear: allow for the converter slipping
     }
 }

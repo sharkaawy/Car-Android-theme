@@ -1248,7 +1248,11 @@ class CarCore(private val app: Application) {
     }
 
     // ---- The gearbox ----
-    private val gearFinder = com.sharkaawy.carlauncher.shared.GearEstimator().also { it.load(prefs.gearBins) }
+    private val gearFinder = com.sharkaawy.carlauncher.shared.GearEstimator().also { it.load(prefs.gearBins); it.gears = prefs.gearCount }
+    private val _gearCount = MutableStateFlow(prefs.gearCount)
+    /** How many forward gears the gearbox has (the gear finder places the ones it has not learnt by it). */
+    val gearCount: StateFlow<Int> = _gearCount.asStateFlow()
+    fun setGearCount(n: Int) { val c = n.coerceIn(4, 10); prefs.gearCount = c; gearFinder.gears = c; _gearCount.value = c }
     private val _gear = MutableStateFlow<Int?>(null)
     /** The gear in use, worked out from engine and road speed; null when not sure. */
     val gear: StateFlow<Int?> = _gear.asStateFlow()
@@ -1274,7 +1278,7 @@ class CarCore(private val app: Application) {
         scope.launch {
             _gearbox.value = try {
                 val raw = withTimeout(420_000) { obdRepo.withClient { it.probeGearbox() } }
-                val learnt = gearFinder.ratios().joinToString(" · ") { String.format(java.util.Locale.US, "%.1f", it) }
+                val learnt = gearFinder.table().withIndex().joinToString(" · ") { (i, g) -> "D${i + 1} " + String.format(java.util.Locale.US, "%.1f", g.first) + if (g.second) "" else "*" }
                 raw + "learnt rpm/kmh → " + learnt.ifEmpty { "-" } + "\n"
             } catch (e: Exception) { "Failed: " + (e.message ?: e.javaClass.simpleName) }
             _gearboxBusy.value = false

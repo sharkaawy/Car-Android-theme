@@ -482,6 +482,11 @@ private fun GearboxView(vm: CarCore) {
             Text(gear?.let { "D$it" } ?: "—", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
         Text(stringResource(R.string.gearbox_gear_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val count by vm.gearCount.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.gearbox_count), fontSize = 16.sp)
+            for (n in listOf(4, 5, 6, 7, 8)) TopChip(n.toString(), count == n) { vm.setGearCount(n) }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassChip(true, { vm.probeGearbox() }) {
                 Text(

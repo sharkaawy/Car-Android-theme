@@ -222,6 +222,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("car_image_pct", 100)
         set(v) = sp.edit().putInt("car_image_pct", v).apply()
 
+    /** Forward gears of the gearbox (6 by default). */
+    var gearCount: Int
+        get() = sp.getInt("gear_count", 6)
+        set(v) = sp.edit().putInt("gear_count", v).apply()
+
     /** What the gear finder learnt from the driving (see shared GearEstimator). */
     var gearBins: String
         get() = sp.getString("gear_bins", "").orEmpty()

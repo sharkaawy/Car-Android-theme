@@ -927,4 +927,5 @@
     <string name="gearbox_read">Read the gearbox</string>
     <string name="gearbox_reading">Reading…</string>
     <string name="gearbox_read_hint">With the engine running and the car parked: asks the gearbox computer for its data (read only, nothing is changed) and shows the answers with data (two to four minutes). Send a picture of them so the fluid temperature and the other readings can be added for your car.</string>
+    <string name="gearbox_count">Forward gears</string>
 </resources>

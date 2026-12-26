@@ -1372,6 +1372,7 @@ fun main() {
     carLookOverWifiTests()
     lookPickTests()
     gearTests()
+    gearFirstMissedTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3262,4 +3263,23 @@ fun gearTests() {
     eq("standing: no gear", g.gear(800f, 0f), null)
     val h = GearEstimator(); h.load(g.save())
     eq("kept and read back", h.gear(26f * 90f, 90f), 5)
+}
+
+
+fun gearFirstMissedTests() {
+    // the car in the field: first gear never learnt (converter slip), the other five were
+    val real = listOf(123f, 75f, 48.7f, 35.5f, 25.5f, 19.5f)
+    val g = GearEstimator()
+    val rnd = java.util.Random(5)
+    for (k in 0 until 6000) {
+        val gear = 1 + rnd.nextInt(5); val kmh = 20f + rnd.nextInt(100)
+        val rpm = real[gear] * kmh * (1f + (rnd.nextFloat() - 0.5f) * 0.03f)
+        if (rpm in 800f..5500f) g.add(rpm, kmh)
+    }
+    eq("five learnt", g.ratios().size, 5)
+    eq("second gear is called 2 (not 1)", g.gear(75f * 40f, 40f), 2)
+    eq("third gear is called 3", g.gear(48.7f * 50f, 50f), 3)
+    eq("sixth gear is called 6", g.gear(19.5f * 110f, 110f), 6)
+    eq("first gear placed and named", g.gear(123f * 15f, 15f), 1)
+    eq("first gear with converter slip", g.gear(123f * 1.12f * 12f, 12f), 1)
 }
