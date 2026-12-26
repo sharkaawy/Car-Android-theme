@@ -3282,4 +3282,10 @@ fun gearFirstMissedTests() {
     eq("sixth gear is called 6", g.gear(19.5f * 110f, 110f), 6)
     eq("first gear placed and named", g.gear(123f * 15f, 15f), 1)
     eq("first gear with converter slip", g.gear(123f * 1.12f * 12f, 12f), 1)
+    eq("first gear pulling away (big slip)", g.gear(123f * 1.35f * 8f, 8f), 1)
+    eq("between 1st and 2nd: not sure", g.gear(97f * 30f, 30f), null)
+    // a smear from converter slip in town must not become a seventh gear
+    for (k in 0 until 400) g.add(98f * 25f, 25f)
+    eq("never more gears than the gearbox has", g.ratios().size <= 6, true)
+    eq("second gear still 2 with the smear", g.gear(75f * 40f, 40f), 2)
 }

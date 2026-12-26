@@ -1258,10 +1258,16 @@ class CarCore(private val app: Application) {
     val gear: StateFlow<Int?> = _gear.asStateFlow()
     private var gearSavedAt = 0L
     private fun watchGear() = scope.launch {
+        var lastRpm: Float? = null; var lastKmh: Float? = null; var shownAt = 0L
         obd.collect { d ->
             val rpm = d.rpm; val kmh = d.speed
-            if (rpm != null && kmh != null) gearFinder.add(rpm, kmh)
-            _gear.value = gearFinder.gear(rpm, kmh)
+            // the data changes whenever any reading does: learn only from a new engine or road speed, not the same pair again
+            if (rpm != null && kmh != null && (rpm != lastRpm || kmh != lastKmh)) { gearFinder.add(rpm, kmh); lastRpm = rpm; lastKmh = kmh }
+            val g = gearFinder.gear(rpm, kmh)
+            val t = System.currentTimeMillis()
+            // the two speeds are read a moment apart: a short doubt while accelerating keeps the gear shown instead of flickering
+            if (g != null) { _gear.value = g; shownAt = t }
+            else if ((kmh ?: 0f) < 5f || t - shownAt > 1500) _gear.value = null
             val now = System.currentTimeMillis()
             if (now - gearSavedAt > 60_000) { gearSavedAt = now; prefs.gearBins = gearFinder.save() }
         }
