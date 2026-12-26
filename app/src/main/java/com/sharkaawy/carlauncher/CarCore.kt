@@ -1273,7 +1273,7 @@ class CarCore(private val app: Application) {
         _gearboxBusy.value = true
         scope.launch {
             _gearbox.value = try {
-                val raw = withTimeout(90_000) { obdRepo.withClient { it.probeGearbox() } }
+                val raw = withTimeout(240_000) { obdRepo.withClient { it.probeGearbox() } }
                 val learnt = gearFinder.ratios().joinToString(" · ") { String.format(java.util.Locale.US, "%.1f", it) }
                 raw + "learnt rpm/kmh → " + learnt.ifEmpty { "-" } + "\n"
             } catch (e: Exception) { "Failed: " + (e.message ?: e.javaClass.simpleName) }

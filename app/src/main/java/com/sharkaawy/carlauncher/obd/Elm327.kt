@@ -168,20 +168,36 @@ class Elm327(private val transport: ObdTransport) : Closeable {
      */
     fun probeGearbox(): String {
         val out = StringBuilder()
-        fun ask(cmd: String, ms: Long = 3000) {
-            val r = runCatching { send(cmd, ms).replace('\r', ' ').trim() }.getOrElse { "(" + (it.message ?: "no answer") + ")" }
-            out.append(cmd).append(" → ").append(r.ifEmpty { "-" }).append('\n')
+        val refused = sortedMapOf<String, Int>()
+        fun raw(cmd: String, ms: Long = 1500) = runCatching { send(cmd, ms).replace('\r', ' ').trim() }.getOrElse { "(" + (it.message ?: "no answer") + ")" }
+        fun ask(cmd: String, ms: Long = 3000) { out.append(cmd).append(" → ").append(raw(cmd, ms).ifEmpty { "-" }).append('\n') }
+        // Only answers with data are listed; refusals are counted by their reason code.
+        fun sweep(cmds: List<String>) {
+            for (c in cmds) {
+                val r = raw(c)
+                val flat = r.filter { !it.isWhitespace() }.uppercase()
+                val nrc = Regex("7F" + c.take(2) + "([0-9A-F]{2})").find(flat)?.groupValues?.get(1)
+                when {
+                    nrc != null -> refused["7F " + c.take(2) + " " + nrc] = (refused["7F " + c.take(2) + " " + nrc] ?: 0) + 1
+                    "NODATA" in flat || flat.startsWith("(") || flat.isEmpty() -> refused["no answer"] = (refused["no answer"] ?: 0) + 1
+                    else -> out.append(c).append(" → ").append(r).append('\n')
+                }
+            }
         }
         try {
-            ask("0100", 6000)          // wakes the protocol search
-            ask("ATDP")                // which protocol the car speaks
-            ask("01A4")                // standard "gear in use" (few cars answer)
-            ask("ATH1")                // show who answers
-            ask("ATSH7E1")             // talk to the gearbox computer
-            for (c in GEARBOX_QUERIES) ask(c)
+            ask("0100", 6000)
+            ask("ATDP")
+            ask("ATH1")
+            ask("ATSH7E1")             // the gearbox computer
+            sweep(GEARBOX_DIDS.map { "22" + it })
+            // some readings only open in the extended diagnostic session (reading only; it falls back by itself)
+            ask("1003")
+            sweep(listOf("2101", "2102", "2103") + GEARBOX_DIDS.take(48).map { "22" + it })
+            ask("1001")
         } finally {
-            runCatching { init() }    // back to the normal setup for the dashboard
+            runCatching { init() }
         }
+        out.append("refused: ").append(refused.entries.joinToString(" · ") { "${it.key} ×${it.value}" }.ifEmpty { "-" }).append('\n')
         return out.toString()
     }
 
@@ -248,5 +264,9 @@ class Elm327(private val transport: ObdTransport) : Closeable {
     override fun close() = transport.close()
 }
 
-/** Read-only questions for the gearbox computer: KWP "read data by local id" blocks, then UDS "read data by id" ones Hyundai and Kia use. */
-private val GEARBOX_QUERIES = listOf("2101", "2102", "2103", "2104", "2105", "2106", "2107", "2108", "220100", "220101", "220102", "22E001", "22E002", "22E003")
+/** Data ids asked of the gearbox computer with "read data by id" (22): the ranges Hyundai and Kia gearboxes use; the car's identity ids (F1xx) are left out. */
+private val GEARBOX_DIDS: List<String> = buildList {
+    fun range(from: Int, to: Int) { for (i in from..to) add(String.format(java.util.Locale.US, "%04X", i)) }
+    range(0x0100, 0x0120); range(0x0200, 0x0210); range(0x1000, 0x1020); range(0x2100, 0x2120)
+    range(0x2000, 0x2010); range(0xB000, 0xB010); range(0xC000, 0xC010); range(0xE000, 0xE020); range(0xE100, 0xE110)
+}
