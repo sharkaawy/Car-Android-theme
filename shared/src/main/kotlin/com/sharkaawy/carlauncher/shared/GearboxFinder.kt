@@ -133,3 +133,65 @@ data class GearboxLive(
         }
     }
 }
+
+/** The standard ("mode 01") readings a computer says it has, from its answers to 0100, 0120, 0140… (data after "41 xx"). */
+object PidSupport {
+    fun supported(bitmaps: Map<Int, IntArray>): List<Int> {
+        val out = ArrayList<Int>()
+        var base = 0
+        while (true) {
+            val b = bitmaps[base] ?: break
+            if (b.size < 4) break
+            for (i in 0 until 32) if (b[i / 8] and (0x80 shr (i % 8)) != 0) out += base + i + 1
+            if (base + 0x20 !in out) break
+            base += 0x20
+        }
+        return out
+    }
+    /** The ones worth reading over and over: not the "which do you have" lists nor the ones that never change while driving. */
+    fun live(supported: List<Int>) = supported.filter { it % 0x20 != 0 && it !in setOf(0x01, 0x13, 0x1C, 0x1D, 0x41, 0x4F, 0x50, 0x51) }
+}
+
+/** Matching every changing byte of the computers' own blocks against the standard readings recorded at the same time. */
+object BlockMatcher {
+    data class Match(val where: String, val pid: String, val r: Float, val range: String)
+
+    private fun corr(a: DoubleArray, b: DoubleArray): Double {
+        val idx = a.indices.filter { !a[it].isNaN() && !b[it].isNaN() }
+        if (idx.size < 8) return 0.0
+        val ma = idx.sumOf { a[it] } / idx.size; val mb = idx.sumOf { b[it] } / idx.size
+        var sab = 0.0; var saa = 0.0; var sbb = 0.0
+        for (i in idx) { val x = a[i] - ma; val y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y }
+        return if (saa <= 0 || sbb <= 0) 0.0 else sab / sqrt(saa * sbb)
+    }
+
+    private fun columns(samples: List<GearboxSample>, keep: (String) -> Boolean): List<Pair<String, DoubleArray>> {
+        val ids = samples.flatMap { it.blocks.keys }.distinct().filter(keep).sorted()
+        val out = ArrayList<Pair<String, DoubleArray>>()
+        for (id in ids) {
+            val len = samples.mapNotNull { it.blocks[id]?.size }.maxOrNull() ?: continue
+            for (i in 0 until len) {
+                out += "$id[$i]" to DoubleArray(samples.size) { k -> samples[k].blocks[id]?.getOrNull(i)?.toDouble() ?: Double.NaN }
+                if (i + 1 < len) out += "$id[$i..${i + 1}]" to DoubleArray(samples.size) { k ->
+                    val b = samples[k].blocks[id]; if (b == null || i + 1 >= b.size) Double.NaN else (b[i] * 256 + b[i + 1]).toDouble()
+                }
+            }
+        }
+        return out.filter { (_, v) -> v.filter { !it.isNaN() }.distinct().size >= 4 }
+    }
+
+    /** For each changing byte (or byte pair) of the "E…" and "G…" blocks: the standard reading ("P…") it follows best, if any. */
+    fun match(samples: List<GearboxSample>, minR: Double = 0.95): Pair<List<Match>, List<String>> {
+        val known = columns(samples) { it.startsWith("P") }
+        val targets = columns(samples) { !it.startsWith("P") }
+        val found = ArrayList<Match>(); val unknown = ArrayList<String>()
+        for ((where, v) in targets) {
+            val best = known.map { it.first to corr(v, it.second) }.maxByOrNull { abs(it.second) }
+            val vals = v.filter { !it.isNaN() }
+            val range = "${vals.min().toInt()}..${vals.max().toInt()}"
+            if (best != null && abs(best.second) >= minR) found += Match(where, best.first, best.second.toFloat(), range)
+            else if (!where.contains("..")) unknown += "$where $range"
+        }
+        return found to unknown
+    }
+}

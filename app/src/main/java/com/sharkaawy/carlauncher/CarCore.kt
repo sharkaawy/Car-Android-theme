@@ -1300,28 +1300,44 @@ class CarCore(private val app: Application) {
         gearboxSamples.clear(); _gearboxRec.value = 0; _gearboxFindings.value = ""
         gearboxRecJob = scope.launch {
             val started = System.currentTimeMillis()
+            // which standard readings the engine computer has (asked once)
+            val pids = runCatching {
+                val raw = withTimeout(20_000) { obdRepo.withClient { it.supportedPidsRaw() } }
+                val maps = raw.mapNotNull { (base, r) -> com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E8")?.takeIf { it.size >= 6 && it[0] == 0x41 && it[1] == base }?.let { base to it.copyOfRange(2, it.size) } }.toMap()
+                com.sharkaawy.carlauncher.shared.PidSupport.live(com.sharkaawy.carlauncher.shared.PidSupport.supported(maps))
+            }.getOrDefault(emptyList())
             while (_gearboxRecOn.value && System.currentTimeMillis() - started < 60 * 60_000L) {
                 runCatching {
-                    val raw = withTimeout(20_000) { obdRepo.withClient { it.readGearboxBlocks(GEARBOX_BLOCKS) } }
-                    val blocks = raw.mapNotNull { (id, r) -> com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E9")?.takeIf { it.size > 2 && it[0] == 0x61 }?.let { id to it.copyOfRange(2, it.size) } }.toMap()
+                    val raw = withTimeout(30_000) { obdRepo.withClient { it.readEverything(pids, ENGINE_BLOCKS, GEARBOX_BLOCKS) } }
+                    val blocks = raw.mapNotNull { (key, r) ->
+                        val rx = if (key.startsWith("G")) "7E9" else "7E8"
+                        val p = com.sharkaawy.carlauncher.shared.IsoTp.payload(r, rx) ?: return@mapNotNull null
+                        val ok = when (key[0]) { 'P' -> p.size > 2 && p[0] == 0x41; else -> p.size > 2 && p[0] == 0x61 }
+                        if (ok) key to p.copyOfRange(2, p.size) else null
+                    }.toMap()
                     if (blocks.isNotEmpty()) {
                         val d = obd.value
                         gearboxSamples += com.sharkaawy.carlauncher.shared.GearboxSample(System.currentTimeMillis(), d.rpm, d.speed, d.coolant, _gear.value, blocks)
                         _gearboxRec.value = gearboxSamples.size
-                        if (gearboxSamples.size % 20 == 0) updateGearboxFindings()
+                        if (gearboxSamples.size % 15 == 0) updateGearboxFindings()
                     }
                 }
-                kotlinx.coroutines.delay(2500)
+                kotlinx.coroutines.delay(1000)
             }
             _gearboxRecOn.value = false
             updateGearboxFindings()
         }
     }
-    private fun updateGearboxFindings() {
+    private fun updateGearboxFindings() = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
         val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
-        _gearboxFindings.value = com.sharkaawy.carlauncher.shared.GearboxFinder.find(list)
-            .joinToString("\n") { "${it.what}: ${it.where}  (${(it.score * 100).toInt()}%, ${it.sample})" }
+        val (found, unknown) = com.sharkaawy.carlauncher.shared.BlockMatcher.match(list)
+        gearboxMatches = found.joinToString("\n") { "${it.where} ~ ${it.pid}  r=${String.format(java.util.Locale.US, "%.2f", it.r)}  ${it.range}" } +
+            "\n\nchanging, not matched:\n" + unknown.joinToString("\n")
+        val samplesNote = "${found.size} matched · ${unknown.size} still unknown"
+        _gearboxFindings.value = samplesNote
     }
+    /** What the matching found, for the recording file. */
+    private var gearboxMatches = ""
     /** The recording as a table (one line per reading) for the phone. */
     fun sendGearboxRecordingToPhone(): Boolean {
         val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
@@ -1335,8 +1351,8 @@ class CarCore(private val app: Application) {
             for (id in ids) sb.append(',').append(x.blocks[id]?.joinToString(" ") { String.format(java.util.Locale.US, "%02X", it) } ?: "")
             sb.append('\n')
         }
-        sb.append("\n").append(_gearboxFindings.value).append('\n')
-        return queueText("gearbox-recording.csv", sb.toString())
+        sb.append("\n").append(_gearboxFindings.value).append("\n\n").append(gearboxMatches).append('\n')
+        return queueText("car-recording.csv", sb.toString())
     }
 
     /** Puts the last gearbox reading in the outbox for the phone. */
@@ -2434,3 +2450,6 @@ class CarCore(private val app: Application) {
 
 /** The gearbox computer's live blocks (found by "read the gearbox": it answers these after the normal session). */
 private val GEARBOX_BLOCKS = listOf("21A0", "21A1")
+
+/** The engine computer's own blocks that answered "read the gearbox" with live-looking data. */
+private val ENGINE_BLOCKS = listOf("2101", "2102", "2106", "2107", "2127", "21F1", "21F2")

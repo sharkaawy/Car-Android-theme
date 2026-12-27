@@ -232,6 +232,44 @@ class Elm327(private val transport: ObdTransport) : Closeable {
         return out
     }
 
+    /**
+     * One reading of everything, for a recording while driving (read only): the engine computer's standard readings [pids]
+     * ("P0C"…) and its own blocks [engineBlocks] ("E2101"…), then the gearbox computer's blocks [gearboxBlocks] ("G21A0"…).
+     * Raw answers with headers. The adapter is put back to its normal setup afterwards.
+     */
+    fun readEverything(pids: List<Int>, engineBlocks: List<String>, gearboxBlocks: List<String>): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        fun ask(key: String, cmd: String) { runCatching { send(cmd, 1500).replace('\r', ' ').trim() }.getOrNull()?.let { out[key] = it } }
+        try {
+            send("ATH1", 1500); send("ATSH7E0", 1500)
+            for (p in pids) String.format(java.util.Locale.US, "%02X", p).let { ask("P$it", "01$it") }
+            for (b in engineBlocks) ask("E$b", b)
+            if (gearboxBlocks.isNotEmpty()) {
+                send("ATSH7E1", 1500); send("1081", 1500)
+                for (b in gearboxBlocks) ask("G$b", b)
+            }
+        } finally {
+            runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
+        }
+        return out
+    }
+
+    /** The engine computer's answers to 0100, 0120, … (which standard readings it has), raw with headers. */
+    fun supportedPidsRaw(): Map<Int, String> {
+        val out = LinkedHashMap<Int, String>()
+        try {
+            send("ATH1", 1500); send("ATSH7E0", 1500)
+            for (base in 0x00..0xC0 step 0x20) {
+                val r = runCatching { send(String.format(java.util.Locale.US, "01%02X", base), 2000).replace('\r', ' ').trim() }.getOrNull() ?: break
+                out[base] = r
+                if ("NO DATA" in r || "7F" in r.replace(" ", "").take(12)) break
+            }
+        } finally {
+            runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
+        }
+        return out
+    }
+
     /** Returns the decoded value, or null when the car doesn't answer this PID. */
     fun read(pid: Pid): Float? {
         val resp = send("01${pid.code}", 5000).replace("\\s".toRegex(), "").uppercase()

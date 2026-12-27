@@ -929,8 +929,8 @@
     <string name="gearbox_read_hint">With the engine running and the car parked: asks the gearbox computer for its data (read only, nothing is changed) and shows the answers with data (about five minutes). Send a picture of them so the fluid temperature and the other readings can be added for your car.</string>
     <string name="gearbox_count">Forward gears</string>
     <string name="gearbox_send">Send to the phone</string>
-    <string name="gearbox_rec_title">Record while driving</string>
-    <string name="gearbox_rec_hint">Reads the gearbox computer every few seconds while you drive (read only) and looks for where it keeps the gear, the shaft speeds and the fluid temperature. Start it with the engine cold and drive 15 to 30 minutes, through all the gears; then stop it and send the recording to the phone.</string>
+    <string name="gearbox_rec_title">Record all readings while driving</string>
+    <string name="gearbox_rec_hint">Reads the engine computer (all its standard readings and its own data blocks) and the gearbox computer every few seconds while you drive (read only), and matches every changing value against the known readings, to find what else can be shown. While recording, the gauges update every few seconds only. Start with the engine cold and drive 15 to 30 minutes; then stop and send the recording to the phone.</string>
     <string name="gearbox_rec_start">Start recording</string>
     <string name="gearbox_rec_stop">Stop</string>
     <string name="gearbox_rec_count">%1$d readings</string>

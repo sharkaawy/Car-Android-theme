@@ -1377,6 +1377,7 @@ fun main() {
     gearboxFinderTests()
     gearboxLiveTests()
     gearChooserTests()
+    pidSupportTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3370,4 +3371,23 @@ fun gearChooserTests() {
     eq("still within the moment", c.choose(6, 5, 6000), 6)
     eq("computer caught up", c.choose(6, 6, 6500), 6)
     eq("worked-out wrong for long: computer wins", c.choose(2, 3, 10_000).let { c.choose(2, 3, 15_000) }, 3)
+}
+
+
+fun pidSupportTests() {
+    // this car's engine computer: 0100 → BF BE B9 93
+    val s = PidSupport.supported(mapOf(0 to intArrayOf(0xBF, 0xBE, 0xB9, 0x93)))
+    eq("supported list", s, listOf(0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x13, 0x14, 0x15, 0x18, 0x19, 0x1C, 0x1F, 0x20))
+    eq("no MAF on this car", 0x10 in s, false)
+    eq("live ones skip the lists", PidSupport.live(s).contains(0x20) || PidSupport.live(s).contains(0x01), false)
+    eq("next range followed", PidSupport.supported(mapOf(0 to intArrayOf(0, 0, 0, 1), 0x20 to intArrayOf(0x80, 0, 0, 0))), listOf(0x20, 0x21))
+    // a block byte that is the coolant + 40 is matched to PID 05
+    val rnd = java.util.Random(4)
+    val samples = (0 until 60).map { k ->
+        val c = 40 + k; val other = rnd.nextInt(200)
+        GearboxSample(k * 1000L, null, null, null, null, mapOf("P05" to intArrayOf(c + 40), "E2101" to intArrayOf(7, c + 40, other, other / 2)))
+    }
+    val (found, unknown) = BlockMatcher.match(samples)
+    eq("coolant byte matched", found.firstOrNull { it.where == "E2101[1]" }?.pid, "P05[0]")
+    eq("random byte left unknown", unknown.any { it.startsWith("E2101[2] ") }, true)
 }
