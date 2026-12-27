@@ -1278,12 +1278,18 @@ class CarCore(private val app: Application) {
     val gearbox: StateFlow<String?> = _gearbox.asStateFlow()
     private val _gearboxBusy = MutableStateFlow(false)
     val gearboxBusy: StateFlow<Boolean> = _gearboxBusy.asStateFlow()
+    private val _gearboxProgress = MutableStateFlow(0)
+    /** How far the gearbox reading is, 0..100. */
+    val gearboxProgress: StateFlow<Int> = _gearboxProgress.asStateFlow()
+    /** Puts the last gearbox reading in the outbox for the phone. */
+    fun sendGearboxToPhone(): Boolean = _gearbox.value?.let { queueText("gearbox-reading.txt", it) } ?: false
     fun probeGearbox() {
         if (_gearboxBusy.value || _scan.value is ScanState.Busy) return
         _gearboxBusy.value = true
+        _gearboxProgress.value = 0
         scope.launch {
             _gearbox.value = try {
-                val raw = withTimeout(420_000) { obdRepo.withClient { it.probeGearbox() } }
+                val raw = withTimeout(900_000) { obdRepo.withClient { it.probeGearbox { d, t -> _gearboxProgress.value = d * 100 / t } } }
                 val learnt = gearFinder.table().withIndex().joinToString(" · ") { (i, g) -> "D${i + 1} " + String.format(java.util.Locale.US, "%.1f", g.first) + if (g.second) "" else "*" }
                 raw + "learnt rpm/kmh → " + learnt.ifEmpty { "-" } + "\n"
             } catch (e: Exception) { "Failed: " + (e.message ?: e.javaClass.simpleName) }

@@ -475,6 +475,8 @@ private fun GearboxView(vm: CarCore) {
     val gear by vm.gear.collectAsStateWithLifecycle()
     val raw by vm.gearbox.collectAsStateWithLifecycle()
     val busy by vm.gearboxBusy.collectAsStateWithLifecycle()
+    val progress by vm.gearboxProgress.collectAsStateWithLifecycle()
+    var sent by remember { mutableStateOf<Boolean?>(null) }
     val obdStatus by vm.obdStatus.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -490,13 +492,19 @@ private fun GearboxView(vm: CarCore) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassChip(true, { vm.probeGearbox() }) {
                 Text(
-                    stringResource(if (busy) R.string.gearbox_reading else R.string.gearbox_read), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    if (busy) stringResource(R.string.gearbox_reading) + " $progress%" else stringResource(R.string.gearbox_read), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
                 )
             }
             if (obdStatus != ObdStatus.Connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 15.sp)
         }
         Text(stringResource(R.string.gearbox_read_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (raw != null && !busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassChip(false, { sent = vm.sendGearboxToPhone() }) {
+                Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+            }
+            sent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         raw?.let {
             Text(
                 it, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
