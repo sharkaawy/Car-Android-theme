@@ -7,14 +7,18 @@ import com.sharkaawy.carlauncher.obd.ObdData
 enum class AlertLevel { NORMAL, WARN, DANGER }
 
 /** Declaration order is also the priority when several alerts are active at once. */
-enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, CHECK_ENGINE, FUEL_TRIM, SPEED }
+enum class AlertSource { COOLANT, OIL, BATTERY, FUEL, CHECK_ENGINE, FUEL_TRIM, SPEED, GEARBOX }
+
+/** Gearbox fluid: hot from this (long climbs, towing, sand), too hot from [GEARBOX_DANGER_C]. */
+const val GEARBOX_WARN_C = 115
+const val GEARBOX_DANGER_C = 125
 
 /** [limit] is the speed limit the reading is judged against (speed alerts only), so the card can show how far over you are. */
 /** Alerts that share a sound setting. */
 enum class AlertGroup { TEMP, BATTERY, FUEL, SPEED, ENGINE }
 
 fun AlertSource.group() = when (this) {
-    AlertSource.COOLANT, AlertSource.OIL -> AlertGroup.TEMP
+    AlertSource.COOLANT, AlertSource.OIL, AlertSource.GEARBOX -> AlertGroup.TEMP
     AlertSource.BATTERY -> AlertGroup.BATTERY
     AlertSource.FUEL -> AlertGroup.FUEL
     AlertSource.SPEED -> AlertGroup.SPEED
@@ -92,6 +96,7 @@ class CarAlertMonitor {
         return listOfNotNull(
             check(AlertSource.COOLANT, d.coolant, t.coolantWarn.toFloat(), t.coolantDanger.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.OIL, d.oil, t.oilWarn.toFloat(), t.oilDanger.toFloat(), 3f, lowIsBad = false),
+            check(AlertSource.GEARBOX, d.gearboxC, GEARBOX_WARN_C.toFloat(), GEARBOX_DANGER_C.toFloat(), 3f, lowIsBad = false),
             check(AlertSource.BATTERY, batteryVolts, t.batteryWarnV(running), t.batteryDangerV(running), 0.2f, lowIsBad = true),
             check(AlertSource.FUEL, d.fuel, t.fuelWarn.toFloat(), t.fuelDanger.toFloat(), 2f, lowIsBad = true),
             if (!t.smart) null else check(AlertSource.CHECK_ENGINE, d.milOn?.let { if (it) 1f else 0f }, 1f, 2f, 0.5f, lowIsBad = false),

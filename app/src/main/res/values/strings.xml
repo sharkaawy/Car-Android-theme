@@ -934,4 +934,9 @@
     <string name="gearbox_rec_start">Start recording</string>
     <string name="gearbox_rec_stop">Stop</string>
     <string name="gearbox_rec_count">%1$d readings</string>
+    <string name="tile_gearbox">Gearbox oil</string>
+    <string name="gearbox_locked">locked</string>
+    <string name="alert_title_gearbox">Gearbox oil temperature</string>
+    <string name="alert_adv_gearbox_warn">The gearbox is running hot: ease off, avoid long full-throttle climbs</string>
+    <string name="alert_adv_gearbox_danger">Stop somewhere safe and let the gearbox cool with the engine idling</string>
 </resources>

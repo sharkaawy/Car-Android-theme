@@ -253,6 +253,16 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                         StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile, onLongClick = pick)
                     }
                     "intake" -> StatTile(stringResource(R.string.tile_intake), obd.intake.fmt(), "°C", tile, onLongClick = pick)
+                    // The gearbox fluid, from the gearbox computer; with the gear in use and whether the converter is locked.
+                    "gearbox" -> StatTile(
+                        stringResource(R.string.tile_gearbox), obd.gearboxC.fmt(), "°C", tile,
+                        sub = obd.gearboxGear?.let { g -> "D$g" + if (obd.lockedUp == true) " · " + stringResource(R.string.gearbox_locked) else "" },
+                        level = when {
+                            (obd.gearboxC ?: 0f) >= com.sharkaawy.carlauncher.data.GEARBOX_DANGER_C -> Level.Danger
+                            (obd.gearboxC ?: 0f) >= com.sharkaawy.carlauncher.data.GEARBOX_WARN_C -> Level.Warn
+                            obd.gearboxC != null && obd.gearboxC!! < COLD_ENGINE_C -> Level.Cold
+                            else -> Level.Normal
+                        }, onLongClick = pick)
                     "fuel" -> StatTile(stringResource(R.string.tile_fuel), fuelLevel?.pct.fmt(), "%", tile,
                         sub = if (fuelLevel?.computed == true) stringResource(R.string.fuel_computed) else null, onLongClick = pick)
                     "voltage" -> StatTile(stringResource(R.string.tile_battery), obd.voltage.fmt(1), "V", tile, onLongClick = pick)
@@ -274,7 +284,7 @@ val DashTileNames = mapOf(
     "coolant" to R.string.tile_coolant, "instant" to R.string.tile_instant, "tripavg" to R.string.tile_trip_use,
     "load" to R.string.tile_load, "trip" to R.string.tile_trip, "oil" to R.string.tile_oil, "intake" to R.string.tile_intake,
     "fuel" to R.string.tile_fuel, "voltage" to R.string.tile_battery, "map" to R.string.tile_map,
-    "ltft" to R.string.tile_ltft, "maf" to R.string.tile_maf,
+    "ltft" to R.string.tile_ltft, "maf" to R.string.tile_maf, "gearbox" to R.string.tile_gearbox,
 )
 
 /** Long press on a tile: choose what it shows, right there. */

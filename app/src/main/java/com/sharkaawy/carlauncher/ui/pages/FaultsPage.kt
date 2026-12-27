@@ -483,6 +483,16 @@ private fun GearboxView(vm: CarCore) {
             Text(stringResource(R.string.gearbox_gear_now), fontSize = 18.sp)
             Text(gear?.let { "D$it" } ?: "—", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
+        val live by vm.obd.collectAsStateWithLifecycle()
+        if (live.gearboxC != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.tile_gearbox), fontSize = 18.sp)
+            Text("${live.gearboxC!!.toInt()}°C", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = when {
+                live.gearboxC!! >= com.sharkaawy.carlauncher.data.GEARBOX_DANGER_C -> MaterialTheme.colorScheme.error
+                live.gearboxC!! >= com.sharkaawy.carlauncher.data.GEARBOX_WARN_C -> Warn
+                else -> MaterialTheme.colorScheme.primary
+            })
+            if (live.lockedUp == true) Text(stringResource(R.string.gearbox_locked), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(stringResource(R.string.gearbox_gear_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val count by vm.gearCount.collectAsStateWithLifecycle()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

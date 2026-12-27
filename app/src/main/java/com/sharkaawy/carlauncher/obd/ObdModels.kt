@@ -33,6 +33,12 @@ data class ObdData(
     val map: Float? = null,
     val ltft: Float? = null,
     val milByte: Float? = null,
+    /** Gearbox fluid temperature, °C, from the gearbox computer (cars whose computer is known). */
+    val gearboxC: Float? = null,
+    /** The gear the gearbox computer says is in use (1..6), null in park/neutral or when not known. */
+    val gearboxGear: Int? = null,
+    /** The torque converter is locked up (engine and gearbox turn together). */
+    val lockedUp: Boolean? = null,
 ) {
     /** The check-engine lamp, or null when the car does not say. */
     val milOn: Boolean? get() = milByte?.let { it.toInt() and 0x80 != 0 }

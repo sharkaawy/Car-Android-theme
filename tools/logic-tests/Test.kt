@@ -1375,6 +1375,7 @@ fun main() {
     gearFirstMissedTests()
     lateTickTests()
     gearboxFinderTests()
+    gearboxLiveTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3339,4 +3340,21 @@ fun gearboxFinderTests() {
     eq("gear found", f.firstOrNull { it.what == "gear" }?.where, "21A0[3]")
     eq("engine speed found", f.firstOrNull { it.what == "engine/input speed" }?.where, "21A0[5..6]")
     eq("fluid temperature found", f.firstOrNull { it.what == "fluid temperature?" }?.where, "21A0[8]")
+}
+
+
+fun gearboxLiveTests() {
+    fun hex(s: String) = s.split(' ').map { it.toInt(16) }.toIntArray()
+    // from the recording: 6th at 96 km/h, locked up; 3rd at 15 km/h, slipping
+    val g6 = GearboxLive.parse(hex("FF FF 00 00 1C F6 60 25 00 1C F0 25 7C 55 03 03 08 06 C7 65 08 06 16 FC F0 00 00 00"))!!
+    eq("6th gear", g6.gear, 6)
+    eq("locked up", g6.lockedUp, true)
+    eq("fluid 45 C", g6.fluidC, 45f)
+    eq("6th ratio 0.77", kotlin.math.abs(g6.turbineRpm / g6.outputRpm - 0.772f) < 0.01f, true)
+    val g3 = GearboxLive.parse(hex("FF FF 00 00 0B 82 0B 09 00 07 EC 04 4C 5C 07 33 0B 94 C8 22 08 03 03 FC F0 00 00 00"))!!
+    eq("3rd gear", g3.gear, 3)
+    eq("not locked", g3.lockedUp, false)
+    eq("engine faster than turbine when slipping", g3.engineRpm > g3.turbineRpm, true)
+    eq("first reading: fluid as cold as the engine", GearboxLive.parse(hex("FF FF 00 00 18 C2 54 15 00 19 08 20 68 4F 03 03 07 B8 C7 14 08 06 16 FC F1 00 00 00"))!!.fluidC, 39f)
+    eq("short block refused", GearboxLive.parse(IntArray(10) { 0xFF }), null)
 }

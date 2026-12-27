@@ -1263,7 +1263,8 @@ class CarCore(private val app: Application) {
             val rpm = d.rpm; val kmh = d.speed
             // the data changes whenever any reading does: learn only from a new engine or road speed, not the same pair again
             if (rpm != null && kmh != null && (rpm != lastRpm || kmh != lastKmh)) { gearFinder.add(rpm, kmh); lastRpm = rpm; lastKmh = kmh }
-            val g = gearFinder.gear(rpm, kmh)
+            // worked out from the speeds (quick to follow a shift); the gearbox computer's own gear when that gives none
+            val g = gearFinder.gear(rpm, kmh) ?: d.gearboxGear.takeIf { (kmh ?: 0f) >= 3f }
             val t = System.currentTimeMillis()
             // the two speeds are read a moment apart: a short doubt while accelerating keeps the gear shown instead of flickering
             if (g != null) { _gear.value = g; shownAt = t }
@@ -2145,7 +2146,7 @@ class CarCore(private val app: Application) {
 
     /** Engine and oil temperature alarms go through the loud path; everything else uses the ordinary beep. */
     private fun ring(source: AlertSource, urgent: Boolean) {
-        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL)) loudAlarm.play(urgent) else sound.beep(urgent, toneOf(source.group()))
+        if (_loudTempAlarm.value && (source == AlertSource.COOLANT || source == AlertSource.OIL || source == AlertSource.GEARBOX)) loudAlarm.play(urgent) else sound.beep(urgent, toneOf(source.group()))
     }
 
     private val _thresholds = MutableStateFlow(prefs.thresholds())

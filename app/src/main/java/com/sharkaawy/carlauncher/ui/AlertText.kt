@@ -33,6 +33,7 @@ fun alertParts(alert: CarAlert): AlertParts {
     val whole = alert.value.roundToInt().toString()
     return when (alert.source) {
         AlertSource.COOLANT -> AlertParts(R.string.alert_title_coolant, whole, "°C", null, if (danger) R.string.alert_adv_coolant_danger else R.string.alert_adv_coolant_warn)
+        AlertSource.GEARBOX -> AlertParts(R.string.alert_title_gearbox, whole, "°C", null, if (danger) R.string.alert_adv_gearbox_danger else R.string.alert_adv_gearbox_warn)
         AlertSource.OIL -> AlertParts(R.string.alert_title_oil, whole, "°C", null, if (danger) R.string.alert_adv_oil_danger else R.string.alert_adv_oil_warn)
         AlertSource.BATTERY -> AlertParts(R.string.alert_title_battery, String.format(Locale.US, "%.1f", alert.value), "V", null, if (danger) R.string.alert_adv_battery_danger else R.string.alert_adv_battery_warn)
         AlertSource.FUEL -> AlertParts(R.string.alert_title_fuel, whole, "%", null, if (danger) R.string.alert_adv_fuel_danger else R.string.alert_adv_fuel_warn)

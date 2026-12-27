@@ -137,6 +137,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
             var ecuAnswered = false
             var silentSince = 0L // when the car stopped answering (0 = it answers)
             var resets = 0
+            var gearboxMisses = 0
             try {
             while (currentCoroutineContext().isActive) {
                 runPendingRequests(client)
@@ -180,7 +181,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                     if (quietMs >= SILENT_RESET_MS * (resets + 1)) {
                         // Forget what was learnt on the old bus and reset the adapter, as unplugging it would.
                         _data.value = ObdData(); _mil.value = null
-                        snapshot = ObdData(); misses.clear(); unsupported.clear(); ecuAnswered = false
+                        snapshot = ObdData(); misses.clear(); unsupported.clear(); ecuAnswered = false; gearboxMisses = 0
                         resets++
                         if (resets > RESETS_BEFORE_RECONNECT) throw IOException("The car stopped answering; reconnecting the adapter")
                         runCatching { client.init() }
@@ -192,6 +193,17 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                 if (cycleOk && now - lastPublish >= publishIntervalMs) {
                     _data.value = if (basicOnly) ObdData(speed = snapshot.speed, rpm = snapshot.rpm) else snapshot
                     lastPublish = now
+                }
+                // The gearbox computer (where it is known to answer): fluid temperature, gear and lock-up, every few passes.
+                if (!basicOnly && ecuAnswered && gearboxMisses < GEARBOX_MAX_MISSES && tick % GEARBOX_EVERY == 0) {
+                    val g = runCatching { client.readGearboxBlocks(listOf("21A0"))["21A0"] }.getOrNull()
+                        ?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }
+                        ?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
+                        ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
+                    if (g == null) gearboxMisses++ else {
+                        gearboxMisses = 0
+                        snapshot = snapshot.copy(gearboxC = g.fluidC, gearboxGear = g.gear, lockedUp = g.lockedUp)
+                    }
                 }
                 // The lamp and the number of stored codes, for the "no faults" sign on the top bar (one short request every ~30 s).
                 if (!basicOnly && ecuAnswered && tick % MIL_EVERY == 0) runCatching { client.readMil() }.getOrNull()?.let { _mil.value = it }
@@ -222,6 +234,10 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
     private class ConfigException(message: String) : Exception(message)
 
     private companion object {
+        /** Read the gearbox computer every this many passes (a few seconds). */
+        const val GEARBOX_EVERY = 3
+        /** After this many readings without an answer, the car's gearbox computer is not asked again until reconnecting. */
+        const val GEARBOX_MAX_MISSES = 3
         const val RETRY_MIN_MS = 3_000L
         const val RETRY_MAX_MS = 15_000L
         const val FUEL_ALPHA = 0.25f

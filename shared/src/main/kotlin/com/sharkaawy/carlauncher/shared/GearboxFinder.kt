@@ -103,3 +103,33 @@ object GearboxFinder {
         return out
     }
 }
+
+/**
+ * The gearbox computer's main live block (Hyundai/Kia 6-speed automatic, module 7E1, block 21 A0), as worked out from a drive
+ * recording: the gear ratios fall out exactly (turbine ÷ output = 4.65, 2.83, 1.84, 1.39, 1.00, 0.77) and the fluid warms from
+ * the coolant's start value. [data] is the block after the "61 A0" answer header.
+ */
+data class GearboxLive(
+    /** Fluid temperature, °C. */
+    val fluidC: Float,
+    /** Gear in use, 1..6 (null when the computer gives none, e.g. park or neutral). */
+    val gear: Int?,
+    /** The torque converter is locked (engine and gearbox turn together). */
+    val lockedUp: Boolean,
+    val engineRpm: Float,
+    val turbineRpm: Float,
+    val outputRpm: Float,
+) {
+    companion object {
+        fun parse(data: IntArray): GearboxLive? {
+            if (data.size < 23 || data[0] != 0xFF) return null
+            fun w(i: Int) = (data[i] * 256 + data[i + 1]) / 4f
+            return GearboxLive(
+                fluidC = data[13] - 40f,
+                gear = data[21].takeIf { it in 1..8 },
+                lockedUp = data[22] and 0x10 != 0,
+                engineRpm = w(4), turbineRpm = w(9), outputRpm = w(11),
+            )
+        }
+    }
+}

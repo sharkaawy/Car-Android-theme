@@ -293,7 +293,7 @@ private fun AlertBanner(alert: CarAlert?, onDismiss: () -> Unit, modifier: Modif
     )
     val parts = alertParts(alert)
     val icon = when (alert.source) {
-        AlertSource.COOLANT, AlertSource.OIL -> Icons.Rounded.Thermostat
+        AlertSource.COOLANT, AlertSource.OIL, AlertSource.GEARBOX -> Icons.Rounded.Thermostat
         AlertSource.BATTERY -> Icons.Rounded.BatteryAlert
         AlertSource.FUEL -> Icons.Rounded.LocalGasStation
         AlertSource.SPEED -> Icons.Rounded.Speed

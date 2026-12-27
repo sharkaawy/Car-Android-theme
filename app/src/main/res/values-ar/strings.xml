@@ -934,4 +934,9 @@
     <string name="gearbox_rec_start">ابدأ التسجيل</string>
     <string name="gearbox_rec_stop">إيقاف</string>
     <string name="gearbox_rec_count">%1$d قراءة</string>
+    <string name="tile_gearbox">زيت الجير</string>
+    <string name="gearbox_locked">معشّق</string>
+    <string name="alert_title_gearbox">حرارة زيت الجير</string>
+    <string name="alert_adv_gearbox_warn">الجير ساخن: خفّف السرعة وتجنّب الصعود الطويل بدواسة كاملة</string>
+    <string name="alert_adv_gearbox_danger">توقّف في مكان آمن ودع الجير يبرد والمحرك يعمل</string>
 </resources>
