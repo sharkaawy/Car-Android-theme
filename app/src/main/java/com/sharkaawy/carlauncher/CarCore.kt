@@ -1281,6 +1281,62 @@ class CarCore(private val app: Application) {
     private val _gearboxProgress = MutableStateFlow(0)
     /** How far the gearbox reading is, 0..100. */
     val gearboxProgress: StateFlow<Int> = _gearboxProgress.asStateFlow()
+    // A recording of the gearbox computer while driving, to find which bytes are the gear, the speeds and the fluid temperature.
+    private val gearboxSamples = java.util.Collections.synchronizedList(ArrayList<com.sharkaawy.carlauncher.shared.GearboxSample>())
+    private val _gearboxRec = MutableStateFlow(0)
+    /** Readings in the recording; -1 while not recording and none kept. */
+    val gearboxRecCount: StateFlow<Int> = _gearboxRec.asStateFlow()
+    private val _gearboxRecOn = MutableStateFlow(false)
+    val gearboxRecOn: StateFlow<Boolean> = _gearboxRecOn.asStateFlow()
+    private val _gearboxFindings = MutableStateFlow("")
+    val gearboxFindings: StateFlow<String> = _gearboxFindings.asStateFlow()
+    private var gearboxRecJob: kotlinx.coroutines.Job? = null
+    fun recordGearbox(on: Boolean) {
+        gearboxRecJob?.cancel(); gearboxRecJob = null
+        _gearboxRecOn.value = on
+        if (!on) { updateGearboxFindings(); return }
+        gearboxSamples.clear(); _gearboxRec.value = 0; _gearboxFindings.value = ""
+        gearboxRecJob = scope.launch {
+            val started = System.currentTimeMillis()
+            while (_gearboxRecOn.value && System.currentTimeMillis() - started < 60 * 60_000L) {
+                runCatching {
+                    val raw = withTimeout(20_000) { obdRepo.withClient { it.readGearboxBlocks(GEARBOX_BLOCKS) } }
+                    val blocks = raw.mapNotNull { (id, r) -> com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E9")?.takeIf { it.size > 2 && it[0] == 0x61 }?.let { id to it.copyOfRange(2, it.size) } }.toMap()
+                    if (blocks.isNotEmpty()) {
+                        val d = obd.value
+                        gearboxSamples += com.sharkaawy.carlauncher.shared.GearboxSample(System.currentTimeMillis(), d.rpm, d.speed, d.coolant, _gear.value, blocks)
+                        _gearboxRec.value = gearboxSamples.size
+                        if (gearboxSamples.size % 20 == 0) updateGearboxFindings()
+                    }
+                }
+                kotlinx.coroutines.delay(2500)
+            }
+            _gearboxRecOn.value = false
+            updateGearboxFindings()
+        }
+    }
+    private fun updateGearboxFindings() {
+        val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
+        _gearboxFindings.value = com.sharkaawy.carlauncher.shared.GearboxFinder.find(list)
+            .joinToString("\n") { "${it.what}: ${it.where}  (${(it.score * 100).toInt()}%, ${it.sample})" }
+    }
+    /** The recording as a table (one line per reading) for the phone. */
+    fun sendGearboxRecordingToPhone(): Boolean {
+        val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
+        if (list.isEmpty()) return false
+        val ids = list.flatMap { it.blocks.keys }.distinct().sorted()
+        val sb = StringBuilder("seconds,rpm,kmh,coolant,gear," + ids.joinToString(",") + "\n")
+        val t0 = list[0].ms
+        for (x in list) {
+            sb.append((x.ms - t0) / 1000).append(',').append(x.rpm?.toInt() ?: "").append(',').append(x.kmh?.toInt() ?: "").append(',')
+                .append(x.coolant?.toInt() ?: "").append(',').append(x.gear ?: "")
+            for (id in ids) sb.append(',').append(x.blocks[id]?.joinToString(" ") { String.format(java.util.Locale.US, "%02X", it) } ?: "")
+            sb.append('\n')
+        }
+        sb.append("\n").append(_gearboxFindings.value).append('\n')
+        return queueText("gearbox-recording.csv", sb.toString())
+    }
+
     /** Puts the last gearbox reading in the outbox for the phone. */
     fun sendGearboxToPhone(): Boolean = _gearbox.value?.let { queueText("gearbox-reading.txt", it) } ?: false
     fun probeGearbox() {
@@ -2373,3 +2429,6 @@ class CarCore(private val app: Application) {
         const val FUEL_SNOOZE_MS = 15 * 60_000L
     }
 }
+
+/** The gearbox computer's live blocks (found by "read the gearbox": it answers these after the normal session). */
+private val GEARBOX_BLOCKS = listOf("21A0", "21A1")

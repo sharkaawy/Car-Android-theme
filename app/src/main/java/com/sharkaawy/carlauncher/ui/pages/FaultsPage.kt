@@ -499,6 +499,31 @@ private fun GearboxView(vm: CarCore) {
             if (obdStatus != ObdStatus.Connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 15.sp)
         }
         Text(stringResource(R.string.gearbox_read_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val recOn by vm.gearboxRecOn.collectAsStateWithLifecycle()
+        val recCount by vm.gearboxRecCount.collectAsStateWithLifecycle()
+        val findings by vm.gearboxFindings.collectAsStateWithLifecycle()
+        var recSent by remember { mutableStateOf<Boolean?>(null) }
+        Text(stringResource(R.string.gearbox_rec_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(R.string.gearbox_rec_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassChip(!recOn, { vm.recordGearbox(!recOn); recSent = null }) {
+                Text(
+                    stringResource(if (recOn) R.string.gearbox_rec_stop else R.string.gearbox_rec_start), fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                    color = if (!recOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp),
+                )
+            }
+            if (recCount > 0) Text(stringResource(R.string.gearbox_rec_count, recCount), fontSize = 15.sp)
+            if (recCount > 0 && !recOn) GlassChip(false, { recSent = vm.sendGearboxRecordingToPhone() }) {
+                Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+            }
+        }
+        recSent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (findings.isNotEmpty()) Text(
+            findings, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
+            fontSize = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+        )
         if (raw != null && !busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassChip(false, { sent = vm.sendGearboxToPhone() }) {
                 Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))

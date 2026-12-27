@@ -1,0 +1,105 @@
+package com.sharkaawy.carlauncher.shared
+
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/** Reassembles the data of one module's answer as the adapter prints it with headers on and no spaces ("7E9101E61A0FFFF0000 7E9210A00..."). */
+object IsoTp {
+    fun payload(raw: String, rxId: String): IntArray? {
+        val frames = raw.uppercase().split(' ', '\r', '\n').map { it.trim() }.filter { it.startsWith(rxId.uppercase()) && it.length >= rxId.length + 2 }
+        if (frames.isEmpty()) return null
+        val out = ArrayList<Int>()
+        var need = -1
+        for (f in frames) {
+            val b = f.substring(rxId.length).chunked(2).mapNotNull { if (it.length == 2) it.toIntOrNull(16) else null }
+            if (b.isEmpty()) continue
+            when (b[0] shr 4) {
+                0 -> return b.drop(1).take(b[0] and 0x0F).toIntArray()           // single frame
+                1 -> { need = ((b[0] and 0x0F) shl 8) or (b.getOrElse(1) { 0 }); out.clear(); out += b.drop(2) }
+                2 -> if (need >= 0) out += b.drop(1)
+            }
+        }
+        return if (need > 0) out.take(need).toIntArray() else null
+    }
+}
+
+/** One moment of a gearbox recording: the gearbox computer's blocks with what the car said at the same time. */
+data class GearboxSample(
+    val ms: Long,
+    val rpm: Float?, val kmh: Float?, val coolant: Float?, val gear: Int?,
+    /** The block's data after the "61 xx" answer header, by block id. */
+    val blocks: Map<String, IntArray>,
+)
+
+/**
+ * Looks through a recording for the bytes that follow what is known (engine speed, road speed, the worked-out gear, the engine
+ * warming up), to find where the gearbox computer keeps its readings. Each finding names the block, the byte(s) and how well it follows.
+ */
+object GearboxFinder {
+    data class Finding(val what: String, val where: String, val score: Float, val sample: String)
+
+    private class Series(val where: String, val values: DoubleArray)
+
+    private fun series(samples: List<GearboxSample>): List<Series> {
+        val ids = samples.flatMap { it.blocks.keys }.distinct().sorted()
+        val out = ArrayList<Series>()
+        for (id in ids) {
+            val len = samples.mapNotNull { it.blocks[id]?.size }.minOrNull() ?: continue
+            for (i in 0 until len) {
+                out += Series("$id[$i]", DoubleArray(samples.size) { k -> samples[k].blocks[id]?.getOrNull(i)?.toDouble() ?: Double.NaN })
+                if (i + 1 < len) out += Series("$id[$i..${i + 1}]", DoubleArray(samples.size) { k ->
+                    val b = samples[k].blocks[id]; if (b == null || i + 1 >= b.size) Double.NaN else (b[i] * 256 + b[i + 1]).toDouble()
+                })
+            }
+        }
+        return out
+    }
+
+    private fun corr(a: DoubleArray, b: DoubleArray): Double {
+        val idx = a.indices.filter { !a[it].isNaN() && !b[it].isNaN() }
+        if (idx.size < 8) return 0.0
+        val ma = idx.sumOf { a[it] } / idx.size; val mb = idx.sumOf { b[it] } / idx.size
+        var sab = 0.0; var saa = 0.0; var sbb = 0.0
+        for (i in idx) { val x = a[i] - ma; val y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y }
+        return if (saa <= 0 || sbb <= 0) 0.0 else sab / sqrt(saa * sbb)
+    }
+
+    /** How well [s] names [gear]: each gear has its own value, and that value means that gear (1.0 = always). */
+    private fun gearMatch(s: DoubleArray, gear: List<Int?>): Double {
+        val pairs = s.indices.mapNotNull { i -> gear[i]?.let { g -> if (s[i].isNaN()) null else s[i] to g } }
+        if (pairs.size < 20 || pairs.map { it.second }.distinct().size < 3) return 0.0
+        val byValue = pairs.groupBy { it.first }
+        val agree = byValue.values.sumOf { l -> l.groupingBy { it.second }.eachCount().values.max() }
+        val values = byValue.size
+        val gears = pairs.map { it.second }.distinct().size
+        if (values < gears || values > gears * 2) return 0.0
+        return agree.toDouble() / pairs.size
+    }
+
+    fun find(samples: List<GearboxSample>, top: Int = 3): List<Finding> {
+        if (samples.size < 10) return emptyList()
+        val all = series(samples).filter { s -> s.values.filter { !it.isNaN() }.distinct().size >= 3 }
+        val out = ArrayList<Finding>()
+        fun pick(what: String, score: (Series) -> Double) {
+            all.map { it to score(it) }.filter { it.second >= 0.8 }.sortedByDescending { it.second }.take(top).forEach { (s, sc) ->
+                val vals = s.values.filter { !it.isNaN() }
+                out += Finding(what, s.where, sc.toFloat(), "${vals.min().toInt()}..${vals.max().toInt()}")
+            }
+        }
+        val rpm = DoubleArray(samples.size) { samples[it].rpm?.toDouble() ?: Double.NaN }
+        val kmh = DoubleArray(samples.size) { samples[it].kmh?.toDouble() ?: Double.NaN }
+        val cool = DoubleArray(samples.size) { samples[it].coolant?.toDouble() ?: Double.NaN }
+        val t = DoubleArray(samples.size) { (samples[it].ms - samples[0].ms).toDouble() }
+        val gear = samples.map { it.gear }
+        pick("gear") { gearMatch(it.values, gear) }
+        pick("engine/input speed") { corr(it.values, rpm) }
+        pick("output/road speed") { corr(it.values, kmh) }
+        // the fluid warms slowly: follows the time and the coolant, and moves little from one reading to the next
+        pick("fluid temperature?") { s ->
+            val v = s.values.filter { !it.isNaN() }
+            val jumpy = v.zipWithNext().count { (a, b) -> abs(a - b) > 3 } > v.size / 10
+            if (jumpy || v.max() - v.min() < 3) 0.0 else (corr(s.values, t) + corr(s.values, cool)) / 2
+        }
+        return out
+    }
+}

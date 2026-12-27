@@ -1374,6 +1374,7 @@ fun main() {
     gearTests()
     gearFirstMissedTests()
     lateTickTests()
+    gearboxFinderTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3315,4 +3316,27 @@ fun lateTickTests() {
     eq("moving time scaled with it", fixed.movingSeconds in 315..330, true)
     eq("route not longer: kept", TripRecorder.checkedByRoute(short.copy(distanceKm = 4.4f), pts).distanceKm, 4.4f)
     eq("too few points: kept", TripRecorder.checkedByRoute(short, pts.take(5)).distanceKm, 2.2f)
+}
+
+
+fun gearboxFinderTests() {
+    // the gearbox computer's real answer (21A0 at idle)
+    val p = IsoTp.payload("7E9101E61A0FFFF0000 7E9210A0000050009A2 7E9220000640000085C 7E923C51D090001FCF0 7E92400100000000000", "7E9")!!
+    eq("multi-frame length", p.size, 30)
+    eq("answer header", p[0] to p[1], 0x61 to 0xA0)
+    eq("last byte", p[29], 0x00)
+    eq("single frame", IsoTp.payload("7E90562001F0052", "7E9")!!.toList(), listOf(0x62, 0x00, 0x1F, 0x00, 0x52))
+    eq("other module ignored", IsoTp.payload("7E803617B00", "7E9"), null)
+    // a made-up recording: byte 3 is the gear, bytes 5..6 the engine speed, byte 8 the fluid warming up
+    val rnd = java.util.Random(9)
+    val samples = (0 until 200).map { k ->
+        val g = 1 + (k / 30) % 6; val rpm = 1200f + rnd.nextInt(2000); val temp = 30 + k / 5
+        val b = IntArray(12) { rnd.nextInt(3) }
+        b[3] = g * 16; b[5] = rpm.toInt() / 256; b[6] = rpm.toInt() % 256; b[8] = temp + 40
+        GearboxSample(k * 3000L, rpm, rpm / 40f, 60f + k / 4f, g, mapOf("21A0" to b))
+    }
+    val f = GearboxFinder.find(samples)
+    eq("gear found", f.firstOrNull { it.what == "gear" }?.where, "21A0[3]")
+    eq("engine speed found", f.firstOrNull { it.what == "engine/input speed" }?.where, "21A0[5..6]")
+    eq("fluid temperature found", f.firstOrNull { it.what == "fluid temperature?" }?.where, "21A0[8]")
 }

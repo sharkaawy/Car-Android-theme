@@ -216,6 +216,22 @@ class Elm327(private val transport: ObdTransport) : Closeable {
         return out.toString()
     }
 
+    /**
+     * One reading of the gearbox computer's live blocks (read only), for a recording while driving: raw answer per block.
+     * The adapter is put back to talking to every module, without headers, so the dashboard's reading goes on as before.
+     */
+    fun readGearboxBlocks(blocks: List<String>): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        try {
+            send("ATH1", 1500); send("ATSH7E1", 1500)
+            send("1081", 1500)   // the normal session: the blocks answer after it
+            for (b in blocks) runCatching { send(b, 1500).replace('\r', ' ').trim() }.getOrNull()?.let { out[b] = it }
+        } finally {
+            runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
+        }
+        return out
+    }
+
     /** Returns the decoded value, or null when the car doesn't answer this PID. */
     fun read(pid: Pid): Float? {
         val resp = send("01${pid.code}", 5000).replace("\\s".toRegex(), "").uppercase()

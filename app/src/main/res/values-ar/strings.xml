@@ -929,4 +929,9 @@
     <string name="gearbox_read_hint">والمحرك يعمل والسيارة واقفة: يسأل كمبيوتر الجير عن بياناته (قراءة فقط ولا يُغيَّر شيء) ويعرض الردود التي فيها بيانات (نحو خمس دقائق). أرسل صورة منها لتُضاف حرارة زيت الجير وبقية القراءات لسيارتك.</string>
     <string name="gearbox_count">عدد النمر</string>
     <string name="gearbox_send">أرسل إلى الهاتف</string>
+    <string name="gearbox_rec_title">تسجيل أثناء القيادة</string>
+    <string name="gearbox_rec_hint">يقرأ كمبيوتر الجير كل بضع ثوانٍ أثناء القيادة (قراءة فقط) ويبحث عن مكان النمرة وسرعة الأعمدة وحرارة الزيت. ابدأه والمحرك بارد وقُد من 15 إلى 30 دقيقة مرورًا بكل النمر، ثم أوقفه وأرسل التسجيل إلى الهاتف.</string>
+    <string name="gearbox_rec_start">ابدأ التسجيل</string>
+    <string name="gearbox_rec_stop">إيقاف</string>
+    <string name="gearbox_rec_count">%1$d قراءة</string>
 </resources>
