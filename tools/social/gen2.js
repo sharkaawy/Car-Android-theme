@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const fs=require('fs');
 const SHOTS='/home/user/Car-Android-theme/docs/promo-shots/', FONT='/home/user/Car-Android-theme/app/src/main/res/font/';
 const OUT='out2/';fs.mkdirSync(OUT,{recursive:true});
-const HANDLE='@carlauncher', URL_='api.carlink.workers.dev';
+const HANDLE='@carlauncher', URL_='api.carlaunch.app';
 const BG='linear-gradient(150deg,#7a3070 0%,#2f2f78 48%,#1f5a92 100%)';
 const ICONS={
  dash:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.3"/>',

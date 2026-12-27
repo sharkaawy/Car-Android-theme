@@ -1,6 +1,8 @@
 # سيرفر الترخيص (Cloudflare Worker + D1)
 
-مجاني. العنوان: `https://api.carlink.workers.dev` (اسم الـWorker `api` + النطاق الفرعي `carlink`).
+مجاني. العنوان: `https://api.carlaunch.app` (الدومين الخاص، مربوط بالـWorker كـ Custom domain)، والعنوان القديم `https://api.carlink.workers.dev` يظل شغالًا للنسخ القديمة (اسم الـWorker `api` + النطاق الفرعي `carlink`).
+
+> **مهم عند النشر بـ wrangler:** ضع في `wrangler.toml` المحلي `workers_dev = true` و`routes = [{ pattern = "api.carlaunch.app", custom_domain = true }]`، وإلا قد يُغلق العنوان القديم أو يُزال الدومين.
 الكود ملف واحد من غير مكتبات: `src/worker.js`. الاختبارات: `node --no-warnings server/test/test.mjs` (39 فحص) و`server/test/interop.mjs`.
 
 ## التثبيت من لوحة Cloudflare فقط (من غير كمبيوتر)

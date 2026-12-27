@@ -176,7 +176,9 @@ object Hub {
     val shareFile: StateFlow<Uri?> = _shareFile.asStateFlow()
     fun consumeShare() { _shareFile.value = null }
 
-    internal fun serverBase(): String = app.getSharedPreferences("owner", 0).getString("server", null)?.takeIf { it.startsWith("https://") } ?: AdminApi.DEFAULT_BASE
+    /** An address set by hand wins; one of the built-in ones follows whichever of them answers. */
+    internal fun serverBase(): String = app.getSharedPreferences("owner", 0).getString("server", null)
+        ?.takeIf { it.startsWith("https://") && !com.sharkaawy.carlauncher.shared.ServerBase.isBuiltIn(it) } ?: AdminApi.DEFAULT_BASE
 
     private fun serverError(e: AdminError) { _message.value = Msg(R.string.msg_cust_error, listOf(e.message ?: "?")) }
 
@@ -317,6 +319,8 @@ object Hub {
     fun init(a: Application) {
         if (this::app.isInitialized) return
         app = a
+        // the server's own domain, or the old address when that does not answer
+        scope.launch { com.sharkaawy.carlauncher.shared.ServerBase.probe() }
         log = TransferLog(TransferDbStore(PhoneDb.get(a)))
         discovery = Discovery(a)
         _history.value = log.entries()

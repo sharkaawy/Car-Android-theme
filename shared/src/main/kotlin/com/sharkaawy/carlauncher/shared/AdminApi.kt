@@ -24,7 +24,8 @@ class AdminError(val http: Int, message: String) : Exception(message)
  * needs no password. The signature covers the exact body, which holds a time and a one-time number, so a copy of it is useless.
  */
 object AdminApi {
-    const val DEFAULT_BASE = "https://api.carlink.workers.dev"
+    /** The server address in use (its own domain, or the old address when that does not answer; see [ServerBase]). */
+    val DEFAULT_BASE: String get() = ServerBase.current
 
     private fun randomHex(bytes: Int) = License.hex(ByteArray(bytes).also { SecureRandom().nextBytes(it) })
     /** A licence number that goes into the .license file and the server: "L-1A2B3C4D". */

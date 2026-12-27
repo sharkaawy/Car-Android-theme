@@ -1049,7 +1049,8 @@ class CarCore(private val app: Application) {
     }.getOrDefault(0)
 
     /** The server address: the one the server announced (a move to another domain) or the built-in one. */
-    private fun onlineBase(): String = onlineState().base.ifBlank { com.sharkaawy.carlauncher.data.ONLINE_BASE_URL }
+    private fun onlineBase(): String = onlineState().base.takeIf { it.isNotBlank() && !com.sharkaawy.carlauncher.shared.ServerBase.isBuiltIn(it) }
+        ?: com.sharkaawy.carlauncher.shared.ServerBase.current
 
     /**
      * Asks the licence server how this unit's licence stands (at most once a day unless [force]). Silent on any failure: without an answer
@@ -1063,6 +1064,7 @@ class CarCore(private val app: Application) {
 
     /** The request itself (call off the main thread). True when a signed reply was received and stored. */
     private fun checkOnlineBlocking(): Boolean = runCatching {
+        com.sharkaawy.carlauncher.shared.ServerBase.probe()   // the server's own domain, or the old address if that does not answer
         val serverKey = com.sharkaawy.carlauncher.data.SERVER_PUBLIC_KEY
         val lic = runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull()
         val lid = lic?.let { com.sharkaawy.carlauncher.shared.License.verify(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, it, deviceId)?.licenseId }.orEmpty()

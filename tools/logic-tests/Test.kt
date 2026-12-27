@@ -1378,6 +1378,7 @@ fun main() {
     gearboxLiveTests()
     gearChooserTests()
     pidSupportTests()
+    serverBaseTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3390,4 +3391,18 @@ fun pidSupportTests() {
     val (found, unknown) = BlockMatcher.match(samples)
     eq("coolant byte matched", found.firstOrNull { it.where == "E2101[1]" }?.pid, "P05[0]")
     eq("random byte left unknown", unknown.any { it.startsWith("E2101[2] ") }, true)
+}
+
+
+fun serverBaseTests() {
+    eq("new domain when it answers", ServerBase.choose(true, true), ServerBase.PRIMARY)
+    eq("old address when only it answers", ServerBase.choose(false, true), ServerBase.FALLBACK)
+    eq("neither answers: keep the new one", ServerBase.choose(false, false), ServerBase.PRIMARY)
+    val asked = mutableListOf<String>()
+    eq("probe falls back", ServerBase.probe { asked += it; it == ServerBase.FALLBACK }, ServerBase.FALLBACK)
+    eq("current follows", ServerBase.current, ServerBase.FALLBACK)
+    asked.clear()
+    eq("probe back to the new one", ServerBase.probe { asked += it; true }, ServerBase.PRIMARY)
+    eq("old one not asked when the new one answers", asked, listOf(ServerBase.PRIMARY))
+    eq("built-in addresses", ServerBase.isBuiltIn("https://api.carlink.workers.dev/") && !ServerBase.isBuiltIn("https://example.com"), true)
 }
