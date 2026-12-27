@@ -12,8 +12,8 @@ android {
         applicationId = "com.sharkaawy.carlauncher"
         minSdk = 23
         targetSdk = 34
-        versionCode = 120
-        versionName = "1.82.3"
+        versionCode = 121
+        versionName = "1.82.4"
     }
 
     // One fixed key for every build: a fresh CI runner would otherwise invent a new one each time, and Android refuses to update an app
