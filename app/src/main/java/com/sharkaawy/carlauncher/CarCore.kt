@@ -1257,6 +1257,7 @@ class CarCore(private val app: Application) {
     /** The gear in use, worked out from engine and road speed; null when not sure. */
     val gear: StateFlow<Int?> = _gear.asStateFlow()
     private var gearSavedAt = 0L
+    private val gearChooser = com.sharkaawy.carlauncher.shared.GearChooser()
     private fun watchGear() = scope.launch {
         var lastRpm: Float? = null; var lastKmh: Float? = null; var shownAt = 0L
         obd.collect { d ->
@@ -1264,8 +1265,8 @@ class CarCore(private val app: Application) {
             // the data changes whenever any reading does: learn only from a new engine or road speed, not the same pair again
             if (rpm != null && kmh != null && (rpm != lastRpm || kmh != lastKmh)) { gearFinder.add(rpm, kmh); lastRpm = rpm; lastKmh = kmh }
             // worked out from the speeds (quick to follow a shift); the gearbox computer's own gear when that gives none
-            val g = gearFinder.gear(rpm, kmh) ?: d.gearboxGear.takeIf { (kmh ?: 0f) >= 3f }
             val t = System.currentTimeMillis()
+            val g = gearChooser.choose(gearFinder.gear(rpm, kmh), d.gearboxGear.takeIf { (kmh ?: 0f) >= 3f }, t)
             // the two speeds are read a moment apart: a short doubt while accelerating keeps the gear shown instead of flickering
             if (g != null) { _gear.value = g; shownAt = t }
             else if ((kmh ?: 0f) < 5f || t - shownAt > 1500) _gear.value = null

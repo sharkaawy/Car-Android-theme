@@ -256,7 +256,7 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                     // The gearbox fluid, from the gearbox computer; with the gear in use and whether the converter is locked.
                     "gearbox" -> StatTile(
                         stringResource(R.string.tile_gearbox), obd.gearboxC.fmt(), "°C", tile,
-                        sub = obd.gearboxGear?.let { g -> "D$g" + if (obd.lockedUp == true) " · " + stringResource(R.string.gearbox_locked) else "" },
+                        sub = gear?.let { g -> "D$g" + if (obd.lockedUp == true) " · " + stringResource(R.string.gearbox_locked) else "" },
                         level = when {
                             (obd.gearboxC ?: 0f) >= com.sharkaawy.carlauncher.data.GEARBOX_DANGER_C -> Level.Danger
                             (obd.gearboxC ?: 0f) >= com.sharkaawy.carlauncher.data.GEARBOX_WARN_C -> Level.Warn

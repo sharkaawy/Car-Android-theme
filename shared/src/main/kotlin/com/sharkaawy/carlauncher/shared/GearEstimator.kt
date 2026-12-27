@@ -106,3 +106,20 @@ class GearEstimator {
         private const val TOP_MISSING_COST = 0.05 // per top gear left unlearnt, when lining up
     }
 }
+
+/**
+ * One gear for every place that shows it. The gearbox computer's gear is the truth but is read only every few seconds; the
+ * worked-out gear follows a shift at once. So the worked-out one is shown only while it disagrees for a short moment (a shift the
+ * computer has not been asked about yet); if it still disagrees after [graceMs], the computer has been read since and wins.
+ */
+class GearChooser(private val graceMs: Long = 4_000) {
+    private var disagreeSince = 0L
+    private var disagreeWith: Int? = null
+
+    fun choose(worked: Int?, computer: Int?, nowMs: Long): Int? {
+        if (computer == null) { disagreeSince = 0; disagreeWith = null; return worked }
+        if (worked == null || worked == computer) { disagreeSince = 0; disagreeWith = null; return computer }
+        if (worked != disagreeWith) { disagreeWith = worked; disagreeSince = nowMs }
+        return if (nowMs - disagreeSince < graceMs) worked else computer
+    }
+}

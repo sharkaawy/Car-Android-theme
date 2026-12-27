@@ -1376,6 +1376,7 @@ fun main() {
     lateTickTests()
     gearboxFinderTests()
     gearboxLiveTests()
+    gearChooserTests()
     phonePlayerTests()
     localVideoTests()
     uiScaleTests()
@@ -3357,4 +3358,16 @@ fun gearboxLiveTests() {
     eq("engine faster than turbine when slipping", g3.engineRpm > g3.turbineRpm, true)
     eq("first reading: fluid as cold as the engine", GearboxLive.parse(hex("FF FF 00 00 18 C2 54 15 00 19 08 20 68 4F 03 03 07 B8 C7 14 08 06 16 FC F1 00 00 00"))!!.fluidC, 39f)
     eq("short block refused", GearboxLive.parse(IntArray(10) { 0xFF }), null)
+}
+
+
+fun gearChooserTests() {
+    val c = GearChooser(4000)
+    eq("no computer: worked-out", c.choose(3, null, 0), 3)
+    eq("agree", c.choose(4, 4, 1000), 4)
+    eq("computer only", c.choose(null, 5, 2000), 5)
+    eq("just shifted: worked-out first", c.choose(6, 5, 3000), 6)
+    eq("still within the moment", c.choose(6, 5, 6000), 6)
+    eq("computer caught up", c.choose(6, 6, 6500), 6)
+    eq("worked-out wrong for long: computer wins", c.choose(2, 3, 10_000).let { c.choose(2, 3, 15_000) }, 3)
 }

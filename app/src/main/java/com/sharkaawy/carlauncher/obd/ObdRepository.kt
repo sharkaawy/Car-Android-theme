@@ -235,7 +235,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
 
     private companion object {
         /** Read the gearbox computer every this many passes (a few seconds). */
-        const val GEARBOX_EVERY = 3
+        const val GEARBOX_EVERY = 2
         /** After this many readings without an answer, the car's gearbox computer is not asked again until reconnecting. */
         const val GEARBOX_MAX_MISSES = 3
         const val RETRY_MIN_MS = 3_000L
