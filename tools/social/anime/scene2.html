@@ -290,6 +290,24 @@ const ease=(x)=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
 const back=(x)=>{x=clamp(x);const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
 let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 omHero();
+
+// the English version (#en): captions, chips and the phone screens in English, left to right
+const EN=location.hash==='#en';
+if(EN){
+ const caps={s1:'Everything in front of you<br><b>on one screen</b>',s2:'Your dashboard<br><b>live, every second</b>',s3:'<b>Instant alerts</b><br>while you drive',
+  s4:'Control the screen<br><b>from your phone</b>',s5:'<b>Send your destination</b>',s6:'<b>Play</b> and control audio',s7:'Check on <b>your car</b><br>from anywhere',
+  s8:'Change <b>the look</b>',s9:'Download now'};
+ for(const id in caps){const c=$(id).querySelector('.cap');c.innerHTML=caps[id];c.style.direction='ltr';c.style.fontFamily='M';c.style.fontSize=(parseInt(getComputedStyle(c).fontSize)*(id==='s1'?.7:.8))+'px'}
+ const chips={'c-speed':'Speed <b>42</b> km/h','c-rpm':'RPM <b>3.3</b>k','c-fuel':'Range <b>430</b> km','c-cool':'Coolant <b>80°</b>','c-ok':'✓ No faults · OBD connected',
+  'c7a':'Fuel <b>44</b>%','c7b':'Range <b>230</b> km'};
+ for(const id in chips){const c=$(id);c.innerHTML=chips[id];c.style.direction='ltr'}
+ // swap the left and right chips so the reading order stays speed, RPM
+ for(const [a,b] of [['c-speed','c-rpm'],['c-fuel','c-cool'],['c7a','c7b']]){const A=$(a).style,B=$(b).style;[A.left,A.right,B.left,B.right]=[B.left,B.right,A.left,A.right]}
+ const words={'أرسل مكانًا':'Send a place','مطار مسقط الدولي':'Muscat Airport','مسقط':'Muscat','أرسل إلى الشاشة':'Send to screen',
+  '✓ وصلت إلى الشاشة':'✓ Sent to the screen','الشاشة':'Screen','المظهر':'Look','شكل الشاشة':'Screen theme','شكل العدادات':'Gauge style'};
+ for(const u of document.querySelectorAll('.ui, #map5')){u.style.direction='ltr';
+  const w=document.createTreeWalker(u,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const k=n.nodeValue.trim();if(words[k]) n.nodeValue=words[k]}}
+}
 for(let i=0;i<10;i++){const a=(i/10)*Math.PI*2;el('line',{x1:Math.cos(a)*130,y1:Math.sin(a)*130,x2:Math.cos(a)*210,y2:Math.sin(a)*210},$('burst3'))}
 for(let i=0;i<16;i++){const a=(i/16)*Math.PI*2;el('path',{d:`M540 1250 L${540+Math.cos(a)*2000} ${1250+Math.sin(a)*2000} L${540+Math.cos(a+.12)*2000} ${1250+Math.sin(a+.12)*2000}Z`},$('rays9'))}
 const sparkle=(g,n)=>{for(let i=0;i<n;i++) el('path',{d:'M0 -30 L6 -6 L30 0 L6 6 L0 30 L-6 6 L-30 0 L-6 -6Z','data-x':rnd()*1080,'data-y':rnd()*1920,'data-p':rnd()},g)};
@@ -340,7 +358,7 @@ const R={
   $('s4').querySelector('.cap').style.transform=`scale(${back((t-.2)/.5)})`;
  },
  s5(t){
-  const txt='مطار مسقط الدولي';const n=Math.floor(clamp(t/.7)*txt.length);$('typed5').textContent=n?txt.slice(0,n):'\u00a0';
+  const txt=EN?'Muscat Airport':'مطار مسقط الدولي';const n=Math.floor(clamp(t/.7)*txt.length);$('typed5').textContent=n?txt.slice(0,n):'\u00a0';
   $('res5').style.opacity=clamp((t-.7)/.15);
   tap('t5',540,1000,t-1.0);$('btn5').style.transform=`scale(${t>1.0&&t<1.2?.94:1})`;
   $('ok5').style.opacity=clamp((t-1.15)/.15);send(5,t-1.1);
