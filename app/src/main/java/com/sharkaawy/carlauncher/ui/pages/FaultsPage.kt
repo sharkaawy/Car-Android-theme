@@ -101,6 +101,7 @@ fun FaultsPage(vm: CarCore) {
     val history by vm.scanHistory.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableIntStateOf(VIEW_RESULT) }
     val liveAllowed by vm.liveAllowed.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshToolsIfStale() }
     // the owner switched the live readings off for this licence while the page was open
     val recAllowed by vm.recAllowed.collectAsStateWithLifecycle()
     LaunchedEffect(liveAllowed, recAllowed) { if ((!liveAllowed && view == VIEW_LIVE) || (!recAllowed && view == VIEW_GEARBOX)) view = VIEW_RESULT }

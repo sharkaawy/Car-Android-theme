@@ -1343,6 +1343,8 @@ class CarCore(private val app: Application) {
     private fun toolAllowed(name: String) = kotlinx.coroutines.flow.combine(_features, _themeStatus) { f, t ->
         name in f && t is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed && t.graceDaysLeft < 0
     }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+    /** Opening the faults page asks the server again when the last answer is over an hour old, so a tool the owner just switched shows soon. */
+    fun refreshToolsIfStale() { if (System.currentTimeMillis() - onlineState().checkedMs > 60 * 60_000L) checkOnline(force = true) }
     val liveAllowed: StateFlow<Boolean> = toolAllowed("live")
     val recAllowed: StateFlow<Boolean> = toolAllowed("rec")
 
