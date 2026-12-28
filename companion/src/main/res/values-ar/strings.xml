@@ -1184,7 +1184,7 @@
     <string name="month_notif_cost">%1$s %2$s مصروفات</string>
     <string name="month_notif_vs">المسافة %1$s عن %2$s</string>
     <string name="month_notif_score">نقاط القيادة: %1$d/100</string>
-    <string name="notes_title">تنبيهات السيارة</string>
+    <string name="carnotes_title">تنبيهات السيارة</string>
     <string name="notes_maint">تذكير مواعيد الصيانة</string>
     <string name="notes_maint_hint">عند اقتراب موعد أي بند أو حلوله، بحسب عدّاد الشاشة. ويُذكَّر بالبند المتأخر مرة أخرى بعد أسبوع.</string>
     <string name="notes_month">التقرير الشهري</string>

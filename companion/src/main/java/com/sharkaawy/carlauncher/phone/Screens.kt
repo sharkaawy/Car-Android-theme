@@ -1177,7 +1177,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
             }
         }
         item { SettingsSection(stringResource(R.string.colour_title)) { ColourSettings() } }
-        item { SettingsSection(stringResource(R.string.notes_title)) { CarNotesSettings() } }
+        item { SettingsSection(stringResource(R.string.carnotes_title)) { CarNotesSettings() } }
         item {
             SettingsSection(stringResource(R.string.settings_unit)) {
                 val u = unit

@@ -1172,7 +1172,7 @@
     <string name="month_notif_cost">%1$s %2$s spent</string>
     <string name="month_notif_vs">Distance %1$s on %2$s</string>
     <string name="month_notif_score">Driving score: %1$d/100</string>
-    <string name="notes_title">Car notifications</string>
+    <string name="carnotes_title">Car notifications</string>
     <string name="notes_maint">Service reminders</string>
     <string name="notes_maint_hint">When an item is coming up or is due, from the screen\'s odometer. An overdue item is mentioned again a week later.</string>
     <string name="notes_month">Monthly report</string>
