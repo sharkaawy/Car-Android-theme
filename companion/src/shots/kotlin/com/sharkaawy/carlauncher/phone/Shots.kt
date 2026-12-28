@@ -94,6 +94,7 @@ abstract class PhoneShots(private val lang: String, private val height: Int = 23
 abstract class PhoneHiShots(lang: String) : PhoneShots(lang, 1150)
 
 class PhoneHiShotsAr : PhoneHiShots("ar")
+class PhoneHiShotsEn : PhoneHiShots("en")
 
 class PhoneShotsAr : PhoneShots("ar")
 class PhoneShotsEn : PhoneShots("en")
