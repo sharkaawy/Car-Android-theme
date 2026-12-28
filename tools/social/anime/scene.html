@@ -339,6 +339,7 @@ const R={
  s5(t){
   const z=ease((t-1.3)/1.1);
   $('s5hero').setAttribute('transform',`translate(${140-z*500},${760+z*300}) scale(${1.35+z*.5})`);
+  $('s5hero').setAttribute('opacity',Math.max(0,1-z*1.8));
   const L=520-z*460, T=1560-z*1150, W=200+z*840, H=230+z*910;
   Object.assign($('s5phone').style,{left:L+'px',top:T+'px',width:W+'px',height:H+'px',borderRadius:(40+z*30)+'px',padding:(10+z*12)+'px'});
   $('s5phone').querySelector('.in').style.borderRadius=(26+z*24)+'px';
