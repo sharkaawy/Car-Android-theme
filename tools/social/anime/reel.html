@@ -204,7 +204,17 @@ const REELS={
   b:{img:'promo-shots/alert-engine-100-en.png',cap:'حرارة<br><b>المحرك</b>',fx:'amber'},
   c:{night:true,cap:'إضاءة مريحة<br><b>ليلًا</b>'}},
 };
-const K=location.hash.slice(1)||'maint', C=REELS[K];
+const H=location.hash.slice(1)||'maint', EN=H.endsWith('-en'), K=H.replace('-en',''), C=REELS[K];
+// the English version (#maint-en ...): captions, the notification and the trip planner in English
+const ENG={maint:{hook:"Don't wait<br><b>for a breakdown!</b>",a:'Finds <b>faults</b><br>early',b:'Service<br><b>by the km</b>',c:'Reminders<br><b>on your phone</b>'},
+ trips:{hook:'How much<br><b>on fuel?</b>',a:'Every trip<br><b>logged</b>',b:'The cost<br><b>on your phone</b>',c:'<b>Plan</b><br>your trip'},
+ safe:{hook:'Eyes<br><b>on the road</b>',a:'<b>Speed</b><br>alerts',b:'Engine<br><b>temperature</b>',c:'Easy on the eyes<br><b>at night</b>'}};
+if(EN){const e=ENG[K];C.hook=e.hook;C.a.cap=e.a;C.b.cap=e.b;C.c.cap=e.c;
+ if(K==='trips') C.c.img='screens/com.sharkaawy.carlauncher.phone_PhoneHiShotsEn_tripPlanHi_phone-trip-plan-hi-en.png';
+ if(K==='safe') $('cCard').style.backgroundImage='url(../../../docs/screens/com.sharkaawy.carlauncher_UnitShotsEn_night_unit-night-en.png)';
+ const n=$('cNotif');n.style.direction='ltr';n.querySelector('h4').textContent='Oil change due soon';n.querySelector('p').textContent='500 km left';
+ $('eCap').textContent='Download now';
+ for(const c of document.querySelectorAll('.cap')){c.style.direction='ltr';c.style.fontFamily='M';c.style.fontSize=(parseInt(getComputedStyle(c).fontSize)*.72)+'px'}}
 $('hookcap').innerHTML=C.hook;$('aCap').innerHTML=C.a.cap;$('bCap').innerHTML=C.b.cap;$('cCap').innerHTML=C.c.cap;
 $('aImg').src=P+C.a.img;
 const hls=(box,list,unit)=>list.map(([x,y,w,h,at])=>{const d=document.createElement('div');d.className='hl';
