@@ -1116,6 +1116,9 @@ async function publicPlans(env) {
     places: PLACES.map((g) => ({ ar: g.ar, en: g.en, w: g.w.map((w) => ({ ar: w[0], en: w[1] })) })) });
 }
 
+/** How many days before an annual licence ends a renewal can be asked for (the app checks the same). */
+const RENEW_WINDOW_DAYS = 30;
+
 async function renewRequest(env, req) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
@@ -1128,7 +1131,7 @@ async function renewRequest(env, req) {
   if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) return json({ error: 'bad request' }, 400);
   // The receipt picture is no longer asked for (the owner confirms the payment by contact); an older app may still send one, which is kept.
   if (receipt && (receipt.length > MAX_RECEIPT_CHARS || !/^[A-Za-z0-9+/=]+$/.test(receipt) || !(receipt.startsWith('/9j/') || receipt.startsWith('iVBOR')))) return json({ error: 'bad receipt' }, 400);
-  const lic = await env.DB.prepare("SELECT id, name FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(dev).first();
+  const lic = await env.DB.prepare("SELECT id, name, type, exp, status FROM licenses WHERE device=?1 AND status!='deleted' ORDER BY created DESC LIMIT 1").bind(dev).first();
   if (!lic) return json({ error: 'no licence' }, 404);
   // A renewal needs the screen ID and the name the licence is registered under; the name has to match the licence's.
   const norm = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -1137,6 +1140,13 @@ async function renewRequest(env, req) {
   if (norm(lic.name) && norm(b.name) !== norm(lic.name)) return json({ error: 'name mismatch' }, 400);
   const lname = norm(lic.name) ? lic.name : clip(b.name, 80);
   const now = Date.now();
+  // An active licence: a lifetime one needs no renewal, and an annual one is renewed only in its last RENEW_WINDOW_DAYS days
+  // (moving up to lifetime can be asked for at any time).
+  if (lic.status === 'active') {
+    if (lic.type !== 'annual') return json({ error: 'lifetime' }, 409);
+    const daysLeft = Math.floor((Number(lic.exp) - now) / 86400000);
+    if (plan !== 'life' && daysLeft > RENEW_WINDOW_DAYS) return json({ error: 'too early', daysLeft, opensIn: daysLeft - RENEW_WINDOW_DAYS }, 409);
+  }
   const pending = await env.DB.prepare("SELECT id FROM renewals WHERE device=?1 AND status='new' LIMIT 1").bind(dev).first();
   if (pending) return json({ error: 'pending', id: pending.id }, 409);
   const ip = await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));

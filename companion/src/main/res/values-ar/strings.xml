@@ -1143,4 +1143,5 @@
     <string name="renew_lifetime">ترخيص هذه الشاشة دائم، ولا يحتاج إلى تجديد.</string>
     <string name="renew_too_early">ترخيصك فعّال، ومتبقٍ على انتهائه %1$d يومًا. يُتاح طلب التجديد في آخر 30 يومًا، أي بعد %2$d يومًا.</string>
     <string name="renew_days_left">متبقٍ على انتهاء ترخيصك %1$d يومًا.</string>
+    <string name="renew_too_early_srv">ترخيصك ما زال فعّالًا، ويُتاح طلب التجديد في آخر 30 يومًا قبل انتهائه.</string>
 </resources>

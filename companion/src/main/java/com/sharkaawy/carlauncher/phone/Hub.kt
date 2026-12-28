@@ -1720,6 +1720,8 @@ object Hub {
         _message.value = when (e.message) {
             "pending" -> Msg(R.string.renew_pending)
             "no licence" -> Msg(R.string.renew_nolicence)
+            "too early" -> Msg(R.string.renew_too_early_srv)
+            "lifetime" -> Msg(R.string.renew_lifetime)
             "slow down" -> Msg(R.string.renew_slow)
             "name required", "name mismatch" -> Msg(R.string.renew_name_wrong)
             "bad request" -> Msg(R.string.req_check_data)

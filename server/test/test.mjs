@@ -370,6 +370,10 @@ const renAfter = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 
 ok('the licence now runs a year from today (it had ended)', renAfter.status === 'active' && renAfter.type === 'annual' && Math.abs(renAfter.exp - (Date.now() + 365 * DAY)) < 5 * 60000 && renAfter.exp > renBefore.exp);
 eq('the screen is told it is approved', (await (await post('/api/renew/status', { dev: RDEV })).json()).request.status, 'approved');
 eq('a decided request cannot be decided again', (await adm({ action: 'renewalSet', oid: r1b.id, status: 'rejected' })).status, 409);
+const early = await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'annual' }, '5.5.5.10')).json();
+eq('an active annual licence is not renewed before its last 30 days', [early.error, early.daysLeft >= 363, early.opensIn === early.daysLeft - 30], ['too early', true, true]);
+await adm({ action: 'create', id: 'L-REN3', device: 'EEEE-5555-6666', name: 'Soon', type: 'annual', exp: now + 20 * DAY });
+eq('in its last 30 days it can be renewed', (await (await rn({ name: 'Soon', dev: 'EEEE-5555-6666', plan: 'annual' }, '5.5.5.11')).json()).ok, true);
 const r2b = await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'life' })).json();
 eq('a request without a receipt is accepted (none is asked for now)', [r2b.ok, sql.prepare('SELECT receipt FROM renewals WHERE id=?').get(r2b.id).receipt], [true, '']);
 eq('a new request after the old one was decided', r2b.ok, true);
@@ -383,6 +387,7 @@ const r3b = await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'life', receipt
 await adm({ action: 'renewalSet', oid: r3b.id, status: 'approved' });
 const lifeRow = (await adm({ action: 'list' })).body.rows.find((x) => x.id === 'L-REN1');
 eq('lifetime approval makes it open', [lifeRow.type, lifeRow.exp], ['open', 0]);
+eq('a lifetime licence needs no renewal', (await (await rn({ name: 'Renew Me', dev: RDEV, plan: 'annual' }, '5.5.5.12')).json()).error, 'lifetime');
 eq('missing request', (await adm({ action: 'renewalSet', oid: 99999, status: 'approved' })).status, 404);
 let lastR; for (let i = 0; i < 5; i++) lastR = await rn({ dev: 'ABCD-ABCD-ABCD', plan: 'annual', receipt: jpeg }, '8.8.8.8');
 ok('one address cannot spam requests', [404, 429].includes(lastR.status));
