@@ -1355,7 +1355,8 @@ class CarCore(private val app: Application) {
         if (!on) { _live.value = LiveState(); return }
         _live.value = LiveState(on = true, starting = true)
         liveJob = scope.launch {
-            val all = livePids().filter { com.sharkaawy.carlauncher.obd.PidTable.byPid(it) != null }
+            // 0x2F (fuel level): this car always answers 100%, so it would only mislead
+            val all = livePids().filter { com.sharkaawy.carlauncher.obd.PidTable.byPid(it) != null && it != 0x2F }
             if (all.isEmpty()) { _live.value = LiveState(on = true, failed = true); return@launch }
             // what hardly changes (counters, the standard…) is read every 10th round only
             val slow = all.filter { com.sharkaawy.carlauncher.obd.PidTable.byPid(it)?.group == com.sharkaawy.carlauncher.obd.ReadingGroup.VEHICLE || it == 0x03 || it == 0x33 }.toSet()
