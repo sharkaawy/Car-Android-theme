@@ -119,12 +119,19 @@ eq('annual create', (await adm({ action: 'create', id: 'L-0002', device: DEV2, n
 r = await reply(DEV2);
 eq('annual unit', [r.json.status, r.json.exp > now, r.json.grace, r.json.msg], ['active', true, 20, 'Hi']);
 
-// extra tools per licence ("live"), sent to the screen in its signed reply
+// extra tools: a switch for everyone, and each licence's own choice ("live" on, "-live" off), sent in the signed reply
 eq('no extra tools at first', (await reply(DEV2)).json.features, []);
-eq('owner switches live readings on', (await adm({ action: 'features', id: 'L-0002', features: ['live', 'bogus'] })).body.features, ['live']);
+eq('owner switches live readings on for one licence', (await adm({ action: 'features', id: 'L-0002', features: ['live', 'bogus'] })).body.features, ['live']);
 eq('the screen is told', (await reply(DEV2)).json.features, ['live']);
+eq('switch for everyone: both tools', (await adm({ action: 'featuresAll', features: ['live', 'rec', '-rec'] })).body.features, ['live', 'rec']);
+eq('the licence gets both', (await reply(DEV2)).json.features, ['live', 'rec']);
+await adm({ action: 'features', id: 'L-0002', features: ['-rec'] });
+eq('an exception switches one off for this licence', (await reply(DEV2)).json.features, ['live']);
+eq('the list carries the switch for everyone', (await adm({ action: 'list' })).body.featuresAll, ['live', 'rec']);
+await adm({ action: 'featuresAll', features: [] });
+eq('everyone off: only the licence\'s own "on" stays (none here)', (await reply(DEV2)).json.features, []);
 await adm({ action: 'features', id: 'L-0002', features: [] });
-eq('and off again', (await reply(DEV2)).json.features, []);
+eq('a screen with no licence (free trial) gets none', (await reply('ABCD-ABCD-ABCD')).json.features, undefined);
 
 // revoke, reinstate, renew
 await adm({ action: 'revoke', id: 'L-0002' });

@@ -1080,8 +1080,9 @@ class CarCore(private val app: Application) {
             val text = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             val reply = com.sharkaawy.carlauncher.shared.OnlineCheck.parse(serverKey, text, deviceId, nonce) ?: return@runCatching false
             prefs.onlineState = com.sharkaawy.carlauncher.shared.OnlineCheck.apply(onlineState(), reply, System.currentTimeMillis()).toJson()
-            _liveAllowed.value = "live" in onlineState().features
-            if (!_liveAllowed.value) { setLive(false); if (_gearboxRecOn.value) recordGearbox(false) }
+            _features.value = onlineState().features
+            if ("live" !in _features.value) setLive(false)
+            if ("rec" !in _features.value && _gearboxRecOn.value) recordGearbox(false)
             // The licence the owner made for this unit and put on the server: installed here by itself (it is checked against the owner's key and this unit's id).
             if (reply.license.isNotBlank() && reply.license.trim() != lic?.trim()) installLicense(reply.license)
             true
@@ -1336,9 +1337,14 @@ class CarCore(private val app: Application) {
         com.sharkaawy.carlauncher.shared.PidSupport.live(com.sharkaawy.carlauncher.shared.PidSupport.supported(maps))
     }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) livePidsCache = it }
 
-    /** The owner switched the live readings and the drive recording on for this screen's licence (told in the server's signed reply). */
-    private val _liveAllowed = MutableStateFlow("live" in onlineState().features)
-    val liveAllowed: StateFlow<Boolean> = _liveAllowed.asStateFlow()
+    /** The extra tools the owner switched on for this screen (told in the server's signed reply): "live" readings, "rec" probe and recording. */
+    private val _features = MutableStateFlow(onlineState().features)
+    /** A tool shows only on an activated screen in good standing: never in the free trial, without a licence or once it has run out. */
+    private fun toolAllowed(name: String) = kotlinx.coroutines.flow.combine(_features, _themeStatus) { f, t ->
+        name in f && t is com.sharkaawy.carlauncher.data.ThemeStatus.Licensed && t.graceDaysLeft < 0
+    }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+    val liveAllowed: StateFlow<Boolean> = toolAllowed("live")
+    val recAllowed: StateFlow<Boolean> = toolAllowed("rec")
 
     // ---- live readings: every sensor the engine and gearbox computers give, read over and over while the page is open ----
     data class LiveState(

@@ -1909,6 +1909,11 @@ fun onlineLicenseTests() {
     eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
     val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
     check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    // a licence's own choice of the extra tools, as the owner app reads and writes it
+    val lr = LicenseRow("L1", "D", "", "open", 0, -1, "active", "", 0, 0, 0, "", "live,-rec")
+    check("own choices read", lr.own("live") == true && lr.own("rec") == false)
+    eq("back to the switch for everyone", lr.withOwn("rec", null), listOf("live"))
+    eq("switched off replaces on", lr.withOwn("live", false), listOf("-rec", "-live"))
     // extra tools the owner switched on, kept between checks and dropped when revoked
     val f1 = OnlineCheck.apply(st, OnlineCheck.Reply("active", t0 + day, 0, -1, "", 0, "", "", "", "", "", features = setOf("live")), t0 + day)
     eq("features from the server are kept", OnlineState.fromJson(f1.toJson()).features, setOf("live"))

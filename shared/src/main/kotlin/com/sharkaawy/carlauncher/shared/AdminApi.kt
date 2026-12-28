@@ -12,12 +12,16 @@ data class LicenseRow(
     /** Extra tools switched on for this licence, comma-separated ("live"). */
     val features: String = "",
 ) {
-    val live: Boolean get() = "live" in features.split(',')
+    /** This licence's own choice for a tool: true = on, false = off, null = as the switch for everyone. */
+    fun own(tool: String): Boolean? = features.split(',').let { if ("-$tool" in it) false else if (tool in it) true else null }
+    /** The features value with [tool] set to [on] (null = follow the switch for everyone). */
+    fun withOwn(tool: String, on: Boolean?): List<String> =
+        features.split(',').filter { it.isNotBlank() && it.removePrefix("-") != tool } + listOfNotNull(when (on) { true -> tool; false -> "-$tool"; null -> null })
     val annual: Boolean get() = type == "annual"
     val revoked: Boolean get() = status == "revoked"
 }
 
-data class AdminList(val rows: List<LicenseRow>, val total: Int, val nowMs: Long)
+data class AdminList(val rows: List<LicenseRow>, val total: Int, val nowMs: Long, val featuresAll: Set<String> = emptySet())
 
 /** The server said no (or could not be reached: [http] = 0). [message] is the server's short reason ("not allowed", "exists", "clock"...). */
 class AdminError(val http: Int, message: String) : Exception(message)
@@ -51,7 +55,8 @@ object AdminApi {
                 r.optString("status", "active"), r.optString("message"), r.optLong("created"), r.optLong("last_seen"), r.optInt("ver"), r.optString("user"), r.optString("features"),
             )
         }
-        return AdminList(rows, json.optInt("total", rows.size), json.optLong("now"))
+        val all = json.optJSONArray("featuresAll")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
+        return AdminList(rows, json.optInt("total", rows.size), json.optLong("now"), all)
     }
 
     /** Sends one signed request and returns the server's JSON answer; throws [AdminError] on any refusal or network failure. */

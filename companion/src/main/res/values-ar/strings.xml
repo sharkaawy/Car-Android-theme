@@ -1165,6 +1165,12 @@
     <string name="colour_save">حفظ</string>
     <string name="colour_accent">لون التمييز (الأزرار والعنصر المختار)</string>
     <string name="cust_tools">أدوات إضافية</string>
-    <string name="cust_tool_live">القراءات المباشرة وتسجيل القيادة</string>
-    <string name="cust_tool_live_hint">تظهر على هذه الشاشة صفحة القراءات المباشرة وفحص الجير وتسجيل القراءات أثناء القيادة، وتُطبَّق عند فحص الشاشة التالي عبر الإنترنت.</string>
+    <string name="cust_tool_live">القراءات المباشرة</string>
+    <string name="cust_tool_rec">فحص الجير وتسجيل القيادة</string>
+    <string name="cust_tool_general">حسب الإعداد العام (%1$s)</string>
+    <string name="cust_tool_on">مفعّل</string>
+    <string name="cust_tool_off">موقوف</string>
+    <string name="cust_tool_hint">تظهر فقط على شاشة مفعّلة وترخيصها سارٍ، ولا تظهر في التجربة المجانية. ويصل أي تغيير إلى الشاشة عند فحصها التالي عبر الإنترنت.</string>
+    <string name="cust_tools_all">أدوات إضافية لكل العملاء</string>
+    <string name="cust_tools_all_hint">تنطبق على كل شاشة مفعّلة. ويمكن أن يختلف ترخيص بعينه: افتحه واختر «مفعّل» أو «موقوف». ولا تظهر في التجربة المجانية.</string>
 </resources>

@@ -102,7 +102,8 @@ fun FaultsPage(vm: CarCore) {
     var view by rememberSaveable { mutableIntStateOf(VIEW_RESULT) }
     val liveAllowed by vm.liveAllowed.collectAsStateWithLifecycle()
     // the owner switched the live readings off for this licence while the page was open
-    LaunchedEffect(liveAllowed) { if (!liveAllowed && view == VIEW_LIVE) view = VIEW_RESULT }
+    val recAllowed by vm.recAllowed.collectAsStateWithLifecycle()
+    LaunchedEffect(liveAllowed, recAllowed) { if ((!liveAllowed && view == VIEW_LIVE) || (!recAllowed && view == VIEW_GEARBOX)) view = VIEW_RESULT }
     var askClear by remember { mutableStateOf(false) }
     val busy = state is ScanState.Busy
     // An old scan picked from the history; a new scan replaces it.
@@ -134,7 +135,7 @@ fun FaultsPage(vm: CarCore) {
             }
             if (viewing != null) TopChip(stringResource(R.string.faults_back_latest), false) { viewing = null }
             if (liveAllowed) TopChip(stringResource(R.string.live_title), view == VIEW_LIVE) { view = if (view == VIEW_LIVE) VIEW_RESULT else VIEW_LIVE }
-            TopChip(stringResource(R.string.gearbox_title), view == VIEW_GEARBOX) { view = if (view == VIEW_GEARBOX) VIEW_RESULT else VIEW_GEARBOX }
+            if (recAllowed) TopChip(stringResource(R.string.gearbox_title), view == VIEW_GEARBOX) { view = if (view == VIEW_GEARBOX) VIEW_RESULT else VIEW_GEARBOX }
             TopChip(stringResource(R.string.scan_tab_history), view == VIEW_HISTORY) { view = if (view == VIEW_HISTORY) VIEW_RESULT else VIEW_HISTORY }
             TopChip(stringResource(R.string.faults_clear), false) { if (!busy) askClear = true }
             GlassChip(true, { if (!busy) vm.runScan() }) {
@@ -553,8 +554,8 @@ private fun GearboxView(vm: CarCore) {
             Text(stringResource(R.string.gearbox_count), fontSize = 16.sp)
             for (n in listOf(4, 5, 6, 7, 8)) TopChip(n.toString(), count == n) { vm.setGearCount(n) }
         }
-        // the probe and the drive recording are tools the owner switches on per licence
-        val allowed by vm.liveAllowed.collectAsStateWithLifecycle()
+        // the probe and the drive recording are a tool the owner switches on (for everyone or per licence)
+        val allowed by vm.recAllowed.collectAsStateWithLifecycle()
         if (allowed) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GlassChip(true, { vm.probeGearbox() }) {

@@ -626,6 +626,22 @@ private fun CustomersPanel(context: android.content.Context, pairedId: String?, 
             }
             Button({ adding = true }, enabled = hasKey) { Text(stringResource(R.string.cust_add)) }
         }
+        // the extra tools for every activated screen; a licence's own choice (in its sheet) wins over these
+        if (hasKey) {
+            val all by Hub.featuresAll.collectAsStateWithLifecycle()
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(stringResource(R.string.cust_tools_all), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    for ((tool, label) in listOf("live" to R.string.cust_tool_live, "rec" to R.string.cust_tool_rec)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(label), Modifier.weight(1f), fontSize = 15.sp)
+                            androidx.compose.material3.Switch(tool in all, { Hub.setFeatureAll(tool, it) })
+                        }
+                    }
+                    Text(stringResource(R.string.cust_tools_all_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.cust_search)) },
             leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null) },
@@ -748,17 +764,23 @@ private fun CustomerSheet(r: com.sharkaawy.carlauncher.shared.LicenseRow, format
             )
         }
         SheetTitle(stringResource(R.string.cust_tools))
-        var live by remember(r.id, r.features) { mutableStateOf(r.live) }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.cust_tool_live), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(stringResource(R.string.cust_tool_live_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val all by Hub.featuresAll.collectAsStateWithLifecycle()
+        var feats by remember(r.id, r.features) { mutableStateOf(r) }
+        for ((tool, label) in listOf("live" to R.string.cust_tool_live, "rec" to R.string.cust_tool_rec)) {
+            val own = feats.own(tool)
+            Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            ChipFlow {
+                val general = stringResource(R.string.cust_tool_general, stringResource(if (tool in all) R.string.cust_tool_on else R.string.cust_tool_off))
+                for ((choice, text) in listOf(null to general, true to stringResource(R.string.cust_tool_on), false to stringResource(R.string.cust_tool_off))) {
+                    androidx.compose.material3.FilterChip(own == choice, {
+                        val list = feats.withOwn(tool, choice)
+                        feats = feats.copy(features = list.joinToString(","))
+                        Hub.customerAction("features", r.id, mapOf("features" to org.json.JSONArray(list)))
+                    }, label = { Text(text) })
+                }
             }
-            androidx.compose.material3.Switch(live, { on ->
-                live = on
-                Hub.customerAction("features", r.id, mapOf("features" to org.json.JSONArray(if (on) listOf("live") else emptyList<String>())))
-            })
         }
+        Text(stringResource(R.string.cust_tool_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SheetTitle(stringResource(R.string.cust_actions))
         if (r.annual && !r.revoked) Button({ ask = "renew" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cust_renew)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

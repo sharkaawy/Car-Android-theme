@@ -165,7 +165,7 @@ async function check(env, req) {
     // The signed licence file kept for this unit (see assign/setFile): the unit installs it by itself, so nothing is typed or sent by hand.
     if (lic.file && payload.status === 'active') payload.lic = String(lic.file).slice(0, 8192);
     // The extra tools the owner switched on for this licence (signed with the rest, so the screen can trust it).
-    if (payload.status === 'active') payload.features = String(lic.features || '').split(',').filter((x) => FEATURES.includes(x));
+    if (payload.status === 'active') payload.features = effectiveFeatures(lic.features, await featuresAll(env));
   }
   const typedNotes = await meta(env, 'notes');
   if (latest && latest.code) payload.latest = typedNotes ? { ...latest, notes: String(typedNotes).slice(0, 2000) } : latest;
@@ -211,7 +211,7 @@ async function admin(env, req, ctx) {
       const limit = Math.min(Math.max(int(b.limit, 200), 1), 500);
       const rows = await db.prepare("SELECT * FROM licenses WHERE status!='deleted' AND (name LIKE ?1 OR device LIKE ?1 OR id LIKE ?1) ORDER BY created DESC LIMIT ?2 OFFSET ?3").bind(q, limit, Math.max(int(b.offset), 0)).all();
       const total = await db.prepare("SELECT COUNT(*) AS n FROM licenses WHERE status!='deleted'").first();
-      return json({ ok: true, now, total: total.n, rows: rows.results, latest: await meta(env, 'latest'), base: await meta(env, 'base') });
+      return json({ ok: true, now, total: total.n, rows: rows.results, latest: await meta(env, 'latest'), base: await meta(env, 'base'), featuresAll: await featuresAll(env) });
     }
     case 'create': {
       const bad = needId();
@@ -253,13 +253,18 @@ async function admin(env, req, ctx) {
       return json({ ok: true });
     }
     case 'features': {
-      // Extra tools switched on for one licence by the owner (e.g. "live": live readings and the drive recording on the screen).
+      // One licence's own choice per tool: "live" = on, "-live" = off, neither = as the switch for everyone says.
       const bad = needId();
       if (bad) return bad;
       if (!(await exists())) return json({ error: 'not found' }, 404);
-      const list = [...new Set((Array.isArray(b.features) ? b.features : []).map((x) => String(x)).filter((x) => FEATURES.includes(x)))];
+      const list = cleanFeatures(b.features, true);
       await db.prepare('UPDATE licenses SET features=?2 WHERE id=?1').bind(id, list.join(',')).run();
       return json({ ok: true, features: list });
+    }
+    case 'featuresAll': {
+      // The switch for every activated screen (b.features given = set it; otherwise only read it).
+      if (Array.isArray(b.features)) await db.prepare("INSERT INTO meta(k,v) VALUES('features_all',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(cleanFeatures(b.features, false))).run();
+      return json({ ok: true, features: await featuresAll(env) });
     }
     case 'delete': {
       // Forgets the record only. A unit keeps the licence file it already has: to cut a customer off, revoke instead.
@@ -1127,8 +1132,26 @@ async function publicPlans(env) {
     places: PLACES.map((g) => ({ ar: g.ar, en: g.en, w: g.w.map((w) => ({ ar: w[0], en: w[1] })) })) });
 }
 
-/** The extra tools the owner can switch on per licence: "live" = live readings and the drive recording on the screen. */
-const FEATURES = ['live'];
+/** The extra tools the owner can switch on: "live" = the live readings page, "rec" = the gearbox probe and the drive recording. */
+const FEATURES = ['live', 'rec'];
+
+/** Known tools only, once each; with [exceptions] a "-name" (switched off for this licence) is kept too. */
+function cleanFeatures(v, exceptions) {
+  const ok = (x) => FEATURES.includes(x) || (exceptions && x.startsWith('-') && FEATURES.includes(x.slice(1)));
+  const list = [...new Set((Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim()).filter(ok))];
+  // a tool both on and off for one licence: the last word wins
+  return list.filter((x, i) => !list.slice(i + 1).some((y) => y.replace('-', '') === x.replace('-', '')));
+}
+
+async function featuresAll(env) {
+  try { return cleanFeatures(JSON.parse((await meta(env, 'features_all')) || '[]'), false); } catch { return []; }
+}
+
+/** What one activated screen gets: its own choice where it has one, otherwise the switch for everyone. */
+function effectiveFeatures(own, all) {
+  const mine = cleanFeatures(own, true);
+  return FEATURES.filter((f) => (mine.includes('-' + f) ? false : mine.includes(f) || all.includes(f)));
+}
 
 /** How many days before an annual licence ends a renewal can be asked for (the app checks the same). */
 const RENEW_WINDOW_DAYS = 30;

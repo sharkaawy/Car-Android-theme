@@ -1153,6 +1153,12 @@
     <string name="colour_save">Save</string>
     <string name="colour_accent">Accent (buttons and the chosen item)</string>
     <string name="cust_tools">Extra tools</string>
-    <string name="cust_tool_live">Live readings and drive recording</string>
-    <string name="cust_tool_live_hint">Shows the live readings page, the gearbox probe and the drive recording on this screen. It takes effect on the screen\'s next online check.</string>
+    <string name="cust_tool_live">Live readings</string>
+    <string name="cust_tool_rec">Gearbox probe and drive recording</string>
+    <string name="cust_tool_general">As for everyone (%1$s)</string>
+    <string name="cust_tool_on">On</string>
+    <string name="cust_tool_off">Off</string>
+    <string name="cust_tool_hint">Shown only on an activated screen in good standing (never in the free trial). A change reaches the screen on its next online check.</string>
+    <string name="cust_tools_all">Extra tools for every customer</string>
+    <string name="cust_tools_all_hint">For every activated screen. A licence can differ: open it and choose On or Off. Never shown in the free trial.</string>
 </resources>

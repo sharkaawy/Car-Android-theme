@@ -189,8 +189,24 @@ object Hub {
         scope.launch {
             try {
                 val l = AdminApi.list(serverBase(), keys.privateHex, query.trim())
-                _customers.value = l.rows; _customersTotal.value = l.total
+                _customers.value = l.rows; _customersTotal.value = l.total; _featuresAll.value = l.featuresAll
             } catch (e: AdminError) { serverError(e) } finally { _customersBusy.value = false }
+        }
+    }
+
+    /** The extra tools switched on for every activated screen ("live", "rec"); a licence's own choice wins over this. */
+    private val _featuresAll = MutableStateFlow<Set<String>>(emptySet())
+    val featuresAll: StateFlow<Set<String>> = _featuresAll.asStateFlow()
+    fun setFeatureAll(tool: String, on: Boolean) {
+        val keys = _owner.value ?: run { _message.value = Msg(R.string.msg_no_owner_key); return }
+        val next = if (on) _featuresAll.value + tool else _featuresAll.value - tool
+        _featuresAll.value = next
+        scope.launch {
+            try {
+                val o = AdminApi.call(serverBase(), keys.privateHex, "featuresAll", mapOf("features" to org.json.JSONArray(next.toList())))
+                _featuresAll.value = o.optJSONArray("features")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: next
+                _message.value = Msg(R.string.msg_cust_done)
+            } catch (e: AdminError) { serverError(e) }
         }
     }
 
