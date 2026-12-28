@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * The look shared by the phone and the unit: one of the unit's four backgrounds and one of its five accent colours.
@@ -20,6 +21,18 @@ object PhoneLook {
     var light by androidx.compose.runtime.mutableStateOf(false)
         private set
     fun setLight(c: Context, on: Boolean) { light = on; prefs(c).edit().putBoolean("phone_light", on).apply() }
+
+    /** The colours the user picked for this phone app (0 = the background's own default). Kept on this phone only. */
+    enum class Part(val key: String) { PAGE("c_page"), CARD("c_card"), TEXT("c_text"), MENU("c_menu"), ITEM("c_item"), EDGE("c_edge") }
+    private val picked = androidx.compose.runtime.mutableStateMapOf<Part, Long>()
+    fun picked(part: Part): Color? = picked[part]?.takeIf { it != 0L }?.let { Color(it.toInt()) }
+    fun pick(c: Context, part: Part, color: Color?) {
+        val v = color?.let { it.toArgb().toLong() and 0xFFFFFFFFL } ?: 0L
+        if (v == 0L) picked.remove(part) else picked[part] = v
+        prefs(c).edit().putLong(part.key, v).apply()
+    }
+    fun resetColours(c: Context) { val e = prefs(c).edit(); Part.entries.forEach { e.remove(it.key) }; e.apply(); picked.clear() }
+    val anyPicked: Boolean get() = picked.isNotEmpty()
 
     /** The unit's accent colours, a little softer for the phone's glass (orange is the phone's own original). */
     val Accents = listOf(Color(0xFFE3A55C), Color(0xFF5CC8D9), Color(0xFF6CCB98), Color(0xFFE87CA0), Color(0xFFE8C25E))
@@ -48,6 +61,7 @@ object PhoneLook {
         look = p.getInt("look", 0).coerceIn(0, Bands.size - 1)
         accentIndex = p.getInt("accent", 0).coerceIn(0, Accents.size - 1)
         light = p.getBoolean("phone_light", false)
+        picked.clear(); Part.entries.forEach { part -> p.getLong(part.key, 0L).takeIf { it != 0L }?.let { picked[part] = it } }
     }
 
     /** Set here (from the phone or what the unit answered); [dirty] marks it to be sent to the unit. */

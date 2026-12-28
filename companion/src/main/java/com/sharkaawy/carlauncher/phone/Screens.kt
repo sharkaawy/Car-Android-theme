@@ -116,6 +116,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -166,18 +168,22 @@ private fun androidx.compose.material3.Typography.withFamily(f: androidx.compose
 fun PhoneTheme(content: @Composable () -> Unit) {
     val light = PhoneLook.light
     val glass = if (light) Color(0xFFF4F5F9) else Color(0x2EFFFFFF)
-    val ink = if (light) Color(0xFF1D2030) else Color(0xFFCFD2E6)
+    val ink = PhoneColors.ink
+    val pageColour = PhoneLook.picked(PhoneLook.Part.PAGE)
+    val cardColour = PhoneLook.picked(PhoneLook.Part.CARD)
     val font = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) Cairo else Montserrat
     // The phone's bars follow the background: dark icons on white, light icons on the dark background.
     val view = androidx.compose.ui.platform.LocalView.current
     if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
         (view.context as? android.app.Activity)?.window?.let { w ->
-            val bar = if (light) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#0A0E14")
+            val page = pageColour?.copy(alpha = 1f)
+            val bar = page?.toArgb() ?: if (light) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#0A0E14")
+            val brightBar = page?.let { it.luminance() > 0.5f } ?: light
             w.statusBarColor = bar
             if (android.os.Build.VERSION.SDK_INT >= 27) w.navigationBarColor = bar
             val c = androidx.core.view.WindowCompat.getInsetsController(w, view)
-            c.isAppearanceLightStatusBars = light
-            if (android.os.Build.VERSION.SDK_INT >= 27) c.isAppearanceLightNavigationBars = light
+            c.isAppearanceLightStatusBars = brightBar
+            if (android.os.Build.VERSION.SDK_INT >= 27) c.isAppearanceLightNavigationBars = brightBar
         }
     }
     MaterialTheme(
@@ -185,16 +191,16 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         colorScheme = if (light) androidx.compose.material3.lightColorScheme(
             primary = Orange1, onPrimary = Color.White,
             background = Color.White, onBackground = ink,
-            surface = glass, onSurface = ink,
-            surfaceVariant = Color(0xFFE9EBF2), onSurfaceVariant = Color(0xFF5B6075),
+            surface = cardColour ?: glass, onSurface = ink,
+            surfaceVariant = Color(0xFFE9EBF2), onSurfaceVariant = PhoneColors.muted(Color(0xFF5B6075)),
             surfaceContainerLowest = Color.White, surfaceContainerLow = glass, surfaceContainer = Color(0xFFEEF0F5),
             surfaceContainerHigh = Color.White, surfaceContainerHighest = glass,
             secondaryContainer = PhoneLook.accent.copy(alpha = 0.18f), outline = Color(0x33000000), outlineVariant = Color(0x1F000000),
         ) else darkColorScheme(
             primary = Orange1, onPrimary = Color(0xFF22204A),
-            background = Night, onBackground = Color(0xFFCFD2E6),
-            surface = glass, onSurface = Color(0xFFCFD2E6),
-            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = Color(0xFF9DA2C2),
+            background = Night, onBackground = ink,
+            surface = cardColour ?: glass, onSurface = ink,
+            surfaceVariant = Color(0x38FFFFFF), onSurfaceVariant = PhoneColors.muted(Color(0xFF9DA2C2)),
             surfaceContainerLowest = glass, surfaceContainerLow = glass, surfaceContainer = Color(0x4D0A0E14),
             surfaceContainerHigh = Color(0xFF3A3068), surfaceContainerHighest = glass,
             secondaryContainer = PhoneLook.accent.copy(alpha = 0.3f), outline = Color(0x4DFFFFFF), outlineVariant = Color(0x33FFFFFF),
@@ -207,7 +213,8 @@ fun PhoneTheme(content: @Composable () -> Unit) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     // The same background as the car unit: plum → indigo → blue, blended corner to corner, with a soft darker bottom.
-                    if (light) drawRect(Color.White)
+                    if (pageColour != null) drawRect(pageColour)
+                    else if (light) drawRect(Color.White)
                     else {
                         drawRect(androidx.compose.ui.graphics.Brush.linearGradient(*PhoneBands, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height)))
                         drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
@@ -268,9 +275,15 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         // On the car log (14) a swipe moves between its pages, so there the menu opens from its button only (a swipe still closes it).
         gesturesEnabled = tab != 14 || drawer.isOpen,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = if (PhoneLook.light) Color.White else Color(0xFF3F2E6C), modifier = Modifier.fillMaxWidth(0.9f)) {
+            val menuColour = PhoneLook.picked(PhoneLook.Part.MENU)
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = menuColour ?: if (PhoneLook.light) Color.White else Color(0xFF3F2E6C), modifier = Modifier.fillMaxWidth(0.9f)) {
                 // The whole menu scrolls, so the last groups are reachable on a small screen.
-                Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(*PhoneBands)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                val menuFill = when {
+                    menuColour != null -> Modifier.background(menuColour)
+                    PhoneLook.light -> Modifier.background(Color.White)
+                    else -> Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(*PhoneBands))
+                }
+                Column(Modifier.fillMaxSize().then(menuFill).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     DrawerHeader(onTab) { scope.launch { drawer.close() } }
                     for ((title, group) in groups) {
                         SectionTitle(stringResource(title), Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 4.dp))
@@ -279,12 +292,13 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                             Row(
                                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(52.dp)
                                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                                    .then(if (on) Modifier.background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) else Modifier.background(PhoneColors.veil(0x14)))
+                                    .then(if (on) Modifier.background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                                        else Modifier.background(PhoneColors.menuItem).then(PhoneColors.menuEdge?.let { Modifier.border(1.dp, it, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) } ?: Modifier))
                                     .clickable { onTab(page); scope.launch { drawer.close() } }.padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 Icon(icon, null, Modifier.size(26.dp), tint = if (on) OnOrange else Orange1)
-                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) OnOrange else PhoneColors.ink)
                                 if (page in lockedPages) Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = if (on) OnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (page == 15 && chatUnread > 0) androidx.compose.material3.Badge { Text(chatUnread.toString()) }
                                 else if (page == 17 && noticesUnseen > 0) androidx.compose.material3.Badge { Text(noticesUnseen.toString()) }
@@ -1162,6 +1176,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
                 }
             }
         }
+        item { SettingsSection(stringResource(R.string.colour_title)) { ColourSettings() } }
         item {
             SettingsSection(stringResource(R.string.settings_unit)) {
                 val u = unit

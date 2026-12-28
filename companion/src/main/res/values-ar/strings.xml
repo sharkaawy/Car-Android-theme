@@ -1144,4 +1144,23 @@
     <string name="renew_too_early">ترخيصك فعّال، ومتبقٍ على انتهائه %1$d يومًا. يُتاح طلب التجديد في آخر 30 يومًا، أي بعد %2$d يومًا.</string>
     <string name="renew_days_left">متبقٍ على انتهاء ترخيصك %1$d يومًا.</string>
     <string name="renew_too_early_srv">ترخيصك ما زال فعّالًا، ويُتاح طلب التجديد في آخر 30 يومًا قبل انتهائه.</string>
+    <string name="colour_title">ألوان التطبيق</string>
+    <string name="colour_hint">اختر لونًا خاصًا لكل جزء من تطبيق الهاتف، واضغط على أي جزء لتغييره.</string>
+    <string name="colour_page">خلفية الصفحة</string>
+    <string name="colour_card">خلفية البطاقات</string>
+    <string name="colour_text">لون الخطوط</string>
+    <string name="colour_menu">خلفية القائمة</string>
+    <string name="colour_item">خلفية عنصر القائمة</string>
+    <string name="colour_edge">حدود عنصر القائمة</string>
+    <string name="colour_own">لونك</string>
+    <string name="colour_default">الافتراضي</string>
+    <string name="colour_reset_all">العودة إلى الألوان الافتراضية</string>
+    <string name="colour_hue">اللون</string>
+    <string name="colour_sat">التشبّع</string>
+    <string name="colour_bri">السطوع</string>
+    <string name="colour_alpha">الشفافية</string>
+    <string name="colour_ready">ألوان جاهزة</string>
+    <string name="colour_code">رمز اللون (#RRGGBB)</string>
+    <string name="colour_default_btn">الافتراضي</string>
+    <string name="colour_save">حفظ</string>
 </resources>

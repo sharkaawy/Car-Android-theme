@@ -1132,4 +1132,23 @@
     <string name="renew_too_early">Your licence is active: %1$d days left. Renewal can be asked for in its last 30 days, in %2$d days.</string>
     <string name="renew_days_left">%1$d days left on your licence.</string>
     <string name="renew_too_early_srv">Your licence is still active. Renewal can be asked for in its last 30 days.</string>
+    <string name="colour_title">App colours</string>
+    <string name="colour_hint">Pick your own colour for each part of the phone app. Tap one to change it.</string>
+    <string name="colour_page">Page background</string>
+    <string name="colour_card">Card background</string>
+    <string name="colour_text">Text</string>
+    <string name="colour_menu">Menu background</string>
+    <string name="colour_item">Menu item background</string>
+    <string name="colour_edge">Menu item border</string>
+    <string name="colour_own">Your colour</string>
+    <string name="colour_default">Default</string>
+    <string name="colour_reset_all">Back to the default colours</string>
+    <string name="colour_hue">Colour</string>
+    <string name="colour_sat">Strength</string>
+    <string name="colour_bri">Brightness</string>
+    <string name="colour_alpha">Opacity</string>
+    <string name="colour_ready">Ready colours</string>
+    <string name="colour_code">Colour code (#RRGGBB)</string>
+    <string name="colour_default_btn">Default</string>
+    <string name="colour_save">Save</string>
 </resources>
