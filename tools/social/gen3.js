@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');
 const ROOT=path.resolve(__dirname,'../..');
 const SHOTS=ROOT+'/docs/promo-shots/', FONT=ROOT+'/app/src/main/res/font/', OUT=ROOT+'/docs/social/v3/';
-const HANDLE='@carlauncher', URL_='api.carlaunch.app';
+const HANDLE='@carlauncher', URL_='carlaunch.app';
 const BG='linear-gradient(150deg,#7a3070 0%,#2f2f78 48%,#1f5a92 100%)';
 const ICONS={
  dash:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.3"/>',

@@ -133,6 +133,15 @@ eq('everyone off: only the licence\'s own "on" stays (none here)', (await reply(
 await adm({ action: 'features', id: 'L-0002', features: [] });
 eq('a screen with no licence (free trial) gets none', (await reply('ABCD-ABCD-ABCD')).json.features, undefined);
 
+// the website on the bare domain
+const wr = await handle(new Request('https://www.carlaunch.app/en?x=1'), env);
+eq('www goes to the bare domain', [wr.status, wr.headers.get('location')], [301, 'https://carlaunch.app/en?x=1']);
+const ar = await handle(new Request('https://api.carlaunch.app/policies', { headers: { accept: 'text/html' } }), env);
+eq('a site page on the API address goes there too', [ar.status, ar.headers.get('location')], [301, 'https://carlaunch.app/policies']);
+eq('the API address still answers the apps', (await handle(new Request('https://api.carlaunch.app/api/ping'), env)).status, 200);
+eq('the site is served on the bare domain', (await handle(new Request('https://carlaunch.app/', { headers: { accept: 'text/html' } }), env)).status, 200);
+eq('the old address is left as it is', (await handle(new Request('https://api.carlink.workers.dev/', { headers: { accept: 'text/html' } }), env)).status, 200);
+
 // revoke, reinstate, renew
 await adm({ action: 'revoke', id: 'L-0002' });
 eq('revoked', (await reply(DEV2)).json.status, 'revoked');

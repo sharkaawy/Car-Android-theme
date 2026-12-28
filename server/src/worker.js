@@ -953,7 +953,7 @@ function renderSite(lang, nonce, conf) {
   const client = { plans: S.plans, parts: S.parts.map((x) => ({ id: x.id, price: x.price, wait: x.stock > 0 ? 0 : x.lead, text: pstate(x) })), waitNote: t.waitNote, places: PLACES.map((g) => g.w.map((w) => (t.lang === 'ar' ? w[0] : w[1]))), cur, ok: t.ok, okTail: t.okTail, err: t.err, srv: t.srv, wait: t.wait, badDev: t.badDev, many: t.many, lang: t.lang, ver: t.ver, dl: t.dl, per: t.per, names: Object.fromEntries(Object.entries(t.plans).map(([k, v]) => [k, v[0]])) };
   return `<!doctype html><html lang="${t.lang}" dir="${t.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.desc)}"><meta name="theme-color" content="#2f2f78">
-<link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}"><link rel="icon" type="image/webp" href="/img/logo.webp">
+<link rel="canonical" href="https://${SITE_HOST}${t.lang === 'ar' ? '/' : '/en'}"><link rel="alternate" hreflang="${t.lang === 'ar' ? 'en' : 'ar'}" href="${t.other}"><link rel="icon" type="image/webp" href="/img/logo.webp">
 <script nonce="${nonce}">document.documentElement.className+=' js'</script>
 <style nonce="${nonce}">${SITE_CSS}</style></head><body>
 ${S.demo ? `<div class="demo">${esc(t.demo)}</div>` : ''}
@@ -1131,6 +1131,10 @@ async function publicPlans(env) {
     parts: c.site.parts.map((x) => ({ id: x.id, ar: x.ar, en: x.en, price: x.price, inStock: x.stock > 0, lead: x.lead })),
     places: PLACES.map((g) => ({ ar: g.ar, en: g.en, w: g.w.map((w) => ({ ar: w[0], en: w[1] })) })) });
 }
+
+/** The website's own address (the bare domain) and its pages. */
+const SITE_HOST = 'carlaunch.app';
+const SITE_PATHS = ['/', '/en', '/policies', '/privacy', '/en/policies', '/en/privacy'];
 
 /** The extra tools the owner can switch on: "live" = the live readings page, "rec" = the gearbox probe and the drive recording. */
 const FEATURES = ['live', 'rec'];
@@ -1586,6 +1590,12 @@ export async function handle(request, env, ctx) {
 
 async function route(request, env, ctx) {
   const url = new URL(request.url);
+  // The website lives on the bare domain: www and the site pages asked on the API address are sent there (the API, the downloads and
+  // the old workers.dev address stay as they are, so no app is cut off).
+  const host = url.hostname.toLowerCase();
+  if (host === 'www.' + SITE_HOST) return Response.redirect('https://' + SITE_HOST + url.pathname + url.search, 301);
+  if (host === 'api.' + SITE_HOST && request.method === 'GET' && SITE_PATHS.includes(url.pathname) && (url.pathname !== '/' || /text\/html/.test(request.headers.get('accept') || '')))
+    return Response.redirect('https://' + SITE_HOST + url.pathname + url.search, 301);
   if (request.method === 'GET' && url.pathname === '/api/ping') return json({ ok: true, service: 'carlink' });
   // The website: a browser asking for "/" gets the page; anything else (a script, a health check) still gets the small JSON.
   if (request.method === 'GET' && url.pathname === '/') return /text\/html/.test(request.headers.get('accept') || '') ? await sitePage(env, 'ar') : json({ ok: true, service: 'carlink' });
