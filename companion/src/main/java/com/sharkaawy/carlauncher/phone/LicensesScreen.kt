@@ -836,7 +836,8 @@ private fun OwnerStatsCard(st: com.sharkaawy.carlauncher.shared.OwnerStats, onFi
                     color = if (pct >= 0) PhoneColors.green else DangerColor)
             }
             val others = st.month.filterKeys { it != cur }.filterValues { it > 0 }
-            if (others.isNotEmpty()) Text(others.entries.joinToString("  ·  ") { amount(it.value) + " " + curSign(it.key) }, fontSize = 13.sp)
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            if (others.isNotEmpty()) Text(others.entries.joinToString("  ·  ") { amount(it.value) + " " + curSignOf(it.key, rtl) }, fontSize = 13.sp)
             Text(stringResource(R.string.own_prev, amount(st.prev[cur] ?: 0.0) + " " + curSign(cur)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OwnStat(st.active, R.string.own_active, PhoneColors.green, Modifier.weight(1f)) { onFilter(CustFilter.All) }
