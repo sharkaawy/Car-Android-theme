@@ -7,7 +7,7 @@ const pipe=dest==='-';if(!pipe) fs.mkdirSync(path.resolve(dest),{recursive:true}
  const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:1920},deviceScaleFactor:2});
  p.on('pageerror',e=>console.error('pageerror',e.message));
  await p.goto('file://'+path.join(__dirname,process.env.SCENE||'scene.html')+(variant?'#'+variant:''));await p.waitForTimeout(800);
- const times=only?only.split(',').map(Number):[...Array(30*fps).keys()].map(i=>i/fps);
+ const dur=+(process.env.DUR||30);const times=only?only.split(',').map(Number):[...Array(Math.round(dur*fps)).keys()].map(i=>i/fps);
  let i=0;for(const t of times){await p.evaluate(t=>render(t),t);
   const buf=await p.screenshot({type:'png'});
   if(pipe){if(!process.stdout.write(buf)) await new Promise(r=>process.stdout.once('drain',r))}

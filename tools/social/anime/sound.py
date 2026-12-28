@@ -2,7 +2,8 @@
 # Add "ctl" for the second ad's effects. Writes music.wav (30 s, about 96 BPM, soft synth pads, bass, arpeggio and drums) and sfx.wav (whooshes on the cuts, a chime on the
 # speed warning, a rising tone on the car check, a ding on the reminder).
 import numpy as np, wave, sys, os
-SR = 44100; T = 30.0; N = int(SR * T)
+V = sys.argv[2] if len(sys.argv) > 2 else ''
+SR = 44100; T = 15.0 if V.startswith('reel') else 30.0; N = int(SR * T)
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 t = np.arange(N) / SR
 def note(m): return 440.0 * 2 ** ((m - 69) / 12)
@@ -39,13 +40,23 @@ for b in range(nb):
                 put(music, st + k * beat, 0.09 * sn)
 music *= np.clip(np.minimum(t / 1.5, (T - t) / 1.8), 0, 1)
 sfx = np.zeros(N); rng = np.random.default_rng(3)
-V = sys.argv[2] if len(sys.argv) > 2 else ''
 def tone(fs, d, dec):
     n = int(d * SR); tt = np.arange(n) / SR; return sum(np.sin(2 * np.pi * f * tt) for f in fs) * np.exp(-tt * dec)
 def whoosh(c):
     n = int(0.5 * SR); w = rng.standard_normal(n); w = np.convolve(w, np.ones(30) / 30, 'same')
     put(sfx, c - 0.35, 0.5 * w * np.sin(np.linspace(0, np.pi, n)) ** 2)
-if V == 'ctl':  # the second ad: the home screen, then the phone controls
+if V.startswith('reel'):  # the 15 s reels: reel-maint, reel-trips, reel-safe
+    for c in (2.3, 6.3, 9.9, 12.8): whoosh(c)
+    put(sfx, 0.15, 0.3 * tone([392, 784], 0.6, 4))                                           # the hook
+    if V == 'reel-maint':
+        put(sfx, 3.9, 0.3 * tone([784, 1175, 1568], 1.0, 4)); put(sfx, 10.45, 0.28 * tone([1047, 1568], 0.8, 5))
+    if V == 'reel-trips':
+        for at in (2.6, 3.8, 6.7, 7.7): put(sfx, at, 0.16 * tone([1320, 1980], 0.25, 12))
+    if V == 'reel-safe':
+        for k in range(3): put(sfx, 2.4 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14)); put(sfx, 6.4 + k * 0.22, 0.2 * tone([660, 990], 0.2, 14))
+        put(sfx, 10.4, 0.2 * tone([523, 784], 1.2, 3))
+    put(sfx, 13.1, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))
+elif V == 'ctl':  # the second ad: the home screen, then the phone controls
     for c in (3.8, 10.4, 13.0, 15.4, 17.9, 20.4, 23.2, 25.8): whoosh(c)
     for at in (4.1, 4.8, 5.7, 7.3, 8.7): put(sfx, at, 0.16 * tone([1320, 1980], 0.25, 12))   # each figure lighting up
     for k in range(3): put(sfx, 10.5 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14))          # speed warning

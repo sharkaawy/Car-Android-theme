@@ -1,0 +1,266 @@
+<!doctype html>
+<!-- Short Instagram reels (1080x1920, 15 s): reel.html#maint, #trips or #safe. render(t) draws the frame at t seconds. -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:C;src:url(../../../app/src/main/res/font/cairo_bold.ttf);font-weight:700}
+@font-face{font-family:M;src:url(../../../app/src/main/res/font/montserrat_bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:C}
+.sc{position:absolute;inset:0;opacity:0;overflow:hidden}
+.abs{position:absolute}
+.cap{position:absolute;left:60px;right:60px;bottom:250px;text-align:center;direction:rtl;font-weight:700;font-size:92px;line-height:1.25;color:#fff;
+  -webkit-text-stroke:10px #1b1440;paint-order:stroke fill;text-shadow:0 10px 0 #1b1440,0 0 40px rgba(0,0,0,.5)}
+.cap b{color:#ffb347}
+.screen{position:absolute;border-radius:28px;overflow:hidden;background:#000;border:10px solid #1a1d2b;box-shadow:0 0 0 4px #33384d}
+.screen img{width:100%;height:100%;display:block}
+.phone{position:absolute;border-radius:70px;background:#10131d;padding:22px;box-shadow:0 0 0 6px #3a3f55,0 40px 80px rgba(0,0,0,.55)}
+.phone .in{width:100%;height:100%;border-radius:50px;overflow:hidden;position:relative;background:#14112e}
+.phone img{width:100%;display:block}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.notif{position:absolute;left:34px;right:34px;top:40px;background:#fdfcff;border-radius:34px;padding:26px 30px;direction:rtl;display:flex;gap:22px;align-items:center;
+  box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.notif .ic{width:86px;height:86px;border-radius:24px;background:#fb8c00;flex:none;display:flex;align-items:center;justify-content:center}
+.notif h4{font-size:38px;color:#1b1440;line-height:1.3}
+.notif p{font-size:30px;color:#5b6075;line-height:1.3}
+.logo{position:absolute;left:0;right:0;text-align:center;font-family:M;font-weight:700;font-size:150px;line-height:1.05;color:#fff;
+  -webkit-text-stroke:12px #1b1440;paint-order:stroke fill}
+.logo span{color:#ffb347}
+.pill{position:absolute;left:50%;transform:translateX(-50%);background:#ffb347;color:#1b1440;font-family:M;font-weight:700;font-size:72px;padding:14px 64px;border-radius:80px;
+  box-shadow:0 12px 0 #1b1440;white-space:nowrap}
+</style>
+<style>
+.hl{position:absolute;border:7px solid #ffb347;border-radius:20px;box-shadow:0 0 30px #ffb347;opacity:0}
+.cap.top{bottom:auto;top:110px;font-size:96px}
+.hook{bottom:auto;top:150px;font-size:130px;line-height:1.2}
+</style>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <!-- The driver: an original anime character, half body. Arms are separate groups. -->
+  <g id="hero">
+   <!-- body: white dishdasha -->
+   <path d="M60 900 C70 690 150 610 300 590 C450 610 530 690 540 900 Z" fill="#f7f7fb" stroke="#1b1440" stroke-width="7"/>
+   <path d="M300 600 C420 620 500 690 520 900 L560 900 C545 690 460 615 300 595Z" fill="#cfd3e6"/>
+   <path d="M300 600 L300 900" stroke="#b9bdd3" stroke-width="5"/>
+   <path d="M262 598 Q300 660 338 598" fill="none" stroke="#1b1440" stroke-width="7"/>
+   <circle cx="300" cy="680" r="7" fill="#b9bdd3"/><circle cx="300" cy="730" r="7" fill="#b9bdd3"/>
+   <!-- neck -->
+   <path d="M255 520 L255 600 Q300 625 345 600 L345 520 Z" fill="#e9b48e" stroke="#1b1440" stroke-width="7"/>
+   <path d="M255 560 Q300 590 345 560 L345 600 Q300 625 255 600Z" fill="#c98d6a"/>
+   <!-- ears -->
+   <ellipse cx="168" cy="400" rx="26" ry="42" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <ellipse cx="432" cy="400" rx="26" ry="42" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <!-- face -->
+   <path d="M175 300 C170 430 200 520 300 565 C400 520 430 430 425 300 C420 220 180 220 175 300Z" fill="#f6cfad" stroke="#1b1440" stroke-width="8"/>
+   <path d="M330 545 C395 505 420 440 425 330 L425 300 C430 440 400 520 300 565Z" fill="#e3ab86"/>
+   <!-- short beard -->
+   <path d="M190 420 C200 500 240 548 300 566 C360 548 400 500 410 420 C400 470 380 500 360 505 C340 520 260 520 240 505 C220 500 200 470 190 420Z" fill="#2b2433"/>
+   <path d="M262 478 Q300 470 338 478 Q330 492 300 494 Q270 492 262 478Z" fill="#2b2433"/>
+   <!-- mouth -->
+   <path id="mouth" d="M280 503 Q300 515 320 503" fill="none" stroke="#7a2f2f" stroke-width="6" stroke-linecap="round"/>
+   <!-- nose -->
+   <path d="M302 405 L292 450 L310 452" fill="none" stroke="#c98d6a" stroke-width="6" stroke-linecap="round"/>
+   <!-- hair: spiky black (hidden under the kumma in the Omani version) -->
+   <g class="hair"><path d="M160 330 C140 220 200 150 260 150 C250 120 300 100 330 128 C360 105 420 130 420 170 C470 190 470 270 445 330 C435 290 420 270 405 262
+            C400 285 380 300 360 300 C370 280 365 262 355 250 C330 285 290 290 255 285 C268 270 270 255 268 245 C240 270 205 285 190 300 C192 285 190 275 185 268 C170 285 165 305 160 330Z"
+         fill="#17141f" stroke="#0b0910" stroke-width="7"/>
+   <path d="M230 175 C260 160 300 158 330 170" fill="none" stroke="#4b4664" stroke-width="10" stroke-linecap="round"/></g>
+   <!-- the Omani version: the kumma (embroidered cap), the hair at the temples, and the furakha (the tassel at the collar) -->
+   <g class="om" style="display:none">
+    <g transform="translate(0 -16)">
+    <!-- hair showing under the kumma -->
+    <path d="M170 318 C166 360 172 385 180 405 L198 398 C192 372 190 345 194 318Z M406 318 C410 345 408 372 402 398 L420 405 C428 385 434 360 430 318Z" fill="#17141f"/>
+    <!-- the kumma: a straight cylinder with a flat top and two bands of embroidery -->
+    <path d="M160 322 L152 152 A148 20 0 0 1 448 152 L440 322 Q300 340 160 322Z" fill="#fbf8f1" stroke="#1b1440" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M405 160 L412 330 Q428 328 440 322 L448 152 Q430 158 405 160Z" fill="#e8e1d1"/>
+    <ellipse cx="300" cy="152" rx="148" ry="20" fill="#f1ebdd" stroke="#1b1440" stroke-width="7"/>
+    <g fill="none" stroke="#6b2f1f" stroke-width="5">
+     <path d="M154 176 Q300 196 446 176"/><path d="M156 234 Q300 254 444 234"/><path d="M157 258 Q300 278 443 258"/><path d="M159 304 Q300 322 441 304"/>
+    </g>
+    <g fill="#6b2f1f"><g transform="translate(185 206) scale(1.15)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(231 206) scale(1.15)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(277 206) scale(1.15)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(323 206) scale(1.15)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(369 206) scale(1.15)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(415 206) scale(1.15)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g></g>
+    <g fill="#6b2f1f"><g transform="translate(176.0 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(211.5 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(247.0 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(282.5 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(318.0 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(353.5 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(389.0 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g><g transform="translate(424.5 279) scale(0.62)"><ellipse cx="0" cy="-9" rx="5" ry="9"/><ellipse cx="0" cy="9" rx="5" ry="9"/><ellipse cx="-9" cy="0" rx="9" ry="5"/><ellipse cx="9" cy="0" rx="9" ry="5"/><circle r="4" fill="#fbf8f1"/><path d="M-13 -13 l4 4 M13 -13 l-4 4 M-13 13 l4 -4 M13 13 l-4 -4" stroke="#6b2f1f" stroke-width="3"/></g></g>
+    <g fill="#6b2f1f"><circle cx="170.0" cy="246" r="2.5"/><circle cx="184.5" cy="246" r="2.5"/><circle cx="199.0" cy="246" r="2.5"/><circle cx="213.5" cy="246" r="2.5"/><circle cx="228.0" cy="246" r="2.5"/><circle cx="242.5" cy="246" r="2.5"/><circle cx="257.0" cy="246" r="2.5"/><circle cx="271.5" cy="246" r="2.5"/><circle cx="286.0" cy="246" r="2.5"/><circle cx="300.5" cy="246" r="2.5"/><circle cx="315.0" cy="246" r="2.5"/><circle cx="329.5" cy="246" r="2.5"/><circle cx="344.0" cy="246" r="2.5"/><circle cx="358.5" cy="246" r="2.5"/><circle cx="373.0" cy="246" r="2.5"/><circle cx="387.5" cy="246" r="2.5"/><circle cx="402.0" cy="246" r="2.5"/><circle cx="416.5" cy="246" r="2.5"/><circle cx="431.0" cy="246" r="2.5"/><circle cx="445.5" cy="246" r="2.5"/></g>
+    </g>
+    <!-- a light, trimmed beard along the jaw, a thin moustache, and a smile -->
+    <path d="M182 372 C186 455 228 538 300 566 C372 538 414 455 418 372 L408 374 C402 448 370 512 330 528 Q300 538 270 528 C230 512 198 448 192 374Z" fill="#2a2430" opacity=".9"/>
+    <path d="M276 528 Q300 548 324 528 Q322 552 300 558 Q278 552 276 528Z" fill="#2a2430" opacity=".9"/>
+    <path d="M266 478 Q283 470 300 475 Q317 470 334 478 Q318 479 300 478 Q282 479 266 478Z" fill="#2a2430" stroke="#2a2430" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M266 495 Q300 524 334 495 Q300 504 266 495Z" fill="#fff" stroke="#3a1a1a" stroke-width="5" stroke-linejoin="round"/>
+    <!-- dishdasha: the piped collar and front, and the furakha hanging to the side -->
+    <path d="M253 600 Q300 630 347 600" fill="none" stroke="#6b2f1f" stroke-width="7"/>
+    <path d="M292 616 V900 M308 616 V900" stroke="#6b2f1f" stroke-width="5"/>
+    <path d="M268 612 C255 640 245 670 238 700" fill="none" stroke="#6b2f1f" stroke-width="6" stroke-linecap="round"/>
+    <path d="M238 696 C226 708 224 752 230 764 L246 764 C252 752 250 708 238 696Z" fill="#6b2f1f" stroke="#1b1440" stroke-width="4"/>
+    <path d="M233 730 V762 M239 724 V764 M245 730 V762" stroke="#8d4a33" stroke-width="2.5"/>
+   </g>
+   <!-- brows -->
+   <path d="M205 330 Q240 312 275 326" fill="none" stroke="#17141f" stroke-width="13" stroke-linecap="round"/>
+   <path d="M325 326 Q360 312 395 330" fill="none" stroke="#17141f" stroke-width="13" stroke-linecap="round"/>
+  </g>
+  <g id="eyesOpen">
+   <path d="M205 372 Q240 345 278 368 L278 395 Q240 412 205 395Z" fill="#fff" stroke="#1b1440" stroke-width="6"/>
+   <path d="M322 368 Q360 345 395 372 L395 395 Q360 412 322 395Z" fill="#fff" stroke="#1b1440" stroke-width="6"/>
+   <ellipse cx="245" cy="382" rx="20" ry="25" fill="#4a2f1f"/><ellipse cx="357" cy="382" rx="20" ry="25" fill="#4a2f1f"/>
+   <ellipse cx="245" cy="386" rx="11" ry="15" fill="#120b08"/><ellipse cx="357" cy="386" rx="11" ry="15" fill="#120b08"/>
+   <circle cx="238" cy="372" r="8" fill="#fff"/><circle cx="350" cy="372" r="8" fill="#fff"/>
+   <circle cx="252" cy="394" r="4" fill="#fff"/><circle cx="364" cy="394" r="4" fill="#fff"/>
+   <path d="M200 370 Q240 338 282 366" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+   <path d="M318 366 Q360 338 400 370" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g id="eyesClosed">
+   <path d="M205 385 Q240 400 278 385" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+   <path d="M322 385 Q360 400 395 385" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <!-- arm holding a phone in front of the chest (the phone itself is drawn in HTML) -->
+  <g id="armPhone">
+   <path d="M120 900 C110 790 150 730 230 700 L300 760 C250 790 220 830 215 900Z" fill="#eef0f7" stroke="#1b1440" stroke-width="7"/>
+   <ellipse cx="290" cy="735" rx="48" ry="40" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+  </g>
+  <!-- thumbs up -->
+  <g id="armThumb">
+   <path d="M470 900 C500 800 520 720 500 640 L430 650 C440 720 420 800 400 900Z" fill="#eef0f7" stroke="#1b1440" stroke-width="7"/>
+   <rect x="425" y="560" width="96" height="92" rx="30" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <path d="M450 566 C440 520 455 480 480 482 C500 486 495 530 492 566" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <path d="M430 590 H515 M430 615 H515" stroke="#c98d6a" stroke-width="5"/>
+  </g>
+  <radialGradient id="glowP" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#8f6bff" stop-opacity=".75"/><stop offset="1" stop-color="#8f6bff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glowR" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff3d3d" stop-opacity=".8"/><stop offset="1" stop-color="#ff3d3d" stop-opacity="0"/></radialGradient>
+  <radialGradient id="moon" cx="40%" cy="40%" r="60%"><stop offset="0" stop-color="#fffbe8"/><stop offset="1" stop-color="#ffe7a3"/></radialGradient>
+  <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a2a"/><stop offset=".55" stop-color="#2b1f63"/><stop offset="1" stop-color="#6b2d63"/></linearGradient>
+  <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5aa8"/><stop offset=".5" stop-color="#f29a7a"/><stop offset="1" stop-color="#ffd59a"/></linearGradient>
+  <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b2d63"/><stop offset=".5" stop-color="#2f2f78"/><stop offset="1" stop-color="#245080"/></linearGradient>
+ </defs>
+</svg>
+
+
+<div class="sc" id="hook">
+ <svg class="abs" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="url(#night)"/><g id="stars"></g>
+  <circle cx="830" cy="760" r="90" fill="url(#moon)"/>
+  <g id="land"></g>
+  <g id="hhero" transform="translate(90,700) scale(1.5)"><use href="#hero"/><use href="#eyesOpen"/></g>
+ </svg>
+ <div class="cap hook" id="hookcap"></div>
+</div>
+<div class="sc" id="sA" style="background:radial-gradient(circle at 50% 45%,#3b2a7a,#120d2c 72%)">
+ <svg class="abs" width="1080" height="1920"><circle id="aRed" cx="540" cy="920" r="900" fill="url(#glowR)" opacity="0"/><g id="aRings" fill="none" stroke="#6bffb0" stroke-width="8"></g></svg>
+ <div class="screen" id="aScr" style="left:40px;top:660px;width:1000px;height:562px"><div id="aZoom" class="abs" style="inset:0"><img id="aImg"><div id="aExtra"></div></div></div>
+ <svg class="abs" id="aBang" width="200" height="260" style="left:820px;top:440px;opacity:0"><path d="M70 10 H130 L118 170 H82Z" fill="#ff4d4d" stroke="#1b1440" stroke-width="10"/><circle cx="100" cy="220" r="26" fill="#ff4d4d" stroke="#1b1440" stroke-width="10"/></svg>
+ <svg class="abs" id="aTick" width="260" height="260" style="left:410px;top:1300px;opacity:0"><circle cx="130" cy="130" r="110" fill="#26c86b" stroke="#1b1440" stroke-width="12"/><path d="M75 135 L115 175 L190 95" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <div class="cap top" id="aCap"></div>
+</div>
+<div class="sc" id="sB" style="background:radial-gradient(circle at 50% 45%,#2f3f85,#120d2c 72%)">
+ <svg class="abs" width="1080" height="1920"><circle id="bRed" cx="540" cy="920" r="900" fill="url(#glowR)" opacity="0"/></svg>
+ <div class="screen" id="bScr" style="left:40px;top:660px;width:1000px;height:562px"><div id="bZoom" class="abs" style="inset:0"><img id="bImg"><div id="bExtra"></div></div></div>
+ <div class="phone" id="bPhone" style="left:240px;top:330px;width:600px;height:1300px;display:none"><div class="in"><img id="bPImg"><div id="bPExtra"></div></div></div>
+ <svg class="abs" id="bBang" width="200" height="260" style="left:820px;top:440px;opacity:0"><path d="M70 10 H130 L118 170 H82Z" fill="#ffb347" stroke="#1b1440" stroke-width="10"/><circle cx="100" cy="220" r="26" fill="#ffb347" stroke="#1b1440" stroke-width="10"/></svg>
+ <div class="cap top" id="bCap"></div>
+</div>
+<div class="sc" id="sC" style="background:linear-gradient(160deg,#6b2d63,#2f2f78 55%,#245080)">
+ <svg class="abs" width="1080" height="1920"><g id="sparkC" fill="#ffe9a8"></g></svg>
+ <div class="phone" id="cPhone" style="left:240px;top:330px;width:600px;height:1300px"><div class="in"><img id="cImg">
+  <div class="notif" id="cNotif" style="display:none"><div class="ic"><svg width="56" height="56" viewBox="0 0 24 24"><path fill="#fff" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5-6.71V3.5a2 2 0 0 0-4 0v.79A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg></div>
+   <div><h4>اقترب موعد تغيير الزيت</h4><p>متبقٍ 500 كم</p></div></div></div></div>
+ <div class="screen" id="cScr" style="left:40px;top:560px;width:1000px;height:562px;display:none"><img src="../../../docs/promo-shots/v2-dashboard-en.png"><div id="cVeil" class="abs" style="inset:0;background:#000;opacity:0"></div></div>
+ <svg class="abs" id="cMoon" width="220" height="220" style="left:430px;top:340px;display:none"><path d="M150 30 A90 90 0 1 0 190 150 A72 72 0 1 1 150 30Z" fill="#ffe7a3" stroke="#1b1440" stroke-width="10"/></svg>
+ <div id="cCard" class="abs" style="display:none;left:90px;top:1210px;width:900px;height:303px;border-radius:30px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.5);
+  background:url(../../../docs/screens/com.sharkaawy.carlauncher_UnitShotsAr_night_unit-night-ar.png) -300px -30px/1500px auto"></div>
+ <div class="cap top" id="cCap"></div>
+</div>
+<div class="sc" id="sE">
+ <svg class="abs" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="url(#brand)"/><g id="raysE" fill="#fff" opacity=".07"></g>
+  <g id="eHero" transform="translate(240,880) scale(1.0)"><use href="#hero"/><use href="#eyesOpen"/><use href="#armThumb"/></g>
+  <g id="sparkE" fill="#ffe9a8"></g>
+ </svg>
+ <div class="logo" id="eLogo" style="top:230px">Car<br><span>Launcher</span></div>
+ <div class="pill" id="ePill" style="top:1760px">carlaunch.app</div>
+ <div class="cap" id="eCap" style="bottom:auto;top:620px;font-size:80px">حمّله الآن</div>
+</div>
+<div class="flash" id="flash"></div>
+<script src="om-hero.js"></script>
+<script>
+const $=(id)=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=(x)=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+const back=(x)=>{x=clamp(x);const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+let seed=5;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+omHero();
+const P='../../../docs/';
+// each reel: the hook, two screens and the phone (or the night screen), then the end card
+const REELS={
+ maint:{hook:'لا تنتظر<br><b>العطل!</b>',
+  a:{img:'promo-shots/v2-carcheck-en.png',cap:'يكشف <b>الأعطال</b><br>مبكرًا',fx:'scan'},
+  b:{img:'promo-shots/v2-maintenance-en.png',cap:'الصيانة<br><b>بالكيلومتر</b>',hl:[[9.7,9.4,88.7,10,.3],[9.7,28.6,88.7,9,1.5]]},
+  c:{img:'promo-shots/v2-phone-home.png',cap:'يذكّرك<br><b>على جوالك</b>',notif:true}},
+ trips:{hook:'كم تصرف<br><b>على البنزين؟</b>',
+  a:{img:'promo-shots/v2-trips-en.png',cap:'كل رحلة<br><b>مسجّلة</b>',hl:[[9.7,13.9,88.7,11.7,.3],[9.7,33,88.7,11,1.5]]},
+  b:{phone:'promo-shots/v2-phone-trips.png',cap:'التكلفة<br><b>على جوالك</b>',hl:[[4,256,92,95,.4],[4,632,92,118,1.4]]},
+  c:{img:'screens/com.sharkaawy.carlauncher.phone_PhoneHiShotsAr_tripPlanHi_phone-trip-plan-hi-ar.png',cap:'<b>خطّط</b><br>لرحلتك',box:[140,520,800,900]}},
+ safe:{hook:'عينك<br><b>على الطريق</b>',
+  a:{img:'promo-shots/v2-alert-speed-en.png',cap:'<b>تنبيه</b><br>السرعة',fx:'red'},
+  b:{img:'promo-shots/alert-engine-100-en.png',cap:'حرارة<br><b>المحرك</b>',fx:'amber'},
+  c:{night:true,cap:'إضاءة مريحة<br><b>ليلًا</b>'}},
+};
+const K=location.hash.slice(1)||'maint', C=REELS[K];
+$('hookcap').innerHTML=C.hook;$('aCap').innerHTML=C.a.cap;$('bCap').innerHTML=C.b.cap;$('cCap').innerHTML=C.c.cap;
+$('aImg').src=P+C.a.img;
+const hls=(box,list,unit)=>list.map(([x,y,w,h,at])=>{const d=document.createElement('div');d.className='hl';
+  Object.assign(d.style,unit==='px'?{left:x+'%',top:y+'px',width:w+'%',height:h+'px'}:{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});box.appendChild(d);return [d,at]});
+const aH=C.a.hl?hls($('aExtra'),C.a.hl):[];
+let bH=[];
+if(C.b.phone){$('bScr').style.display='none';$('bPhone').style.display='';$('bPImg').src=P+C.b.phone;bH=hls($('bPExtra'),C.b.hl,'px')}
+else{$('bImg').src=P+C.b.img;if(C.b.hl) bH=hls($('bExtra'),C.b.hl)}
+if(C.c.night){$('cPhone').style.display='none';for(const id of ['cScr','cMoon','cCard']) $(id).style.display=''}
+else{$('cImg').src=P+C.c.img;if(C.c.box){const [l,tp,w,h]=C.c.box;Object.assign($('cPhone').style,{left:l+'px',top:tp+'px',width:w+'px',height:h+'px'})}if(C.c.notif) $('cNotif').style.display=''}
+// the Omani night behind the hook
+for(let i=0;i<80;i++) el('circle',{cx:rnd()*1080,cy:rnd()*1100,r:1+rnd()*3,fill:'#fff',opacity:.4+rnd()*.6,'data-tw':rnd()*6},$('stars'));
+{const g=$('land');let d='M0 1250';for(let i=0;i<=7;i++){const x=i*1080/7;d+=` L${x-77} ${1250-330*(.5+rnd()*.6)} L${x} ${1250-330*(.15+rnd()*.3)}`}el('path',{d:d+' L1080 1250 V1920 H0Z',fill:'#1b1747'},g);
+ const f=el('g',{transform:'translate(820 1250)',fill:'#120f33'},g);el('path',{d:'M-260 0 Q-150 -120 0 -130 Q150 -120 260 0Z'},f);el('rect',{x:-150,y:-260,width:300,height:140},f);
+ for(const [cx,w,h] of [[-170,90,200],[170,90,170],[0,110,260]]){el('rect',{x:cx-w/2,y:-120-h,width:w,height:h},f);for(let k=0;k<4;k++) el('rect',{x:cx-w/2+k*w/3.6,y:-120-h-22,width:w/6,height:24},f)}}
+for(let i=0;i<16;i++){const a=(i/16)*Math.PI*2;el('path',{d:`M540 1250 L${540+Math.cos(a)*2000} ${1250+Math.sin(a)*2000} L${540+Math.cos(a+.12)*2000} ${1250+Math.sin(a+.12)*2000}Z`},$('raysE'))}
+const sparkle=(g,n)=>{for(let i=0;i<n;i++) el('path',{d:'M0 -30 L6 -6 L30 0 L6 6 L0 30 L-6 6 L-30 0 L-6 -6Z','data-x':rnd()*1080,'data-y':rnd()*1920,'data-p':rnd()},g)};
+sparkle($('sparkC'),16);sparkle($('sparkE'),22);
+function twinkle(g,t){for(const s of g.children){const p=+s.dataset.p;const k=(Math.sin((t*2+p*6)*Math.PI)+1)/2;
+  s.setAttribute('transform',`translate(${s.dataset.x} ${s.dataset.y}) scale(${.3+k*.9}) rotate(${t*60+p*90})`);s.setAttribute('opacity',k)}}
+const capIn=(id,t)=>{$(id).style.transform=`scale(${back(t/.45)})`};
+const lightHl=(list,t)=>{for(const [d,at] of list){const k=t-at;d.style.opacity=k<0?0:(k<1.2?1:Math.max(0,1-(k-1.2)/.3))}};
+const S=[['hook',0,2.3],['sA',2.3,6.3],['sB',6.3,9.9],['sC',9.9,12.8],['sE',12.8,15.0]];
+const CUT=.16;
+function render(t){
+ for(const [id,a,b] of S){const on=t>=a&&t<b;$(id).style.opacity=on?1:0;if(on) R[id](t-a,b-a)}
+ let f=0;for(const [,a] of S){if(a>0){const d=Math.abs(t-a);if(d<CUT) f=Math.max(f,1-d/CUT)}} $('flash').style.opacity=f*.85;
+}
+function alarm(t,red,bang,scr,col){const p=(Math.sin(t*9)+1)/2;$(red).setAttribute('opacity',.3+.5*p);
+  if(col) $(red).style.filter=col;$(bang).style.opacity=1;$(bang).style.transform=`scale(${back(t/.3)}) rotate(${Math.sin(t*12)*8}deg)`;
+  $(scr).style.transform=`scale(${.9+back(t/.35)*.1}) rotate(${Math.sin(t*30)*(t<.4?1.2:0)}deg)`}
+const R={
+ hook(t){for(const s of $('stars').children) s.setAttribute('opacity',.3+.7*(Math.sin(t*3+ +s.dataset.tw)+1)/2);
+  $('hhero').setAttribute('transform',`translate(${90-t*10},${700-t*14}) scale(${1.5+t*.05})`);
+  $('hookcap').style.transform=`scale(${back(t/.4)}) rotate(${Math.sin(t*14)*(t<.6?2:0)}deg)`},
+ sA(t){capIn('aCap',t-.1);lightHl(aH,t);
+  if(C.a.fx==='scan'){const sc=clamp(t/1.6),g=$('aRings');g.innerHTML='';
+   if(t>1.6){for(let i=0;i<3;i++){const p=clamp((t-1.6-i*.18)/.9);el('circle',{cx:540,cy:1430,r:120+p*420,opacity:1-p},g)}}
+   $('aTick').style.opacity=t>1.6?1:0;$('aTick').style.transform=`scale(${back((t-1.6)/.4)})`;
+   $('aZoom').style.clipPath='none';$('aExtra').innerHTML=`<div style="position:absolute;left:0;right:0;top:${-15+sc*115}%;height:18%;opacity:${sc<1?1:0};background:linear-gradient(transparent,rgba(107,255,176,.55),transparent)"></div>`}
+  else if(C.a.fx==='red') alarm(t,'aRed','aBang','aScr');
+  else $('aZoom').style.transform=`scale(${1+ease(t/3)*.06})`},
+ sB(t){capIn('bCap',t-.1);lightHl(bH,t);
+  if(C.b.fx==='amber') alarm(t,'bRed','bBang','bScr','hue-rotate(35deg)');
+  else if(C.b.phone) $('bPhone').style.transform=`translateY(${(1-back(t/.5))*300}px)`;
+  else $('bZoom').style.transform=`scale(${1+ease(t/3)*.06})`},
+ sC(t){capIn('cCap',t-.1);twinkle($('sparkC'),t);
+  if(C.c.night){$('cVeil').style.opacity=ease((t-.4)/1.0)*.45;$('cMoon').style.transform=`scale(${back((t-.2)/.4)}) rotate(${Math.sin(t*3)*6}deg)`;
+   $('cCard').style.transform=`translateY(${(1-back((t-.9)/.45))*500}px)`;$('cCard').style.opacity=clamp((t-.9)/.2)}
+  else{$('cPhone').style.transform=`translateY(${(1-back(t/.5))*300}px)`;
+   if(C.c.notif){const n=back((t-.5)/.5);$('cNotif').style.transform=`translateY(${(1-n)*-260}px)`;$('cNotif').style.opacity=clamp((t-.5)/.2)}}},
+ sE(t){$('raysE').setAttribute('transform',`rotate(${t*12} 540 1250)`);
+  $('eHero').setAttribute('transform',`translate(240,${880+(1-back(t/.6))*700}) scale(1)`);
+  $('eLogo').style.transform=`scale(${back((t-.2)/.5)})`;$('ePill').style.transform=`translateX(-50%) scale(${back((t-.6)/.5)})`;
+  $('eCap').style.opacity=clamp((t-.9)/.4);twinkle($('sparkE'),t)},
+};
+window.render=render;render(0);
+</script>
+</body>
