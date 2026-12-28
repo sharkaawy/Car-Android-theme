@@ -1206,4 +1206,10 @@
     <string name="tp_fill_first_and">عبّئ قبل التحرك، ثم %1$d مرة أخرى في الطريق.</string>
     <string name="tp_stops">مرات التعبئة في الطريق: %1$d.</string>
     <string name="tp_detail">%1$s كم باستهلاك %2$s لتر/100 كم (استهلاكك على الطرق السريعة) · استراحات 15 دقيقة: %3$d · إن تحركت الآن تصل نحو %4$s</string>
+    <string name="own_income">دخل هذا الشهر</string>
+    <string name="own_prev">الشهر الماضي: %1$s</string>
+    <string name="own_active">فعّالة</string>
+    <string name="own_soon">تنتهي خلال 30 يومًا</string>
+    <string name="own_ended">منتهية</string>
+    <string name="own_line">ظهرت هذا الأسبوع: %1$d · جديدة هذا الشهر: %2$d · طلبات بانتظارك: %3$d</string>
 </resources>

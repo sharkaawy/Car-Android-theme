@@ -188,11 +188,19 @@ object Hub {
         _customersBusy.value = true
         scope.launch {
             try {
-                val l = AdminApi.list(serverBase(), keys.privateHex, query.trim())
+                val c = java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                val monthFrom = c.timeInMillis
+                c.add(java.util.Calendar.MONTH, -1)
+                val l = AdminApi.list(serverBase(), keys.privateHex, query.trim(), monthFrom, c.timeInMillis)
                 _customers.value = l.rows; _customersTotal.value = l.total; _featuresAll.value = l.featuresAll
+                l.stats?.let { _ownerStats.value = it }
             } catch (e: AdminError) { serverError(e) } finally { _customersBusy.value = false }
         }
     }
+
+    /** The owner's figures at a glance, with the last customers list. */
+    private val _ownerStats = MutableStateFlow<com.sharkaawy.carlauncher.shared.OwnerStats?>(null)
+    val ownerStats: StateFlow<com.sharkaawy.carlauncher.shared.OwnerStats?> = _ownerStats.asStateFlow()
 
     /** The extra tools switched on for every activated screen ("live", "rec"); a licence's own choice wins over this. */
     private val _featuresAll = MutableStateFlow<Set<String>>(emptySet())

@@ -1194,4 +1194,10 @@
     <string name="tp_fill_first_and">Fill up before you set off, then %1$d more on the way.</string>
     <string name="tp_stops">Fill-ups on the way: %1$d.</string>
     <string name="tp_detail">%1$s km at %2$s L/100 km (your highway use) · rests of 15 minutes: %3$d · leaving now you arrive around %4$s</string>
+    <string name="own_income">Income this month</string>
+    <string name="own_prev">Last month: %1$s</string>
+    <string name="own_active">Working</string>
+    <string name="own_soon">End in 30 days</string>
+    <string name="own_ended">Ended</string>
+    <string name="own_line">Seen this week: %1$d · new this month: %2$d · requests waiting: %3$d</string>
 </resources>

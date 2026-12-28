@@ -211,7 +211,7 @@ async function admin(env, req, ctx) {
       const limit = Math.min(Math.max(int(b.limit, 200), 1), 500);
       const rows = await db.prepare("SELECT * FROM licenses WHERE status!='deleted' AND (name LIKE ?1 OR device LIKE ?1 OR id LIKE ?1) ORDER BY created DESC LIMIT ?2 OFFSET ?3").bind(q, limit, Math.max(int(b.offset), 0)).all();
       const total = await db.prepare("SELECT COUNT(*) AS n FROM licenses WHERE status!='deleted'").first();
-      return json({ ok: true, now, total: total.n, rows: rows.results, latest: await meta(env, 'latest'), base: await meta(env, 'base'), featuresAll: await featuresAll(env) });
+      return json({ ok: true, now, total: total.n, rows: rows.results, latest: await meta(env, 'latest'), base: await meta(env, 'base'), featuresAll: await featuresAll(env), stats: await ownerStats(db, now, b) });
     }
     case 'create': {
       const bad = needId();
@@ -826,6 +826,37 @@ function setPath(o, path, val) {
   const parent = ks.reduce((a, k) => (a == null ? undefined : a[k]), o);
   if (parent && typeof parent === 'object' && last in parent) parent[last] = val;
 }
+/**
+ * The owner's figures at a glance: screens working now (active, not ended), annual ones ending in 30 days, ended, seen in 7 days;
+ * what came in this month and the month before (done orders and approved renewals, per currency); requests still waiting.
+ * The month starts come from the phone (b.monthFrom, b.prevFrom: its own midnight), else the server's UTC month.
+ */
+async function ownerStats(db, now, b) {
+  const d = new Date(now);
+  const utcFrom = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), utcPrev = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1);
+  const ok = (v) => Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= now ? Math.trunc(Number(v)) : null;
+  const from = ok(b.monthFrom) ?? utcFrom;
+  const prev = ok(b.prevFrom) != null && ok(b.prevFrom) < from ? ok(b.prevFrom) : utcPrev;
+  const one = async (q, ...a) => (await db.prepare(q).bind(...a).first()).n || 0;
+  const live = "status='active' AND (type!='annual' OR exp>?1)";
+  const income = async (a, z) => {
+    const r = await db.prepare("SELECT currency AS c, SUM(price) AS v FROM (SELECT currency, price, created FROM orders WHERE status='done' UNION ALL SELECT currency, price, created FROM renewals WHERE status='approved') WHERE created>=?1 AND created<?2 GROUP BY currency").bind(a, z).all();
+    const o = {};
+    for (const x of r.results) o[x.c] = Math.round(x.v * 1000) / 1000;
+    return o;
+  };
+  return {
+    active: await one(`SELECT COUNT(*) AS n FROM licenses WHERE ${live}`, now),
+    soon: await one("SELECT COUNT(*) AS n FROM licenses WHERE status='active' AND type='annual' AND exp>?1 AND exp<=?2", now, now + 30 * DAY),
+    ended: await one("SELECT COUNT(*) AS n FROM licenses WHERE status='active' AND type='annual' AND exp<=?1", now),
+    seen7: await one(`SELECT COUNT(*) AS n FROM licenses WHERE ${live} AND last_seen>?2`, now, now - 7 * DAY),
+    newMonth: await one("SELECT COUNT(*) AS n FROM licenses WHERE status!='deleted' AND created>=?1", from),
+    month: await income(from, now + 1),
+    prev: await income(prev, from),
+    waiting: (await one("SELECT COUNT(*) AS n FROM orders WHERE status='new'")) + (await one("SELECT COUNT(*) AS n FROM renewals WHERE status='new'")),
+  };
+}
+
 /** The parts list, always safe to use: whole ids, names, price, stock (may be below 0 when more are confirmed than were in stock) and lead days. */
 function cleanParts(list) {
   const out = [];

@@ -1909,6 +1909,14 @@ fun onlineLicenseTests() {
     eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
     val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
     check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    // the owner's figures
+    run {
+        val st = OwnerStats.parse(org.json.JSONObject("""{"active":5,"soon":2,"ended":1,"seen7":4,"newMonth":1,"month":{"OMR":39,"USD":10},"prev":{"OMR":30},"waiting":3}"""))!!
+        eq("owner stats", listOf(st.active, st.soon, st.ended, st.waiting, st.month["OMR"]), listOf<Any?>(5, 2, 1, 3, 39.0))
+        eq("main currency and change", listOf(st.mainCurrency("OMR"), st.changePct("OMR"), st.changePct("USD")), listOf<Any?>("OMR", 30, null))
+        eq("an old server has no figures", OwnerStats.parse(org.json.JSONObject("{}")), null)
+        eq("empty months", OwnerStats.parse(org.json.JSONObject("""{"active":0}"""))!!.mainCurrency("OMR"), "OMR")
+    }
     // planning a long drive
     run {
         val far = TripPlan.plan(450.0, false, 10.0, 600, 64, 100, 0.25)

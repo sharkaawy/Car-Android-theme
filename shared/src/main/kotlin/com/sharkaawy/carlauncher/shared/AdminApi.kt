@@ -21,7 +21,32 @@ data class LicenseRow(
     val revoked: Boolean get() = status == "revoked"
 }
 
-data class AdminList(val rows: List<LicenseRow>, val total: Int, val nowMs: Long, val featuresAll: Set<String> = emptySet())
+data class AdminList(val rows: List<LicenseRow>, val total: Int, val nowMs: Long, val featuresAll: Set<String> = emptySet(), val stats: OwnerStats? = null)
+
+/**
+ * The owner's figures at a glance (from the server's list answer): screens working, ending in 30 days, ended, seen this week, new this
+ * month; what came in this month and the month before per currency; orders and renewal requests still waiting.
+ */
+data class OwnerStats(
+    val active: Int, val soon: Int, val ended: Int, val seen7: Int, val newMonth: Int,
+    val month: Map<String, Double>, val prev: Map<String, Double>, val waiting: Int,
+) {
+    /** The change in the main currency's income against the month before, in percent; null without a month before. */
+    fun changePct(cur: String): Int? {
+        val a = month[cur] ?: 0.0; val b = prev[cur] ?: return null
+        return if (b <= 0.0) null else Math.round((a - b) / b * 100.0).toInt()
+    }
+    /** The currency to show first: the one with the most this month, else the month before, else [fallback]. */
+    fun mainCurrency(fallback: String): String = month.maxByOrNull { it.value }?.key ?: prev.maxByOrNull { it.value }?.key ?: fallback
+
+    companion object {
+        fun parse(o: JSONObject?): OwnerStats? {
+            if (o == null || !o.has("active")) return null
+            fun money(k: String): Map<String, Double> = o.optJSONObject(k)?.let { m -> m.keys().asSequence().associateWith { m.optDouble(it, 0.0) } } ?: emptyMap()
+            return OwnerStats(o.optInt("active"), o.optInt("soon"), o.optInt("ended"), o.optInt("seen7"), o.optInt("newMonth"), money("month"), money("prev"), o.optInt("waiting"))
+        }
+    }
+}
 
 /** The server said no (or could not be reached: [http] = 0). [message] is the server's short reason ("not allowed", "exists", "clock"...). */
 class AdminError(val http: Int, message: String) : Exception(message)
@@ -56,7 +81,7 @@ object AdminApi {
             )
         }
         val all = json.optJSONArray("featuresAll")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
-        return AdminList(rows, json.optInt("total", rows.size), json.optLong("now"), all)
+        return AdminList(rows, json.optInt("total", rows.size), json.optLong("now"), all, OwnerStats.parse(json.optJSONObject("stats")))
     }
 
     /** Sends one signed request and returns the server's JSON answer; throws [AdminError] on any refusal or network failure. */
@@ -78,7 +103,9 @@ object AdminApi {
         } finally { c.disconnect() }
     }
 
-    fun list(base: String, key: String, q: String = ""): AdminList = parseList(call(base, key, "list", mapOf("q" to q, "limit" to 500)))
+    /** [monthFrom] and [prevFrom]: this phone's midnight on the first of this month and of the month before, for the income figures. */
+    fun list(base: String, key: String, q: String = "", monthFrom: Long = 0L, prevFrom: Long = 0L): AdminList =
+        parseList(call(base, key, "list", mapOf("q" to q, "limit" to 500, "monthFrom" to monthFrom, "prevFrom" to prevFrom)))
 }
 
 /** One customer account as the owner sees it: the name and how many licences are assigned to it. */

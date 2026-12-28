@@ -129,6 +129,20 @@ await adm({ action: 'features', id: 'L-0002', features: ['-rec'] });
 eq('an exception switches one off for this licence', (await reply(DEV2)).json.features, ['live']);
 eq('the list carries the switch for everyone', (await adm({ action: 'list' })).body.featuresAll, ['live', 'rec']);
 await adm({ action: 'featuresAll', features: [] });
+{
+  // the owner's figures at a glance
+  const st0 = (await adm({ action: 'list' })).body.stats;
+  eq('stats are in the list', true && st0 && typeof st0.active === 'number' && typeof st0.month === 'object' && typeof st0.waiting === 'number', true);
+  const tNow = Date.now();
+  sql.prepare("INSERT INTO orders(created,name,phone,plan,part,price,currency,status) VALUES(?,?,?,?,?,?,?,?)").run(tNow - 1000, 'S1', '1', 'annual', 0, 15, 'OMR', 'done');
+  sql.prepare("INSERT INTO orders(created,name,phone,plan,part,price,currency,status) VALUES(?,?,?,?,?,?,?,?)").run(tNow - 1000, 'S2', '1', 'annual', 0, 99, 'OMR', 'cancelled');
+  sql.prepare("INSERT INTO renewals(created,device,licence,plan,price,currency,receipt,status) VALUES(?,?,?,?,?,?,?,?)").run(tNow - 1000, 'AB12-CD34-EF56', 'X', 'life', 24, 'OMR', '', 'approved');
+  const st1 = (await adm({ action: 'list', monthFrom: tNow - 5000, prevFrom: tNow - 40 * 86400000 })).body.stats;
+  eq('this month: done orders and approved renewals', (st1.month.OMR || 0) - (st0.month.OMR || 0) >= 39 - 1e-9 && (st1.month.OMR || 0) - (st0.month.OMR || 0) <= 39 + 1e-9, true);
+  eq('a bad month start falls back', typeof (await adm({ action: 'list', monthFrom: 'x', prevFrom: 9e15 })).body.stats.month, 'object');
+  sql.prepare("DELETE FROM orders WHERE name IN ('S1','S2')").run();
+  sql.prepare("DELETE FROM renewals WHERE licence='X'").run();
+}
 eq('everyone off: only the licence\'s own "on" stays (none here)', (await reply(DEV2)).json.features, []);
 await adm({ action: 'features', id: 'L-0002', features: [] });
 eq('a screen with no licence (free trial) gets none', (await reply('ABCD-ABCD-ABCD')).json.features, undefined);

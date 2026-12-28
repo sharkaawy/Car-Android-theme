@@ -626,6 +626,7 @@ private fun CustomersPanel(context: android.content.Context, pairedId: String?, 
             }
             Button({ adding = true }, enabled = hasKey) { Text(stringResource(R.string.cust_add)) }
         }
+        if (hasKey) Hub.ownerStats.collectAsStateWithLifecycle().value?.let { OwnerStatsCard(it) { f -> filter = f } }
         // the extra tools for every activated screen; a licence's own choice (in its sheet) wins over these
         if (hasKey) {
             val all by Hub.featuresAll.collectAsStateWithLifecycle()
@@ -816,3 +817,43 @@ private fun CustomerSheet(r: com.sharkaawy.carlauncher.shared.LicenseRow, format
         dismissButton = { TextButton({ assigning = false }) { Text(stringResource(R.string.lic_cancel)) } },
     )
 }
+
+/** The owner's figures at a glance: income this month (against the month before), screens working, ending soon, ended, waiting requests. */
+@Composable
+private fun OwnerStatsCard(st: com.sharkaawy.carlauncher.shared.OwnerStats, onFilter: (CustFilter) -> Unit) {
+    val cur = st.mainCurrency("OMR")
+    val money = st.month[cur] ?: 0.0
+    val pct = st.changePct(cur)
+    fun amount(v: Double) = String.format(java.util.Locale.US, if (v % 1.0 == 0.0) "%,.0f" else "%,.3f", v)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.own_income), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(amount(money) + " " + curSign(cur), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                }
+                if (pct != null) Text((if (pct >= 0) "+" else "") + pct + "%", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    color = if (pct >= 0) PhoneColors.green else DangerColor)
+            }
+            val others = st.month.filterKeys { it != cur }.filterValues { it > 0 }
+            if (others.isNotEmpty()) Text(others.entries.joinToString("  ·  ") { amount(it.value) + " " + curSign(it.key) }, fontSize = 13.sp)
+            Text(stringResource(R.string.own_prev, amount(st.prev[cur] ?: 0.0) + " " + curSign(cur)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OwnStat(st.active, R.string.own_active, PhoneColors.green, Modifier.weight(1f)) { onFilter(CustFilter.All) }
+                OwnStat(st.soon, R.string.own_soon, PhoneColors.amber, Modifier.weight(1f)) { onFilter(CustFilter.Soon) }
+                OwnStat(st.ended, R.string.own_ended, DangerColor, Modifier.weight(1f)) { onFilter(CustFilter.Ended) }
+            }
+            Text(stringResource(R.string.own_line, st.seen7, st.newMonth, st.waiting), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun OwnStat(n: Int, label: Int, color: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.12f)).clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$n", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(stringResource(label), fontSize = 12.sp, maxLines = 1)
+    }
+}
+
