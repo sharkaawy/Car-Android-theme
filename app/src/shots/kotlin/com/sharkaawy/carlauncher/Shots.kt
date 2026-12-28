@@ -47,7 +47,7 @@ abstract class UnitShots(private val lang: String) {
     )
 
     @Composable
-    private fun Frame(content: @Composable () -> Unit) {
+    private fun Frame(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
         CompositionLocalProvider(LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
             CarTheme(Accents[0], appFontFamily()) {
                 Box(Modifier.fillMaxSize()) {
