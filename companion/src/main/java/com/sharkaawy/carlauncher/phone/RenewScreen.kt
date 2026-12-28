@@ -162,7 +162,8 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
     val endsMs = (if (sameUnit) d?.expiresMs?.takeIf { it > 0 } else null) ?: ownLicence?.takeIf { it.annual && it.active }?.expMs ?: 0L
     val lifetime = ownLicence != null && ownLicence.active && !ownLicence.annual
     val daysLeft = if (endsMs > 0) ((endsMs - System.currentTimeMillis()) / 86_400_000L).toInt() else -1
-    val tooEarly = isRenew && (lifetime || daysLeft > RENEW_WINDOW_DAYS)
+    // moving up to lifetime can be asked for at any time
+    val tooEarly = isRenew && (lifetime || (plan != "life" && daysLeft > RENEW_WINDOW_DAYS))
     val arabic = java.util.Locale.getDefault().language == "ar"
     val st = ui.state
     val plans = ui.plans
