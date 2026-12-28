@@ -164,7 +164,7 @@ private fun SentNoticeCard(n: NoticeRow, open: Boolean, fmt: DateFormat, onTap: 
             }
             if (open) {
                 if (n.reads >= 0) Readers(n, fmt)
-                note?.let { Text(it, fontSize = 12.sp, color = Color(0xFF69F0AE)) }
+                note?.let { Text(it, fontSize = 12.sp, color = PhoneColors.green) }
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val unread = n.reads < 0 || n.reads < maxOf(n.recipients, 1)
                     if (unread) androidx.compose.material3.OutlinedButton({ ask = 1 }, Modifier.weight(1f)) {
@@ -199,7 +199,7 @@ private fun ReadState(n: NoticeRow) {
     if (n.target == "all") {
         val of = maxOf(n.reads, n.recipients)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(width = 54.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x26FFFFFF))) {
+            Box(Modifier.size(width = 54.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(PhoneColors.veil(0x26))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(if (of == 0) 0f else n.reads.toFloat() / of).background(good))
             }
             Text(stringResource(R.string.notice_read_n, n.reads, of), fontSize = 11.sp)
@@ -275,7 +275,7 @@ private fun NewNoticeSheet(onClose: () -> Unit) {
                 rows.take(60).forEach { r ->
                     val on = picked?.fp == r.fp
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(PhoneColors.veil(0x14))
                             .then(if (on) Modifier.border(1.5.dp, OrangeEdge, RoundedCornerShape(14.dp)) else Modifier)
                             .clickable(enabled = r.push) { picked = r }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -315,7 +315,7 @@ internal fun InstallsTab() {
     LaunchedEffect(q) { if (q.isNotEmpty()) kotlinx.coroutines.delay(400); NoticeHub.load(q) }
     val fmt = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
     val now = System.currentTimeMillis()
-    val good = Color(0xFF69F0AE); val warn = Color(0xFFFFD740); val bad = Color(0xFFFF8A80)
+    val good = PhoneColors.green; val warn = PhoneColors.amber; val bad = PhoneColors.red
 
     ask?.let { (r, lock) ->
         AlertDialog(

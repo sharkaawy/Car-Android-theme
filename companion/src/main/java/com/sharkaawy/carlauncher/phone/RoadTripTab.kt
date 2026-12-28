@@ -284,7 +284,7 @@ private fun RatesCard(rt: RoadTrip, days: List<RoadDay>, s: RoadSummary, home: S
     val need = RoadTrips.currenciesNeeded(rt, days, home)
     if (need.isEmpty()) return
     val r = rtl()
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), tint = if (s.unrated.isNotEmpty()) Color(0xFFFFD740) else null) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), tint = if (s.unrated.isNotEmpty()) PhoneColors.amber else null) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.rt_rates), fontWeight = FontWeight.SemiBold)
@@ -304,7 +304,7 @@ private fun DayRow(d: RoadDay, now: Boolean, rt: RoadTrip, home: String, onClick
     val spent = rt.expenses.filter { it.day == d.day }.mapNotNull { RoadTrips.toHome(it.amount, it.currency, home, rt.rates) }.sum()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.width(18.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(if (now) Color(0xFF69F0AE) else if (d.trips.isEmpty()) Color(0xFF777777) else Orange1))
+            Box(Modifier.size(14.dp).clip(CircleShape).background(if (now) PhoneColors.green else if (d.trips.isEmpty()) Color(0xFF777777) else Orange1))
         }
         Card(Modifier.weight(1f).clickable(onClick = onClick).then(if (now) Modifier.border(1.dp, Color(0x8069F0AE), CardShape) else Modifier)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -334,7 +334,7 @@ private fun DayRow(d: RoadDay, now: Boolean, rt: RoadTrip, home: String, onClick
 private fun catName(cat: Int): String = LocalContext.current.resources.getStringArray(R.array.rt_cats).getOrElse(cat) { "" }
 
 private val CatTone = listOf(
-    Color(0xFFFFD740), Color(0xFFB388FF), Color(0xFF69F0AE), Color(0xFF40C4FF), Color(0xFFB0BEC5),
+    PhoneColors.amber, Color(0xFFB388FF), PhoneColors.green, Color(0xFF40C4FF), Color(0xFFB0BEC5),
     Color(0xFFFF9E80), Color(0xFFF48FB1), Color(0xFF80CBC4),
 )
 
@@ -477,7 +477,7 @@ private fun FigureGrid(figures: List<Pair<String, String>>) {
         figures.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (label, value) ->
-                    Column(Modifier.weight(1f).background(Color(0x14FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Column(Modifier.weight(1f).background(PhoneColors.veil(0x14), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
@@ -652,7 +652,7 @@ private fun RoadTripDone(rt: RoadTrip, all: List<PhoneTrip>, home: String, onBac
                     ChipFlow {
                         s.byCat.entries.sortedBy { it.key }.forEach { (c, v) -> Text("● " + catNames[c] + " " + f1(v), color = CatTone[c], fontSize = 13.sp) }
                     }
-                    if (s.unrated.isNotEmpty()) Text(stringResource(R.string.rt_rates_missing, s.unrated.joinToString("، ") { curSignOf(it, r) }), color = Color(0xFFFFD740), fontSize = 13.sp)
+                    if (s.unrated.isNotEmpty()) Text(stringResource(R.string.rt_rates_missing, s.unrated.joinToString("، ") { curSignOf(it, r) }), color = PhoneColors.amber, fontSize = 13.sp)
                 }
             }
         }

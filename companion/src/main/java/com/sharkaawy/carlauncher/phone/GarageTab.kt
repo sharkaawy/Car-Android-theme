@@ -96,9 +96,9 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-private val GBad = Color(0xFFFF8A80)
+private val GBad: Color get() = PhoneColors.red
 private val GWarn = Color(0xFFFFB74D)
-private val GGood = Color(0xFF69F0AE)
+private val GGood: Color get() = PhoneColors.green
 
 private fun catIcon(id: String): ImageVector = when (id) {
     "fuel" -> Icons.Rounded.LocalGasStation; "maint" -> Icons.Rounded.Build; "repair" -> Icons.Rounded.Handyman; "tires" -> Icons.Rounded.RadioButtonUnchecked
@@ -165,7 +165,7 @@ internal fun GarageTab() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(r), fontSize = 14.sp, maxLines = 1)
                             val n = if (id == 2) reminders.count { it.doc } else if (id == 3) reminders.count { !it.doc } else 0
-                            if (n > 0) Box(Modifier.padding(start = 6.dp).size(18.dp).background(Color(0xFFFFD740), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                            if (n > 0) Box(Modifier.padding(start = 6.dp).size(18.dp).background(PhoneColors.amber, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
                                 Text(n.toString(), fontSize = 11.sp, color = Color(0xFF1A1A2E), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
                         }
@@ -288,7 +288,7 @@ internal fun GarageTab() {
             },
             Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-            containerColor = androidx.compose.ui.graphics.Color(0xFF4A3F78), contentColor = OnOrange,
+            containerColor = if (PhoneLook.light) androidx.compose.ui.graphics.Color(0xFFFFFFFF) else androidx.compose.ui.graphics.Color(0xFF4A3F78), contentColor = OnOrange,
         ) { Icon(Icons.Rounded.Add, stringResource(if (sub == 2) R.string.garage_add_doc else R.string.garage_add_exp)) }
     }
 }

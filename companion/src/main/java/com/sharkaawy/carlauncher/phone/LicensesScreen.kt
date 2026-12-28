@@ -65,8 +65,8 @@ import com.sharkaawy.carlauncher.shared.License
 import java.text.DateFormat
 import java.util.Date
 
-private val Good = Color(0xFF69F0AE)
-private val Warning = Color(0xFFFFD740)
+private val Good: Color get() = PhoneColors.green
+private val Warning: Color get() = PhoneColors.amber
 
 private sealed interface KeyDialog {
     data object Backup : KeyDialog
@@ -565,7 +565,7 @@ private fun AccountCard(unitName: String?) {
 @Composable
 private fun FormDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        androidx.compose.material3.Surface(Modifier.padding(14.dp).fillMaxWidth().heightIn(max = 640.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF161C2C)) {
+        androidx.compose.material3.Surface(Modifier.padding(14.dp).fillMaxWidth().heightIn(max = 640.dp), shape = RoundedCornerShape(24.dp), color = SheetColor) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -682,7 +682,7 @@ private fun CustomerCard(r: com.sharkaawy.carlauncher.shared.LicenseRow, format:
 }
 
 private fun custTone(r: com.sharkaawy.carlauncher.shared.LicenseRow, now: Long): Color = when {
-    r.revoked || (r.annual && r.expMs < now) -> Color(0xFFFF8A80)
+    r.revoked || (r.annual && r.expMs < now) -> PhoneColors.red
     r.annual && daysTo(r.expMs, now) <= 30 -> Warning
     else -> Good
 }
@@ -770,7 +770,7 @@ private fun CustomerSheet(r: com.sharkaawy.carlauncher.shared.LicenseRow, format
     }
     if (assigning) AlertDialog(
         onDismissRequest = { assigning = false },
-        containerColor = Color(0xFF161C2C),
+        containerColor = SheetColor,
         title = { Text(stringResource(R.string.acct_assign_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -164,11 +164,33 @@ private fun androidx.compose.material3.Typography.withFamily(f: androidx.compose
 
 @Composable
 fun PhoneTheme(content: @Composable () -> Unit) {
-    val glass = Color(0x2EFFFFFF)
+    val light = PhoneLook.light
+    val glass = if (light) Color(0xFFF4F5F9) else Color(0x2EFFFFFF)
+    val ink = if (light) Color(0xFF1D2030) else Color(0xFFCFD2E6)
     val font = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) Cairo else Montserrat
+    // The phone's bars follow the background: dark icons on white, light icons on the dark background.
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            val bar = if (light) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#0A0E14")
+            w.statusBarColor = bar
+            if (android.os.Build.VERSION.SDK_INT >= 27) w.navigationBarColor = bar
+            val c = androidx.core.view.WindowCompat.getInsetsController(w, view)
+            c.isAppearanceLightStatusBars = light
+            if (android.os.Build.VERSION.SDK_INT >= 27) c.isAppearanceLightNavigationBars = light
+        }
+    }
     MaterialTheme(
         typography = androidx.compose.material3.Typography().withFamily(font),
-        colorScheme = darkColorScheme(
+        colorScheme = if (light) androidx.compose.material3.lightColorScheme(
+            primary = Orange1, onPrimary = Color.White,
+            background = Color.White, onBackground = ink,
+            surface = glass, onSurface = ink,
+            surfaceVariant = Color(0xFFE9EBF2), onSurfaceVariant = Color(0xFF5B6075),
+            surfaceContainerLowest = Color.White, surfaceContainerLow = glass, surfaceContainer = Color(0xFFEEF0F5),
+            surfaceContainerHigh = Color.White, surfaceContainerHighest = glass,
+            secondaryContainer = PhoneLook.accent.copy(alpha = 0.18f), outline = Color(0x33000000), outlineVariant = Color(0x1F000000),
+        ) else darkColorScheme(
             primary = Orange1, onPrimary = Color(0xFF22204A),
             background = Night, onBackground = Color(0xFFCFD2E6),
             surface = glass, onSurface = Color(0xFFCFD2E6),
@@ -179,14 +201,17 @@ fun PhoneTheme(content: @Composable () -> Unit) {
         ),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides Color(0xFFCFD2E6),
+            androidx.compose.material3.LocalContentColor provides ink,
             androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = font)),
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     // The same background as the car unit: plum → indigo → blue, blended corner to corner, with a soft darker bottom.
-                    drawRect(androidx.compose.ui.graphics.Brush.linearGradient(*PhoneBands, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height)))
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
+                    if (light) drawRect(Color.White)
+                    else {
+                        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(*PhoneBands, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height)))
+                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000))))
+                    }
                 }
                 content()
             }
@@ -243,7 +268,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
         // On the car log (14) a swipe moves between its pages, so there the menu opens from its button only (a swipe still closes it).
         gesturesEnabled = tab != 14 || drawer.isOpen,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = Color(0xFF3F2E6C), modifier = Modifier.fillMaxWidth(0.9f)) {
+            androidx.compose.material3.ModalDrawerSheet(drawerContainerColor = if (PhoneLook.light) Color.White else Color(0xFF3F2E6C), modifier = Modifier.fillMaxWidth(0.9f)) {
                 // The whole menu scrolls, so the last groups are reachable on a small screen.
                 Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(*PhoneBands)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     DrawerHeader(onTab) { scope.launch { drawer.close() } }
@@ -254,7 +279,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                             Row(
                                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(52.dp)
                                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                                    .then(if (on) Modifier.background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) else Modifier.background(Color(0x14FFFFFF)))
+                                    .then(if (on) Modifier.background(OrangeBrush).border(1.5.dp, OrangeEdge, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)) else Modifier.background(PhoneColors.veil(0x14)))
                                     .clickable { onTab(page); scope.launch { drawer.close() } }.padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
@@ -264,7 +289,7 @@ fun PhoneScreens(tab: Int, onTab: (Int) -> Unit) {
                                 if (page == 15 && chatUnread > 0) androidx.compose.material3.Badge { Text(chatUnread.toString()) }
                                 else if (page == 17 && noticesUnseen > 0) androidx.compose.material3.Badge { Text(noticesUnseen.toString()) }
                                 else if ((page == 6 && newer) || (page == 14 && garageDue > 0)) androidx.compose.material3.Badge()
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (on) OnOrange else Color.White.copy(alpha = 0.8f))
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (on) OnOrange else PhoneColors.text.copy(alpha = 0.8f))
                             }
                         }
                     }
@@ -347,7 +372,7 @@ private fun HomeHeader(newer: Boolean, openMenu: () -> Unit) {
     val vip = d?.status == com.sharkaawy.carlauncher.shared.DeviceStatus.LICENSED && d.expiresMs <= 0L && d.graceDaysLeft < 0
     Row(Modifier.statusBarsPadding().fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
-            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x17FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClick = openMenu),
+            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(PhoneColors.veil(0x1F)).border(1.dp, PhoneColors.veil(0x17), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClick = openMenu),
             contentAlignment = Alignment.Center,
         ) { BadgedBox({ if (newer) Badge() }) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open), Modifier.size(22.dp)) } }
         Column(Modifier.weight(1f)) {
@@ -359,7 +384,7 @@ private fun HomeHeader(newer: Boolean, openMenu: () -> Unit) {
         }
         if (unit != null) ConnChip()
         Box(
-            Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)).border(1.5.dp, Orange1, androidx.compose.foundation.shape.CircleShape).clickable(onClick = openMenu),
+            Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(PhoneColors.veil(0x1F)).border(1.5.dp, Orange1, androidx.compose.foundation.shape.CircleShape).clickable(onClick = openMenu),
             contentAlignment = Alignment.Center,
         ) {
             if (name != null && !isOwner) Text(name.take(1).uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Orange1)
@@ -378,7 +403,7 @@ private fun DrawerHeader(onTab: (Int) -> Unit, close: () -> Unit) {
     val account by Hub.account.collectAsStateWithLifecycle()
     val isOwner = BuildConfig.OWNER_TOOLS
     val name: String? = if (isOwner) owner?.let { com.sharkaawy.carlauncher.shared.License.fingerprint(it.publicHex) } else account.user
-    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x26FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))) {
+    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(PhoneColors.veil(0x1F)).border(1.dp, PhoneColors.veil(0x26), androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher), null, Modifier.align(Alignment.TopEnd).padding(14.dp).size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp)))
         Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -445,9 +470,9 @@ private fun UpdateTab() {
             v.latest?.let { Text(stringResource(R.string.ver_latest, it.name), fontSize = 15.sp) }
             val (text, color) = when {
                 v.busy -> stringResource(R.string.ver_checking) to MaterialTheme.colorScheme.onSurfaceVariant
-                v.failed -> stringResource(R.string.ver_failed) to Color(0xFFFFD740)
-                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.UP_TO_DATE -> stringResource(R.string.ver_same) to Color(0xFF69F0AE)
-                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE -> stringResource(R.string.ver_newer) to Color(0xFFFFD740)
+                v.failed -> stringResource(R.string.ver_failed) to PhoneColors.amber
+                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.UP_TO_DATE -> stringResource(R.string.ver_same) to PhoneColors.green
+                v.status == com.sharkaawy.carlauncher.shared.VersionStatus.NEWER_AVAILABLE -> stringResource(R.string.ver_newer) to PhoneColors.amber
                 v.status == com.sharkaawy.carlauncher.shared.VersionStatus.AHEAD -> stringResource(R.string.ver_ahead) to MaterialTheme.colorScheme.onSurfaceVariant
                 else -> stringResource(R.string.ver_unknown) to MaterialTheme.colorScheme.onSurfaceVariant
             }
@@ -501,9 +526,9 @@ private fun monthStartMs(): Long = java.util.Calendar.getInstance().apply {
 
 private val HomeGood = Color(0xFF5FD39A)
 private val HomeWarn = Color(0xFFFFD54F)
-private val HomeRed = Color(0xFFFF8A80)
+private val HomeRed: Color get() = PhoneColors.red
 private val HomeInk = Color(0xFF231A2E)
-private val HomeLine = Color(0x17FFFFFF)
+private val HomeLine: Color get() = PhoneColors.veil(0x17)
 private val HomeWell = Color(0x47090C1E)
 private val HomeFill = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEDB777), Color(0xFFD98A5A)))
 
@@ -527,7 +552,7 @@ private fun CardHead(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 
 /** A small rounded label: a duration, a speed, a date. */
 @Composable
-private fun Pill(text: String, color: Color = Color(0xFFD7D5EE), bg: Color = Color(0x14FFFFFF)) =
+private fun Pill(text: String, color: Color = Color(0xFFD7D5EE), bg: Color = PhoneColors.veil(0x14)) =
     Text(text, Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, color = color, maxLines = 1)
 
 /** A big figure with its unit small beside it, on one baseline. */
@@ -554,7 +579,7 @@ private fun FillButton(text: String, icon: androidx.compose.ui.graphics.vector.I
 @Composable
 private fun GlassButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(15.dp)
-    Row(modifier.height(46.dp).clip(shape).background(Color(0x12FFFFFF)).border(1.dp, Color(0x24FFFFFF), shape).clickable(onClick = onClick).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(46.dp).clip(shape).background(PhoneColors.veil(0x12)).border(1.dp, PhoneColors.veil(0x24), shape).clickable(onClick = onClick).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(17.dp)); Spacer(Modifier.width(5.dp))
         Text(text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -654,7 +679,7 @@ private fun FuelGauge(pct: Float?) {
             val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
             val sz = androidx.compose.ui.geometry.Size(d, d)
             val stroke = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawArc(Color(0x1FFFFFFF), 180f, 180f, false, tl, sz, style = stroke)
+            drawArc(PhoneColors.veil(0x1F), 180f, 180f, false, tl, sz, style = stroke)
             if (pct != null && p > 0f) drawArc(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFFF6E6E), Color(0xFFFFB060), HomeGood)),
                 180f, 180f * p / 100f, false, tl, sz, style = stroke,
@@ -774,7 +799,7 @@ private fun HomeMonth(onTab: (Int) -> Unit) {
                 Text(stringResource(R.string.home_month_vs2), Modifier.weight(1f), fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.width(110.dp)) {
                     Text(stringResource(R.string.home_day_of, day, monthDays), fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(Color(0x1FFFFFFF))) {
+                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(PhoneColors.veil(0x1F))) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(day.toFloat() / monthDays).background(Orange1))
                     }
                 }
@@ -917,7 +942,7 @@ private fun ServiceMini(name: String, used: Float, tone: Color, left: String, et
                         val w = 6.dp.toPx()
                         val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
                         val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
-                        drawArc(Color(0x1FFFFFFF), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                        drawArc(PhoneColors.veil(0x1F), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                         drawArc(tone, -90f, 360f * used.coerceIn(0f, 1f), false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     }
                     Text("${(used.coerceIn(0f, 1f) * 100).roundToInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -987,7 +1012,7 @@ private fun HomeLicence(onTab: (Int) -> Unit) {
                     val all = com.sharkaawy.carlauncher.shared.LicenceGate.TRIAL_DAYS
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         repeat(all) { i ->
-                            Box(Modifier.size(width = 18.dp, height = 5.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).background(if (i >= all - segs) tone else Color(0x24FFFFFF)))
+                            Box(Modifier.size(width = 18.dp, height = 5.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).background(if (i >= all - segs) tone else PhoneColors.veil(0x24)))
                         }
                     }
                 }
@@ -1128,6 +1153,16 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
             }
         }
         item {
+            SettingsSection(stringResource(R.string.phone_bg_title)) {
+                val ctx = LocalContext.current
+                Text(stringResource(R.string.phone_bg_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(!PhoneLook.light, { PhoneLook.setLight(ctx, false) }, label = { Text(stringResource(R.string.phone_bg_unit)) })
+                    androidx.compose.material3.FilterChip(PhoneLook.light, { PhoneLook.setLight(ctx, true) }, label = { Text(stringResource(R.string.phone_bg_white)) })
+                }
+            }
+        }
+        item {
             SettingsSection(stringResource(R.string.settings_unit)) {
                 val u = unit
                 if (u == null) {
@@ -1138,7 +1173,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
                     Text("${u.host}:${u.port}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         stringResource(when (reachable) { true -> R.string.unit_reachable; false -> R.string.home_offline; null -> R.string.unit_checking }),
-                        fontSize = 14.sp, color = if (reachable == false) Color(0xFFFFD740) else Color(0xFF69F0AE),
+                        fontSize = 14.sp, color = if (reachable == false) PhoneColors.amber else PhoneColors.green,
                     )
                     Text(stringResource(R.string.nav_share_hint, stringResource(R.string.app_name)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1243,7 +1278,7 @@ private fun FilesTab() {
                 Text(stringResource(R.string.files_send), fontSize = 18.sp)
             }
         }
-        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = PhoneColors.amber) }
         if (active.isNotEmpty()) {
             item { Text(stringResource(R.string.files_active), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
             items(active, key = { it.id }) { a ->
@@ -1321,7 +1356,7 @@ private fun LogTab(context: android.content.Context) {
         items(history, key = { "${it.timeMs}-${it.name}-${it.direction}" }) { e ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 val dir = stringResource(if (e.direction == Direction.SENT) R.string.dir_sent else R.string.dir_received)
-                Text((if (e.direction == Direction.SENT) "⬆ " else "⬇ ") + e.name + if (e.ok) "" else "  ✗ ${e.note}", fontSize = 16.sp, maxLines = 2, color = if (e.ok) Color.Unspecified else Color(0xFFFFD740))
+                Text((if (e.direction == Direction.SENT) "⬆ " else "⬇ ") + e.name + if (e.ok) "" else "  ✗ ${e.note}", fontSize = 16.sp, maxLines = 2, color = if (e.ok) Color.Unspecified else PhoneColors.amber)
                 Text("$dir · ${format.format(Date(e.timeMs))} · ${TransferLog.size(e.bytes)} · ${e.peer}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider()
@@ -1348,7 +1383,7 @@ internal fun ScreenRemote() {
     // The unit is asked what is playing every couple of seconds while this page is open.
     LaunchedEffect(unit?.host) { while (unit != null) { Hub.refreshNow(); kotlinx.coroutines.delay(2000) } }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        if (unit == null) item { Text(stringResource(R.string.files_not_paired), color = PhoneColors.amber) }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1444,7 +1479,7 @@ private fun TripsTab() {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.weight(1f).background(Color(0x14FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(4.dp)) {
+                Row(Modifier.weight(1f).background(PhoneColors.veil(0x14), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(4.dp)) {
                     listOf(R.string.trips_p_week, R.string.trips_p_month, R.string.trips_p_year, R.string.trips_p_all).forEachIndexed { i, r ->
                         val on = period == i
                         Box(
@@ -1461,7 +1496,7 @@ private fun TripsTab() {
             }
         }
         if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) }
-        if (unit == null && data == null) item { Text(stringResource(R.string.files_not_paired), color = Color(0xFFFFD740)) }
+        if (unit == null && data == null) item { Text(stringResource(R.string.files_not_paired), color = PhoneColors.amber) }
         if (data == null) {
             if (!loading) item { Text(stringResource(R.string.trips_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             return@LazyColumn
@@ -1557,7 +1592,7 @@ private fun TripsHero(
                     // more distance is neither good nor bad: shown in a neutral tone
                     Text(
                         when { ch > 0 -> "▲ $ch%"; ch < 0 -> "▼ ${-ch}%"; else -> "= 0%" },
-                        Modifier.padding(bottom = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(Color(0x1AFFFFFF)).padding(horizontal = 9.dp, vertical = 2.dp),
+                        Modifier.padding(bottom = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(PhoneColors.veil(0x1A)).padding(horizontal = 9.dp, vertical = 2.dp),
                         fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -1568,7 +1603,7 @@ private fun TripsHero(
                 val d = com.sharkaawy.carlauncher.shared.Days.of(longest.day)?.let { dayText(it, "d MMMM") } ?: longest.day
                 Text(
                     stringResource(R.string.trips_longest_day, d, fmt1(longest.km).removeSuffix(".0")),
-                    Modifier.padding(top = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 9.dp, vertical = 2.dp),
+                    Modifier.padding(top = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(PhoneColors.veil(0x14)).padding(horizontal = 9.dp, vertical = 2.dp),
                     fontSize = 11.sp, color = muted, maxLines = 1,
                 )
             }
@@ -1576,10 +1611,10 @@ private fun TripsHero(
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(Color(0x38090C1E))
-                    .border(1.dp, Color(0x14FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+                    .border(1.dp, PhoneColors.veil(0x14), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
             ) {
                 val cell = Modifier.weight(1f).padding(vertical = 9.dp)
-                val line = @Composable { Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x14FFFFFF))) }
+                val line = @Composable { Box(Modifier.width(1.dp).fillMaxHeight().background(PhoneColors.veil(0x14))) }
                 val c = TripsCsv.cost(s.liters, price)
                 val prevL = prev.sumOf { (it.liters ?: 0f).toDouble() }.toFloat()
                 if (c != null) StripFigure(String.format(java.util.Locale.US, "%.2f", c), curSign(currency).ifBlank { null }, stringResource(R.string.home_m_cost), HF.changePct(c, TripsCsv.cost(prevL, price) ?: 0f), false, cell)
@@ -1632,8 +1667,8 @@ private fun TripBarsChart(b: com.sharkaawy.carlauncher.shared.TripBars) {
     val max = (b.km.maxOrNull() ?: 0f).coerceAtLeast(1f)
     val driven = b.km.filter { it > 0f }
     val avg = if (driven.size > 1) driven.sum() / driven.size else null
-    val bar = Orange1.copy(alpha = 0.75f); val now = Color(0xFFFFD740)
-    val base = Color(0x1FFFFFFF); val avgLine = Color(0x59FFFFFF)
+    val bar = Orange1.copy(alpha = 0.75f); val now = PhoneColors.amber
+    val base = PhoneColors.veil(0x1F); val avgLine = PhoneColors.veil(0x59)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(Modifier.fillMaxWidth().height(84.dp)) {
@@ -1756,7 +1791,7 @@ private fun TripDay(d: com.sharkaawy.carlauncher.shared.DayTotals, minKm: Float,
 /** A trip: a stripe in the colour of its driving score, the times, minutes and speeds, then the distance and the cost; a tap opens its route. */
 @Composable
 private fun TripCard(t: com.sharkaawy.carlauncher.shared.PhoneTrip, price: Float?, currency: String) {
-    val tone = t.ecoScore?.let { ecoColor(it) } ?: Color(0x33FFFFFF)
+    val tone = t.ecoScore?.let { ecoColor(it) } ?: PhoneColors.veil(0x33)
     Card(Modifier.fillMaxWidth().clickable { Hub.openTripRoute(t) }) {
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
             Box(Modifier.width(5.dp).fillMaxHeight().background(tone))
@@ -1876,9 +1911,9 @@ private fun MaintSyncLine(sync: Hub.MaintSyncState) {
     }
 }
 
-private val MaintBad = Color(0xFFFF8A80)
-private val MaintWarn = Color(0xFFFFD740)
-private val MaintGood = Color(0xFF69F0AE)
+private val MaintBad: Color get() = PhoneColors.red
+private val MaintWarn: Color get() = PhoneColors.amber
+private val MaintGood: Color get() = PhoneColors.green
 
 private fun maintColor(s: com.sharkaawy.carlauncher.shared.MaintState) = when (s) {
     com.sharkaawy.carlauncher.shared.MaintState.OVERDUE -> MaintBad
@@ -2138,7 +2173,7 @@ private fun PriceCard() {
     }
 }
 
-private fun ecoColor(score: Int): Color = when { score >= 80 -> Color(0xFF69F0AE); score >= 60 -> Color(0xFFFFD740); else -> Color(0xFFFF8A80) }
+private fun ecoColor(score: Int): Color = when { score >= 80 -> PhoneColors.green; score >= 60 -> PhoneColors.amber; else -> PhoneColors.red }
 
 @Composable
 private fun SummaryCards(s: com.sharkaawy.carlauncher.shared.TripsSummary, price: Float?, currency: String) {
@@ -2296,7 +2331,7 @@ private fun TravelCheckTab(onTab: (Int) -> Unit) {
                             val w = 8.dp.toPx()
                             val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
                             val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
-                            drawArc(Color(0x22FFFFFF), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                            drawArc(PhoneColors.veil(0x22), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                             drawArc(ringTone, -90f, 360f * good / total.coerceAtLeast(1), false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                         }
                         Text("$good/$total", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -2430,7 +2465,7 @@ private fun JourneyDialog(j: com.sharkaawy.carlauncher.shared.Journey, onClose: 
                 figures.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (label, value) ->
-                            Column(Modifier.weight(1f).background(Color(0x14FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.weight(1f).background(PhoneColors.veil(0x14), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }

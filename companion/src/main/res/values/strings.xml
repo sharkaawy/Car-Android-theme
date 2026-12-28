@@ -1124,4 +1124,8 @@
     <string name="ask_sent">✓ Sent. The answer will come in the chat, with a notification.</string>
     <string name="ask_off">Messages are turned off for now. You can reach the owner here instead:</string>
     <string name="ask_failed">Not sent: no connection to the server. Your text is kept; try again.</string>
+    <string name="phone_bg_title">App background</string>
+    <string name="phone_bg_hint">The background of this phone app only; the screen in the car keeps its own.</string>
+    <string name="phone_bg_unit">Like the screen</string>
+    <string name="phone_bg_white">White</string>
 </resources>

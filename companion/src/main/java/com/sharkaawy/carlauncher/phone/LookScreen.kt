@@ -134,14 +134,14 @@ internal fun LookTab() {
                         val away = reachable == false
                         Text(
                             stringResource(when { unit == null -> R.string.look_state_nounit; away -> R.string.look_away; else -> R.string.look_live_wait }),
-                            fontSize = 12.5.sp, color = if (away) Color(0xFFFFD740) else muted, textAlign = TextAlign.Center, lineHeight = 18.sp,
+                            fontSize = 12.5.sp, color = if (away) PhoneColors.amber else muted, textAlign = TextAlign.Center, lineHeight = 18.sp,
                         )
                         if (unit != null && away) OutlinedButton({ Hub.ping() }) { Text(stringResource(R.string.look_retry)) }
                     }
                     if (bmp != null) Text(
                         stringResource(if (fresh) R.string.look_live_ok else R.string.look_live_old),
                         Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
-                        fontSize = 11.sp, color = if (fresh) Color(0xFF7CF0B0) else Color(0xFFFFD740),
+                        fontSize = 11.sp, color = if (fresh) Color(0xFF7CF0B0) else PhoneColors.amber,
                     )
                 }
                 val note = when {
@@ -149,7 +149,7 @@ internal fun LookTab() {
                     reachable == true && !car.supported -> R.string.look_unit_old
                     else -> null
                 }
-                if (note != null) Text(stringResource(note), fontSize = 12.5.sp, color = Color(0xFFFFD740), lineHeight = 18.sp)
+                if (note != null) Text(stringResource(note), fontSize = 12.5.sp, color = PhoneColors.amber, lineHeight = 18.sp)
                 if (unit != null) ScreenshotButton(Modifier.fillMaxWidth())
             }
         }
@@ -163,7 +163,7 @@ internal fun LookTab() {
                         val shape = RoundedCornerShape(14.dp)
                         Box(
                             Modifier.size(width = 104.dp, height = 70.dp).clip(shape).background(Brush.linearGradient(PhoneLook.Bands[p.look]))
-                                .border(if (on) 2.dp else 1.dp, if (on) Orange1 else Color(0x33FFFFFF), shape)
+                                .border(if (on) 2.dp else 1.dp, if (on) Orange1 else PhoneColors.veil(0x33), shape)
                                 .clickable {
                                     val l = PhoneLook.look; val a = PhoneLook.accentIndex; val g = car.gauge
                                     change(ctx.getString(R.string.look_changed, ctx.getString(p.name)), { Hub.setLook(l); Hub.setAccent(a); if (g != null) Hub.setGauge(g) }) {
@@ -193,7 +193,7 @@ internal fun LookTab() {
                         val shape = RoundedCornerShape(12.dp)
                         Box(
                             Modifier.weight(1f).height(54.dp).clip(shape).background(Brush.linearGradient(PhoneLook.Bands[i]))
-                                .border(if (on) 2.dp else 1.dp, if (on) Orange1 else Color(0x33FFFFFF), shape)
+                                .border(if (on) 2.dp else 1.dp, if (on) Orange1 else PhoneColors.veil(0x33), shape)
                                 .clickable { val l = PhoneLook.look; val a = PhoneLook.accentIndex; change(ctx.getString(R.string.look_changed, ctx.getString(LookNames[i])), { Hub.setLook(l); Hub.setAccent(a) }) { Hub.setLook(i) } }
                                 .padding(6.dp),
                         ) { Text(stringResource(LookNames[i]), Modifier.align(Alignment.BottomStart), fontSize = 11.sp, color = Color.White, maxLines = 1) }
@@ -221,8 +221,8 @@ internal fun LookTab() {
                     for (i in row) {
                         val on = car.gauge == i
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF))
-                                .border(if (on) 2.dp else 1.dp, if (on) Orange1 else Color(0x14FFFFFF), RoundedCornerShape(12.dp))
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(PhoneColors.veil(0x12))
+                                .border(if (on) 2.dp else 1.dp, if (on) Orange1 else PhoneColors.veil(0x14), RoundedCornerShape(12.dp))
                                 .clickable { val g = car.gauge ?: 0; change(ctx.getString(R.string.look_changed, ctx.getString(GaugeNames[i])), { Hub.setGauge(g) }) { Hub.setGauge(i) } }
                                 .padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -242,7 +242,7 @@ internal fun LookTab() {
                             Box(Modifier.weight(1f)) {
                                 Text(
                                     car.tileOptions.firstOrNull { it.first == tiles[slot] }?.second ?: tiles[slot],
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0x14FFFFFF)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 9.dp),
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(PhoneColors.veil(0x14)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 9.dp),
                                     fontSize = 11.5.sp, textAlign = TextAlign.Center, maxLines = 1,
                                 )
                                 androidx.compose.material3.DropdownMenu(open, { open = false }) {
@@ -304,7 +304,7 @@ internal fun LookTab() {
                 val pct = car.carPct ?: 100
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(PhoneLook.Bands[PhoneLook.look]))
-                        .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp)).padding(vertical = 14.dp, horizontal = 12.dp),
+                        .border(1.dp, PhoneColors.veil(0x22), RoundedCornerShape(16.dp)).padding(vertical = 14.dp, horizontal = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     val bmp = remember(picture) { picture?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
@@ -314,10 +314,10 @@ internal fun LookTab() {
                         if (bmp != null) Image(bmp, null, Modifier.fillMaxWidth(w), contentScale = ContentScale.Fit)
                         else Image(androidx.compose.ui.res.painterResource(R.drawable.car), null, Modifier.fillMaxWidth(w), contentScale = ContentScale.Fit)
                     }
-                    Text(car.name.ifBlank { stringResource(R.string.look_name_empty) }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (car.name.isBlank()) muted else Color.White, textAlign = TextAlign.Center, maxLines = 1)
+                    Text(car.name.ifBlank { stringResource(R.string.look_name_empty) }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (car.name.isBlank()) muted else PhoneColors.text, textAlign = TextAlign.Center, maxLines = 1)
                     if (car.plate.isNotBlank()) Text(
-                        car.plate, Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x26FFFFFF)).padding(horizontal = 10.dp, vertical = 1.dp),
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
+                        car.plate, Modifier.clip(RoundedCornerShape(6.dp)).background(PhoneColors.veil(0x26)).padding(horizontal = 10.dp, vertical = 1.dp),
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PhoneColors.text, maxLines = 1,
                     )
                 }
                 if (car.carPct != null) {
@@ -347,7 +347,7 @@ internal fun LookTab() {
     undo?.let { (label, restore) ->
         Row(
             Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xF01F2B45))
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+                .border(1.dp, PhoneColors.veil(0x22), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1)
@@ -387,7 +387,7 @@ private fun Segments(labels: List<Int>, selected: Int, onPick: (Int) -> Unit) {
             Text(
                 stringResource(l), Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) Orange1 else Color.Transparent).clickable { onPick(i) }.padding(vertical = 7.dp),
                 fontSize = 12.5.sp, textAlign = TextAlign.Center, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                color = if (on) Color(0xFF111827) else Color.White,
+                color = if (on) Color(0xFF111827) else PhoneColors.text,
             )
         }
     }
@@ -401,7 +401,7 @@ private fun GaugeIcon(style: Int, c: Color, modifier: Modifier) {
         val inset = sw
         val tl = androidx.compose.ui.geometry.Offset(inset, inset)
         val sz = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
-        val track = Color(0x33FFFFFF)
+        val track = PhoneColors.veil(0x33)
         when (style) {
             0 -> { drawArc(track, 135f, 270f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                    drawArc(c, 135f, 170f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)) }
@@ -440,7 +440,7 @@ internal fun ScreenshotButton(modifier: Modifier = Modifier) {
     androidx.compose.ui.window.Dialog({ Hub.closeShot() }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF231F44))
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp)).padding(14.dp),
+                .border(1.dp, PhoneColors.veil(0x22), RoundedCornerShape(22.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -491,11 +491,11 @@ internal fun ScreenshotButton(modifier: Modifier = Modifier) {
 @Composable
 private fun ShotAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, modifier: Modifier, enabled: Boolean = true, tint: Color = Orange1, onClick: () -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(14.dp))
+        modifier.clip(RoundedCornerShape(14.dp)).background(PhoneColors.veil(0x14)).border(1.dp, PhoneColors.veil(0x1A), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick).padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) tint else tint.copy(alpha = 0.35f))
-        Text(stringResource(label), fontSize = 12.sp, maxLines = 1, color = if (enabled) Color.White else Color(0x66FFFFFF))
+        Text(stringResource(label), fontSize = 12.sp, maxLines = 1, color = if (enabled) PhoneColors.text else PhoneColors.text.copy(alpha = 0.4f))
     }
 }

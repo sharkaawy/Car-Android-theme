@@ -79,8 +79,8 @@ internal fun Card(
     content: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val fill = if (tint != null) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.14f)))
-    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x24FFFFFF), androidx.compose.ui.graphics.Color(0x14FFFFFF)))
-    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x1AFFFFFF), androidx.compose.ui.graphics.Color(0x08FFFFFF)))
+    else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(PhoneColors.veil(0x24), PhoneColors.veil(0x14)))
+    val edge = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(PhoneColors.veil(0x1A), PhoneColors.veil(0x08)))
     androidx.compose.foundation.layout.Column(
         modifier.clip(CardShape).background(fill).border(1.dp, edge, CardShape),
         content = content,
@@ -126,7 +126,7 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
     Row(
         Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().clip(shape)
-            .background(androidx.compose.ui.graphics.Color(0x2EFFFFFF)).border(1.dp, androidx.compose.ui.graphics.Color(0x33FFFFFF), shape).padding(4.dp),
+            .background(PhoneColors.veil(0x2E)).border(1.dp, PhoneColors.veil(0x33), shape).padding(4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         for (p in pages) {
@@ -144,7 +144,20 @@ internal fun PhoneNavBar(pages: List<NavPage>, current: Int, onPage: (Int) -> Un
 }
 
 // ---- Details opened from a list: a sheet from the bottom, its lines, and the confirm step before an action ----
-internal val SheetColor = androidx.compose.ui.graphics.Color(0xFF161C2C)
+internal val SheetColor: androidx.compose.ui.graphics.Color get() = if (PhoneLook.light) androidx.compose.ui.graphics.Color(0xFFFFFFFF) else androidx.compose.ui.graphics.Color(0xFF161C2C)
+
+/** Colours that change with the phone app's background (light or dark), so text and states stay readable on both. */
+internal object PhoneColors {
+    private val light get() = PhoneLook.light
+    val green: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFF1B8A4C else 0xFF69F0AE)
+    val amber: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFFA66300 else 0xFFFFD740)
+    val red: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFFC62828 else 0xFFFF8A80)
+    /** Main text (white on dark, near-black on light). */
+    val text: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFF1D2030 else 0xFFFFFFFF)
+    /** A thin see-through layer for tiles and lines: white over the dark background, black over the light one. */
+    fun veil(alpha: Int): androidx.compose.ui.graphics.Color =
+        if (light) androidx.compose.ui.graphics.Color(0, 0, 0, (alpha * 0.6f).toInt().coerceAtLeast(12)) else androidx.compose.ui.graphics.Color(255, 255, 255, alpha)
+}
 internal val DangerColor = androidx.compose.ui.graphics.Color(0xFFFF8A80)
 
 /** A sheet that rises from the bottom over a dimmed page; a tap outside or Back closes it. Its content scrolls when it is tall. */

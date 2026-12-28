@@ -89,9 +89,9 @@ internal fun LicenceRequestCard(d: DeviceStatus, onTab: (Int) -> Unit) {
                 Text(stringResource(R.string.renew_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(stringResource(if (mine.any { !it.active }) R.string.lic_req_cancelled else R.string.lic_req_ended), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when (st?.status) {
-                    "new" -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = Color(0xFFFFD740))
-                    "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = Color(0xFF69F0AE))
-                    "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                    "new" -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = PhoneColors.amber)
+                    "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = PhoneColors.green)
+                    "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = PhoneColors.red)
                 }
                 if (st?.status != "new") {
                     ui.plans?.let { plans ->
@@ -168,9 +168,9 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
                         FilterChip(isRenew, { renew = true }, label = { Text(stringResource(R.string.req_renew)) })
                     }
                     if (isRenew && st != null) when (st.status) {
-                        "new" -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = Color(0xFFFFD740))
-                        "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = Color(0xFF69F0AE))
-                        "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                        "new" -> Text(stringResource(R.string.renew_waiting), fontSize = 15.sp, color = PhoneColors.amber)
+                        "approved" -> Text(stringResource(R.string.renew_done), fontSize = 15.sp, color = PhoneColors.green)
+                        "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = PhoneColors.red)
                     }
                     Text(stringResource(if (isRenew) R.string.req_hint_renew else R.string.req_hint_new), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (plans == null) Text(stringResource(R.string.renew_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,8 +192,8 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
                             }
                         }
                         plans.parts.firstOrNull { it.id == part }?.let { x ->
-                            if (x.inStock) Text(stringResource(R.string.part_in_stock), fontSize = 13.sp, color = Color(0xFF69F0AE))
-                            else Text(stringResource(R.string.part_wait, x.lead), fontSize = 13.sp, color = Color(0xFFFFD740))
+                            if (x.inStock) Text(stringResource(R.string.part_in_stock), fontSize = 13.sp, color = PhoneColors.green)
+                            else Text(stringResource(R.string.part_wait, x.lead), fontSize = 13.sp, color = PhoneColors.amber)
                         }
                     }
                     OutlinedTextField(unitId, { unitId = com.sharkaawy.carlauncher.shared.License.maskId(it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (isRenew) R.string.req_unit else R.string.req_unit_opt)) }, singleLine = true, isError = unitId.isNotEmpty() && !unitOk, keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters))
@@ -324,18 +324,18 @@ private fun AskCard(onTab: (Int) -> Unit, whatsapp: String, mail: String, open: 
             // the text is cleared only once it has really gone
             LaunchedEffect(ask) { if (ask is ChatHub.Ask.Sent) text = "" }
             when (val a = ask) {
-                is ChatHub.Ask.Sent -> Text(stringResource(R.string.ask_sent), fontSize = 15.sp, color = Color(0xFF69F0AE))
+                is ChatHub.Ask.Sent -> Text(stringResource(R.string.ask_sent), fontSize = 15.sp, color = PhoneColors.green)
                 is ChatHub.Ask.Off -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.ask_off), fontSize = 15.sp, color = Color(0xFFFFD740))
+                    Text(stringResource(R.string.ask_off), fontSize = 15.sp, color = PhoneColors.amber)
                     if (a.note.isNotBlank()) Text(a.note, fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (whatsapp.length >= 8) Button({ open("https://wa.me/$whatsapp?text=" + android.net.Uri.encode(text.trim())) }) { Text(stringResource(R.string.order_whatsapp)) }
                         if (mail.isNotBlank()) OutlinedButton({ open("mailto:$mail?body=" + android.net.Uri.encode(text.trim())) }) { Text(stringResource(R.string.contact_email)) }
                     }
                 }
-                is ChatHub.Ask.Blocked -> Text(stringResource(R.string.chat_blocked), fontSize = 15.sp, color = Color(0xFFFF8A80))
-                is ChatHub.Ask.Slow -> Text(stringResource(R.string.chat_slow), fontSize = 15.sp, color = Color(0xFFFFD740))
-                is ChatHub.Ask.Offline -> Text(stringResource(R.string.ask_failed), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                is ChatHub.Ask.Blocked -> Text(stringResource(R.string.chat_blocked), fontSize = 15.sp, color = PhoneColors.red)
+                is ChatHub.Ask.Slow -> Text(stringResource(R.string.chat_slow), fontSize = 15.sp, color = PhoneColors.amber)
+                is ChatHub.Ask.Offline -> Text(stringResource(R.string.ask_failed), fontSize = 15.sp, color = PhoneColors.red)
                 else -> {}
             }
             if (ask !is ChatHub.Ask.Off) TextButton({ onTab(15) }, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.chat_open)) }

@@ -154,7 +154,7 @@ private fun ColumnScope.Messages(list: List<ChatMsg>, mineIsOwner: Boolean, load
                 Column(Modifier.fillMaxWidth().padding(top = if (newDay) 4.dp else if (joinUp) 2.dp else 10.dp)) {
                     if (newDay) {
                         val label = when (day) { nowDay -> today; yDay -> yesterday; else -> dayFmt.format(Date(m.createdMs)) }
-                        Text(label, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(Color(0x26FFFFFF)).padding(horizontal = 12.dp, vertical = 3.dp),
+                        Text(label, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(PhoneColors.veil(0x26)).padding(horizontal = 12.dp, vertical = 3.dp),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val big = 18.dp; val small = 6.dp
@@ -165,13 +165,13 @@ private fun ColumnScope.Messages(list: List<ChatMsg>, mineIsOwner: Boolean, load
                         val file = ChatFiles.isFile(m.body)
                         Column(
                             Modifier.clip(shape)
-                                .background(if (mine) Color(0x40E3A55C) else Color(0x24FFFFFF))
-                                .border(1.dp, if (mine) Color(0x80E3A55C) else Color(0x1FFFFFFF), shape)
+                                .background(if (mine) Color(0x40E3A55C) else PhoneColors.veil(0x24))
+                                .border(1.dp, if (mine) Color(0x80E3A55C) else PhoneColors.veil(0x1F), shape)
                                 .padding(start = if (file) 5.dp else 12.dp, end = if (file) 5.dp else 12.dp, top = if (file) 5.dp else 7.dp, bottom = 5.dp),
                         ) {
                             if (file) FileBubble(m.body, mine)
                             else androidx.compose.foundation.text.selection.SelectionContainer { Text(m.body, fontSize = 16.sp, lineHeight = 22.sp) }
-                            Text(clock.format(Date(m.createdMs)), Modifier.align(Alignment.End).padding(end = if (file) 6.dp else 0.dp), fontSize = 10.sp, color = Color.White.copy(alpha = 0.55f))
+                            Text(clock.format(Date(m.createdMs)), Modifier.align(Alignment.End).padding(end = if (file) 6.dp else 0.dp), fontSize = 10.sp, color = PhoneColors.text.copy(alpha = 0.55f))
                         }
                     }
                 }
@@ -191,7 +191,7 @@ private fun Composer(sending: Boolean, enabled: Boolean, onFile: (android.net.Ur
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(Color(0x26FFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+                Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(PhoneColors.veil(0x26)).border(1.dp, PhoneColors.veil(0x33), RoundedCornerShape(50))
                     .clickable(enabled = enabled && !sending) { attach = true },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.AttachFile, stringResource(R.string.chat_file_attach), Modifier.size(22.dp), tint = if (enabled && !sending) Orange1 else Color.White.copy(alpha = 0.4f)) }
@@ -204,7 +204,7 @@ private fun Composer(sending: Boolean, enabled: Boolean, onFile: (android.net.Ur
         }
         androidx.compose.foundation.text.BasicTextField(
             text, { if (it.length <= ChatApi.MAX_BODY) text = it },
-            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x26FFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp)),
+            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(PhoneColors.veil(0x26)).border(1.dp, PhoneColors.veil(0x33), RoundedCornerShape(24.dp)),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Orange1), maxLines = 5,
             decorationBox = { inner ->
@@ -215,7 +215,7 @@ private fun Composer(sending: Boolean, enabled: Boolean, onFile: (android.net.Ur
             },
         )
         Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(if (can) Orange1 else Color(0x26FFFFFF))
+            Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(if (can) Orange1 else PhoneColors.veil(0x26))
                 .clickable(enabled = can) { onSend(text); text = "" },
             contentAlignment = Alignment.Center,
         ) {
@@ -252,7 +252,7 @@ private fun OwnerChats() {
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.chat_file_server_use, ChatFileStore.sizeText(list.filesUsed), ChatFileStore.sizeText(list.filesCap)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 androidx.compose.material3.LinearProgressIndicator({ (list.filesUsed.toFloat() / list.filesCap).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-                    color = if (list.filesUsed * 10 > list.filesCap * 8) Color(0xFFE53935) else Orange1, trackColor = Color(0x26FFFFFF))
+                    color = if (list.filesUsed * 10 > list.filesCap * 8) Color(0xFFE53935) else Orange1, trackColor = PhoneColors.veil(0x26))
             }
         }
         if (list.rows.isEmpty()) item { Text(stringResource(R.string.chat_none), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -277,7 +277,7 @@ private fun OwnerChats() {
 @Composable
 private fun StatusTag(status: String) {
     val res = when (status) { "closed" -> R.string.chat_closed; "blocked" -> R.string.chat_blocked_tag; else -> return }
-    Text(stringResource(res), Modifier.clip(RoundedCornerShape(50)).background(Color(0x22FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp)
+    Text(stringResource(res), Modifier.clip(RoundedCornerShape(50)).background(PhoneColors.veil(0x22)).padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp)
 }
 
 /** "Maybe the same customer as …": merge this chat into the older one, or say they are different people. */

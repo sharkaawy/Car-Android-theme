@@ -1136,4 +1136,8 @@
     <string name="ask_sent">✓ أُرسلت رسالتك، وسيصلك الرد في المحادثة مع إشعار.</string>
     <string name="ask_off">المراسلة متوقفة مؤقتًا، ويمكنك التواصل مع المالك من هنا:</string>
     <string name="ask_failed">لم تُرسل: لا يوجد اتصال بالخادم. نصّك محفوظ، أعد المحاولة.</string>
+    <string name="phone_bg_title">خلفية التطبيق</string>
+    <string name="phone_bg_hint">خلفية تطبيق الهاتف فقط، أما الشاشة في السيارة فتبقى بخلفيتها.</string>
+    <string name="phone_bg_unit">مثل الشاشة</string>
+    <string name="phone_bg_white">أبيض</string>
 </resources>

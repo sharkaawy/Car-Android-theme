@@ -16,6 +16,10 @@ object PhoneLook {
         private set
     var accentIndex by mutableIntStateOf(0)
         private set
+    /** The phone app's own background: false = the unit's background (dark), true = light (white). Kept on this phone only. */
+    var light by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    fun setLight(c: Context, on: Boolean) { light = on; prefs(c).edit().putBoolean("phone_light", on).apply() }
 
     /** The unit's accent colours, a little softer for the phone's glass (orange is the phone's own original). */
     val Accents = listOf(Color(0xFFE3A55C), Color(0xFF5CC8D9), Color(0xFF6CCB98), Color(0xFFE87CA0), Color(0xFFE8C25E))
@@ -33,7 +37,8 @@ object PhoneLook {
     ).map { l -> l.map { lerp(it, Night, 0.14f) } }
     private val stops = Bands.map { c -> Array(c.size) { i -> (i + 0.5f) / c.size to c[i] } }
 
-    val accent: Color get() = Accents[accentIndex.coerceIn(0, Accents.size - 1)]
+    /** The accent; a little deeper on the light background so text in it stays readable. */
+    val accent: Color get() = Accents[accentIndex.coerceIn(0, Accents.size - 1)].let { if (light) lerp(it, Color.Black, 0.32f) else it }
     val bandStops: Array<Pair<Float, Color>> get() = stops[look.coerceIn(0, stops.size - 1)]
 
     private fun prefs(c: Context) = c.getSharedPreferences("carset", 0)
@@ -42,6 +47,7 @@ object PhoneLook {
         val p = prefs(c)
         look = p.getInt("look", 0).coerceIn(0, Bands.size - 1)
         accentIndex = p.getInt("accent", 0).coerceIn(0, Accents.size - 1)
+        light = p.getBoolean("phone_light", false)
     }
 
     /** Set here (from the phone or what the unit answered); [dirty] marks it to be sent to the unit. */

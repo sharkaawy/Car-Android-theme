@@ -120,7 +120,7 @@ internal fun PermissionGate(content: @Composable () -> Unit) {
                             Text(stringResource(n.title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Text(stringResource(n.why), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (ok) Icon(Icons.Rounded.CheckCircle, stringResource(R.string.perm_given), tint = Color(0xFF69F0AE))
+                        if (ok) Icon(Icons.Rounded.CheckCircle, stringResource(R.string.perm_given), tint = PhoneColors.green)
                     }
                 }
             }

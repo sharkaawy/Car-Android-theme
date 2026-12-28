@@ -140,8 +140,8 @@ internal fun SiteTab(part: Int) {
 }
 
 private fun orderColor(status: String) = when (status) {
-    "new" -> Color(0xFF64B5F6); "contacted" -> Color(0xFFFFD740); "confirmed" -> Color(0xFFB388FF)
-    "done" -> Color(0xFF69F0AE); else -> Color(0xFFFF8A80)
+    "new" -> Color(0xFF64B5F6); "contacted" -> PhoneColors.amber; "confirmed" -> Color(0xFFB388FF)
+    "done" -> PhoneColors.green; else -> PhoneColors.red
 }
 
 @Composable
@@ -310,7 +310,7 @@ private fun PricesPanel() {
                     }
                     val n = x.stock.toIntOrNull()
                     if (n != null) Text(stringResource(if (n > 0) R.string.part_state_in else R.string.part_state_out, if (n > 0) n else -n), fontSize = 13.sp,
-                        color = if (n > 0) Color(0xFF69F0AE) else Color(0xFFFFD740))
+                        color = if (n > 0) PhoneColors.green else PhoneColors.amber)
                     TextButton({ parts.removeAt(i) }) { Text(stringResource(R.string.part_remove)) }
                 }
             }
@@ -342,7 +342,7 @@ private fun PricesPanel() {
                 o.put("parts", pa)
                 Hub.saveSite(o, emptyMap())
             }, Modifier.fillMaxWidth(), enabled = !busy && !bad) { Text(stringResource(R.string.site_save)) }
-            if (bad) Text(stringResource(R.string.site_bad_prices), fontSize = 13.sp, color = Color(0xFFFFD740))
+            if (bad) Text(stringResource(R.string.site_bad_prices), fontSize = 13.sp, color = PhoneColors.amber)
         }
     }
 }

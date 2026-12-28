@@ -238,7 +238,7 @@ private fun SongList(list: List<Hub.PhoneSong>) {
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(s.title, fontSize = 16.sp, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal, color = if (now) Gold else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val sub = listOf(s.artist, if (isSent) stringResource(R.string.pm_sent) else if (isQueued) stringResource(R.string.pm_queued) else "").filter { it.isNotEmpty() }.joinToString(" · ")
-                    if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = if (isSent) Color(0xFF69F0AE) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = if (isSent) PhoneColors.green else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.pm_more)) }
