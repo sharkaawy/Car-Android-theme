@@ -119,6 +119,13 @@ eq('annual create', (await adm({ action: 'create', id: 'L-0002', device: DEV2, n
 r = await reply(DEV2);
 eq('annual unit', [r.json.status, r.json.exp > now, r.json.grace, r.json.msg], ['active', true, 20, 'Hi']);
 
+// extra tools per licence ("live"), sent to the screen in its signed reply
+eq('no extra tools at first', (await reply(DEV2)).json.features, []);
+eq('owner switches live readings on', (await adm({ action: 'features', id: 'L-0002', features: ['live', 'bogus'] })).body.features, ['live']);
+eq('the screen is told', (await reply(DEV2)).json.features, ['live']);
+await adm({ action: 'features', id: 'L-0002', features: [] });
+eq('and off again', (await reply(DEV2)).json.features, []);
+
 // revoke, reinstate, renew
 await adm({ action: 'revoke', id: 'L-0002' });
 eq('revoked', (await reply(DEV2)).json.status, 'revoked');

@@ -9,7 +9,10 @@ import java.security.SecureRandom
 data class LicenseRow(
     val id: String, val device: String, val name: String, val type: String, val expMs: Long, val grace: Int,
     val status: String, val message: String, val createdMs: Long, val lastSeenMs: Long, val ver: Int, val user: String = "",
+    /** Extra tools switched on for this licence, comma-separated ("live"). */
+    val features: String = "",
 ) {
+    val live: Boolean get() = "live" in features.split(',')
     val annual: Boolean get() = type == "annual"
     val revoked: Boolean get() = status == "revoked"
 }
@@ -45,7 +48,7 @@ object AdminApi {
             val r = arr.getJSONObject(it)
             LicenseRow(
                 r.getString("id"), r.getString("device"), r.optString("name"), r.optString("type", "open"), r.optLong("exp"), r.optInt("grace", -1),
-                r.optString("status", "active"), r.optString("message"), r.optLong("created"), r.optLong("last_seen"), r.optInt("ver"), r.optString("user"),
+                r.optString("status", "active"), r.optString("message"), r.optLong("created"), r.optLong("last_seen"), r.optInt("ver"), r.optString("user"), r.optString("features"),
             )
         }
         return AdminList(rows, json.optInt("total", rows.size), json.optLong("now"))

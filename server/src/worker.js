@@ -164,6 +164,8 @@ async function check(env, req) {
     if (lic.message) payload.msg = lic.message;
     // The signed licence file kept for this unit (see assign/setFile): the unit installs it by itself, so nothing is typed or sent by hand.
     if (lic.file && payload.status === 'active') payload.lic = String(lic.file).slice(0, 8192);
+    // The extra tools the owner switched on for this licence (signed with the rest, so the screen can trust it).
+    if (payload.status === 'active') payload.features = String(lic.features || '').split(',').filter((x) => FEATURES.includes(x));
   }
   const typedNotes = await meta(env, 'notes');
   if (latest && latest.code) payload.latest = typedNotes ? { ...latest, notes: String(typedNotes).slice(0, 2000) } : latest;
@@ -249,6 +251,15 @@ async function admin(env, req, ctx) {
       await db.prepare('UPDATE licenses SET name=COALESCE(?2,name), grace=COALESCE(?3,grace), message=COALESCE(?4,message) WHERE id=?1')
         .bind(id, b.name == null ? null : text1(b.name, 80), b.grace == null ? null : Math.min(Math.max(int(b.grace, -1), -1), 3650), b.message == null ? null : text1(b.message, 300)).run();
       return json({ ok: true });
+    }
+    case 'features': {
+      // Extra tools switched on for one licence by the owner (e.g. "live": live readings and the drive recording on the screen).
+      const bad = needId();
+      if (bad) return bad;
+      if (!(await exists())) return json({ error: 'not found' }, 404);
+      const list = [...new Set((Array.isArray(b.features) ? b.features : []).map((x) => String(x)).filter((x) => FEATURES.includes(x)))];
+      await db.prepare('UPDATE licenses SET features=?2 WHERE id=?1').bind(id, list.join(',')).run();
+      return json({ ok: true, features: list });
     }
     case 'delete': {
       // Forgets the record only. A unit keeps the licence file it already has: to cut a customer off, revoke instead.
@@ -1115,6 +1126,9 @@ async function publicPlans(env) {
     parts: c.site.parts.map((x) => ({ id: x.id, ar: x.ar, en: x.en, price: x.price, inStock: x.stock > 0, lead: x.lead })),
     places: PLACES.map((g) => ({ ar: g.ar, en: g.en, w: g.w.map((w) => ({ ar: w[0], en: w[1] })) })) });
 }
+
+/** The extra tools the owner can switch on per licence: "live" = live readings and the drive recording on the screen. */
+const FEATURES = ['live'];
 
 /** How many days before an annual licence ends a renewal can be asked for (the app checks the same). */
 const RENEW_WINDOW_DAYS = 30;

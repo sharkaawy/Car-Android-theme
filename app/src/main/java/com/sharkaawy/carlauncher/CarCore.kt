@@ -1080,6 +1080,8 @@ class CarCore(private val app: Application) {
             val text = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             val reply = com.sharkaawy.carlauncher.shared.OnlineCheck.parse(serverKey, text, deviceId, nonce) ?: return@runCatching false
             prefs.onlineState = com.sharkaawy.carlauncher.shared.OnlineCheck.apply(onlineState(), reply, System.currentTimeMillis()).toJson()
+            _liveAllowed.value = "live" in onlineState().features
+            if (!_liveAllowed.value) { setLive(false); if (_gearboxRecOn.value) recordGearbox(false) }
             // The licence the owner made for this unit and put on the server: installed here by itself (it is checked against the owner's key and this unit's id).
             if (reply.license.isNotBlank() && reply.license.trim() != lic?.trim()) installLicense(reply.license)
             true
@@ -1333,6 +1335,10 @@ class CarCore(private val app: Application) {
         val maps = raw.mapNotNull { (base, r) -> com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E8")?.takeIf { it.size >= 6 && it[0] == 0x41 && it[1] == base }?.let { base to it.copyOfRange(2, it.size) } }.toMap()
         com.sharkaawy.carlauncher.shared.PidSupport.live(com.sharkaawy.carlauncher.shared.PidSupport.supported(maps))
     }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) livePidsCache = it }
+
+    /** The owner switched the live readings and the drive recording on for this screen's licence (told in the server's signed reply). */
+    private val _liveAllowed = MutableStateFlow("live" in onlineState().features)
+    val liveAllowed: StateFlow<Boolean> = _liveAllowed.asStateFlow()
 
     // ---- live readings: every sensor the engine and gearbox computers give, read over and over while the page is open ----
     data class LiveState(

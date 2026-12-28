@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS licenses (
   last_seen  INTEGER NOT NULL DEFAULT 0,
   ver        INTEGER NOT NULL DEFAULT 0,
   user       TEXT NOT NULL DEFAULT '',
-  file       TEXT NOT NULL DEFAULT ''
+  file       TEXT NOT NULL DEFAULT '',
+  features   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS licenses_device ON licenses(device);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);

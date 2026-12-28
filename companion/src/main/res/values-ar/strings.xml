@@ -1164,4 +1164,7 @@
     <string name="colour_default_btn">الافتراضي</string>
     <string name="colour_save">حفظ</string>
     <string name="colour_accent">لون التمييز (الأزرار والعنصر المختار)</string>
+    <string name="cust_tools">أدوات إضافية</string>
+    <string name="cust_tool_live">القراءات المباشرة وتسجيل القيادة</string>
+    <string name="cust_tool_live_hint">تظهر على هذه الشاشة صفحة القراءات المباشرة وفحص الجير وتسجيل القراءات أثناء القيادة، وتُطبَّق عند فحص الشاشة التالي عبر الإنترنت.</string>
 </resources>

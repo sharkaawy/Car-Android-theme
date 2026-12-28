@@ -747,6 +747,18 @@ private fun CustomerSheet(r: com.sharkaawy.carlauncher.shared.LicenseRow, format
                 if (r.lastSeenMs > 0) stringResource(R.string.cust_seen, format.format(Date(r.lastSeenMs)), r.ver) else stringResource(R.string.cust_never),
             )
         }
+        SheetTitle(stringResource(R.string.cust_tools))
+        var live by remember(r.id, r.features) { mutableStateOf(r.live) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.cust_tool_live), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.cust_tool_live_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(live, { on ->
+                live = on
+                Hub.customerAction("features", r.id, mapOf("features" to org.json.JSONArray(if (on) listOf("live") else emptyList<String>())))
+            })
+        }
         SheetTitle(stringResource(R.string.cust_actions))
         if (r.annual && !r.revoked) Button({ ask = "renew" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cust_renew)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1152,4 +1152,7 @@
     <string name="colour_default_btn">Default</string>
     <string name="colour_save">Save</string>
     <string name="colour_accent">Accent (buttons and the chosen item)</string>
+    <string name="cust_tools">Extra tools</string>
+    <string name="cust_tool_live">Live readings and drive recording</string>
+    <string name="cust_tool_live_hint">Shows the live readings page, the gearbox probe and the drive recording on this screen. It takes effect on the screen\'s next online check.</string>
 </resources>

@@ -100,6 +100,9 @@ fun FaultsPage(vm: CarCore) {
     val obdStatus by vm.obdStatus.collectAsStateWithLifecycle()
     val history by vm.scanHistory.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableIntStateOf(VIEW_RESULT) }
+    val liveAllowed by vm.liveAllowed.collectAsStateWithLifecycle()
+    // the owner switched the live readings off for this licence while the page was open
+    LaunchedEffect(liveAllowed) { if (!liveAllowed && view == VIEW_LIVE) view = VIEW_RESULT }
     var askClear by remember { mutableStateOf(false) }
     val busy = state is ScanState.Busy
     // An old scan picked from the history; a new scan replaces it.
@@ -130,7 +133,7 @@ fun FaultsPage(vm: CarCore) {
                 }
             }
             if (viewing != null) TopChip(stringResource(R.string.faults_back_latest), false) { viewing = null }
-            TopChip(stringResource(R.string.live_title), view == VIEW_LIVE) { view = if (view == VIEW_LIVE) VIEW_RESULT else VIEW_LIVE }
+            if (liveAllowed) TopChip(stringResource(R.string.live_title), view == VIEW_LIVE) { view = if (view == VIEW_LIVE) VIEW_RESULT else VIEW_LIVE }
             TopChip(stringResource(R.string.gearbox_title), view == VIEW_GEARBOX) { view = if (view == VIEW_GEARBOX) VIEW_RESULT else VIEW_GEARBOX }
             TopChip(stringResource(R.string.scan_tab_history), view == VIEW_HISTORY) { view = if (view == VIEW_HISTORY) VIEW_RESULT else VIEW_HISTORY }
             TopChip(stringResource(R.string.faults_clear), false) { if (!busy) askClear = true }
@@ -550,53 +553,57 @@ private fun GearboxView(vm: CarCore) {
             Text(stringResource(R.string.gearbox_count), fontSize = 16.sp)
             for (n in listOf(4, 5, 6, 7, 8)) TopChip(n.toString(), count == n) { vm.setGearCount(n) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassChip(true, { vm.probeGearbox() }) {
-                Text(
-                    if (busy) stringResource(R.string.gearbox_reading) + " $progress%" else stringResource(R.string.gearbox_read), fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
-                )
+        // the probe and the drive recording are tools the owner switches on per licence
+        val allowed by vm.liveAllowed.collectAsStateWithLifecycle()
+        if (allowed) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassChip(true, { vm.probeGearbox() }) {
+                    Text(
+                        if (busy) stringResource(R.string.gearbox_reading) + " $progress%" else stringResource(R.string.gearbox_read), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                    )
+                }
+                if (obdStatus != ObdStatus.Connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 15.sp)
             }
-            if (obdStatus != ObdStatus.Connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 15.sp)
-        }
-        Text(stringResource(R.string.gearbox_read_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val recOn by vm.gearboxRecOn.collectAsStateWithLifecycle()
-        val recCount by vm.gearboxRecCount.collectAsStateWithLifecycle()
-        val findings by vm.gearboxFindings.collectAsStateWithLifecycle()
-        var recSent by remember { mutableStateOf<Boolean?>(null) }
-        Text(stringResource(R.string.gearbox_rec_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-        Text(stringResource(R.string.gearbox_rec_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassChip(!recOn, { vm.recordGearbox(!recOn); recSent = null }) {
-                Text(
-                    stringResource(if (recOn) R.string.gearbox_rec_stop else R.string.gearbox_rec_start), fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                    color = if (!recOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp),
-                )
+            Text(stringResource(R.string.gearbox_read_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val recOn by vm.gearboxRecOn.collectAsStateWithLifecycle()
+            val recCount by vm.gearboxRecCount.collectAsStateWithLifecycle()
+            val findings by vm.gearboxFindings.collectAsStateWithLifecycle()
+            var recSent by remember { mutableStateOf<Boolean?>(null) }
+            Text(stringResource(R.string.gearbox_rec_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.gearbox_rec_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassChip(!recOn, { vm.recordGearbox(!recOn); recSent = null }) {
+                    Text(
+                        stringResource(if (recOn) R.string.gearbox_rec_stop else R.string.gearbox_rec_start), fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        color = if (!recOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp),
+                    )
+                }
+                if (recCount > 0) Text(stringResource(R.string.gearbox_rec_count, recCount), fontSize = 15.sp)
+                if (recCount > 0 && !recOn) GlassChip(false, { recSent = vm.sendGearboxRecordingToPhone() }) {
+                    Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                }
             }
-            if (recCount > 0) Text(stringResource(R.string.gearbox_rec_count, recCount), fontSize = 15.sp)
-            if (recCount > 0 && !recOn) GlassChip(false, { recSent = vm.sendGearboxRecordingToPhone() }) {
-                Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-            }
-        }
-        recSent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (findings.isNotEmpty()) Text(
-            findings, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
-            fontSize = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
-        )
-        if (raw != null && !busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassChip(false, { sent = vm.sendGearboxToPhone() }) {
-                Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-            }
-            sent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        raw?.let {
-            Text(
-                it, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
-                fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 17.sp,
+            recSent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (findings.isNotEmpty()) Text(
+                findings, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
+                fontSize = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
             )
+            if (raw != null && !busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassChip(false, { sent = vm.sendGearboxToPhone() }) {
+                    Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                }
+                sent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            raw?.let {
+                Text(
+                    it, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
+                    fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 17.sp,
+                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                )
+            }
         }
     }
 }

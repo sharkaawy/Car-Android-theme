@@ -28,10 +28,12 @@ data class OnlineState(
     val latestNotes: String = "",
     /** A new server address announced by the server itself (to move to another domain), or blank. */
     val base: String = "",
+    /** Extra tools the owner switched on for this licence ("live" = live readings and the drive recording). */
+    val features: Set<String> = emptySet(),
 ) {
     fun toJson(): String = JSONObject().put("chk", checkedMs).put("srv", serverMs).put("rev", revoked).put("revAt", revokedSinceMs)
         .put("exp", expMs).put("grace", graceDays).put("msg", message).put("seen", maxSeenMs).put("lc", latestCode).put("ln", latestName)
-        .put("lu", latestUrl).put("ls", latestSha256).put("lt", latestNotes).put("base", base).toString()
+        .put("lu", latestUrl).put("ls", latestSha256).put("lt", latestNotes).put("base", base).put("feat", org.json.JSONArray(features.toList())).toString()
 
     companion object {
         fun fromJson(json: String?): OnlineState = runCatching {
@@ -39,6 +41,7 @@ data class OnlineState(
             OnlineState(
                 o.optLong("chk"), o.optLong("srv"), o.optBoolean("rev"), o.optLong("revAt"), o.optLong("exp"), o.optInt("grace", -1),
                 o.optString("msg"), o.optLong("seen"), o.optInt("lc"), o.optString("ln"), o.optString("lu"), o.optString("ls"), o.optString("lt"), o.optString("base"),
+                o.optJSONArray("feat")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             )
         }.getOrDefault(OnlineState())
     }
@@ -145,6 +148,7 @@ object OnlineCheck {
         val latestCode: Int, val latestName: String, val latestUrl: String, val latestSha256: String, val latestNotes: String, val base: String,
         /** The signed licence file the server keeps for this unit (empty when none): the unit installs it by itself. */
         val license: String = "",
+        val features: Set<String> = emptySet(),
     )
 
     /** The reply if it is signed by the server key, is for this unit and answers this very request (the nonce stops an old reply being played back); otherwise null. */
@@ -161,6 +165,7 @@ object OnlineCheck {
             o.optString("status", "unknown"), serverNow, o.optLong("exp", 0), o.optInt("grace", -1), o.optString("msg"),
             l?.optInt("code") ?: 0, l?.optString("name").orEmpty(), l?.optString("url").orEmpty(), l?.optString("sha256").orEmpty(), l?.optString("notes").orEmpty(),
             o.optString("base"), o.optString("lic"),
+            o.optJSONArray("features")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet() } ?: emptySet(),
         )
     }.getOrNull()
 
@@ -176,8 +181,8 @@ object OnlineCheck {
             latestCode = r.latestCode, latestName = r.latestName, latestUrl = r.latestUrl, latestSha256 = r.latestSha256, latestNotes = r.latestNotes,
         )
         return when (r.status) {
-            "active" -> withInfo.copy(revoked = false, revokedSinceMs = 0, expMs = maxOf(st.expMs, r.expMs), graceDays = r.graceDays)
-            "revoked" -> withInfo.copy(revoked = true, revokedSinceMs = if (st.revoked) st.revokedSinceMs else r.nowMs, graceDays = r.graceDays)
+            "active" -> withInfo.copy(revoked = false, revokedSinceMs = 0, expMs = maxOf(st.expMs, r.expMs), graceDays = r.graceDays, features = r.features)
+            "revoked" -> withInfo.copy(revoked = true, revokedSinceMs = if (st.revoked) st.revokedSinceMs else r.nowMs, graceDays = r.graceDays, features = emptySet())
             else -> withInfo
         }
     }

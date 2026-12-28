@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS licenses (
   last_seen  INTEGER NOT NULL DEFAULT 0,  -- last time the unit asked
   ver        INTEGER NOT NULL DEFAULT 0,  -- app version code the unit reported
   user       TEXT NOT NULL DEFAULT '',    -- the customer account this licence belongs to ('' = none)
-  file       TEXT NOT NULL DEFAULT ''     -- the signed licence file, which the unit installs by itself on its next online check
+  file       TEXT NOT NULL DEFAULT '',    -- the signed licence file, which the unit installs by itself on its next online check
+  features   TEXT NOT NULL DEFAULT ''     -- extra tools the owner switched on, comma-separated ("live")
 );
 CREATE INDEX IF NOT EXISTS licenses_device ON licenses(device);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
