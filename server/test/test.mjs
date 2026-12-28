@@ -133,6 +133,10 @@ eq('everyone off: only the licence\'s own "on" stays (none here)', (await reply(
 await adm({ action: 'features', id: 'L-0002', features: [] });
 eq('a screen with no licence (free trial) gets none', (await reply('ABCD-ABCD-ABCD')).json.features, undefined);
 
+// the header: a sticky bar with the menu button and the language chip; the page script must not redeclare a browser global
+ok('header with menu button and language chip', homeHtml.includes('<header class="top">') && homeHtml.includes('class="burger"') && homeHtml.includes('aria-controls="menu"') && homeHtml.includes('class="lang" href="/en"'));
+ok('no page-level const named like a window property', !/(?:^|[;\n])\s*(?:const|let)\s+(?:top|name|parent|self|status|length|origin|history|location)\s*=/.test(homeHtml));
+
 // the website on the bare domain
 const wr = await handle(new Request('https://www.carlaunch.app/en?x=1'), env);
 eq('www goes to the bare domain', [wr.status, wr.headers.get('location')], [301, 'https://carlaunch.app/en?x=1']);
