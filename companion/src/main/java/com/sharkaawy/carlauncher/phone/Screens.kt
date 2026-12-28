@@ -2488,7 +2488,7 @@ private fun TripPlanCard(now: Hub.CarNow?) {
 
 @Composable
 private fun PlanFigure(label: String, value: String, modifier: Modifier) {
-    Column(modifier.background(PhoneColors.veil(0.06f), RoundedCornerShape(14.dp)).padding(10.dp)) {
+    Column(modifier.background(PhoneColors.veil(0x14), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(10.dp)) {
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
