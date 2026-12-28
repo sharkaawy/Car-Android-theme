@@ -38,10 +38,10 @@ abstract class PhoneShots(private val lang: String) {
         val cfg = android.content.res.Configuration(base.resources.configuration).apply {
             setLocale(com.sharkaawy.carlauncher.shared.LatinDigits.of(java.util.Locale(lang), 34))
         }
-        val ctx = base.createConfigurationContext(cfg)
+        java.util.Locale.setDefault(cfg.locale)
+        @Suppress("DEPRECATION") base.resources.updateConfiguration(cfg, base.resources.displayMetrics)
         CompositionLocalProvider(
             LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
-            androidx.compose.ui.platform.LocalContext provides ctx,
             androidx.compose.ui.platform.LocalConfiguration provides cfg,
         ) {
             PhoneTheme {
