@@ -1909,6 +1909,11 @@ fun onlineLicenseTests() {
     eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
     val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
     check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    // night dimming
+    check("night across midnight", NightMode.inWindow(23 * 60, 19 * 60, 6 * 60) && NightMode.inWindow(5 * 60, 19 * 60, 6 * 60) && !NightMode.inWindow(12 * 60, 19 * 60, 6 * 60))
+    check("sun times win", NightMode.isNight(NightMode.SUN, 18 * 60 + 30, 6 * 60 + 10, 17 * 60 + 50, 20 * 60, 6 * 60) && !NightMode.isNight(NightMode.SUN, 17 * 60, 6 * 60 + 10, 17 * 60 + 50, 1, 2))
+    check("no place: fixed times", NightMode.isNight(NightMode.SUN, 21 * 60, null, null, 20 * 60, 6 * 60) && !NightMode.isNight(NightMode.OFF, 23 * 60, 1, 2, 20 * 60, 6 * 60))
+    eq("dim level bounds", listOf(NightMode.alpha(0), NightMode.alpha(35), NightMode.alpha(99)), listOf(0.1f, 0.35f, 0.7f))
     // the car's own notifications on the phone
     run {
         val S = MaintState.SOON; val O = MaintState.OVERDUE; val K = MaintState.OK

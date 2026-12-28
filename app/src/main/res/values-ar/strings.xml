@@ -951,4 +951,16 @@
     <string name="live_gb_turbine">سرعة التوربين</string>
     <string name="live_gb_output">سرعة عمود الخرج</string>
     <string name="live_gb_slip">انزلاق محوّل العزم</string>
+    <string name="night_title">التعتيم الليلي</string>
+    <string name="night_off">موقوف</string>
+    <string name="night_sun">من الغروب إلى الشروق</string>
+    <string name="night_fixed">مواعيد ثابتة</string>
+    <string name="night_from">يبدأ الساعة</string>
+    <string name="night_to">ينتهي الساعة</string>
+    <string name="night_dim">درجة التعتيم</string>
+    <string name="night_sun_times">الليلة: من %1$s إلى %2$s بحسب موقع السيارة</string>
+    <string name="night_no_place">موقع السيارة غير معروف بعد، فتُستخدم المواعيد الثابتة حتى يُعرف</string>
+    <string name="night_fixed_times">يوميًا من %1$s إلى %2$s</string>
+    <string name="night_now_on">التعتيم مفعّل الآن</string>
+    <string name="night_now_off">غير مفعّل الآن</string>
 </resources>

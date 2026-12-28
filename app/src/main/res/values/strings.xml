@@ -951,4 +951,16 @@
     <string name="live_gb_turbine">Turbine speed</string>
     <string name="live_gb_output">Output shaft speed</string>
     <string name="live_gb_slip">Converter slip</string>
+    <string name="night_title">Night dimming</string>
+    <string name="night_off">Off</string>
+    <string name="night_sun">Sunset to sunrise</string>
+    <string name="night_fixed">Fixed times</string>
+    <string name="night_from">Starts at</string>
+    <string name="night_to">Ends at</string>
+    <string name="night_dim">How dark</string>
+    <string name="night_sun_times">Tonight: %1$s to %2$s, from where the car is</string>
+    <string name="night_no_place">The car\'s place is not known yet, so the fixed times are used until it is</string>
+    <string name="night_fixed_times">Every day from %1$s to %2$s</string>
+    <string name="night_now_on">dimmed now</string>
+    <string name="night_now_off">not dimmed now</string>
 </resources>

@@ -606,6 +606,7 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
                     }
                 }
             }
+            NightSettings(vm)
             Text(stringResource(R.string.settings_gauges), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             val gaugeStyle by vm.gaugeStyle.collectAsStateWithLifecycle()
             val gaugeNames = listOf(R.string.gauge_arc, R.string.gauge_segments, R.string.gauge_needle, R.string.gauge_bar, R.string.gauge_digital, R.string.gauge_ring)
@@ -978,3 +979,33 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
     }
     }
 }
+
+/** Night dimming: off, with sunset and sunrise where the car is, or fixed times; how dark; and whether it is on now. */
+@Composable
+private fun NightSettings(vm: com.sharkaawy.carlauncher.CarCore) {
+    val n by vm.night.collectAsStateWithLifecycle()
+    fun hm(m: Int) = String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60)
+    Text(stringResource(R.string.night_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((m, label) in listOf(0 to R.string.night_off, 1 to R.string.night_sun, 2 to R.string.night_fixed)) {
+            GlassChip(n.mode == m, { vm.setNight(mode = m) }, Modifier.weight(1f)) {
+                Text(stringResource(label), Modifier.padding(vertical = 12.dp).fillMaxWidth(), fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = if (n.mode == m) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+    if (n.mode != 0) {
+        if (n.mode == 2 || n.sunset == null) {
+            Stepper(stringResource(R.string.night_from), n.from, "", format = { hm(it) }, step = 30) { vm.setNight(from = it) }
+            Stepper(stringResource(R.string.night_to), n.to, "", format = { hm(it) }, step = 30) { vm.setNight(to = it) }
+        }
+        Stepper(stringResource(R.string.night_dim), n.dim, " %", step = 5) { vm.setNight(dim = it) }
+        val status = when {
+            n.mode == 1 && n.sunset != null && n.sunrise != null -> stringResource(R.string.night_sun_times, hm(n.sunset!!), hm(n.sunrise!!))
+            n.mode == 1 -> stringResource(R.string.night_no_place)
+            else -> stringResource(R.string.night_fixed_times, hm(n.from), hm(n.to))
+        }
+        Text(status + " · " + stringResource(if (n.on) R.string.night_now_on else R.string.night_now_off), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    }
+}
+

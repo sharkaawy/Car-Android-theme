@@ -276,6 +276,9 @@ fun CarApp(vm: CarCore) {
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
             )
         }
+        // night dimming: a dark veil over everything (it takes no touches)
+        val veil by vm.nightVeil.collectAsStateWithLifecycle()
+        if (veil > 0f) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = veil)))
         }
         }
     }

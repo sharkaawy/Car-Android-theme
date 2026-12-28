@@ -310,6 +310,20 @@ class Prefs(context: Context) {
         get() = sp.getInt("gauge_style", 1)
         set(v) = sp.edit().putInt("gauge_style", v).apply()
 
+    /** Night dimming: 0 off, 1 with sunset and sunrise, 2 fixed times (see NightMode); the window in minutes after midnight; the dim level in percent. */
+    var nightMode: Int
+        get() = sp.getInt("night_mode", 0)
+        set(v) = sp.edit().putInt("night_mode", v).apply()
+    var nightFrom: Int
+        get() = sp.getInt("night_from", 19 * 60)
+        set(v) = sp.edit().putInt("night_from", v).apply()
+    var nightTo: Int
+        get() = sp.getInt("night_to", 6 * 60)
+        set(v) = sp.edit().putInt("night_to", v).apply()
+    var nightDim: Int
+        get() = sp.getInt("night_dim", 35)
+        set(v) = sp.edit().putInt("night_dim", v).apply()
+
     /** The whole-screen look (background colours): 0 = plum to blue, 1 = neon night, 2 = graphite, 3 = midnight blue. */
     var look: Int
         get() = sp.getInt("look", 0)

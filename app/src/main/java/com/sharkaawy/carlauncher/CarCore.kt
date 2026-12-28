@@ -2363,6 +2363,31 @@ class CarCore(private val app: Application) {
 
     fun setAlertSound(on: Boolean) { prefs.alertSound = on; _alertSound.value = on }
 
+    // ---- Night dimming ----
+    data class NightState(val mode: Int, val from: Int, val to: Int, val dim: Int, val on: Boolean, val sunrise: Int?, val sunset: Int?)
+    private val _night = MutableStateFlow(NightState(prefs.nightMode, prefs.nightFrom, prefs.nightTo, prefs.nightDim, false, null, null))
+    val night: StateFlow<NightState> = _night.asStateFlow()
+    /** How dark the veil over the whole screen is now (0 = none). */
+    val nightVeil: StateFlow<Float> = _night.map { if (it.on) com.sharkaawy.carlauncher.shared.NightMode.alpha(it.dim) else 0f }
+        .stateIn(scope, SharingStarted.Eagerly, 0f)
+    private fun nightTick() {
+        val n = _night.value
+        val times = if (n.mode == com.sharkaawy.carlauncher.shared.NightMode.SUN) runCatching { prayerToday()?.second }.getOrNull() else null
+        val c = localCalendar()
+        val nowMin = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        val rise = times?.getOrNull(com.sharkaawy.carlauncher.data.PrayerTimes.SUNRISE)
+        val set = times?.getOrNull(com.sharkaawy.carlauncher.data.PrayerTimes.MAGHRIB)
+        _night.value = n.copy(on = com.sharkaawy.carlauncher.shared.NightMode.isNight(n.mode, nowMin, rise, set, n.from, n.to), sunrise = rise, sunset = set)
+    }
+    private val nightLoop = scope.launch { kotlinx.coroutines.delay(1_500); while (true) { nightTick(); kotlinx.coroutines.delay(30_000) } }
+    fun setNight(mode: Int = _night.value.mode, from: Int = _night.value.from, to: Int = _night.value.to, dim: Int = _night.value.dim) {
+        val m = mode.coerceIn(0, 2); val f = Math.floorMod(from, 1440); val t = Math.floorMod(to, 1440)
+        val d = dim.coerceIn(com.sharkaawy.carlauncher.shared.NightMode.DIM_MIN, com.sharkaawy.carlauncher.shared.NightMode.DIM_MAX)
+        prefs.nightMode = m; prefs.nightFrom = f; prefs.nightTo = t; prefs.nightDim = d
+        _night.value = _night.value.copy(mode = m, from = f, to = t, dim = d)
+        nightTick()
+    }
+
     // ---- Screen area ----
     private val _marginTop = MutableStateFlow(prefs.marginTopDp)
     private val _marginBottom = MutableStateFlow(prefs.marginBottomDp)
