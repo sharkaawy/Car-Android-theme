@@ -133,6 +133,18 @@ eq('everyone off: only the licence\'s own "on" stays (none here)', (await reply(
 await adm({ action: 'features', id: 'L-0002', features: [] });
 eq('a screen with no licence (free trial) gets none', (await reply('ABCD-ABCD-ABCD')).json.features, undefined);
 
+// link preview, search engines, FAQ, WhatsApp button, hero slides
+const ogRes = await handle(new Request('https://carlaunch.app/img/og-ar.jpg'), env);
+ok('share card is a jpeg', ogRes.status === 200 && ogRes.headers.get('content-type') === 'image/jpeg' && (await ogRes.arrayBuffer()).byteLength > 20000);
+const pageAr = await (await handle(new Request('https://carlaunch.app/', { headers: { accept: 'text/html' } }), env)).text();
+ok('share meta on the page', pageAr.includes('<meta property="og:image" content="https://carlaunch.app/img/og-ar.jpg">') && pageAr.includes('summary_large_image'));
+const ld = JSON.parse(/<script type="application\/ld\+json" nonce="[0-9a-f]+">(.*?)<\/script>/.exec(pageAr)[1]);
+eq('structured data: app with prices and the questions', [ld['@graph'][0].offers.length > 0, ld['@graph'][0].offers[0].priceCurrency, ld['@graph'][1].mainEntity.length >= 8], [true, 'OMR', true]);
+ok('hero fades through the screenshots', (pageAr.match(/<div class="sl">.*?<\/div>/) || [''])[0].split('<img').length - 1 === 5);
+ok('WhatsApp button only with a number', pageAr.includes('class="wa-fab"') === /<a href="https:\/\/wa\.me\/\d+">/.test(pageAr));
+ok('robots and sitemap', (await (await handle(new Request('https://carlaunch.app/robots.txt'), env)).text()).includes('Sitemap: https://carlaunch.app/sitemap.xml') && (await (await handle(new Request('https://carlaunch.app/sitemap.xml'), env)).text()).includes('<loc>https://carlaunch.app/en</loc>'));
+ok('the card is not served as webp', (await handle(new Request('https://carlaunch.app/img/ogar.webp'), env)).status !== 200);
+
 // the website on the bare domain
 const wr = await handle(new Request('https://www.carlaunch.app/en?x=1'), env);
 eq('www goes to the bare domain', [wr.status, wr.headers.get('location')], [301, 'https://carlaunch.app/en?x=1']);
@@ -258,7 +270,7 @@ ok('the test-prices notice shows while demo is on', homeHtml.includes('class="de
 ok('a script (no html accept) still gets the JSON', (await (await getPage('/', 'application/json')).json()).service === 'carlink');
 const en = await (await getPage('/en')).text();
 for (const [n, h] of [['Arabic', homeHtml], ['English', en]]) {
-  const scripts = [...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const scripts = [...h.matchAll(/<script(?![^>]*ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   let bad = '';
   for (const c of scripts) { try { new Function(c); } catch (e) { bad = String(e); } }
   ok(n + ' page scripts compile and mask the screen id', !bad && scripts.some((c) => c.includes('form.device.oninput')), () => bad);
@@ -361,6 +373,8 @@ const o2 = await (await ord({ ...good, plan: 'annual', part: 1 }, '7.7.7.7')).js
 eq('a new order uses the new price', sql.prepare('SELECT price FROM orders WHERE id=?').get(o2.id).price, 15.5);
 eq('bad price refused', (await adm({ action: 'siteSet', site: { plans: [{ id: 'annual', software: -1, withPart: 3 }] } })).status, 400);
 eq('unknown plan refused', (await adm({ action: 'siteSet', site: { plans: [{ id: 'free', software: 1, withPart: 1 }] } })).status, 400);
+{ const wp = await (await handle(new Request('https://carlaunch.app/', { headers: { accept: 'text/html' } }), env)).text();
+  ok('with a number: the WhatsApp button, with the message filled in', /<a class="wa-fab" href="https:\/\/wa\.me\/96890001234\?text=[^"]+" target="_blank" rel="noopener"/.test(wp)); }
 eq('bad whatsapp refused', (await adm({ action: 'siteSet', site: { whatsapp: 'abc' } })).status, 400);
 eq('bad email refused', (await adm({ action: 'siteSet', site: { email: 'x y' } })).status, 400);
 eq('edit a text in Arabic', (await adm({ action: 'siteSet', texts: { ar: { hero1: 'عنوان جديد <b>x</b>', 'feats.0.1': 'خدمة جديدة' } } })).status, 200);
@@ -368,7 +382,7 @@ const page3 = await (await getPage('/')).text();
 ok('the text changed and is escaped', page3.includes('عنوان جديد &lt;b&gt;x&lt;/b&gt;') && page3.includes('خدمة جديدة') && !page3.includes('<b>x</b>'));
 ok('English page is untouched', (await (await getPage('/en')).text()).includes('Is your car screen plain and boring?'));
 eq('a path that is not a field is refused', (await adm({ action: 'siteSet', texts: { ar: { '__proto__.x': 'y' } } })).status, 400);
-eq('another bad path', (await adm({ action: 'siteSet', texts: { ar: { 'faq.9.0': 'y' } } })).status, 400);
+eq('another bad path', (await adm({ action: 'siteSet', texts: { ar: { 'faq.99.0': 'y' } } })).status, 400);
 const sg2 = await adm({ action: 'siteGet' });
 eq('custom texts are listed', sg2.body.custom.ar.sort(), ['feats.0.1', 'hero1']);
 eq('empty text resets to the default', (await adm({ action: 'siteSet', texts: { ar: { hero1: '' } } })).status, 200);

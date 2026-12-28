@@ -29,6 +29,8 @@ for name, src, w in [('dash', 'v2-dashboard-en', 960), ('look', 'v2-appearance-e
                      ('log', 'v2-trips-en', 800), ('maint', 'v2-maintenance-en', 800),
                      ('phone', 'v2-phone-home', 380), ('trips', 'v2-phone-trips', 380)]:
     out[name] = webp(fit(Image.open(shots / f'{src}.png').convert('RGB'), w))
+for lang in ('ar', 'en'):  # the link preview cards, drawn by server/tools/og-card.mjs; JPEG because not every app shows WebP previews
+    b = io.BytesIO(); Image.open(shots / f'og-{lang}.png').convert('RGB').save(b, 'JPEG', quality=82, optimize=True, progressive=True); out['og' + lang] = b.getvalue()
 from fontTools import subset
 from fontTools.ttLib import TTFont
 def font(w):
