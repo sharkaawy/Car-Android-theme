@@ -23,7 +23,7 @@ object PhoneLook {
     fun setLight(c: Context, on: Boolean) { light = on; prefs(c).edit().putBoolean("phone_light", on).apply() }
 
     /** The colours the user picked for this phone app (0 = the background's own default). Kept on this phone only. */
-    enum class Part(val key: String) { PAGE("c_page"), CARD("c_card"), TEXT("c_text"), MENU("c_menu"), ITEM("c_item"), EDGE("c_edge") }
+    enum class Part(val key: String) { ACCENT("c_accent"), PAGE("c_page"), CARD("c_card"), TEXT("c_text"), MENU("c_menu"), ITEM("c_item"), EDGE("c_edge") }
     private val picked = androidx.compose.runtime.mutableStateMapOf<Part, Long>()
     fun picked(part: Part): Color? = picked[part]?.takeIf { it != 0L }?.let { Color(it.toInt()) }
     fun pick(c: Context, part: Part, color: Color?) {
@@ -51,7 +51,7 @@ object PhoneLook {
     private val stops = Bands.map { c -> Array(c.size) { i -> (i + 0.5f) / c.size to c[i] } }
 
     /** The accent; a little deeper on the light background so text in it stays readable. */
-    val accent: Color get() = Accents[accentIndex.coerceIn(0, Accents.size - 1)].let { if (light) lerp(it, Color.Black, 0.32f) else it }
+    val accent: Color get() = picked(Part.ACCENT) ?: Accents[accentIndex.coerceIn(0, Accents.size - 1)].let { if (light) lerp(it, Color.Black, 0.32f) else it }
     val bandStops: Array<Pair<Float, Color>> get() = stops[look.coerceIn(0, stops.size - 1)]
 
     private fun prefs(c: Context) = c.getSharedPreferences("carset", 0)
@@ -66,10 +66,13 @@ object PhoneLook {
 
     /** Set here (from the phone or what the unit answered); [dirty] marks it to be sent to the unit. */
     fun set(c: Context, newLook: Int, newAccent: Int, dirty: Boolean) {
+        val accentIndexBefore = accentIndex
         look = newLook.coerceIn(0, Bands.size - 1)
         accentIndex = newAccent.coerceIn(0, Accents.size - 1)
         val e = prefs(c).edit().putInt("look", look).putInt("accent", accentIndex)
         if (dirty) e.putBoolean("d_look", true).putBoolean("d_accent", true)
+        // choosing one of the five accents here (for the screen too) replaces a free accent picked for the phone only
+        if (dirty && newAccent != accentIndexBefore) { e.remove(Part.ACCENT.key); picked.remove(Part.ACCENT) }
         e.apply()
     }
 }

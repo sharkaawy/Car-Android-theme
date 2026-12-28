@@ -64,7 +64,7 @@ internal fun PickBox(label: String, value: String, options: List<String>, onPick
 // The accent follows the look chosen on the "Look and car" page (orange by default); the names stay from the original orange design.
 internal val Orange1: androidx.compose.ui.graphics.Color get() = PhoneLook.accent
 internal val Orange2: androidx.compose.ui.graphics.Color get() =
-    if (PhoneLook.accentIndex == 0) androidx.compose.ui.graphics.Color(0xFFD98A5A) else androidx.compose.ui.graphics.lerp(PhoneLook.accent, androidx.compose.ui.graphics.Color.Black, 0.12f)
+    if (PhoneLook.accentIndex == 0 && PhoneLook.picked(PhoneLook.Part.ACCENT) == null && !PhoneLook.light) androidx.compose.ui.graphics.Color(0xFFD98A5A) else androidx.compose.ui.graphics.lerp(PhoneLook.accent, androidx.compose.ui.graphics.Color.Black, 0.12f)
 /** The orange controls (buttons, the open tab, the open menu item): a glass tile with a fine orange edge and orange text. */
 internal val OnOrange: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.lerp(PhoneLook.accent, androidx.compose.ui.graphics.Color.White, 0.15f)
 internal val OrangeEdge: androidx.compose.ui.graphics.Color get() = PhoneLook.accent.copy(alpha = 0.7f)

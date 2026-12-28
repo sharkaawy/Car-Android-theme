@@ -53,12 +53,13 @@ private val Presets = listOf(
 
 /** The colours the user can set, in the order they are listed, with their names. */
 internal val ColourParts = listOf(
-    PhoneLook.Part.PAGE to R.string.colour_page, PhoneLook.Part.CARD to R.string.colour_card, PhoneLook.Part.TEXT to R.string.colour_text,
+    PhoneLook.Part.ACCENT to R.string.colour_accent, PhoneLook.Part.PAGE to R.string.colour_page, PhoneLook.Part.CARD to R.string.colour_card, PhoneLook.Part.TEXT to R.string.colour_text,
     PhoneLook.Part.MENU to R.string.colour_menu, PhoneLook.Part.ITEM to R.string.colour_item, PhoneLook.Part.EDGE to R.string.colour_edge,
 )
 
 /** The colour a part has now (the picked one, or what the background gives it), for the swatch beside its name. */
 internal fun currentColour(part: PhoneLook.Part): Color = PhoneLook.picked(part) ?: when (part) {
+    PhoneLook.Part.ACCENT -> PhoneLook.accent
     PhoneLook.Part.PAGE -> if (PhoneLook.light) Color.White else PhoneLook.Bands[PhoneLook.look.coerceIn(0, PhoneLook.Bands.size - 1)][4]
     PhoneLook.Part.CARD -> if (PhoneLook.light) Color(0xFFF4F5F9) else Color(0xFF2A3150)
     PhoneLook.Part.TEXT -> PhoneColors.ink

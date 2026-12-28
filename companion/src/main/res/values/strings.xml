@@ -1151,4 +1151,5 @@
     <string name="colour_code">Colour code (#RRGGBB)</string>
     <string name="colour_default_btn">Default</string>
     <string name="colour_save">Save</string>
+    <string name="colour_accent">Accent (buttons and the chosen item)</string>
 </resources>
