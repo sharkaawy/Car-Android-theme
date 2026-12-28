@@ -25,7 +25,9 @@ from PIL import ImageDraw
 ImageDraw.Draw(mask).rounded_rectangle((0, 0, 191, 191), radius=44, fill=255)
 logo.putalpha(mask)
 out['logo'] = webp(logo, 85)
-for name, src, w in [('dash', 'dashboard-ar-1028', 960), ('look', 'appearance-ar', 800), ('map', 'my-location-ar', 800), ('alert', 'alert-speed-en', 800), ('phone', 'phone-home', 380), ('trips', 'phone-trips', 380)]:
+for name, src, w in [('dash', 'v2-dashboard-en', 960), ('look', 'v2-appearance-en', 800), ('check', 'v2-carcheck-en', 800), ('alert', 'v2-alert-speed-en', 800),
+                     ('log', 'v2-trips-en', 800), ('maint', 'v2-maintenance-en', 800),
+                     ('phone', 'v2-phone-home', 380), ('trips', 'v2-phone-trips', 380)]:
     out[name] = webp(fit(Image.open(shots / f'{src}.png').convert('RGB'), w))
 from fontTools import subset
 from fontTools.ttLib import TTFont
