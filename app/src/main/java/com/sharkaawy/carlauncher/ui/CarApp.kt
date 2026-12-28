@@ -584,7 +584,7 @@ private fun FuelLine(a: com.sharkaawy.carlauncher.data.FuelAdvice, emptyKm: Int,
 /** The travel card: a break after hours of driving, the engine slowly heating, the next prayer. Calm, no sound. */
 /** The yearly licence ends soon: once 30 days before, once 7 days before. Renewing is done in the phone app. */
 @Composable
-private fun RenewBanner(days: Int, onOk: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RenewBanner(days: Int, onOk: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val tone = Color(if (days <= 7) 0xFFFF8A65 else 0xFFFFD54F)
     Row(
         modifier.fillMaxWidth(0.72f).clip(RoundedCornerShape(22.dp)).background(Color(0xF21B2440))

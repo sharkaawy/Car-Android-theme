@@ -87,3 +87,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 }
+
+// Screenshots (gradle -Pshots recordPaparazzi...): the screens in src/shots are drawn on the JVM, no device needed.
+if (providers.gradleProperty("shots").isPresent) {
+    apply(plugin = "app.cash.paparazzi")
+    android.sourceSets.getByName("test").java.srcDir("src/shots/kotlin")
+    dependencies { add("testImplementation", "junit:junit:4.13.2") }
+}

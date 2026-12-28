@@ -984,11 +984,17 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
 @Composable
 private fun NightSettings(vm: com.sharkaawy.carlauncher.CarCore) {
     val n by vm.night.collectAsStateWithLifecycle()
+    NightSettingsContent(n) { mode, from, to, dim -> vm.setNight(mode ?: n.mode, from ?: n.from, to ?: n.to, dim ?: n.dim) }
+}
+
+/** The night settings from a plain state (also drawn on its own for the screenshots); [set] gets only what changed. */
+@Composable
+internal fun NightSettingsContent(n: com.sharkaawy.carlauncher.CarCore.NightState, set: (mode: Int?, from: Int?, to: Int?, dim: Int?) -> Unit) {
     fun hm(m: Int) = String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60)
     Text(stringResource(R.string.night_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for ((m, label) in listOf(0 to R.string.night_off, 1 to R.string.night_sun, 2 to R.string.night_fixed)) {
-            GlassChip(n.mode == m, { vm.setNight(mode = m) }, Modifier.weight(1f)) {
+            GlassChip(n.mode == m, { set(m, null, null, null) }, Modifier.weight(1f)) {
                 Text(stringResource(label), Modifier.padding(vertical = 12.dp).fillMaxWidth(), fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     color = if (n.mode == m) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
             }
@@ -996,10 +1002,10 @@ private fun NightSettings(vm: com.sharkaawy.carlauncher.CarCore) {
     }
     if (n.mode != 0) {
         if (n.mode == 2 || n.sunset == null) {
-            Stepper(stringResource(R.string.night_from), n.from, "", format = { hm(it) }, step = 30) { vm.setNight(from = it) }
-            Stepper(stringResource(R.string.night_to), n.to, "", format = { hm(it) }, step = 30) { vm.setNight(to = it) }
+            Stepper(stringResource(R.string.night_from), n.from, "", format = { hm(it) }, step = 30) { set(null, it, null, null) }
+            Stepper(stringResource(R.string.night_to), n.to, "", format = { hm(it) }, step = 30) { set(null, null, it, null) }
         }
-        Stepper(stringResource(R.string.night_dim), n.dim, " %", step = 5) { vm.setNight(dim = it) }
+        Stepper(stringResource(R.string.night_dim), n.dim, " %", step = 5) { set(null, null, null, it) }
         val status = when {
             n.mode == 1 && n.sunset != null && n.sunrise != null -> stringResource(R.string.night_sun_times, hm(n.sunset!!), hm(n.sunrise!!))
             n.mode == 1 -> stringResource(R.string.night_no_place)

@@ -577,7 +577,7 @@ private fun FormDialog(title: String, onClose: () -> Unit, content: @Composable 
     }
 }
 
-private enum class CustFilter { All, Soon, Ended, Open }
+internal enum class CustFilter { All, Soon, Ended, Open }
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
@@ -820,7 +820,7 @@ private fun CustomerSheet(r: com.sharkaawy.carlauncher.shared.LicenseRow, format
 
 /** The owner's figures at a glance: income this month (against the month before), screens working, ending soon, ended, waiting requests. */
 @Composable
-private fun OwnerStatsCard(st: com.sharkaawy.carlauncher.shared.OwnerStats, onFilter: (CustFilter) -> Unit) {
+internal fun OwnerStatsCard(st: com.sharkaawy.carlauncher.shared.OwnerStats, onFilter: (CustFilter) -> Unit) {
     val cur = st.mainCurrency("OMR")
     val money = st.month[cur] ?: 0.0
     val pct = st.changePct(cur)

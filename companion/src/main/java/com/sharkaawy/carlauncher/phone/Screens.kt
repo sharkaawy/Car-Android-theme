@@ -139,7 +139,7 @@ import java.util.Date
 private val Night = Color(0xFF0A0E14)
 
 /** The car unit's palette (plum → indigo → blue, slightly deepened for night), as gradient stops. */
-private val PhoneBands: Array<Pair<Float, Color>> get() = PhoneLook.bandStops
+internal val PhoneBands: Array<Pair<Float, Color>> get() = PhoneLook.bandStops
 
 private val Cairo = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.cairo_regular, FontWeight.Normal),
@@ -1268,7 +1268,7 @@ internal fun CarSettingsBox() {
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -2446,27 +2446,41 @@ private fun TripPlanCard(now: Hub.CarNow?) {
     val car by Hub.carSet.collectAsStateWithLifecycle()
     val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
     val l100 = remember(trips) { trips?.trips?.let { com.sharkaawy.carlauncher.shared.TripPlan.highwayL100(it, today) } }
+    TripPlanContent(
+        kmText, { kmText = it.take(6); sp.edit().putString("km", kmText).apply() },
+        both, { both = !both; sp.edit().putBoolean("both", both).apply() },
+        speed, { speed = it; sp.edit().putInt("kmh", it).apply() },
+        l100, now?.rangeKm, car.tank, price?.toDouble(), currency, System.currentTimeMillis(),
+    )
+}
+
+/** The planner itself, from plain values (also drawn on its own for the screenshots). */
+@Composable
+internal fun TripPlanContent(
+    kmText: String, onKm: (String) -> Unit, both: Boolean, onBoth: () -> Unit, speed: Int, onSpeed: (Int) -> Unit,
+    l100: Double?, rangeKm: Int?, tank: Int?, price: Double?, currency: String, nowMs: Long,
+) {
     val km = kmText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 1.0..5000.0 }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(kmText, { kmText = it.take(6); sp.edit().putString("km", kmText).apply() }, Modifier.weight(1f), singleLine = true,
+                OutlinedTextField(kmText, onKm, Modifier.weight(1f), singleLine = true,
                     label = { Text(stringResource(R.string.tp_km)) }, suffix = { Text(stringResource(R.string.tp_km_unit)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
-                androidx.compose.material3.FilterChip(both, { both = !both; sp.edit().putBoolean("both", both).apply() }, label = { Text(stringResource(R.string.tp_both)) })
+                androidx.compose.material3.FilterChip(both, onBoth, label = { Text(stringResource(R.string.tp_both)) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tp_speed), Modifier.weight(1f), fontSize = 14.sp)
-                for (v in listOf(80, 100, 120)) androidx.compose.material3.FilterChip(speed == v, { speed = v; sp.edit().putInt("kmh", v).apply() },
+                for (v in listOf(80, 100, 120)) androidx.compose.material3.FilterChip(speed == v, { onSpeed(v) },
                     label = { Text("$v") }, modifier = Modifier.padding(start = 6.dp))
             }
             if (km == null) Text(stringResource(R.string.tp_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (l100 == null) Text(stringResource(R.string.tp_no_use), fontSize = 13.sp, color = PhoneColors.amber)
             else {
-                val p = com.sharkaawy.carlauncher.shared.TripPlan.plan(km, both, l100, now?.rangeKm, car.tank, speed, price?.toDouble())
+                val p = com.sharkaawy.carlauncher.shared.TripPlan.plan(km, both, l100, rangeKm, tank, speed, price)
                 fun f1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
                 fun hm(m: Int) = String.format(java.util.Locale.US, "%d:%02d", m / 60, m % 60)
-                val arrive = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + p.totalMin * 60_000L))
+                val arrive = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(nowMs + p.totalMin * 60_000L))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlanFigure(stringResource(R.string.tp_fuel), f1(p.liters) + " " + stringResource(R.string.tp_l), Modifier.weight(1f))
                     PlanFigure(stringResource(R.string.tp_cost), p.cost?.let { String.format(java.util.Locale.US, "%.2f", it) + " " + curSign(currency.ifBlank { stringResource(R.string.garage_cur_default) }) } ?: "--", Modifier.weight(1f))
@@ -2578,8 +2592,13 @@ private fun CarNotesSettings() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var maint by remember { mutableStateOf(CarNotes.maintOn(ctx)) }
     var month by remember { mutableStateOf(CarNotes.monthOn(ctx)) }
-    NoteRow(maint, R.string.notes_maint, R.string.notes_maint_hint) { maint = it; CarNotes.setMaintOn(ctx, it) }
-    NoteRow(month, R.string.notes_month, R.string.notes_month_hint) { month = it; CarNotes.setMonthOn(ctx, it) }
+    CarNotesContent(maint, month, { maint = it; CarNotes.setMaintOn(ctx, it) }, { month = it; CarNotes.setMonthOn(ctx, it) })
+}
+
+@Composable
+internal fun CarNotesContent(maint: Boolean, month: Boolean, onMaint: (Boolean) -> Unit, onMonth: (Boolean) -> Unit) {
+    NoteRow(maint, R.string.notes_maint, R.string.notes_maint_hint, onMaint)
+    NoteRow(month, R.string.notes_month, R.string.notes_month_hint, onMonth)
 }
 
 @Composable
