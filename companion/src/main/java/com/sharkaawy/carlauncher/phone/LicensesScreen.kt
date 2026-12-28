@@ -832,7 +832,7 @@ internal fun OwnerStatsCard(st: com.sharkaawy.carlauncher.shared.OwnerStats, onF
                     Text(stringResource(R.string.own_income), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(amount(money) + " " + curSign(cur), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 }
-                if (pct != null) Text((if (pct >= 0) "+" else "") + pct + "%", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                if (pct != null) Text("\u200E" + (if (pct >= 0) "+" else "") + pct + "%", fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     color = if (pct >= 0) PhoneColors.green else DangerColor)
             }
             val others = st.month.filterKeys { it != cur }.filterValues { it > 0 }

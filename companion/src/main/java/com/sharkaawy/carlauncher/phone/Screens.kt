@@ -2480,7 +2480,7 @@ internal fun TripPlanContent(
                 val p = com.sharkaawy.carlauncher.shared.TripPlan.plan(km, both, l100, rangeKm, tank, speed, price)
                 fun f1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
                 fun hm(m: Int) = String.format(java.util.Locale.US, "%d:%02d", m / 60, m % 60)
-                val arrive = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(nowMs + p.totalMin * 60_000L))
+                val arrive = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(nowMs + p.totalMin * 60_000L))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlanFigure(stringResource(R.string.tp_fuel), f1(p.liters) + " " + stringResource(R.string.tp_l), Modifier.weight(1f))
                     PlanFigure(stringResource(R.string.tp_cost), p.cost?.let { String.format(java.util.Locale.US, "%.2f", it) + " " + curSign(currency.ifBlank { stringResource(R.string.garage_cur_default) }) } ?: "--", Modifier.weight(1f))
@@ -2494,7 +2494,7 @@ internal fun TripPlanContent(
                     else -> stringResource(R.string.tp_stops, p.stops)
                 }
                 Text(fuelLine, fontSize = 14.sp, color = if (p.enoughNow == true) PhoneColors.green else PhoneColors.amber)
-                Text(stringResource(R.string.tp_detail, f1(p.km), f1(l100), p.rests, arrive), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.tp_detail, String.format(java.util.Locale.US, "%,.0f", p.km), f1(l100), p.rests, arrive), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -2603,7 +2603,7 @@ internal fun CarNotesContent(maint: Boolean, month: Boolean, onMaint: (Boolean) 
 
 @Composable
 private fun NoteRow(on: Boolean, title: Int, hint: Int, set: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(stringResource(hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

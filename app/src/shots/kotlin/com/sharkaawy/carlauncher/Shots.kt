@@ -48,7 +48,17 @@ abstract class UnitShots(private val lang: String) {
 
     @Composable
     private fun Frame(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-        CompositionLocalProvider(LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        // as the app does: the words in the language, the numbers always 0-9
+        val base = androidx.compose.ui.platform.LocalContext.current
+        val cfg = android.content.res.Configuration(base.resources.configuration).apply {
+            setLocale(com.sharkaawy.carlauncher.shared.LatinDigits.of(java.util.Locale(lang), 34))
+        }
+        val ctx = base.createConfigurationContext(cfg)
+        CompositionLocalProvider(
+            LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+            androidx.compose.ui.platform.LocalContext provides ctx,
+            androidx.compose.ui.platform.LocalConfiguration provides cfg,
+        ) {
             CarTheme(Accents[0], appFontFamily()) {
                 Box(Modifier.fillMaxSize()) {
                     StepBackground()
