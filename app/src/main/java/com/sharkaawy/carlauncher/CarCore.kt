@@ -1126,6 +1126,23 @@ class CarCore(private val app: Application) {
 
     fun refreshTheme() { _themeStatus.value = computeTheme() }
 
+    /** Grows when the notice was seen, and every hour (a day can pass into the next stage while the screen stays on). */
+    private val _renewTick = MutableStateFlow(0)
+    private val renewLoop = scope.launch { while (true) { kotlinx.coroutines.delay(3_600_000); _renewTick.value = _renewTick.value + 1 } }
+    /** Days left on a yearly licence when the screen should say so now (30 and 7 days before the end, once each), else null. */
+    val renewNotice: StateFlow<Int?> = combine(_themeStatus, _renewTick) { st, _ ->
+        val lic = st as? com.sharkaawy.carlauncher.data.ThemeStatus.Licensed
+        val now = System.currentTimeMillis()
+        if (lic == null || lic.expiresMs <= 0L || lic.graceDaysLeft >= 0) null
+        else if (com.sharkaawy.carlauncher.shared.RenewNotice.due(lic.expiresMs, now, prefs.renewTold) == 0) null
+        else com.sharkaawy.carlauncher.shared.RenewNotice.daysLeft(lic.expiresMs, now)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+    fun renewNoticeSeen() {
+        val lic = _themeStatus.value as? com.sharkaawy.carlauncher.data.ThemeStatus.Licensed ?: return
+        prefs.renewTold = com.sharkaawy.carlauncher.shared.RenewNotice.mark(lic.expiresMs, com.sharkaawy.carlauncher.shared.RenewNotice.stage(lic.expiresMs, System.currentTimeMillis()))
+        _renewTick.value = _renewTick.value + 1
+    }
+
     /** Null when the licence was installed; otherwise "bad", "device" (made for another unit) or "nokey". */
     fun installLicense(text: String): String? {
         val key = com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY

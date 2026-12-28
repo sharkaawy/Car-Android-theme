@@ -1212,4 +1212,14 @@
     <string name="own_soon">تنتهي خلال 30 يومًا</string>
     <string name="own_ended">منتهية</string>
     <string name="own_line">ظهرت هذا الأسبوع: %1$d · جديدة هذا الشهر: %2$d · طلبات بانتظارك: %3$d</string>
+    <string name="renew_notif_channel">تجديد الترخيص</string>
+    <plurals name="renew_notif_title">
+        <item quantity="zero">ينتهي ترخيص شاشتك بعد %1$d يوم</item>
+        <item quantity="one">ينتهي ترخيص شاشتك بعد يوم واحد</item>
+        <item quantity="two">ينتهي ترخيص شاشتك بعد يومين</item>
+        <item quantity="few">ينتهي ترخيص شاشتك بعد %1$d أيام</item>
+        <item quantity="many">ينتهي ترخيص شاشتك بعد %1$d يومًا</item>
+        <item quantity="other">ينتهي ترخيص شاشتك بعد %1$d يوم</item>
+    </plurals>
+    <string name="renew_notif_text">جدّده من هنا قبل انتهائه: أرسل إيصال الدفع، وتُضاف السنة الجديدة إلى الشاشة تلقائيًا.</string>
 </resources>

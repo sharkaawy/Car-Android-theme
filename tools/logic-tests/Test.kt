@@ -1909,6 +1909,18 @@ fun onlineLicenseTests() {
     eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
     val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
     check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    // telling the customer that a yearly licence ends soon
+    run {
+        val D = 86_400_000L; val now = 1_800_000_000_000L
+        eq("stages", listOf(RenewNotice.stage(now + 40 * D, now), RenewNotice.stage(now + 30 * D, now), RenewNotice.stage(now + 7 * D, now), RenewNotice.stage(now - D, now), RenewNotice.stage(0L, now)), listOf(0, 30, 7, 0, 0))
+        val exp = now + 20 * D
+        eq("first time at 30", RenewNotice.due(exp, now, null), 30)
+        eq("told once", RenewNotice.due(exp, now, RenewNotice.mark(exp, 30)), 0)
+        eq("then at 7", RenewNotice.due(exp, exp - 6 * D, RenewNotice.mark(exp, 30)), 7)
+        eq("not twice at 7", RenewNotice.due(exp, exp - 3 * D, RenewNotice.mark(exp, 7)), 0)
+        eq("a renewal starts over", RenewNotice.due(exp + 365 * D, exp + 340 * D, RenewNotice.mark(exp, 7)), 30)
+        eq("days left", RenewNotice.daysLeft(now + 20 * D - 1000, now), 20)
+    }
     // the owner's figures
     run {
         val st = OwnerStats.parse(org.json.JSONObject("""{"active":5,"soon":2,"ended":1,"seen7":4,"newMonth":1,"month":{"OMR":39,"USD":10},"prev":{"OMR":30},"waiting":3}"""))!!

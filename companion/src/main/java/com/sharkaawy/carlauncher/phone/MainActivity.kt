@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         /** A notification opens this page: [TAB_MAINT] the service list, [TAB_TRIPS] the trips. */
         const val EXTRA_TAB = "open_tab"
         const val TAB_TRIPS = 3
+        const val TAB_LICENCE = 5
         const val TAB_MAINT = 13
     }
 

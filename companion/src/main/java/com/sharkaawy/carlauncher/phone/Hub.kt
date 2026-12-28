@@ -131,7 +131,12 @@ object Hub {
     fun refreshDevice() {
         val u = _unit.value ?: run { _device.value = null; return }
         scope.launch {
-            try { _device.value = UnitClient.device(u.host, u.port, u.token) } catch (e: Exception) { _device.value = null }
+            try {
+                val d = UnitClient.device(u.host, u.port, u.token)
+                _device.value = d
+                // the end of a yearly licence, kept for the renewal notice (0 = open, ended or not licensed)
+                CarNotes.setLicenceEnd(app, if (d.status == DeviceStatus.LICENSED && d.graceDaysLeft < 0) d.expiresMs else 0L)
+            } catch (e: Exception) { _device.value = null }
         }
     }
 

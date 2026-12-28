@@ -130,6 +130,28 @@ eq('an exception switches one off for this licence', (await reply(DEV2)).json.fe
 eq('the list carries the switch for everyone', (await adm({ action: 'list' })).body.featuresAll, ['live', 'rec']);
 await adm({ action: 'featuresAll', features: [] });
 {
+  // renewal reminder in the customer's chat: 30 days, then 7, once each; a renewal starts over
+  const RDEV = 'AB99-CD88-EF77', tNow = Date.now();
+  sql.prepare("INSERT INTO licenses(id,device,name,type,exp,status,created) VALUES(?,?,?,?,?,?,?)").run('RENEW-TEST-0001', RDEV, 'R', 'annual', tNow + 20 * 86400000, 'active', tNow);
+  const nMsgs = () => sql.prepare("SELECT COUNT(*) AS n FROM chat_msgs m JOIN chats c ON c.id=m.chat WHERE c.device=? AND m.sender='o'").get(RDEV).n;
+  await reply(RDEV);
+  eq('no chat: nothing sent', sql.prepare("SELECT v FROM meta WHERE k='renew_sent:RENEW-TEST-0001'").get(), undefined);
+  sql.prepare("INSERT INTO chats(created,last,device,status) VALUES(?,?,?,?)").run(tNow, tNow, RDEV, 'closed');
+  await reply(RDEV);
+  eq('30 days: one note', nMsgs(), 1);
+  eq('the note says the days', /20/.test(sql.prepare("SELECT body FROM chat_msgs m JOIN chats c ON c.id=m.chat WHERE c.device=?").get(RDEV).body), true);
+  eq('a closed chat opens again', sql.prepare("SELECT status FROM chats WHERE device=?").get(RDEV).status, 'open');
+  await reply(RDEV);
+  eq('only once per stage', nMsgs(), 1);
+  sql.prepare("UPDATE licenses SET exp=? WHERE id='RENEW-TEST-0001'").run(tNow + 5 * 86400000);
+  await reply(RDEV);
+  eq('7 days: a second note', nMsgs(), 2);
+  sql.prepare("UPDATE licenses SET exp=? WHERE id='RENEW-TEST-0001'").run(tNow + 380 * 86400000);
+  await reply(RDEV);
+  eq('renewed: no note', nMsgs(), 2);
+  sql.prepare("DELETE FROM licenses WHERE id='RENEW-TEST-0001'").run();
+}
+{
   // the owner's figures at a glance
   const st0 = (await adm({ action: 'list' })).body.stats;
   eq('stats are in the list', true && st0 && typeof st0.active === 'number' && typeof st0.month === 'object' && typeof st0.waiting === 'number', true);

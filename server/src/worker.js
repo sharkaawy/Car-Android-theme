@@ -142,7 +142,7 @@ async function logout(env, req) {
   return json({ ok: true });
 }
 
-async function check(env, req) {
+async function check(env, req, ctx) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400); }
   const dev = String(b.dev || '');
@@ -166,12 +166,41 @@ async function check(env, req) {
     if (lic.file && payload.status === 'active') payload.lic = String(lic.file).slice(0, 8192);
     // The extra tools the owner switched on for this licence (signed with the rest, so the screen can trust it).
     if (payload.status === 'active') payload.features = effectiveFeatures(lic.features, await featuresAll(env));
+    if (payload.status === 'active' && lic.type === 'annual') await renewReminder(env, ctx, lic, now);
   }
   const typedNotes = await meta(env, 'notes');
   if (latest && latest.code) payload.latest = typedNotes ? { ...latest, notes: String(typedNotes).slice(0, 2000) } : latest;
   const base = await meta(env, 'base');
   if (base) payload.base = base;
   return new Response(await signReply(env, payload), { headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+}
+
+/** How close a yearly licence is to its end: 30 (within 30 days), 7 (within 7 days) or 0 (further, or already ended). */
+function renewStage(exp, now) {
+  const days = Math.ceil((exp - now) / DAY);
+  return days <= 0 ? 0 : days <= 7 ? 7 : days <= 30 ? 30 : 0;
+}
+
+/**
+ * When the screen of a yearly licence checks in 30 and again 7 days before its end, a note from the owner goes into that customer's
+ * chat (the newest open chat of that screen), once per stage and per end date: a renewal moves the end date, so the next year starts over.
+ */
+async function renewReminder(env, ctx, lic, now) {
+  const stage = renewStage(lic.exp, now);
+  if (!stage) return;
+  const key = 'renew_sent:' + lic.id;
+  const sent = String((await meta(env, key)) || '');
+  const [sentExp, sentStage] = sent.split(':').map(Number);
+  if (sentExp === lic.exp && sentStage && sentStage <= stage) return;
+  const chat = await env.DB.prepare("SELECT id FROM chats WHERE device=?1 AND status NOT IN ('merged','blocked') ORDER BY last DESC LIMIT 1").bind(lic.device).first();
+  if (!chat) return;
+  const days = Math.ceil((lic.exp - now) / DAY);
+  const body = `تذكير: ينتهي ترخيص شاشتك بعد ${days} ${days <= 10 && days > 2 ? 'أيام' : 'يومًا'}. يمكنك التجديد من التطبيق: الترخيص ثم «تجديد الترخيص».\nReminder: your screen's licence ends in ${days} day${days === 1 ? '' : 's'}. Renew it in the app: Licence, then "Renew".`;
+  await env.DB.prepare("INSERT INTO chat_msgs(chat, created, sender, body) VALUES(?1, ?2, 'o', ?3)").bind(chat.id, now, body).run();
+  await env.DB.prepare("UPDATE chats SET last=?2, un_c=un_c+1, status=CASE WHEN status='closed' THEN 'open' ELSE status END WHERE id=?1").bind(chat.id, now).run();
+  await env.DB.prepare("INSERT INTO meta(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2").bind(key, `${lic.exp}:${stage}`).run();
+  const m = await env.DB.prepare("SELECT id FROM chat_msgs WHERE chat=?1 AND sender='o' ORDER BY id DESC LIMIT 1").bind(chat.id).first();
+  await later(ctx, () => pushToCustomer(env, chat.id, body, m.id));
 }
 
 async function verifyOwner(env, text, sigHex) {
@@ -1724,7 +1753,7 @@ async function route(request, env, ctx) {
   if (request.method === 'GET' && cf) return await chatFileGet(env, cf[1]);
   if (request.method !== 'POST') return json({ error: 'not found' }, 404);
   try {
-    if (url.pathname === '/api/check') return await check(env, request);
+    if (url.pathname === '/api/check') return await check(env, request, ctx);
     if (url.pathname === '/api/admin') return await admin(env, request, ctx);
     if (url.pathname === '/api/account/login') return await login(env, request);
     if (url.pathname === '/api/account/licenses') return await myLicenses(env, request);

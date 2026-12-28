@@ -1200,4 +1200,10 @@
     <string name="own_soon">End in 30 days</string>
     <string name="own_ended">Ended</string>
     <string name="own_line">Seen this week: %1$d · new this month: %2$d · requests waiting: %3$d</string>
+    <string name="renew_notif_channel">Licence renewal</string>
+    <plurals name="renew_notif_title">
+        <item quantity="one">Your screen\'s licence ends in %1$d day</item>
+        <item quantity="other">Your screen\'s licence ends in %1$d days</item>
+    </plurals>
+    <string name="renew_notif_text">Renew it here before it ends: send the payment receipt and the new year is added to the screen by itself.</string>
 </resources>

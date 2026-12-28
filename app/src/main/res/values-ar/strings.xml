@@ -963,4 +963,15 @@
     <string name="night_fixed_times">يوميًا من %1$s إلى %2$s</string>
     <string name="night_now_on">التعتيم مفعّل الآن</string>
     <string name="night_now_off">غير مفعّل الآن</string>
+    <plurals name="renew_banner_title">
+        <item quantity="zero">ينتهي الترخيص بعد %1$d يوم</item>
+        <item quantity="one">ينتهي الترخيص بعد يوم واحد</item>
+        <item quantity="two">ينتهي الترخيص بعد يومين</item>
+        <item quantity="few">ينتهي الترخيص بعد %1$d أيام</item>
+        <item quantity="many">ينتهي الترخيص بعد %1$d يومًا</item>
+        <item quantity="other">ينتهي الترخيص بعد %1$d يوم</item>
+    </plurals>
+    <string name="renew_banner_body">جدّده من تطبيق الهاتف: الترخيص ثم «تجديد». يبقى المظهر كما هو حتى تاريخ الانتهاء.</string>
+    <string name="renew_banner_details">التفاصيل</string>
+    <string name="renew_banner_ok">حسنًا</string>
 </resources>

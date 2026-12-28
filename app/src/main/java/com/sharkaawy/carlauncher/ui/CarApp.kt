@@ -276,6 +276,10 @@ fun CarApp(vm: CarCore) {
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
             )
         }
+        val renewDays by vm.renewNotice.collectAsStateWithLifecycle()
+        if (alert == null && serviceBanner == null && travel == null) renewDays?.let { d ->
+            RenewBanner(d, onOk = vm::renewNoticeSeen, onOpen = { vm.renewNoticeSeen(); page = Page.Settings.ordinal }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+        }
         // night dimming: a dark veil over everything (it takes no touches)
         val veil by vm.nightVeil.collectAsStateWithLifecycle()
         if (veil > 0f) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = veil)))
@@ -578,6 +582,28 @@ private fun FuelLine(a: com.sharkaawy.carlauncher.data.FuelAdvice, emptyKm: Int,
 }
 
 /** The travel card: a break after hours of driving, the engine slowly heating, the next prayer. Calm, no sound. */
+/** The yearly licence ends soon: once 30 days before, once 7 days before. Renewing is done in the phone app. */
+@Composable
+private fun RenewBanner(days: Int, onOk: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val tone = Color(if (days <= 7) 0xFFFF8A65 else 0xFFFFD54F)
+    Row(
+        modifier.fillMaxWidth(0.72f).clip(RoundedCornerShape(22.dp)).background(Color(0xF21B2440))
+            .border(1.5.dp, tone, RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(androidx.compose.ui.res.pluralStringResource(R.plurals.renew_banner_title, days, days), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = tone)
+            Text(stringResource(R.string.renew_banner_body), fontSize = 17.sp)
+        }
+        Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onOpen).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.renew_banner_details), fontSize = 17.sp)
+        }
+        Box(Modifier.clip(RoundedCornerShape(14.dp)).background(tone).clickable(onClick = onOk).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.renew_banner_ok), fontSize = 17.sp, color = Color(0xFF10221A), fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 @Composable
 private fun TravelBanner(card: com.sharkaawy.carlauncher.CarCore.TravelCard, onOk: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
     val t = travelText(LocalContext.current, card)

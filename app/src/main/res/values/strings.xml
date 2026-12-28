@@ -963,4 +963,11 @@
     <string name="night_fixed_times">Every day from %1$s to %2$s</string>
     <string name="night_now_on">dimmed now</string>
     <string name="night_now_off">not dimmed now</string>
+    <plurals name="renew_banner_title">
+        <item quantity="one">The licence ends in %1$d day</item>
+        <item quantity="other">The licence ends in %1$d days</item>
+    </plurals>
+    <string name="renew_banner_body">Renew it from the phone app: Licence, then Renew. The look stays as it is until the end date.</string>
+    <string name="renew_banner_details">Details</string>
+    <string name="renew_banner_ok">OK</string>
 </resources>

@@ -310,6 +310,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("gauge_style", 1)
         set(v) = sp.edit().putInt("gauge_style", v).apply()
 
+    /** The renewal notice told on this screen ("end:stage", see RenewNotice). */
+    var renewTold: String?
+        get() = sp.getString("renew_told", null)
+        set(v) = sp.edit().putString("renew_told", v).apply()
+
     /** Night dimming: 0 off, 1 with sunset and sunrise, 2 fixed times (see NightMode); the window in minutes after midnight; the dim level in percent. */
     var nightMode: Int
         get() = sp.getInt("night_mode", 0)

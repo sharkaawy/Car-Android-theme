@@ -13,6 +13,7 @@ import com.sharkaawy.carlauncher.shared.MaintPlan
 import com.sharkaawy.carlauncher.shared.MaintState
 import com.sharkaawy.carlauncher.shared.MaintSync
 import com.sharkaawy.carlauncher.shared.MonthReport
+import com.sharkaawy.carlauncher.shared.RenewNotice
 import com.sharkaawy.carlauncher.shared.TripsCsv
 import java.util.Locale
 
@@ -23,6 +24,7 @@ import java.util.Locale
 internal object CarNotes {
     private const val CHANNEL_MAINT = "maint"
     private const val CHANNEL_MONTH = "month"
+    private const val CHANNEL_RENEW = "renew"
     private const val DAY = 86_400_000L
 
     private fun prefs(c: Context) = c.getSharedPreferences("car_notes", 0)
@@ -34,6 +36,32 @@ internal object CarNotes {
     fun run(c: Context) {
         runCatching { maint(c) }
         runCatching { month(c) }
+        runCatching { renew(c) }
+    }
+
+    /** The paired screen's yearly licence end, as it last said (0 = none); a change is looked at right away. */
+    fun setLicenceEnd(c: Context, expMs: Long) {
+        if (prefs(c).getLong("lic_exp", -1L) != expMs) prefs(c).edit().putLong("lic_exp", expMs).apply()
+        runCatching { renew(c) }
+    }
+
+    /** The screen's yearly licence ends in 30 days, then in 7: told once each, opening the licence page. */
+    private fun renew(c: Context) {
+        val nm = NotificationManagerCompat.from(c)
+        val exp = prefs(c).getLong("lic_exp", 0L)
+        val now = System.currentTimeMillis()
+        val stage = RenewNotice.due(exp, now, prefs(c).getString("lic_told", null))
+        if (stage == 0 || !nm.areNotificationsEnabled()) return
+        channel(c, CHANNEL_RENEW, R.string.renew_notif_channel)
+        val days = RenewNotice.daysLeft(exp, now)
+        val n = NotificationCompat.Builder(c, CHANNEL_RENEW)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(c.resources.getQuantityString(R.plurals.renew_notif_title, days, days))
+            .setContentText(c.getString(R.string.renew_notif_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(c.getString(R.string.renew_notif_text)))
+            .setColor(if (stage == 7) 0xFFE53935.toInt() else 0xFFFB8C00.toInt())
+            .setAutoCancel(true).setContentIntent(open(c, MainActivity.TAB_LICENCE, 32)).build()
+        try { nm.notify(CHANNEL_RENEW.hashCode(), n); prefs(c).edit().putString("lic_told", RenewNotice.mark(exp, stage)).apply() } catch (_: SecurityException) { }
     }
 
     private fun channel(c: Context, id: String, name: Int) {
