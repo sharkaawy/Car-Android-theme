@@ -44,6 +44,14 @@ class MainActivity : ComponentActivity() {
     private fun openChat(intent: Intent?) {
         if (intent?.getBooleanExtra(ChatAlarm.EXTRA_OPEN, false) == true) { tab = 15; intent.removeExtra(ChatAlarm.EXTRA_OPEN) }
         if (intent?.getBooleanExtra(NoticeHub.EXTRA_OPEN, false) == true) { tab = 17; intent.removeExtra(NoticeHub.EXTRA_OPEN) }
+        intent?.getIntExtra(EXTRA_TAB, -1)?.takeIf { it >= 0 }?.let { tab = it; intent.removeExtra(EXTRA_TAB) }
+    }
+
+    companion object {
+        /** A notification opens this page: [TAB_MAINT] the service list, [TAB_TRIPS] the trips. */
+        const val EXTRA_TAB = "open_tab"
+        const val TAB_TRIPS = 3
+        const val TAB_MAINT = 13
     }
 
     /** "Share" from another app: the files go straight to the unit and the Files tab opens to show them going. */

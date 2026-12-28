@@ -1173,4 +1173,20 @@
     <string name="cust_tool_hint">تظهر فقط على شاشة مفعّلة وترخيصها سارٍ، ولا تظهر في التجربة المجانية. ويصل أي تغيير إلى الشاشة عند فحصها التالي عبر الإنترنت.</string>
     <string name="cust_tools_all">أدوات إضافية لكل العملاء</string>
     <string name="cust_tools_all_hint">تنطبق على كل شاشة مفعّلة. ويمكن أن يختلف ترخيص بعينه: افتحه واختر «مفعّل» أو «موقوف». ولا تظهر في التجربة المجانية.</string>
+    <string name="maint_notif_channel">تذكير الصيانة</string>
+    <string name="maint_notif_soon">اقترب موعد %1$s</string>
+    <string name="maint_notif_over">حان موعد %1$s</string>
+    <string name="month_notif_channel">التقرير الشهري</string>
+    <string name="month_notif_title">سيارتك في %1$s</string>
+    <string name="month_notif_km">%1$s كم</string>
+    <string name="month_notif_trips">%1$d رحلة</string>
+    <string name="month_notif_l100">%1$s لتر/100 كم</string>
+    <string name="month_notif_cost">%1$s %2$s مصروفات</string>
+    <string name="month_notif_vs">المسافة %1$s عن %2$s</string>
+    <string name="month_notif_score">نقاط القيادة: %1$d/100</string>
+    <string name="notes_title">تنبيهات السيارة</string>
+    <string name="notes_maint">تذكير مواعيد الصيانة</string>
+    <string name="notes_maint_hint">عند اقتراب موعد أي بند أو حلوله، بحسب عدّاد الشاشة. ويُذكَّر بالبند المتأخر مرة أخرى بعد أسبوع.</string>
+    <string name="notes_month">التقرير الشهري</string>
+    <string name="notes_month_hint">في أول كل شهر: المسافة والرحلات واستهلاك الوقود والمصروفات للشهر الماضي، مقارنةً بالشهر الذي قبله.</string>
 </resources>

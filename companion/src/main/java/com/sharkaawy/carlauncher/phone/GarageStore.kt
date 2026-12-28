@@ -41,6 +41,7 @@ object GarageStore {
         _data.value = runCatching { PhoneDb.get(a).garage() }.getOrDefault(GData())
         GarageAlarm.schedule(a)
         GarageAlarm.notifyDue(a)
+        Thread { CarNotes.run(a) }.start()
     }
 
     fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
@@ -151,6 +152,7 @@ class GarageReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == Intent.ACTION_BOOT_COMPLETED) GarageAlarm.schedule(c)
         GarageAlarm.notifyDue(c)
+        val app = c.applicationContext; val done = goAsync(); Thread { try { CarNotes.run(app) } finally { done.finish() } }.start()
     }
 }
 

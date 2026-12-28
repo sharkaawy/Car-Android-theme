@@ -1909,6 +1909,27 @@ fun onlineLicenseTests() {
     eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
     val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
     check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    // the car's own notifications on the phone
+    run {
+        val S = MaintState.SOON; val O = MaintState.OVERDUE; val K = MaintState.OK
+        eq("new soon and overdue items are told", MaintAlert.due(mapOf("oil" to S, "tires" to O, "air" to K), emptyMap(), 100), listOf("oil", "tires"))
+        eq("told once while it stays", MaintAlert.due(mapOf("oil" to S), mapOf("oil" to MaintAlert.mark(S, 100)), 103), emptyList<String>())
+        eq("getting worse is told", MaintAlert.due(mapOf("oil" to O), mapOf("oil" to MaintAlert.mark(S, 100)), 101), listOf("oil"))
+        eq("overdue again after a week", MaintAlert.due(mapOf("oil" to O), mapOf("oil" to MaintAlert.mark(O, 100)), 107), listOf("oil"))
+        eq("done: its mark goes", MaintAlert.cleared(mapOf("oil" to K), mapOf("oil" to MaintAlert.mark(O, 100))), listOf("oil"))
+        eq("report due for last month", MonthReport.dueMonth("2027-01-01", "2026-11"), "2026-12")
+        eq("not twice", MonthReport.dueMonth("2027-01-14", "2026-12"), null)
+        eq("first ever", MonthReport.dueMonth("2026-12-28", null), "2026-11")
+        val tr = listOf(
+            PhoneTrip("2026-11-02 08:00", "08:30", 30, 20f, 40, 80, 90, 3000, 10f, 2f, ecoScore = 80),
+            PhoneTrip("2026-11-05 08:00", "08:30", 30, 60f, 60, 100, 90, 3000, 8f, 4.8f, ecoScore = 60),
+            PhoneTrip("2026-10-05 08:00", "08:30", 30, 50f, 60, 100, 90, 3000, 8f, 4f),
+        )
+        val sm = MonthReport.summary(tr, "2026-11", 10.0, 0.25f)
+        eq("month summary", listOf(sm.trips, sm.km, sm.minutes, sm.score), listOf<Any?>(2, 80f, 60, 65))
+        check("month fuel", sm.l100 != null && kotlin.math.abs(sm.l100!! - 8.5f) < 0.01f && kotlin.math.abs(sm.fuelCost!! - 1.7) < 0.001)
+        eq("change against the month before", MonthReport.changePct(sm.km, MonthReport.summary(tr, "2026-10", 0.0, null).km), 60)
+    }
     // a licence's own choice of the extra tools, as the owner app reads and writes it
     val lr = LicenseRow("L1", "D", "", "open", 0, -1, "active", "", 0, 0, 0, "", "live,-rec")
     check("own choices read", lr.own("live") == true && lr.own("rec") == false)

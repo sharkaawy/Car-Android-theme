@@ -1177,6 +1177,7 @@ private fun SettingsTab(onTab: (Int) -> Unit) {
             }
         }
         item { SettingsSection(stringResource(R.string.colour_title)) { ColourSettings() } }
+        item { SettingsSection(stringResource(R.string.notes_title)) { CarNotesSettings() } }
         item {
             SettingsSection(stringResource(R.string.settings_unit)) {
                 val u = unit
@@ -1838,7 +1839,7 @@ private fun monthTitle(ym: String): String {
 
 private fun fmt1(v: Float) = String.format(java.util.Locale.US, "%.1f", v)
 
-private fun maintName(id: String): Int = when (id) {
+internal fun maintName(id: String): Int = when (id) {
     "oil" -> R.string.maint_oil; "tires" -> R.string.maint_tires; "air_filter" -> R.string.maint_air_filter; "cabin_filter" -> R.string.maint_cabin_filter
     "brakes" -> R.string.maint_brakes; "brake_fluid" -> R.string.maint_brake_fluid; "coolant" -> R.string.maint_coolant; else -> R.string.maint_inspection
 }
@@ -2502,4 +2503,25 @@ private fun JourneyDialog(j: com.sharkaawy.carlauncher.shared.Journey, onClose: 
         },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.trips_settings_done)) } },
     )
+}
+
+/** The car's own notifications on this phone: service coming due, and last month's report. */
+@Composable
+private fun CarNotesSettings() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var maint by remember { mutableStateOf(CarNotes.maintOn(ctx)) }
+    var month by remember { mutableStateOf(CarNotes.monthOn(ctx)) }
+    NoteRow(maint, R.string.notes_maint, R.string.notes_maint_hint) { maint = it; CarNotes.setMaintOn(ctx, it) }
+    NoteRow(month, R.string.notes_month, R.string.notes_month_hint) { month = it; CarNotes.setMonthOn(ctx, it) }
+}
+
+@Composable
+private fun NoteRow(on: Boolean, title: Int, hint: Int, set: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(on, set)
+    }
 }

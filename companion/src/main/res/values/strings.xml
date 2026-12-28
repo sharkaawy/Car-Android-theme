@@ -1161,4 +1161,20 @@
     <string name="cust_tool_hint">Shown only on an activated screen in good standing (never in the free trial). A change reaches the screen on its next online check.</string>
     <string name="cust_tools_all">Extra tools for every customer</string>
     <string name="cust_tools_all_hint">For every activated screen. A licence can differ: open it and choose On or Off. Never shown in the free trial.</string>
+    <string name="maint_notif_channel">Service reminders</string>
+    <string name="maint_notif_soon">%1$s is coming up</string>
+    <string name="maint_notif_over">%1$s is due</string>
+    <string name="month_notif_channel">Monthly report</string>
+    <string name="month_notif_title">Your car in %1$s</string>
+    <string name="month_notif_km">%1$s km</string>
+    <string name="month_notif_trips">%1$d trips</string>
+    <string name="month_notif_l100">%1$s L/100 km</string>
+    <string name="month_notif_cost">%1$s %2$s spent</string>
+    <string name="month_notif_vs">Distance %1$s on %2$s</string>
+    <string name="month_notif_score">Driving score: %1$d/100</string>
+    <string name="notes_title">Car notifications</string>
+    <string name="notes_maint">Service reminders</string>
+    <string name="notes_maint_hint">When an item is coming up or is due, from the screen\'s odometer. An overdue item is mentioned again a week later.</string>
+    <string name="notes_month">Monthly report</string>
+    <string name="notes_month_hint">On the first day of each month: distance, trips, fuel use and costs of the month before, set against the one before it.</string>
 </resources>
