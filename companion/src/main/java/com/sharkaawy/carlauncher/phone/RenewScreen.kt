@@ -158,7 +158,7 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
         item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         // The quickest way to reach the owner: a question or a technical problem goes as the first message of the chat,
         // tagged with its kind (a problem also carries the app and phone versions); the answer comes back there.
-        item { AskCard(onTab) }
+        item { AskCard(onTab, plans?.whatsapp.orEmpty().filter { it.isDigit() }, plans?.email.orEmpty().trim(), ::open) }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -292,9 +292,10 @@ internal fun RenewalsPanel() {
 
 /** A question or a technical problem: its kind, the words, and send; it opens the chat where the message goes and the answer comes. */
 @Composable
-private fun AskCard(onTab: (Int) -> Unit) {
+private fun AskCard(onTab: (Int) -> Unit, whatsapp: String, mail: String, open: (String) -> Unit) {
     var tech by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
+    val ask by ChatHub.ask.collectAsStateWithLifecycle()
     val tagQ = stringResource(R.string.ask_tag_question)
     val tagT = stringResource(R.string.ask_tag_tech)
     val appV = stringResource(R.string.ask_app_v, BuildConfig.VERSION_NAME)
@@ -309,19 +310,35 @@ private fun AskCard(onTab: (Int) -> Unit) {
             }
             Text(stringResource(if (tech) R.string.ask_hint_tech else R.string.ask_hint_question), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
-                text, { text = it.take(1000) }, Modifier.fillMaxWidth(),
+                text, { text = it.take(1000); ChatHub.clearAsk() }, Modifier.fillMaxWidth(),
                 label = { Text(stringResource(if (tech) R.string.ask_field_tech else R.string.ask_field_question)) }, minLines = 3, maxLines = 6,
             )
+            val sending = ask is ChatHub.Ask.Sending
             Button(
                 {
                     val tail = if (tech) "\n—\n$appV · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}" else ""
-                    ChatHub.pending = "【" + (if (tech) tagT else tagQ) + "】\n" + text.trim() + tail
-                    text = ""
-                    onTab(15)
+                    ChatHub.askFromContact("【" + (if (tech) tagT else tagQ) + "】\n" + text.trim() + tail)
                 },
-                Modifier.fillMaxWidth(), enabled = text.trim().length >= 3,
-            ) { Text(stringResource(R.string.ask_send)) }
-            TextButton({ onTab(15) }, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.chat_open)) }
+                Modifier.fillMaxWidth(), enabled = text.trim().length >= 3 && !sending,
+            ) { Text(stringResource(if (sending) R.string.ask_sending else R.string.ask_send)) }
+            // the text is cleared only once it has really gone
+            LaunchedEffect(ask) { if (ask is ChatHub.Ask.Sent) text = "" }
+            when (val a = ask) {
+                is ChatHub.Ask.Sent -> Text(stringResource(R.string.ask_sent), fontSize = 15.sp, color = Color(0xFF69F0AE))
+                is ChatHub.Ask.Off -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.ask_off), fontSize = 15.sp, color = Color(0xFFFFD740))
+                    if (a.note.isNotBlank()) Text(a.note, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (whatsapp.length >= 8) Button({ open("https://wa.me/$whatsapp?text=" + android.net.Uri.encode(text.trim())) }) { Text(stringResource(R.string.order_whatsapp)) }
+                        if (mail.isNotBlank()) OutlinedButton({ open("mailto:$mail?body=" + android.net.Uri.encode(text.trim())) }) { Text(stringResource(R.string.contact_email)) }
+                    }
+                }
+                is ChatHub.Ask.Blocked -> Text(stringResource(R.string.chat_blocked), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                is ChatHub.Ask.Slow -> Text(stringResource(R.string.chat_slow), fontSize = 15.sp, color = Color(0xFFFFD740))
+                is ChatHub.Ask.Offline -> Text(stringResource(R.string.ask_failed), fontSize = 15.sp, color = Color(0xFFFF8A80))
+                else -> {}
+            }
+            if (ask !is ChatHub.Ask.Off) TextButton({ onTab(15) }, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.chat_open)) }
         }
     }
 }

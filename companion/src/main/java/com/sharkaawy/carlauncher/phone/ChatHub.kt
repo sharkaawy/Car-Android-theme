@@ -178,6 +178,65 @@ internal object ChatHub {
     /** A message written on the contact page, sent once the chat is open. */
     @Volatile var pending: String? = null
 
+    /** How sending from the contact page went: null = nothing sent yet. */
+    sealed class Ask {
+        object Sending : Ask()
+        object Sent : Ask()
+        /** Messages are turned off by the owner ([note]: why); other ways to reach him are shown instead. */
+        data class Off(val note: String) : Ask()
+        object Blocked : Ask()
+        object Slow : Ask()
+        object Offline : Ask()
+    }
+    private val _ask = MutableStateFlow<Ask?>(null)
+    val ask: StateFlow<Ask?> = _ask.asStateFlow()
+    fun clearAsk() { if (_ask.value !is Ask.Sending && _ask.value !is Ask.Off) _ask.value = null }
+
+    /**
+     * Sends a question or a problem from the contact page without leaving it: opens the chat first when this phone has none yet.
+     * The answer comes in the chat (with a notification).
+     */
+    fun askFromContact(text: String) {
+        val body = text.trim()
+        if (body.isEmpty() || _ask.value is Ask.Sending) return
+        _ask.value = Ask.Sending
+        scope.launch {
+            _ask.value = lock.withLock {
+                try {
+                    var token = prefs.getString("token", null)
+                    if (token == null) {
+                        val d = Hub.device.value
+                        val (sess, msgs) = ChatApi.open(Hub.serverBase(), fingerprint(app), name(), d?.deviceId.orEmpty(), info(d), app.getSharedPreferences("account", 0).getString("token", null))
+                        prefs.edit().putString("token", sess.token).putInt("rev", sess.rev).putLong("seen", ChatApi.lastId(msgs)).putLong("notified", ChatApi.lastId(msgs)).apply()
+                        _mine.value = Mine(msgs, sess.status, loaded = true, off = sess.off, note = sess.note)
+                        ChatAlarm.schedule(app); registerPush()
+                        if (sess.off) return@withLock Ask.Off(sess.note)
+                        token = sess.token
+                    }
+                    val m = try { ChatApi.send(Hub.serverBase(), fingerprint(app), token!!, body) } catch (e: AdminError) {
+                        if (e.http != 401) throw e
+                        // the chat was found again after a reinstall: open it once more and send
+                        prefs.edit().remove("token").apply()
+                        val d = Hub.device.value
+                        val (sess, _) = ChatApi.open(Hub.serverBase(), fingerprint(app), name(), d?.deviceId.orEmpty(), info(d), app.getSharedPreferences("account", 0).getString("token", null))
+                        prefs.edit().putString("token", sess.token).putInt("rev", sess.rev).apply()
+                        if (sess.off) return@withLock Ask.Off(sess.note)
+                        ChatApi.send(Hub.serverBase(), fingerprint(app), sess.token, body)
+                    }
+                    _mine.update { it.copy(messages = (it.messages + m).sortedBy { x -> x.id }, error = null) }
+                    Ask.Sent
+                } catch (e: AdminError) {
+                    when (e.http) {
+                        423 -> Ask.Off(_mine.value.note)
+                        403 -> Ask.Blocked
+                        429 -> Ask.Slow
+                        else -> Ask.Offline
+                    }
+                }
+            }
+        }
+    }
+
     fun sendMine(text: String) {
         val body = text.trim()
         val token = prefs.getString("token", null)
