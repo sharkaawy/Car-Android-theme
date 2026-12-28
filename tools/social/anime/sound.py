@@ -1,5 +1,5 @@
 # The ad's original music and sound effects, made from plain waves: python3 sound.py <out dir>
-# Writes music.wav (30 s, about 96 BPM, soft synth pads, bass, arpeggio and drums) and sfx.wav (whooshes on the cuts, a chime on the
+# Add "ctl" for the second ad's effects. Writes music.wav (30 s, about 96 BPM, soft synth pads, bass, arpeggio and drums) and sfx.wav (whooshes on the cuts, a chime on the
 # speed warning, a rising tone on the car check, a ding on the reminder).
 import numpy as np, wave, sys, os
 SR = 44100; T = 30.0; N = int(SR * T)
@@ -39,18 +39,34 @@ for b in range(nb):
                 put(music, st + k * beat, 0.09 * sn)
 music *= np.clip(np.minimum(t / 1.5, (T - t) / 1.8), 0, 1)
 sfx = np.zeros(N); rng = np.random.default_rng(3)
-for c in (4.0, 9.6, 13.2, 17.2, 22.8, 26.4):  # whoosh into each cut
-    n = int(0.5 * SR); w = rng.standard_normal(n); w = np.convolve(w, np.ones(30) / 30, 'same')
-    put(sfx, c - 0.35, 0.5 * w * np.sin(np.linspace(0, np.pi, n)) ** 2)
+V = sys.argv[2] if len(sys.argv) > 2 else ''
 def tone(fs, d, dec):
     n = int(d * SR); tt = np.arange(n) / SR; return sum(np.sin(2 * np.pi * f * tt) for f in fs) * np.exp(-tt * dec)
-put(sfx, 4.55, 0.25 * tone([523, 1046], 0.6, 6))                         # the start button
-for k in range(3): put(sfx, 11.35 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14))  # speed warning
-n = int(1.8 * SR); tt = np.arange(n) / SR
-put(sfx, 13.2, 0.12 * np.sin(2 * np.pi * (300 + 500 * tt / 1.8) * tt) * env(n, 0.1, 0.2))  # scan
-put(sfx, 15.0, 0.3 * tone([784, 1175, 1568], 1.0, 4))                     # all good
-put(sfx, 23.3, 0.3 * tone([1047, 1568], 0.8, 5))                          # reminder ding
-put(sfx, 27.3, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))              # the end
+def whoosh(c):
+    n = int(0.5 * SR); w = rng.standard_normal(n); w = np.convolve(w, np.ones(30) / 30, 'same')
+    put(sfx, c - 0.35, 0.5 * w * np.sin(np.linspace(0, np.pi, n)) ** 2)
+if V == 'ctl':  # the second ad: the home screen, then the phone controls
+    for c in (3.8, 10.4, 13.0, 15.4, 17.9, 20.4, 23.2, 25.8): whoosh(c)
+    for at in (4.1, 4.8, 5.7, 7.3, 8.7): put(sfx, at, 0.16 * tone([1320, 1980], 0.25, 12))   # each figure lighting up
+    for k in range(3): put(sfx, 10.5 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14))          # speed warning
+    for at in (16.4, 18.6, 24.0): put(sfx, at, 0.25 * tone([1500], 0.08, 40))                 # taps on the phone
+    put(sfx, 16.95, 0.28 * tone([1047, 1568], 0.7, 5))                                       # the place arrives
+    put(sfx, 19.1, 0.22 * tone([784, 1175], 0.6, 5))                                         # playing on the screen
+    put(sfx, 21.0, 0.28 * tone([1047, 1568], 0.8, 5))                                        # the car's state
+    put(sfx, 24.5, 0.2 * tone([1568, 2093], 0.9, 4))                                         # the new look
+    put(sfx, 26.7, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))                             # the end
+else:
+    for c in (4.0, 9.6, 13.2, 17.2, 22.8, 26.4):  # whoosh into each cut
+        n = int(0.5 * SR); w = rng.standard_normal(n); w = np.convolve(w, np.ones(30) / 30, 'same')
+        put(sfx, c - 0.35, 0.5 * w * np.sin(np.linspace(0, np.pi, n)) ** 2)
+    put(sfx, 4.55, 0.25 * tone([523, 1046], 0.6, 6))                         # the start button
+    for k in range(3): put(sfx, 11.35 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14))  # speed warning
+    n = int(1.8 * SR); tt = np.arange(n) / SR
+    put(sfx, 13.2, 0.12 * np.sin(2 * np.pi * (300 + 500 * tt / 1.8) * tt) * env(n, 0.1, 0.2))  # scan
+    put(sfx, 15.0, 0.3 * tone([784, 1175, 1568], 1.0, 4))                     # all good
+    put(sfx, 23.3, 0.3 * tone([1047, 1568], 0.8, 5))                          # reminder ding
+    put(sfx, 27.3, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))              # the end
+
 def save(name, x):
     x = np.clip(x, -1, 1); s = (x * 32767).astype('<i2')
     with wave.open(os.path.join(out, name), 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes(s.tobytes())
