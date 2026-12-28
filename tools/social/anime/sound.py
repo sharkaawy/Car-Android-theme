@@ -1,0 +1,57 @@
+# The ad's original music and sound effects, made from plain waves: python3 sound.py <out dir>
+# Writes music.wav (30 s, about 96 BPM, soft synth pads, bass, arpeggio and drums) and sfx.wav (whooshes on the cuts, a chime on the
+# speed warning, a rising tone on the car check, a ding on the reminder).
+import numpy as np, wave, sys, os
+SR = 44100; T = 30.0; N = int(SR * T)
+out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+t = np.arange(N) / SR
+def note(m): return 440.0 * 2 ** ((m - 69) / 12)
+def env(n, a=0.01, r=0.2):
+    e = np.ones(n); A = max(1, int(a * SR)); Rr = max(1, int(r * SR))
+    e[:A] = np.linspace(0, 1, A); e[-Rr:] *= np.linspace(1, 0, Rr); return e
+def put(buf, start, sig):
+    i = int(start * SR); j = min(len(buf), i + len(sig)); buf[i:j] += sig[: j - i]
+BPM = 96; beat = 60 / BPM; bar = beat * 4
+# chords (an original order): D minor, B flat, F, C, as MIDI notes
+chords = [[62, 65, 69], [58, 62, 65], [53, 57, 60], [60, 64, 67]]
+music = np.zeros(N)
+nb = int(T / bar) + 1
+for b in range(nb):
+    ch = chords[b % 4]; st = b * bar; n = int(bar * SR); tt = np.arange(n) / SR
+    pad = sum(np.sin(2 * np.pi * note(m) * tt + 0.3 * np.sin(2 * np.pi * 0.5 * tt)) + 0.4 * np.sin(2 * np.pi * note(m + 12) * 1.003 * tt) for m in ch)
+    put(music, st, 0.05 * pad * env(n, 0.4, 0.5))
+    bass = np.sign(np.sin(2 * np.pi * note(ch[0] - 24) * tt)) * 0.5 + np.sin(2 * np.pi * note(ch[0] - 24) * tt)
+    for k in range(4):
+        seg = int(beat * SR * 0.9); put(music, st + k * beat, 0.06 * bass[:seg] * env(seg, 0.005, 0.15))
+    if st >= 3.6:  # the arpeggio after the opening
+        for k in range(8):
+            m = ch[k % 3] + 12 + (12 if k in (3, 7) else 0); n2 = int(beat / 2 * SR); tt2 = np.arange(n2) / SR
+            put(music, st + k * beat / 2, 0.045 * np.sin(2 * np.pi * note(m) * tt2) * np.exp(-tt2 * 7))
+    if st >= 3.6:  # drums
+        for k in range(4):
+            n3 = int(0.25 * SR); tt3 = np.arange(n3) / SR
+            kick = np.sin(2 * np.pi * (50 + 90 * np.exp(-tt3 * 25)) * tt3) * np.exp(-tt3 * 12)
+            put(music, st + k * beat, 0.35 * kick)
+            hat = np.random.default_rng(b * 10 + k).standard_normal(int(0.05 * SR)) * np.exp(-np.arange(int(0.05 * SR)) / SR * 80)
+            put(music, st + k * beat + beat / 2, 0.05 * hat)
+            if k in (1, 3):
+                sn = np.random.default_rng(b * 99 + k).standard_normal(int(0.18 * SR)) * np.exp(-np.arange(int(0.18 * SR)) / SR * 22)
+                put(music, st + k * beat, 0.09 * sn)
+music *= np.clip(np.minimum(t / 1.5, (T - t) / 1.8), 0, 1)
+sfx = np.zeros(N); rng = np.random.default_rng(3)
+for c in (4.0, 9.6, 13.2, 17.2, 22.8, 26.4):  # whoosh into each cut
+    n = int(0.5 * SR); w = rng.standard_normal(n); w = np.convolve(w, np.ones(30) / 30, 'same')
+    put(sfx, c - 0.35, 0.5 * w * np.sin(np.linspace(0, np.pi, n)) ** 2)
+def tone(fs, d, dec):
+    n = int(d * SR); tt = np.arange(n) / SR; return sum(np.sin(2 * np.pi * f * tt) for f in fs) * np.exp(-tt * dec)
+put(sfx, 4.55, 0.25 * tone([523, 1046], 0.6, 6))                         # the start button
+for k in range(3): put(sfx, 11.35 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14))  # speed warning
+n = int(1.8 * SR); tt = np.arange(n) / SR
+put(sfx, 13.2, 0.12 * np.sin(2 * np.pi * (300 + 500 * tt / 1.8) * tt) * env(n, 0.1, 0.2))  # scan
+put(sfx, 15.0, 0.3 * tone([784, 1175, 1568], 1.0, 4))                     # all good
+put(sfx, 23.3, 0.3 * tone([1047, 1568], 0.8, 5))                          # reminder ding
+put(sfx, 27.3, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))              # the end
+def save(name, x):
+    x = np.clip(x, -1, 1); s = (x * 32767).astype('<i2')
+    with wave.open(os.path.join(out, name), 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes(s.tobytes())
+save('music.wav', music / max(1e-9, np.abs(music).max()) * 0.8); save('sfx.wav', sfx)

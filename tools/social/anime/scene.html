@@ -1,0 +1,318 @@
+<!doctype html>
+<!-- The anime ad (1080x1920, 30 s). render(t) draws the frame at t seconds; frames.js steps it. Original character and art. -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:C;src:url(../../../app/src/main/res/font/cairo_bold.ttf);font-weight:700}
+@font-face{font-family:M;src:url(../../../app/src/main/res/font/montserrat_bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:C}
+.sc{position:absolute;inset:0;opacity:0;overflow:hidden}
+.abs{position:absolute}
+.cap{position:absolute;left:60px;right:60px;bottom:250px;text-align:center;direction:rtl;font-weight:700;font-size:92px;line-height:1.25;color:#fff;
+  -webkit-text-stroke:10px #1b1440;paint-order:stroke fill;text-shadow:0 10px 0 #1b1440,0 0 40px rgba(0,0,0,.5)}
+.cap b{color:#ffb347}
+.screen{position:absolute;border-radius:28px;overflow:hidden;background:#000;border:10px solid #1a1d2b;box-shadow:0 0 0 4px #33384d}
+.screen img{width:100%;height:100%;display:block}
+.phone{position:absolute;border-radius:70px;background:#10131d;padding:22px;box-shadow:0 0 0 6px #3a3f55,0 40px 80px rgba(0,0,0,.55)}
+.phone .in{width:100%;height:100%;border-radius:50px;overflow:hidden;position:relative;background:#14112e}
+.phone img{width:100%;display:block}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.notif{position:absolute;left:34px;right:34px;top:40px;background:#fdfcff;border-radius:34px;padding:26px 30px;direction:rtl;display:flex;gap:22px;align-items:center;
+  box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.notif .ic{width:86px;height:86px;border-radius:24px;background:#fb8c00;flex:none;display:flex;align-items:center;justify-content:center}
+.notif h4{font-size:38px;color:#1b1440;line-height:1.3}
+.notif p{font-size:30px;color:#5b6075;line-height:1.3}
+.logo{position:absolute;left:0;right:0;text-align:center;font-family:M;font-weight:700;font-size:150px;line-height:1.05;color:#fff;
+  -webkit-text-stroke:12px #1b1440;paint-order:stroke fill}
+.logo span{color:#ffb347}
+.pill{position:absolute;left:50%;transform:translateX(-50%);background:#ffb347;color:#1b1440;font-family:M;font-weight:700;font-size:72px;padding:14px 64px;border-radius:80px;
+  box-shadow:0 12px 0 #1b1440;white-space:nowrap}
+</style>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <!-- The driver: an original anime character, half body. Arms are separate groups. -->
+  <g id="hero">
+   <!-- body: white dishdasha -->
+   <path d="M60 900 C70 690 150 610 300 590 C450 610 530 690 540 900 Z" fill="#f7f7fb" stroke="#1b1440" stroke-width="7"/>
+   <path d="M300 600 C420 620 500 690 520 900 L560 900 C545 690 460 615 300 595Z" fill="#cfd3e6"/>
+   <path d="M300 600 L300 900" stroke="#b9bdd3" stroke-width="5"/>
+   <path d="M262 598 Q300 660 338 598" fill="none" stroke="#1b1440" stroke-width="7"/>
+   <circle cx="300" cy="680" r="7" fill="#b9bdd3"/><circle cx="300" cy="730" r="7" fill="#b9bdd3"/>
+   <!-- neck -->
+   <path d="M255 520 L255 600 Q300 625 345 600 L345 520 Z" fill="#e9b48e" stroke="#1b1440" stroke-width="7"/>
+   <path d="M255 560 Q300 590 345 560 L345 600 Q300 625 255 600Z" fill="#c98d6a"/>
+   <!-- ears -->
+   <ellipse cx="168" cy="400" rx="26" ry="42" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <ellipse cx="432" cy="400" rx="26" ry="42" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <!-- face -->
+   <path d="M175 300 C170 430 200 520 300 565 C400 520 430 430 425 300 C420 220 180 220 175 300Z" fill="#f6cfad" stroke="#1b1440" stroke-width="8"/>
+   <path d="M330 545 C395 505 420 440 425 330 L425 300 C430 440 400 520 300 565Z" fill="#e3ab86"/>
+   <!-- short beard -->
+   <path d="M190 420 C200 500 240 548 300 566 C360 548 400 500 410 420 C400 470 380 500 360 505 C340 520 260 520 240 505 C220 500 200 470 190 420Z" fill="#2b2433"/>
+   <path d="M262 478 Q300 470 338 478 Q330 492 300 494 Q270 492 262 478Z" fill="#2b2433"/>
+   <!-- mouth -->
+   <path id="mouth" d="M280 503 Q300 515 320 503" fill="none" stroke="#7a2f2f" stroke-width="6" stroke-linecap="round"/>
+   <!-- nose -->
+   <path d="M302 405 L292 450 L310 452" fill="none" stroke="#c98d6a" stroke-width="6" stroke-linecap="round"/>
+   <!-- hair: spiky black -->
+   <path d="M160 330 C140 220 200 150 260 150 C250 120 300 100 330 128 C360 105 420 130 420 170 C470 190 470 270 445 330 C435 290 420 270 405 262
+            C400 285 380 300 360 300 C370 280 365 262 355 250 C330 285 290 290 255 285 C268 270 270 255 268 245 C240 270 205 285 190 300 C192 285 190 275 185 268 C170 285 165 305 160 330Z"
+         fill="#17141f" stroke="#0b0910" stroke-width="7"/>
+   <path d="M230 175 C260 160 300 158 330 170" fill="none" stroke="#4b4664" stroke-width="10" stroke-linecap="round"/>
+   <!-- brows -->
+   <path d="M205 330 Q240 312 275 326" fill="none" stroke="#17141f" stroke-width="13" stroke-linecap="round"/>
+   <path d="M325 326 Q360 312 395 330" fill="none" stroke="#17141f" stroke-width="13" stroke-linecap="round"/>
+  </g>
+  <g id="eyesOpen">
+   <path d="M205 372 Q240 345 278 368 L278 395 Q240 412 205 395Z" fill="#fff" stroke="#1b1440" stroke-width="6"/>
+   <path d="M322 368 Q360 345 395 372 L395 395 Q360 412 322 395Z" fill="#fff" stroke="#1b1440" stroke-width="6"/>
+   <ellipse cx="245" cy="382" rx="20" ry="25" fill="#4a2f1f"/><ellipse cx="357" cy="382" rx="20" ry="25" fill="#4a2f1f"/>
+   <ellipse cx="245" cy="386" rx="11" ry="15" fill="#120b08"/><ellipse cx="357" cy="386" rx="11" ry="15" fill="#120b08"/>
+   <circle cx="238" cy="372" r="8" fill="#fff"/><circle cx="350" cy="372" r="8" fill="#fff"/>
+   <circle cx="252" cy="394" r="4" fill="#fff"/><circle cx="364" cy="394" r="4" fill="#fff"/>
+   <path d="M200 370 Q240 338 282 366" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+   <path d="M318 366 Q360 338 400 370" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g id="eyesClosed">
+   <path d="M205 385 Q240 400 278 385" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+   <path d="M322 385 Q360 400 395 385" fill="none" stroke="#120b08" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <!-- arm holding a phone in front of the chest (the phone itself is drawn in HTML) -->
+  <g id="armPhone">
+   <path d="M120 900 C110 790 150 730 230 700 L300 760 C250 790 220 830 215 900Z" fill="#eef0f7" stroke="#1b1440" stroke-width="7"/>
+   <ellipse cx="290" cy="735" rx="48" ry="40" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+  </g>
+  <!-- thumbs up -->
+  <g id="armThumb">
+   <path d="M470 900 C500 800 520 720 500 640 L430 650 C440 720 420 800 400 900Z" fill="#eef0f7" stroke="#1b1440" stroke-width="7"/>
+   <rect x="425" y="560" width="96" height="92" rx="30" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <path d="M450 566 C440 520 455 480 480 482 C500 486 495 530 492 566" fill="#f1c39f" stroke="#1b1440" stroke-width="7"/>
+   <path d="M430 590 H515 M430 615 H515" stroke="#c98d6a" stroke-width="5"/>
+  </g>
+  <radialGradient id="glowP" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#8f6bff" stop-opacity=".75"/><stop offset="1" stop-color="#8f6bff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glowR" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff3d3d" stop-opacity=".8"/><stop offset="1" stop-color="#ff3d3d" stop-opacity="0"/></radialGradient>
+  <radialGradient id="moon" cx="40%" cy="40%" r="60%"><stop offset="0" stop-color="#fffbe8"/><stop offset="1" stop-color="#ffe7a3"/></radialGradient>
+  <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a2a"/><stop offset=".55" stop-color="#2b1f63"/><stop offset="1" stop-color="#6b2d63"/></linearGradient>
+  <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5aa8"/><stop offset=".5" stop-color="#f29a7a"/><stop offset="1" stop-color="#ffd59a"/></linearGradient>
+  <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b2d63"/><stop offset=".5" stop-color="#2f2f78"/><stop offset="1" stop-color="#245080"/></linearGradient>
+ </defs>
+</svg>
+
+<!-- S1: night city, the hero opens his eyes -->
+<div class="sc" id="s1">
+ <svg class="abs" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="url(#night)"/>
+  <g id="stars"></g>
+  <circle cx="820" cy="300" r="110" fill="url(#moon)"/>
+  <g id="city1" fill="#120f33"></g>
+  <g id="s1hero" transform="translate(90,560) scale(1.5)">
+   <use href="#hero"/><g id="s1eyes"><use href="#eyesClosed"/></g>
+  </g>
+  <g id="s1glint" opacity="0"><path d="M0 -60 L12 -12 L60 0 L12 12 L0 60 L-12 12 L-60 0 L-12 -12Z" fill="#fff"/></g>
+  <g id="lines1" stroke="#fff" stroke-width="6" opacity=".0"></g>
+ </svg>
+ <div class="cap">سيارتك تستحق<br><b>شاشة أذكى</b></div>
+</div>
+
+<!-- S2: in the car at night, the screen comes alive -->
+<div class="sc" id="s2">
+ <svg class="abs" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="#0d0b24"/>
+  <path d="M0 0 H1080 V560 Q540 470 0 560Z" fill="#17153b"/>
+  <g id="lamps2"></g>
+  <circle id="s2glow" cx="640" cy="1180" r="700" fill="url(#glowP)" opacity="0"/>
+  <g transform="translate(-60,330) scale(1.35)"><use href="#hero"/><use href="#eyesOpen"/></g>
+  <!-- steering wheel -->
+  <g transform="translate(250,1420)">
+   <circle r="300" fill="none" stroke="#1d1b2c" stroke-width="60"/><circle r="300" fill="none" stroke="#3b3854" stroke-width="10"/>
+   <rect x="-60" y="-40" width="120" height="80" rx="20" fill="#26233a"/><path d="M-280 40 L-60 20 M60 20 L280 40 M0 40 L0 290" stroke="#1d1b2c" stroke-width="50"/>
+  </g>
+  <!-- dashboard -->
+  <path d="M0 1250 Q540 1150 1080 1250 V1920 H0Z" fill="#1a1830" stroke="#2e2b48" stroke-width="8"/>
+  <g id="s2btn"><circle cx="940" cy="1720" r="56" fill="#22203a" stroke="#4a4668" stroke-width="8"/><circle id="s2btnlit" cx="940" cy="1720" r="30" fill="#3a3"/>
+   <circle id="s2ring" cx="940" cy="1720" r="60" fill="none" stroke="#7dff9a" stroke-width="8" opacity="0"/></g>
+ </svg>
+ <div class="screen" id="s2screen" style="left:330px;top:1290px;width:700px;height:394px"><img id="s2img" src="../../../docs/promo-shots/v2-dashboard-en.png"><div id="s2black" class="abs" style="inset:0;background:#000"></div></div>
+ <div class="cap" style="bottom:auto;top:150px">مع <b>Car Launcher</b><br>لوحة قيادة ذكية</div>
+</div>
+
+<!-- S3: the highway, then the speed alert -->
+<div class="sc" id="s3">
+ <svg class="abs" id="road" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="url(#night)"/>
+  <g id="city3" fill="#120f33"></g>
+  <path d="M540 760 L-500 1920 H1580Z" fill="#23213a"/>
+  <g id="dash3" fill="#ffd36b"></g>
+  <path d="M540 760 L-500 1920" stroke="#cfd3e6" stroke-width="10"/><path d="M540 760 L1580 1920" stroke="#cfd3e6" stroke-width="10"/>
+  <g id="palms3"></g>
+  <!-- the SUV from behind -->
+  <g id="suv" transform="translate(540,1390)">
+   <ellipse cx="0" cy="250" rx="330" ry="40" fill="#000" opacity=".45"/>
+   <path d="M-300 220 L-300 40 Q-290 -20 -240 -40 L-200 -170 Q-190 -200 -150 -205 L150 -205 Q190 -200 200 -170 L240 -40 Q290 -20 300 40 L300 220Z" fill="#e9ebf5" stroke="#1b1440" stroke-width="9"/>
+   <path d="M-180 -170 L180 -170 L210 -50 L-210 -50Z" fill="#2a2f55" stroke="#1b1440" stroke-width="7"/>
+   <path d="M-160 -160 L-40 -160 L-90 -60 L-195 -60Z" fill="#4a5590" opacity=".7"/>
+   <rect x="-290" y="10" width="110" height="40" rx="12" fill="#ff3b3b" stroke="#1b1440" stroke-width="6"/>
+   <rect x="180" y="10" width="110" height="40" rx="12" fill="#ff3b3b" stroke="#1b1440" stroke-width="6"/>
+   <rect x="-90" y="70" width="180" height="56" rx="8" fill="#f4f4f4" stroke="#1b1440" stroke-width="6"/>
+   <rect x="-300" y="150" width="600" height="70" rx="14" fill="#2a2a3a"/>
+   <rect x="-280" y="210" width="90" height="70" rx="14" fill="#111"/><rect x="190" y="210" width="90" height="70" rx="14" fill="#111"/>
+   <circle id="glowTail" cx="-235" cy="30" r="90" fill="url(#glowR)"/><circle cx="235" cy="30" r="90" fill="url(#glowR)"/>
+  </g>
+  <g id="speed3" stroke="#fff" stroke-width="5" opacity=".55"></g>
+ </svg>
+ <div id="s3alert" class="abs" style="inset:0;opacity:0;background:#120d2c">
+  <svg class="abs" width="1080" height="1920"><circle id="s3red" cx="540" cy="900" r="900" fill="url(#glowR)"/><g id="burst3" stroke="#ff5a5a" stroke-width="14" stroke-linecap="round"></g></svg>
+  <div class="screen" id="s3screen" style="left:40px;top:640px;width:1000px;height:562px"><img src="../../../docs/promo-shots/v2-alert-speed-en.png"></div>
+  <svg class="abs" id="bang" width="200" height="260" style="left:820px;top:430px"><path d="M70 10 H130 L118 170 H82Z" fill="#ff4d4d" stroke="#1b1440" stroke-width="10"/><circle cx="100" cy="220" r="26" fill="#ff4d4d" stroke="#1b1440" stroke-width="10"/></svg>
+  <div class="cap"><b>تنبيه السرعة</b><br>قبل المخالفة</div>
+ </div>
+</div>
+
+<!-- S4: the car check -->
+<div class="sc" id="s4" style="background:#120d2c">
+ <svg class="abs" width="1080" height="1920"><g id="rings4" fill="none" stroke="#6bffb0" stroke-width="8"></g><g id="spark4" fill="#fff"></g></svg>
+ <div class="screen" id="s4screen" style="left:40px;top:640px;width:1000px;height:562px"><img src="../../../docs/promo-shots/v2-carcheck-en.png"><div id="scan4" class="abs" style="left:0;right:0;height:120px;background:linear-gradient(transparent,rgba(107,255,176,.45),transparent)"></div></div>
+ <svg class="abs" id="tick4" width="260" height="260" style="left:410px;top:320px"><circle cx="130" cy="130" r="110" fill="#26c86b" stroke="#1b1440" stroke-width="12"/><path d="M75 135 L115 175 L190 95" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <div class="cap">يفحص سيارتك<br><b>ويكشف الأعطال</b></div>
+</div>
+
+<!-- S5: morning, planning the trip on the phone -->
+<div class="sc" id="s5">
+ <svg class="abs" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="url(#dawn)"/>
+  <circle cx="200" cy="820" r="150" fill="#fff3c4" opacity=".9"/>
+  <g id="dunes5"><path d="M0 1050 Q270 950 540 1040 T1080 1010 V1920 H0Z" fill="#e7a86b"/><path d="M0 1150 Q300 1060 620 1150 T1080 1120 V1920 H0Z" fill="#c9824f"/></g>
+  <g id="s5hero" transform="translate(140,760) scale(1.35)"><use href="#hero"/><use href="#eyesOpen"/><use href="#armPhone"/></g>
+ </svg>
+ <div class="phone" id="s5phone" style="left:520px;top:1500px;width:200px;height:400px"><div class="in"><img src="../../../docs/screens/com.sharkaawy.carlauncher.phone_PhoneShotsAr_tripPlan_phone-trip-plan-ar.png"></div></div>
+ <div class="cap" style="bottom:auto;top:150px">من جوالك<br><b>خطّط لرحلتك</b></div>
+</div>
+
+<!-- S6: the service reminder -->
+<div class="sc" id="s6" style="background:linear-gradient(160deg,#6b2d63,#2f2f78 55%,#245080)">
+ <svg class="abs" width="1080" height="1920"><g id="spark6" fill="#ffe9a8"></g></svg>
+ <div class="phone" style="left:230px;top:200px;width:620px;height:1250px"><div class="in"><img src="../../../docs/promo-shots/v2-phone-home.png">
+  <div class="notif" id="notif"><div class="ic"><svg width="56" height="56" viewBox="0 0 24 24"><path fill="#fff" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5-6.71V3.5a2 2 0 0 0-4 0v.79A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg></div>
+   <div><h4>اقترب موعد تغيير الزيت</h4><p>متبقٍ 500 كم</p></div></div></div></div>
+ <div class="cap">يذكّرك <b>بالصيانة</b><br>قبل أن تفوتك</div>
+</div>
+
+<!-- S7: the end -->
+<div class="sc" id="s7">
+ <svg class="abs" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="url(#brand)"/>
+  <g id="rays7" fill="#fff" opacity=".07"></g>
+  <g id="s7hero" transform="translate(240,880) scale(1.0)"><use href="#hero"/><use href="#eyesOpen"/><use href="#armThumb"/></g>
+  <g id="spark7" fill="#ffe9a8"></g>
+ </svg>
+ <div class="logo" id="logo7" style="top:230px">Car<br><span>Launcher</span></div>
+ <div class="pill" id="pill7" style="top:1760px">carlaunch.app</div>
+ <div class="cap" style="bottom:auto;top:620px;font-size:80px">حمّله الآن</div>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=(x)=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+const back=(x)=>{x=clamp(x);const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+// a fixed random, so every render of the same frame is the same
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+// scenery made once
+for(let i=0;i<90;i++) el('circle',{cx:rnd()*1080,cy:rnd()*1000,r:1+rnd()*3,fill:'#fff',opacity:.4+rnd()*.6,'data-tw':rnd()*6},$('stars'));
+function city(g,base){let x=0;while(x<1080){const w=60+rnd()*90,h=120+rnd()*320;el('rect',{x,y:base-h,width:w-6,height:h},g);
+  for(let k=0;k<6;k++) el('rect',{x:x+8+rnd()*(w-30),y:base-h+12+rnd()*(h-30),width:10,height:14,fill:'#ffd36b',opacity:.7},g);x+=w}}
+city($('city1'),1160);city($('city3'),800);
+for(let i=0;i<14;i++){const a=(i/14)*Math.PI*2;el('line',{x1:540+Math.cos(a)*300,y1:900+Math.sin(a)*300,x2:540+Math.cos(a)*1300,y2:900+Math.sin(a)*1300},$('speed3'))}
+for(let i=0;i<10;i++){const a=(i/10)*Math.PI*2;el('line',{x1:Math.cos(a)*130,y1:Math.sin(a)*130,x2:Math.cos(a)*210,y2:Math.sin(a)*210},$('burst3'))}
+for(let i=0;i<16;i++){const a=(i/16)*Math.PI*2;el('path',{d:`M540 1250 L${540+Math.cos(a)*2000} ${1250+Math.sin(a)*2000} L${540+Math.cos(a+.12)*2000} ${1250+Math.sin(a+.12)*2000}Z`},$('rays7'))}
+const sparkle=(g,n)=>{for(let i=0;i<n;i++){const s=el('path',{d:'M0 -30 L6 -6 L30 0 L6 6 L0 30 L-6 6 L-30 0 L-6 -6Z','data-x':rnd()*1080,'data-y':rnd()*1920,'data-p':rnd()},g)}};
+sparkle($('spark4'),14);sparkle($('spark6'),18);sparkle($('spark7'),22);
+
+// the timeline (seconds): each scene and its own time
+const S=[['s1',0,4.0],['s2',4.0,9.6],['s3',9.6,13.2],['s4',13.2,17.2],['s5',17.2,22.8],['s6',22.8,26.4],['s7',26.4,30.0]];
+const CUT=0.18;
+function twinkle(g,t){for(const s of g.children){const p=+s.dataset.p;const k=(Math.sin((t*2+p*6)*Math.PI)+1)/2;
+  s.setAttribute('transform',`translate(${s.dataset.x} ${s.dataset.y}) scale(${.3+k*.9}) rotate(${t*60+p*90})`);s.setAttribute('opacity',k)}}
+
+function render(t){
+ for(const [id,a,b] of S){const on=t>=a&&t<b;$(id).style.opacity=on?1:0;if(on) R[id](t-a,b-a)}
+ // white anime flash on every cut
+ let f=0;for(const [,a] of S){if(a>0){const d=Math.abs(t-a);if(d<CUT) f=Math.max(f,1-d/CUT)}} $('flash').style.opacity=f*.9;
+}
+const R={
+ s1(t,d){
+  for(const s of $('stars').children){s.setAttribute('opacity',.3+.7*(Math.sin(t*3+ +s.dataset.tw)+1)/2)}
+  const z=1.5+t*.06;$('s1hero').setAttribute('transform',`translate(${90-t*12},${560-t*20}) scale(${z})`);
+  const open=t>1.3;$('s1eyes').innerHTML=open?'<use href="#eyesOpen"/>':'<use href="#eyesClosed"/>';
+  const g=clamp((t-1.35)/.5);$('s1glint').setAttribute('opacity',g>0&&g<1?Math.sin(g*Math.PI):0);
+  $('s1glint').setAttribute('transform',`translate(${90+238*z},${560+372*z}) scale(${.5+g}) rotate(${g*90})`);
+  $('s1').querySelector('.cap').style.transform=`scale(${back((t-.4)/.5)})`;
+ },
+ s2(t){
+  const press=clamp((t-.5)/.3), on=clamp((t-.8)/.6);
+  $('s2ring').setAttribute('opacity',press>0&&press<1?1-press:0);$('s2ring').setAttribute('r',60+press*60);
+  $('s2btnlit').setAttribute('fill',t>.6?'#7dff9a':'#2a5a2a');
+  $('s2black').style.opacity=1-on;$('s2black').style.clipPath=`inset(${50*on}% 0 ${50*on}% 0)`;
+  $('s2glow').setAttribute('opacity',on*(.85+.15*Math.sin(t*4)));
+  $('s2screen').style.transform=`scale(${1+ease((t-1.6)/3)*.12})`;$('s2screen').style.transformOrigin='70% 60%';
+  const lamps=$('lamps2');lamps.innerHTML='';const k=(t*1.4)%1;
+  for(let i=0;i<3;i++){const x=1300-((k+i/3)%1)*1700;el('rect',{x,y:120,width:180,height:30,rx:15,fill:'#ffb347',opacity:.55},lamps)}
+  $('s2').querySelector('.cap').style.transform=`scale(${back((t-1.1)/.5)})`;
+ },
+ s3(t){
+  const road=t<1.7;$('s3alert').style.opacity=road?0:1;
+  const g=$('dash3');g.innerHTML='';
+  for(let i=0;i<8;i++){let p=((i/8)+t*1.8)%1;p=p*p;const y=760+p*1160,w=4+p*40,h=10+p*130;el('rect',{x:540-w/2,y,width:w,height:h,rx:w/3},g)}
+  const pg=$('palms3');pg.innerHTML='';
+  for(let i=0;i<4;i++){let p=((i/4)+t*1.2)%1;p=p*p;const s=.15+p*1.6;for(const side of [-1,1]){const x=540+side*(40+p*900),y=780+p*1000;
+    const pal=el('g',{transform:`translate(${x} ${y}) scale(${s*side} ${s})`},pg);
+    el('path',{d:'M0 0 Q10 -150 0 -300',stroke:'#0f0c26','stroke-width':22,fill:'none'},pal);
+    for(let a=0;a<6;a++) el('path',{d:`M0 -300 q ${60*Math.cos(a)} ${-40+30*Math.sin(a)} ${120*Math.cos(a)} ${40}`,stroke:'#0f0c26','stroke-width':18,fill:'none','stroke-linecap':'round'},pal)}}
+  $('suv').setAttribute('transform',`translate(${540+Math.sin(t*9)*6},${1390+Math.sin(t*23)*3})`);
+  $('speed3').setAttribute('opacity',.25+.35*Math.abs(Math.sin(t*12)));
+  if(!road){const a=t-1.7, pulse=(Math.sin(a*9)+1)/2;
+   $('s3red').setAttribute('opacity',.35+.55*pulse);
+   $('s3screen').style.transform=`scale(${.9+back(a/.35)*.1}) rotate(${Math.sin(a*30)*(a<.4?1.2:0)}deg)`;
+   $('bang').style.transform=`scale(${back(a/.3)}) rotate(${Math.sin(a*12)*8}deg)`;
+   $('burst3').setAttribute('transform',`translate(910 560) scale(${.6+pulse*.5})`);$('burst3').setAttribute('opacity',pulse);
+   $('s3alert').querySelector('.cap').style.transform=`scale(${back((a-.15)/.4)})`;}
+ },
+ s4(t){
+  const scan=clamp(t/1.8);$('scan4').style.top=`${-120+scan*682}px`;$('scan4').style.opacity=scan<1?1:0;
+  const g=$('rings4');g.innerHTML='';
+  if(t>1.8){for(let i=0;i<3;i++){const p=clamp((t-1.8-i*.18)/.9);el('circle',{cx:540,cy:450,r:120+p*420,opacity:1-p},g)}}
+  $('tick4').style.transform=`scale(${back((t-1.8)/.4)})`;
+  twinkle($('spark4'),t);$('spark4').setAttribute('opacity',t>1.8?1:0);
+  $('s4').querySelector('.cap').style.transform=`scale(${back((t-.2)/.5)})`;
+ },
+ s5(t){
+  const z=ease((t-1.3)/1.1);
+  $('s5hero').setAttribute('transform',`translate(${140-z*500},${760+z*300}) scale(${1.35+z*.5})`);
+  const L=520-z*460, T=1500-z*1140, W=200+z*840, H=400+z*1240;
+  Object.assign($('s5phone').style,{left:L+'px',top:T+'px',width:W+'px',height:H+'px',borderRadius:(40+z*30)+'px',padding:(10+z*12)+'px'});
+  $('s5phone').querySelector('.in').style.borderRadius=(26+z*24)+'px';
+  $('s5').querySelector('.cap').style.opacity=1-z;
+  $('s5phone').querySelector('img').style.transform=`translateY(${-ease((t-3)/2)*120}px)`;
+ },
+ s6(t){
+  const n=back((t-.5)/.5);$('notif').style.transform=`translateY(${(1-n)*-260}px)`;$('notif').style.opacity=clamp((t-.5)/.2);
+  twinkle($('spark6'),t);
+  $('s6').querySelector('.cap').style.transform=`scale(${back((t-.9)/.5)})`;
+ },
+ s7(t){
+  $('rays7').setAttribute('transform',`rotate(${t*12} 540 1250)`);
+  $('s7hero').setAttribute('transform',`translate(240,${880+(1-back(t/.6))*700}) scale(1)`);
+  $('logo7').style.transform=`scale(${back((t-.3)/.5)})`;
+  $('pill7').style.transform=`translateX(-50%) scale(${back((t-.9)/.5)})`;
+  $('s7').querySelector('.cap').style.opacity=clamp((t-1.2)/.4);
+  twinkle($('spark7'),t);
+ },
+};
+window.render=render;render(0);
+</script>
+</body>
