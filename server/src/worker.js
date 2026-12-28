@@ -1014,7 +1014,7 @@ form.onsubmit=async e=>{e.preventDefault();const m=$('#msg');m.className='';m.te
   if(r.ok&&j.ok){m.className='msg ok';m.textContent=C.ok+' #'+j.id+'. '+(j.wait?C.waitNote.replace('{n}',j.wait)+' ':'')+C.okTail;form.reset();setPart(0);m.scrollIntoView({block:'center'})}
   else{m.className='msg bad';m.textContent=r.status===429?C.many:r.status>=500?C.srv:C.err}}catch{m.className='msg bad';m.textContent=C.err}};
 fetch('/api/latest').then(r=>r.json()).then(j=>{for(const k of ['unit','link']){const a=j.apps&&j.apps[k];if(!a)continue;const b=$('[data-dl='+k+']'),v=$('[data-ver='+k+']');if(b&&/^https:\\/\\//.test(a.url)){b.href=a.url;b.hidden=false}if(v)v.textContent=C.ver+' '+a.name}}).catch(()=>{});
-</script></body></html>`;
+</script>${beaconTag(conf, nonce)}</body></html>`;
 }
 
 
@@ -1036,14 +1036,30 @@ function renderPolicies(lang, nonce, conf) {
 <p class="intro">${esc(t.pol.intro)}</p>
 ${sec(t.pol.termsH, t.pol.terms)}${sec(t.pol.privH, t.pol.priv)}
 ${contact ? `<h2>${esc(t.pol.contactH)}</h2><p>${contact}</p>` : ''}
-<footer>${esc(t.foot)}</footer></div></body></html>`;
+<footer>${esc(t.foot)}</footer></div>${beaconTag(conf, nonce)}</body></html>`;
+}
+
+/**
+ * Cloudflare Web Analytics: visits counted without cookies. On only when the site token is set as the Worker secret CF_BEACON
+ * (npx wrangler secret put CF_BEACON), so the repository holds no token.
+ */
+function beaconToken(env) {
+  const t = String((env && env.CF_BEACON) || '').trim();
+  return /^[0-9a-f]{32}$/i.test(t) ? t : '';
+}
+function beaconTag(conf, nonce) {
+  return conf && conf.beacon ? `<script defer nonce="${nonce}" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${conf.beacon}"}'></script>` : '';
 }
 
 async function sitePage(env, lang, page) {
   const nonce = hex(crypto.getRandomValues(new Uint8Array(12)));
-  return new Response((page === 'policies' ? renderPolicies : renderSite)(lang, nonce, await loadSite(env)), { headers: {
+  const beacon = beaconToken(env);
+  const conf = { ...(await loadSite(env)), beacon };
+  const script = beacon ? ` https://static.cloudflareinsights.com` : '';
+  const connect = beacon ? ` https://cloudflareinsights.com` : '';
+  return new Response((page === 'policies' ? renderPolicies : renderSite)(lang, nonce, conf), { headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
+    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'${script}; connect-src 'self'${connect}; img-src 'self' data:; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   } });
 }

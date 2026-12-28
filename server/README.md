@@ -80,3 +80,10 @@ A database made before this needs a one-time migration (the Worker works without
 - **الطلب:** السعر بيتحسب في السيرفر من `SITE.plans` (مش من الفورم). الحد 5 طلبات في الساعة للعنوان الواحد.
 - **قاعدة بيانات قديمة:** شغّل مرة واحدة `migrate-orders.sql` (أو الزق آخر سطرين من `schema-console.sql` في الكونسول).
 - **قراءة الطلبات:** طلب موقّع بمفتاح المالك `{"action":"orderList","status":"new"}` وتغيير الحالة `{"action":"orderSet","oid":1,"status":"contacted"}` (الحالات: `new` `contacted` `done` `cancelled`). شاشة الطلبات في تطبيق المالك لسه ما اتعملتش.
+
+## إحصاءات زوّار الموقع (Cloudflare Web Analytics)
+
+1. في لوحة Cloudflare افتح **Analytics & Logs ← Web Analytics ← Add a site**، واكتب `carlaunch.app`، واختر الإعداد اليدوي (**Manual / JS snippet**) لا التلقائي.
+2. انسخ قيمة `token` فقط من الكود الظاهر (32 حرفًا).
+3. من فولدر `server` نفّذ `npx wrangler secret put CF_BEACON` والصق الرمز عند السؤال.
+4. لا حاجة لإعادة النشر: يظهر سكربت الإحصاءات في صفحات الموقع فورًا، ولا يستخدم cookies. ولإيقافه: `npx wrangler secret delete CF_BEACON`.

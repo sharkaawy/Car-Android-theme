@@ -142,6 +142,16 @@ eq('the API address still answers the apps', (await handle(new Request('https://
 eq('the site is served on the bare domain', (await handle(new Request('https://carlaunch.app/', { headers: { accept: 'text/html' } }), env)).status, 200);
 eq('the old address is left as it is', (await handle(new Request('https://api.carlink.workers.dev/', { headers: { accept: 'text/html' } }), env)).status, 200);
 
+// Cloudflare Web Analytics: only with the CF_BEACON secret, and allowed by the page's security policy
+const plain = await handle(new Request('https://carlaunch.app/', { headers: { accept: 'text/html' } }), env);
+ok('no analytics without the token', !(await plain.text()).includes('cloudflareinsights') && !plain.headers.get('content-security-policy').includes('cloudflareinsights'));
+const beaconTok = 'a'.repeat(32);
+const withB = await handle(new Request('https://carlaunch.app/en/policies', { headers: { accept: 'text/html' } }), { ...env, CF_BEACON: beaconTok });
+const bHtml = await withB.text(), csp = withB.headers.get('content-security-policy');
+ok('analytics script on the page', bHtml.includes(`"token":"${beaconTok}"`) && /<script defer nonce="[0-9a-f]+" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js"/.test(bHtml));
+ok('the policy allows it', csp.includes('script-src') && csp.includes('https://static.cloudflareinsights.com') && csp.includes('connect-src \'self\' https://cloudflareinsights.com'));
+ok('a bad token is ignored', !(await (await handle(new Request('https://carlaunch.app/', { headers: { accept: 'text/html' } }), { ...env, CF_BEACON: 'x"><script>' })).text()).includes('cloudflareinsights'));
+
 // revoke, reinstate, renew
 await adm({ action: 'revoke', id: 'L-0002' });
 eq('revoked', (await reply(DEV2)).json.status, 'revoked');
