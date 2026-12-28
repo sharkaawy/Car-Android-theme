@@ -1746,7 +1746,7 @@ object Hub {
     }
 
     /** A page of the licence server's website (policies, home) for the customer to read. */
-    fun siteUrl(path: String): String = serverBase().trimEnd('/') + path
+    fun siteUrl(path: String): String = com.sharkaawy.carlauncher.shared.ServerBase.site(serverBase()) + path
 
     // the owner's side
     private val _renewals = MutableStateFlow<List<RenewalRow>?>(null)

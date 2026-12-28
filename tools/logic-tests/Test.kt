@@ -3414,5 +3414,7 @@ fun serverBaseTests() {
     asked.clear()
     eq("probe back to the new one", ServerBase.probe { asked += it; true }, ServerBase.PRIMARY)
     eq("old one not asked when the new one answers", asked, listOf(ServerBase.PRIMARY))
+    eq("site on the bare domain", listOf(ServerBase.site("https://api.carlaunch.app/"), ServerBase.site("https://api.carlink.workers.dev"), ServerBase.site("https://x.example")),
+        listOf("https://carlaunch.app", "https://api.carlink.workers.dev", "https://x.example"))
     eq("built-in addresses", ServerBase.isBuiltIn("https://api.carlink.workers.dev/") && !ServerBase.isBuiltIn("https://example.com"), true)
 }

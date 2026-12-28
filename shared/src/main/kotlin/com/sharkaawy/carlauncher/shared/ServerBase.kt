@@ -11,6 +11,12 @@ object ServerBase {
     const val PRIMARY = "https://api.carlaunch.app"
     const val FALLBACK = "https://api.carlink.workers.dev"
 
+    /** The website (the bare domain); the old address serves it too. */
+    const val SITE = "https://carlaunch.app"
+
+    /** The website for a server address: the bare domain for the new one, the address itself otherwise (the old one, or one set by hand). */
+    fun site(base: String): String = base.trimEnd('/').let { if (it == PRIMARY) SITE else it }
+
     @Volatile var current: String = PRIMARY
         private set
 
