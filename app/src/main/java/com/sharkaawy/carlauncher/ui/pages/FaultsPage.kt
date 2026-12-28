@@ -87,6 +87,7 @@ private const val VIEW_TESTS = 2
 private const val VIEW_CAR = 3
 private const val VIEW_HISTORY = 4
 private const val VIEW_GEARBOX = 5
+private const val VIEW_LIVE = 6
 
 /**
  * The car check: one button runs the full scan; the result comes first (a verdict with what to do), then the six parts of
@@ -129,6 +130,7 @@ fun FaultsPage(vm: CarCore) {
                 }
             }
             if (viewing != null) TopChip(stringResource(R.string.faults_back_latest), false) { viewing = null }
+            TopChip(stringResource(R.string.live_title), view == VIEW_LIVE) { view = if (view == VIEW_LIVE) VIEW_RESULT else VIEW_LIVE }
             TopChip(stringResource(R.string.gearbox_title), view == VIEW_GEARBOX) { view = if (view == VIEW_GEARBOX) VIEW_RESULT else VIEW_GEARBOX }
             TopChip(stringResource(R.string.scan_tab_history), view == VIEW_HISTORY) { view = if (view == VIEW_HISTORY) VIEW_RESULT else VIEW_HISTORY }
             TopChip(stringResource(R.string.faults_clear), false) { if (!busy) askClear = true }
@@ -148,6 +150,7 @@ fun FaultsPage(vm: CarCore) {
             when {
                 s is ScanState.Busy -> ScanProgress(s.step)
                 view == VIEW_GEARBOX -> DetailFrame({ view = VIEW_RESULT }) { GearboxView(vm) }
+                view == VIEW_LIVE -> DetailFrame({ view = VIEW_RESULT }) { LiveView(vm, arabic) }
                 view == VIEW_HISTORY -> HistoryView(vm, history, shown?.id) { viewing = it; view = VIEW_RESULT }
                 shown == null -> Text(stringResource(R.string.faults_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
                 view == VIEW_SENSORS -> DetailFrame({ view = VIEW_RESULT }) { SensorsView(shown.data, arabic) }
@@ -470,6 +473,54 @@ private fun HistoryView(vm: CarCore, history: List<SavedScan>, shownId: Long?, o
 
 
 /** The gearbox: the gear worked out now, and the raw answers of the gearbox computer, for finding where its readings sit. */
+@Composable
+private fun LiveView(vm: CarCore, arabic: Boolean) {
+    // read only while this page is on screen: it keeps the adapter busy
+    androidx.compose.runtime.DisposableEffect(Unit) { vm.setLive(true); onDispose { vm.setLive(false) } }
+    val st by vm.live.collectAsStateWithLifecycle()
+    val obdStatus by vm.obdStatus.collectAsStateWithLifecycle()
+    val groups = listOf(R.string.scan_tab_engine to ReadingGroup.ENGINE, R.string.scan_tab_fuel to ReadingGroup.FUEL_AIR, R.string.scan_tab_emissions to ReadingGroup.EMISSIONS, R.string.live_car to ReadingGroup.VEHICLE)
+    val titles = groups.map { stringResource(it.first) }
+    val gbTitle = stringResource(R.string.gearbox_title)
+    val gbNames = listOf(R.string.tile_gearbox, R.string.gearbox_gear_now, R.string.live_gb_lock, R.string.live_gb_engine, R.string.live_gb_turbine, R.string.live_gb_output, R.string.live_gb_slip).map { stringResource(it) }
+    val yes = stringResource(R.string.gearbox_locked); val no = stringResource(R.string.live_gb_open)
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text(
+                when {
+                    obdStatus != ObdStatus.Connected -> stringResource(R.string.live_no_obd)
+                    st.starting && st.readings.isEmpty() -> stringResource(R.string.live_starting)
+                    st.failed -> stringResource(R.string.live_failed)
+                    else -> stringResource(R.string.live_hint, st.readings.size + (if (st.gearbox != null) 7 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
+                },
+                fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        st.gearbox?.let { g ->
+            item { SectionTitle(gbTitle) }
+            val f = { v: Float -> String.format(java.util.Locale.US, "%.0f", v) }
+            val cards = listOf(
+                gbNames[0] to "${f(g.fluidC)} °C", gbNames[1] to (g.gear?.let { "D$it" } ?: "—"), gbNames[2] to (if (g.lockedUp) yes else no),
+                gbNames[3] to "${f(g.engineRpm)} rpm", gbNames[4] to "${f(g.turbineRpm)} rpm", gbNames[5] to "${f(g.outputRpm)} rpm",
+                gbNames[6] to "${f(g.engineRpm - g.turbineRpm)} rpm",
+            )
+            items(cards.chunked(3), key = { "gb" + it.first().first }) { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for ((n, v) in row) ReadingCard(n, v, Modifier.weight(1f))
+                    repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+        }
+        groups.forEachIndexed { i, (_, g) ->
+            val list = st.readings.filter { it.spec.group == g }
+            if (list.isNotEmpty()) {
+                item { SectionTitle(titles[i]) }
+                readingRows(list, arabic, "l$i")
+            }
+        }
+    }
+}
+
 @Composable
 private fun GearboxView(vm: CarCore) {
     val gear by vm.gear.collectAsStateWithLifecycle()

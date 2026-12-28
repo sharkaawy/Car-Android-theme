@@ -939,4 +939,16 @@
     <string name="alert_title_gearbox">Gearbox oil temperature</string>
     <string name="alert_adv_gearbox_warn">The gearbox is running hot: ease off, avoid long full-throttle climbs</string>
     <string name="alert_adv_gearbox_danger">Stop somewhere safe and let the gearbox cool with the engine idling</string>
+    <string name="live_title">Live readings</string>
+    <string name="live_car">The car</string>
+    <string name="live_hint">%1$d readings from the engine and gearbox computers, all refreshed every %2$s s.</string>
+    <string name="live_starting">Asking the car which readings it has…</string>
+    <string name="live_failed">The car did not answer. Make sure the engine is on and the adapter is connected.</string>
+    <string name="live_no_obd">Connect the OBD adapter to see the live readings.</string>
+    <string name="live_gb_lock">Torque converter</string>
+    <string name="live_gb_open">Not locked</string>
+    <string name="live_gb_engine">Engine speed (gearbox)</string>
+    <string name="live_gb_turbine">Turbine speed</string>
+    <string name="live_gb_output">Output shaft speed</string>
+    <string name="live_gb_slip">Converter slip</string>
 </resources>

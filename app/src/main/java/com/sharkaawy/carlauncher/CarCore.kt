@@ -1303,11 +1303,7 @@ class CarCore(private val app: Application) {
         gearboxRecJob = scope.launch {
             val started = System.currentTimeMillis()
             // which standard readings the engine computer has (asked once)
-            val pids = runCatching {
-                val raw = withTimeout(20_000) { obdRepo.withClient { it.supportedPidsRaw() } }
-                val maps = raw.mapNotNull { (base, r) -> com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E8")?.takeIf { it.size >= 6 && it[0] == 0x41 && it[1] == base }?.let { base to it.copyOfRange(2, it.size) } }.toMap()
-                com.sharkaawy.carlauncher.shared.PidSupport.live(com.sharkaawy.carlauncher.shared.PidSupport.supported(maps))
-            }.getOrDefault(emptyList())
+            val pids = livePids()
             while (_gearboxRecOn.value && System.currentTimeMillis() - started < 60 * 60_000L) {
                 runCatching {
                     val raw = withTimeout(30_000) { obdRepo.withClient { it.readEverything(pids, ENGINE_BLOCKS, GEARBOX_BLOCKS) } }
@@ -1330,6 +1326,70 @@ class CarCore(private val app: Application) {
             updateGearboxFindings()
         }
     }
+    /** The standard readings the engine computer says it has (asked once per connection, then kept). */
+    @Volatile private var livePidsCache: List<Int>? = null
+    private suspend fun livePids(): List<Int> = livePidsCache ?: runCatching {
+        val raw = withTimeout(20_000) { obdRepo.withClient { it.supportedPidsRaw() } }
+        val maps = raw.mapNotNull { (base, r) -> com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E8")?.takeIf { it.size >= 6 && it[0] == 0x41 && it[1] == base }?.let { base to it.copyOfRange(2, it.size) } }.toMap()
+        com.sharkaawy.carlauncher.shared.PidSupport.live(com.sharkaawy.carlauncher.shared.PidSupport.supported(maps))
+    }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) livePidsCache = it }
+
+    // ---- live readings: every sensor the engine and gearbox computers give, read over and over while the page is open ----
+    data class LiveState(
+        val on: Boolean = false,
+        /** Still asking which readings the car has. */
+        val starting: Boolean = false,
+        val readings: List<com.sharkaawy.carlauncher.obd.PidReading> = emptyList(),
+        val gearbox: com.sharkaawy.carlauncher.shared.GearboxLive? = null,
+        val updatedMs: Long = 0L,
+        /** How long one full round took, in ms (how fresh each value is). */
+        val roundMs: Long = 0L,
+        val failed: Boolean = false,
+    )
+    private val _live = MutableStateFlow(LiveState())
+    val live: StateFlow<LiveState> = _live.asStateFlow()
+    private var liveJob: kotlinx.coroutines.Job? = null
+
+    fun setLive(on: Boolean) {
+        liveJob?.cancel(); liveJob = null
+        if (!on) { _live.value = LiveState(); return }
+        _live.value = LiveState(on = true, starting = true)
+        liveJob = scope.launch {
+            val all = livePids().filter { com.sharkaawy.carlauncher.obd.PidTable.byPid(it) != null }
+            if (all.isEmpty()) { _live.value = LiveState(on = true, failed = true); return@launch }
+            // what hardly changes (counters, the standard…) is read every 10th round only
+            val slow = all.filter { com.sharkaawy.carlauncher.obd.PidTable.byPid(it)?.group == com.sharkaawy.carlauncher.obd.ReadingGroup.VEHICLE || it == 0x03 || it == 0x33 }.toSet()
+            val kept = LinkedHashMap<Int, com.sharkaawy.carlauncher.obd.PidReading>()
+            var gearbox: com.sharkaawy.carlauncher.shared.GearboxLive? = null
+            var gearboxMisses = 0
+            var round = 0
+            while (true) {
+                val t0 = System.currentTimeMillis()
+                val ask = if (round % 10 == 0) all else all.filter { it !in slow }
+                val raw = runCatching { withTimeout(30_000) { obdRepo.withClient { it.readEverything(ask, emptyList(), if (gearboxMisses < 3) listOf("21A0") else emptyList()) } } }.getOrNull()
+                if (raw != null) {
+                    for ((key, r) in raw) {
+                        if (key.startsWith("P")) {
+                            val pid = key.substring(1).toIntOrNull(16) ?: continue
+                            val spec = com.sharkaawy.carlauncher.obd.PidTable.byPid(pid) ?: continue
+                            val p = com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E8") ?: continue
+                            if (p.size >= 2 + spec.bytes && p[0] == 0x41 && p[1] == pid) kept[pid] = com.sharkaawy.carlauncher.obd.PidReading(spec, p.copyOfRange(2, 2 + spec.bytes))
+                        }
+                    }
+                    val g = raw["G21A0"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
+                        ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
+                    if (g != null) { gearbox = g; gearboxMisses = 0 } else if (raw.isNotEmpty()) gearboxMisses++
+                    val order = com.sharkaawy.carlauncher.obd.PidTable.all.map { it.pid }
+                    _live.value = LiveState(on = true, readings = kept.values.sortedBy { order.indexOf(it.spec.pid) }, gearbox = gearbox,
+                        updatedMs = System.currentTimeMillis(), roundMs = System.currentTimeMillis() - t0, failed = kept.isEmpty())
+                } else _live.value = _live.value.copy(starting = false, failed = kept.isEmpty())
+                round++
+                // a short breath so the dashboard's own readings keep flowing between rounds
+                kotlinx.coroutines.delay(300)
+            }
+        }
+    }
+
     private fun updateGearboxFindings() = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
         val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
         val (found, unknown) = com.sharkaawy.carlauncher.shared.BlockMatcher.match(list)
