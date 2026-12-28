@@ -20,10 +20,11 @@ import org.junit.Rule
 import org.junit.Test
 
 /** The new phone parts, drawn from plain values. */
-abstract class PhoneShots(private val lang: String) {
+abstract class PhoneShots(private val lang: String, private val height: Int = 2340) {
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
+            screenHeight = height,
             locale = lang,
             layoutDirection = if (lang == "ar") com.android.resources.LayoutDirection.RTL else com.android.resources.LayoutDirection.LTR,
         ),
@@ -32,7 +33,7 @@ abstract class PhoneShots(private val lang: String) {
     )
 
     @Composable
-    private fun Frame(content: @Composable () -> Unit) {
+    protected fun Frame(content: @Composable () -> Unit) {
         // as the app does: the words in the language, the numbers always 0-9
         val base = androidx.compose.ui.platform.LocalContext.current
         val cfg = android.content.res.Configuration(base.resources.configuration).apply {
@@ -54,7 +55,18 @@ abstract class PhoneShots(private val lang: String) {
     }
 
     @Test
-    fun tripPlan() = paparazzi.snapshot("phone-trip-plan-$lang") {
+    fun tripPlanHi() {
+        if (height == 2340) return
+        paparazzi.snapshot("phone-trip-plan-hi-$lang") {
+            Frame {
+                SectionTitle(stringResource(R.string.tp_title))
+                TripPlanContent("450", {}, true, {}, 100, {}, 9.1, 380, 64, 0.229, "OMR", 1_800_000_000_000L)
+            }
+        }
+    }
+
+    @Test
+    fun tripPlan() = if (height != 2340) Unit else paparazzi.snapshot("phone-trip-plan-$lang") {
         Frame {
             SectionTitle(stringResource(R.string.tp_title))
             TripPlanContent("450", {}, true, {}, 100, {}, 9.1, 380, 64, 0.229, "OMR", 1_800_000_000_000L)
@@ -64,19 +76,24 @@ abstract class PhoneShots(private val lang: String) {
     }
 
     @Test
-    fun ownerStats() = paparazzi.snapshot("phone-owner-stats-$lang") {
+    fun ownerStats() = if (height != 2340) Unit else paparazzi.snapshot("phone-owner-stats-$lang") {
         Frame {
             OwnerStatsCard(OwnerStats(12, 3, 1, 9, 2, mapOf("OMR" to 54.0), mapOf("OMR" to 39.0), 2)) {}
         }
     }
 
     @Test
-    fun carNotes() = paparazzi.snapshot("phone-car-notes-$lang") {
+    fun carNotes() = if (height != 2340) Unit else paparazzi.snapshot("phone-car-notes-$lang") {
         Frame {
             SettingsSection(stringResource(R.string.carnotes_title)) { CarNotesContent(true, true, {}, {}) }
         }
     }
 }
+
+/** A short screen, so the picture keeps its full sharpness (pictures are written at most 1000 pixels on the long side). */
+abstract class PhoneHiShots(lang: String) : PhoneShots(lang, 1150)
+
+class PhoneHiShotsAr : PhoneHiShots("ar")
 
 class PhoneShotsAr : PhoneShots("ar")
 class PhoneShotsEn : PhoneShots("en")
