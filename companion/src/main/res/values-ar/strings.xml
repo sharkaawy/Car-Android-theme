@@ -1189,4 +1189,21 @@
     <string name="notes_maint_hint">عند اقتراب موعد أي بند أو حلوله، بحسب عدّاد الشاشة. ويُذكَّر بالبند المتأخر مرة أخرى بعد أسبوع.</string>
     <string name="notes_month">التقرير الشهري</string>
     <string name="notes_month_hint">في أول كل شهر: المسافة والرحلات واستهلاك الوقود والمصروفات للشهر الماضي، مقارنةً بالشهر الذي قبله.</string>
+    <string name="tp_title">خطّط لرحلتك</string>
+    <string name="tp_km">المسافة</string>
+    <string name="tp_km_unit">كم</string>
+    <string name="tp_both">ذهاب وعودة</string>
+    <string name="tp_speed">متوسط السرعة (كم/س)</string>
+    <string name="tp_hint">اكتب مسافة رحلتك، فيُحسب الوقود وتكلفته ومرات التعبئة والوقت من استهلاك سيارتك الفعلي.</string>
+    <string name="tp_no_use">لا توجد رحلات كافية بقياس للوقود بعد. قُد قليلًا وقارئ OBD متصل.</string>
+    <string name="tp_fuel">الوقود</string>
+    <string name="tp_l">لتر</string>
+    <string name="tp_cost">التكلفة</string>
+    <string name="tp_time">الوقت</string>
+    <string name="tp_fuel_unknown">كمية الوقود في الخزان غير معروفة: صِل الشاشة لمعرفة هل تكفي.</string>
+    <string name="tp_fuel_enough">الوقود الحالي في الخزان يكفي، مع احتياطي.</string>
+    <string name="tp_fill_first">عبّئ قبل التحرك، ولن تحتاج إلى توقف بعدها.</string>
+    <string name="tp_fill_first_and">عبّئ قبل التحرك، ثم %1$d مرة أخرى في الطريق.</string>
+    <string name="tp_stops">مرات التعبئة في الطريق: %1$d.</string>
+    <string name="tp_detail">%1$s كم باستهلاك %2$s لتر/100 كم (استهلاكك على الطرق السريعة) · استراحات 15 دقيقة: %3$d · إن تحركت الآن تصل نحو %4$s</string>
 </resources>

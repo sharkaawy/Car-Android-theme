@@ -1909,6 +1909,24 @@ fun onlineLicenseTests() {
     eq("a second revoked answer does not restart it", r2.revokedSinceMs, t0 + day)
     val r3 = OnlineCheck.apply(r2, rep("active", nowMs = t0 + 6 * day, exp = t0 + 900 * day), t0 + 6 * day)
     check("reinstated clears it and keeps the renewal", !r3.revoked && r3.expMs == t0 + 900 * day && r3.revokedSinceMs == 0L)
+    // planning a long drive
+    run {
+        val far = TripPlan.plan(450.0, false, 10.0, 600, 64, 100, 0.25)
+        eq("enough fuel now", listOf(far.enoughNow, far.stops, far.fillFirst), listOf<Any?>(true, 0, false))
+        check("fuel and cost", kotlin.math.abs(far.liters - 45.0) < 1e-9 && kotlin.math.abs(far.cost!! - 11.25) < 1e-9)
+        eq("time with rests", listOf(far.driveMin, far.rests, far.totalMin), listOf(270, 2, 300))
+        val back = TripPlan.plan(450.0, true, 10.0, 100, 64, 100, null)
+        eq("there and back, nearly empty: fill first, then on the way", listOf(back.km, back.enoughNow, back.fillFirst, back.stops), listOf<Any?>(900.0, false, true, 1))
+        val mid = TripPlan.plan(700.0, false, 10.0, 400, 64, 100, null)
+        eq("half a tank: one stop", listOf(mid.fillFirst, mid.stops), listOf<Any?>(false, 1))
+        eq("tank unknown", TripPlan.plan(100.0, false, 10.0, null, null, 100, null).enoughNow, null)
+        val tr = listOf(
+            PhoneTrip("2026-12-01 08:00", "09:00", 60, 100f, 90, 120, 90, 3000, 9f, 9f),
+            PhoneTrip("2026-12-02 08:00", "08:20", 20, 5f, 20, 50, 90, 3000, 20f, 1f),
+        )
+        check("highway use first", kotlin.math.abs(TripPlan.highwayL100(tr, "2026-12-28")!! - 9.0) < 1e-6)
+        eq("no measured trips", TripPlan.highwayL100(emptyList(), "2026-12-28"), null)
+    }
     // night dimming
     check("night across midnight", NightMode.inWindow(23 * 60, 19 * 60, 6 * 60) && NightMode.inWindow(5 * 60, 19 * 60, 6 * 60) && !NightMode.inWindow(12 * 60, 19 * 60, 6 * 60))
     check("sun times win", NightMode.isNight(NightMode.SUN, 18 * 60 + 30, 6 * 60 + 10, 17 * 60 + 50, 20 * 60, 6 * 60) && !NightMode.isNight(NightMode.SUN, 17 * 60, 6 * 60 + 10, 17 * 60 + 50, 1, 2))

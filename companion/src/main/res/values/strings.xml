@@ -1177,4 +1177,21 @@
     <string name="notes_maint_hint">When an item is coming up or is due, from the screen\'s odometer. An overdue item is mentioned again a week later.</string>
     <string name="notes_month">Monthly report</string>
     <string name="notes_month_hint">On the first day of each month: distance, trips, fuel use and costs of the month before, set against the one before it.</string>
+    <string name="tp_title">Plan a drive</string>
+    <string name="tp_km">Distance</string>
+    <string name="tp_km_unit">km</string>
+    <string name="tp_both">There and back</string>
+    <string name="tp_speed">Average speed (km/h)</string>
+    <string name="tp_hint">Type how far you are going: the fuel, its cost, the fill-ups and the time are worked out from how your car really uses fuel.</string>
+    <string name="tp_no_use">Not enough trips with a fuel measure yet to plan with. Drive a little with the OBD reader connected.</string>
+    <string name="tp_fuel">Fuel</string>
+    <string name="tp_l">L</string>
+    <string name="tp_cost">Cost</string>
+    <string name="tp_time">Time</string>
+    <string name="tp_fuel_unknown">The fuel in the tank is not known: connect the screen to check whether it is enough.</string>
+    <string name="tp_fuel_enough">The tank as it is now is enough, with some to spare.</string>
+    <string name="tp_fill_first">Fill up before you set off; no stop is needed after that.</string>
+    <string name="tp_fill_first_and">Fill up before you set off, then %1$d more on the way.</string>
+    <string name="tp_stops">Fill-ups on the way: %1$d.</string>
+    <string name="tp_detail">%1$s km at %2$s L/100 km (your highway use) · rests of 15 minutes: %3$d · leaving now you arrive around %4$s</string>
 </resources>

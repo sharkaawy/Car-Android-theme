@@ -2422,8 +2422,75 @@ private fun TravelCheckTab(onTab: (Int) -> Unit) {
                 }
             }
         }
+        item { SectionTitle(stringResource(R.string.tp_title)) }
+        item { TripPlanCard(n) }
         item { Text(stringResource(R.string.tc_screen_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+/**
+ * Planning a long drive: the distance (there, or there and back) and the speed expected give the fuel, its cost, the fill-ups on
+ * the way from the tank as the screen last said, and the time with a rest every two hours, from the car's own highway use.
+ */
+@Composable
+private fun TripPlanCard(now: Hub.CarNow?) {
+    val ctx = LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("trip_plan", android.content.Context.MODE_PRIVATE) }
+    var kmText by remember { mutableStateOf(sp.getString("km", "").orEmpty()) }
+    var speed by remember { androidx.compose.runtime.mutableIntStateOf(sp.getInt("kmh", 100)) }
+    var both by remember { mutableStateOf(sp.getBoolean("both", false)) }
+    val trips by Hub.trips.collectAsStateWithLifecycle()
+    val price by Hub.fuelPrice.collectAsStateWithLifecycle()
+    val currency by Hub.currency.collectAsStateWithLifecycle()
+    val car by Hub.carSet.collectAsStateWithLifecycle()
+    val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
+    val l100 = remember(trips) { trips?.trips?.let { com.sharkaawy.carlauncher.shared.TripPlan.highwayL100(it, today) } }
+    val km = kmText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 1.0..5000.0 }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(kmText, { kmText = it.take(6); sp.edit().putString("km", kmText).apply() }, Modifier.weight(1f), singleLine = true,
+                    label = { Text(stringResource(R.string.tp_km)) }, suffix = { Text(stringResource(R.string.tp_km_unit)) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                androidx.compose.material3.FilterChip(both, { both = !both; sp.edit().putBoolean("both", both).apply() }, label = { Text(stringResource(R.string.tp_both)) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.tp_speed), Modifier.weight(1f), fontSize = 14.sp)
+                for (v in listOf(80, 100, 120)) androidx.compose.material3.FilterChip(speed == v, { speed = v; sp.edit().putInt("kmh", v).apply() },
+                    label = { Text("$v") }, modifier = Modifier.padding(start = 6.dp))
+            }
+            if (km == null) Text(stringResource(R.string.tp_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (l100 == null) Text(stringResource(R.string.tp_no_use), fontSize = 13.sp, color = PhoneColors.amber)
+            else {
+                val p = com.sharkaawy.carlauncher.shared.TripPlan.plan(km, both, l100, now?.rangeKm, car.tank, speed, price?.toDouble())
+                fun f1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
+                fun hm(m: Int) = String.format(java.util.Locale.US, "%d:%02d", m / 60, m % 60)
+                val arrive = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + p.totalMin * 60_000L))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlanFigure(stringResource(R.string.tp_fuel), f1(p.liters) + " " + stringResource(R.string.tp_l), Modifier.weight(1f))
+                    PlanFigure(stringResource(R.string.tp_cost), p.cost?.let { String.format(java.util.Locale.US, "%.2f", it) + " " + curSign(currency.ifBlank { stringResource(R.string.garage_cur_default) }) } ?: "--", Modifier.weight(1f))
+                    PlanFigure(stringResource(R.string.tp_time), hm(p.totalMin), Modifier.weight(1f))
+                }
+                val fuelLine = when {
+                    p.enoughNow == null -> stringResource(R.string.tp_fuel_unknown)
+                    p.enoughNow -> stringResource(R.string.tp_fuel_enough)
+                    p.fillFirst && p.stops == 0 -> stringResource(R.string.tp_fill_first)
+                    p.fillFirst -> stringResource(R.string.tp_fill_first_and, p.stops)
+                    else -> stringResource(R.string.tp_stops, p.stops)
+                }
+                Text(fuelLine, fontSize = 14.sp, color = if (p.enoughNow == true) PhoneColors.green else PhoneColors.amber)
+                Text(stringResource(R.string.tp_detail, f1(p.km), f1(l100), p.rests, arrive), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanFigure(label: String, value: String, modifier: Modifier) {
+    Column(modifier.background(PhoneColors.veil(0.06f), RoundedCornerShape(14.dp)).padding(10.dp)) {
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
