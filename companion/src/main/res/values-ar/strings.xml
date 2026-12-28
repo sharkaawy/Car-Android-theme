@@ -1140,4 +1140,7 @@
     <string name="phone_bg_hint">خلفية تطبيق الهاتف فقط، أما الشاشة في السيارة فتبقى بخلفيتها.</string>
     <string name="phone_bg_unit">مثل الشاشة</string>
     <string name="phone_bg_white">أبيض</string>
+    <string name="renew_lifetime">ترخيص هذه الشاشة دائم، ولا يحتاج إلى تجديد.</string>
+    <string name="renew_too_early">ترخيصك فعّال، ومتبقٍ على انتهائه %1$d يومًا. يُتاح طلب التجديد في آخر 30 يومًا، أي بعد %2$d يومًا.</string>
+    <string name="renew_days_left">متبقٍ على انتهاء ترخيصك %1$d يومًا.</string>
 </resources>

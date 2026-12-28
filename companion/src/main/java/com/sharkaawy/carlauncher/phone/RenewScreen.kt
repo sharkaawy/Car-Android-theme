@@ -48,6 +48,9 @@ import java.text.DateFormat
 import java.util.Date
 
 /** True when the licence of this screen has ended (or the screen is locked), so the customer can ask for a renewal. */
+/** How many days before an annual licence ends a renewal can be asked for. */
+private const val RENEW_WINDOW_DAYS = 30
+
 internal fun needsRenewal(d: DeviceStatus): Boolean =
     d.status != DeviceStatus.OPEN && (d.graceReason == "expired" || (d.expiresMs in 1 until System.currentTimeMillis()) || d.status == DeviceStatus.LOCKED)
 
@@ -143,8 +146,23 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
     var phone by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val d = device
-    LaunchedEffect(d?.deviceId) { if (d != null) { if (unitId.isBlank()) unitId = d.deviceId; Hub.loadRenew(d.deviceId) } else Hub.loadRenew("") }
+    val account by Hub.account.collectAsStateWithLifecycle()
+    // What the app already knows: the paired screen's number, else the licence on the account; the name on that licence, else the account's.
+    val known = account.licenses.firstOrNull { d != null && it.device.equals(d.deviceId, true) } ?: account.licenses.firstOrNull { it.active }
+    LaunchedEffect(d?.deviceId, known?.id) {
+        val id = d?.deviceId ?: known?.device.orEmpty()
+        if (unitId.isBlank() && id.isNotBlank()) unitId = com.sharkaawy.carlauncher.shared.License.maskId(id)
+        if (name.isBlank()) (known?.name?.takeIf { it.isNotBlank() } ?: account.user)?.let { name = it.take(80) }
+        Hub.loadRenew(id)
+    }
     val isRenew = renew ?: (d != null && needsRenewal(d))
+    // A renewal is asked for only in the last 30 days of an annual licence (or after it ended); a lifetime licence needs none.
+    val sameUnit = d != null && unitId.filter { it.isLetterOrDigit() }.equals(d.deviceId.filter { it.isLetterOrDigit() }, true)
+    val ownLicence = account.licenses.firstOrNull { it.device.filter { c -> c.isLetterOrDigit() }.equals(unitId.filter { c -> c.isLetterOrDigit() }, true) }
+    val endsMs = (if (sameUnit) d?.expiresMs?.takeIf { it > 0 } else null) ?: ownLicence?.takeIf { it.annual && it.active }?.expMs ?: 0L
+    val lifetime = ownLicence != null && ownLicence.active && !ownLicence.annual
+    val daysLeft = if (endsMs > 0) ((endsMs - System.currentTimeMillis()) / 86_400_000L).toInt() else -1
+    val tooEarly = isRenew && (lifetime || daysLeft > RENEW_WINDOW_DAYS)
     val arabic = java.util.Locale.getDefault().language == "ar"
     val st = ui.state
     val plans = ui.plans
@@ -153,7 +171,7 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
     val phoneOk = Regex("^[+0-9 ()-]{7,20}$").matches(phone.trim())
     val shipping = !isRenew && part != 0
     val shipOk = !shipping || (gov >= 0 && wil >= 0 && address.trim().length >= 5)
-    val canSend = !ui.busy && plans != null && (if (isRenew) unitOk && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else (unitId.isEmpty() || unitOk) && name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
+    val canSend = !ui.busy && plans != null && !tooEarly && (if (isRenew) unitOk && name.trim().length >= 2 && (phone.isBlank() || phoneOk) else (unitId.isEmpty() || unitOk) && name.trim().length >= 2 && city.trim().length >= 2 && phoneOk && shipOk)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.contact_title), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         // The quickest way to reach the owner: a question or a technical problem goes as the first message of the chat,
@@ -173,6 +191,9 @@ internal fun ContactTab(context: android.content.Context, onTab: (Int) -> Unit =
                         "rejected" -> Text(stringResource(R.string.renew_rejected_note, st.reply.ifBlank { "-" }), fontSize = 15.sp, color = PhoneColors.red)
                     }
                     Text(stringResource(if (isRenew) R.string.req_hint_renew else R.string.req_hint_new), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (isRenew && lifetime) Text(stringResource(R.string.renew_lifetime), fontSize = 15.sp, color = PhoneColors.green)
+                    else if (tooEarly) Text(stringResource(R.string.renew_too_early, daysLeft, daysLeft - RENEW_WINDOW_DAYS), fontSize = 15.sp, color = PhoneColors.amber)
+                    else if (isRenew && daysLeft >= 0) Text(stringResource(R.string.renew_days_left, daysLeft), fontSize = 14.sp, color = PhoneColors.amber)
                     if (plans == null) Text(stringResource(R.string.renew_offline), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else ChipFlow {
                         for (p in plans.plans) {

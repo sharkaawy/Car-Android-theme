@@ -1128,4 +1128,7 @@
     <string name="phone_bg_hint">The background of this phone app only; the screen in the car keeps its own.</string>
     <string name="phone_bg_unit">Like the screen</string>
     <string name="phone_bg_white">White</string>
+    <string name="renew_lifetime">This screen has a lifetime licence; it needs no renewal.</string>
+    <string name="renew_too_early">Your licence is active: %1$d days left. Renewal can be asked for in its last 30 days, in %2$d days.</string>
+    <string name="renew_days_left">%1$d days left on your licence.</string>
 </resources>
