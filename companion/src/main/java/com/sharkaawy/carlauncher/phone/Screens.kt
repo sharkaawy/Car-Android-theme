@@ -524,12 +524,12 @@ private fun monthStartMs(): Long = java.util.Calendar.getInstance().apply {
 // ---- The home page. Every card has the same build: a small icon in a tinted square and the title on top; inside, a grey label,
 // ---- a big bold figure and a small unit beside it.
 
-private val HomeGood = Color(0xFF5FD39A)
-private val HomeWarn = Color(0xFFFFD54F)
+private val HomeGood: Color get() = PhoneColors.tone(Color(0xFF5FD39A))
+private val HomeWarn: Color get() = PhoneColors.amber
 private val HomeRed: Color get() = PhoneColors.red
 private val HomeInk = Color(0xFF231A2E)
 private val HomeLine: Color get() = PhoneColors.veil(0x17)
-private val HomeWell = Color(0x47090C1E)
+private val HomeWell: Color get() = if (PhoneLook.light) Color.White else Color(0x47090C1E)
 private val HomeFill = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEDB777), Color(0xFFD98A5A)))
 
 /** A card's head: the icon in its tinted square, the title, and "Details ›" when there is more. */
@@ -552,7 +552,7 @@ private fun CardHead(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 
 /** A small rounded label: a duration, a speed, a date. */
 @Composable
-private fun Pill(text: String, color: Color = Color(0xFFD7D5EE), bg: Color = PhoneColors.veil(0x14)) =
+private fun Pill(text: String, color: Color = PhoneColors.muted(Color(0xFFD7D5EE)), bg: Color = PhoneColors.veil(0x14)) =
     Text(text, Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, color = color, maxLines = 1)
 
 /** A big figure with its unit small beside it, on one baseline. */
@@ -561,7 +561,7 @@ private fun Figure(value: String, unit: String, size: androidx.compose.ui.unit.T
     Row {
         Text(value, Modifier.alignByBaseline(), fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.width(4.dp))
-        Text(unit, Modifier.alignByBaseline(), fontSize = unitSize, fontWeight = FontWeight.SemiBold, color = Color(0xFFC9C7DF), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(unit, Modifier.alignByBaseline(), fontSize = unitSize, fontWeight = FontWeight.SemiBold, color = PhoneColors.muted(Color(0xFFC9C7DF)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -663,7 +663,7 @@ private fun HomeCarNow(onTab: (Int) -> Unit) {
 private fun MetaItem(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tint: Color, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, null, Modifier.size(15.dp), tint = tint)
-        Text(text, fontSize = 12.sp, color = Color(0xFFD8D6EE), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(text, fontSize = 12.sp, color = PhoneColors.muted(Color(0xFFD8D6EE)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -972,7 +972,7 @@ private fun HomeShortcuts(onTab: (Int) -> Unit) {
         items.forEach { (it, tint) ->
             Column(Modifier.weight(1f).clip(shape).clickable { onTab(it.third) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(56.dp).clip(shape).background(tint.copy(alpha = 0.13f)).border(1.dp, HomeLine, shape), contentAlignment = Alignment.Center) {
-                    Icon(it.first, null, Modifier.size(24.dp), tint = tint)
+                    Icon(it.first, null, Modifier.size(24.dp), tint = PhoneColors.tone(tint))
                 }
                 Text(stringResource(it.second), Modifier.padding(top = 6.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

@@ -152,6 +152,10 @@ internal object PhoneColors {
     val green: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFF1B8A4C else 0xFF69F0AE)
     val amber: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFFA66300 else 0xFFFFD740)
     val red: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFFC62828 else 0xFFFF8A80)
+    /** Quiet text (units, labels, times): pale lilac on dark, slate grey on light; [dark] is the colour used on the dark background. */
+    fun muted(dark: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color = if (light) androidx.compose.ui.graphics.Color(0xFF5B6075) else dark
+    /** A bright tint made deep enough to read on white (unchanged on dark). */
+    fun tone(c: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color = if (light) androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.Black, 0.4f) else c
     /** Main text (white on dark, near-black on light). */
     val text: androidx.compose.ui.graphics.Color get() = androidx.compose.ui.graphics.Color(if (light) 0xFF1D2030 else 0xFFFFFFFF)
     /** A thin see-through layer for tiles and lines: white over the dark background, black over the light one. */
