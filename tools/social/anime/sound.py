@@ -3,7 +3,7 @@
 # speed warning, a rising tone on the car check, a ding on the reminder).
 import numpy as np, wave, sys, os
 V = sys.argv[2] if len(sys.argv) > 2 else ''
-SR = 44100; T = 15.0 if V.startswith('reel') else 30.0; N = int(SR * T)
+SR = 44100; T = 15.0 if V.startswith('reel') else 25.0 if V == 'morning' else 30.0; N = int(SR * T)
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 t = np.arange(N) / SR
 def note(m): return 440.0 * 2 ** ((m - 69) / 12)
@@ -56,6 +56,12 @@ if V.startswith('reel'):  # the 15 s reels: reel-maint, reel-trips, reel-safe
         for k in range(3): put(sfx, 2.4 + k * 0.22, 0.22 * tone([880, 1320], 0.2, 14)); put(sfx, 6.4 + k * 0.22, 0.2 * tone([660, 990], 0.2, 14))
         put(sfx, 10.4, 0.2 * tone([523, 784], 1.2, 3))
     put(sfx, 13.1, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))
+elif V == 'morning':  # the illustrated morning ad
+    for c in (4.5, 9.0, 13.5, 18.0, 21.5): whoosh(c)
+    put(sfx, 5.6, 0.25 * tone([523, 1046], 0.6, 6))                                          # the screen lights up
+    for at in (10.0, 10.5, 11.0): put(sfx, at, 0.16 * tone([1320, 1980], 0.25, 12))          # each reading
+    put(sfx, 14.6, 0.3 * tone([1047, 1568], 0.8, 5))                                         # the reminder
+    put(sfx, 22.0, 0.25 * tone([523, 659, 784, 1047], 1.6, 2.5))                             # the end
 elif V == 'ctl':  # the second ad: the home screen, then the phone controls
     for c in (3.8, 10.4, 13.0, 15.4, 17.9, 20.4, 23.2, 25.8): whoosh(c)
     for at in (4.1, 4.8, 5.7, 7.3, 8.7): put(sfx, at, 0.16 * tone([1320, 1980], 0.25, 12))   # each figure lighting up

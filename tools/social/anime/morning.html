@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- The illustrated ad "the morning before work" (1080x1920, 25 s). Scenes are AI illustrations (morning/m1..m5.jpg, drawn in Figma);
+     the app's real screens are set into the blank car screen and phone. render(t) draws the frame at t seconds. -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:C;src:url(../../../app/src/main/res/font/cairo_bold.ttf);font-weight:700}
+@font-face{font-family:M;src:url(../../../app/src/main/res/font/montserrat_bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:C}
+.sc{position:absolute;inset:0;opacity:0;overflow:hidden}
+.kb{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:50% 50%}
+.kb>img.bg{position:absolute;inset:0;width:1080px;height:1920px}
+.abs{position:absolute}
+.shade{position:absolute;left:0;right:0;bottom:0;height:720px;background:linear-gradient(transparent,rgba(8,10,30,.55) 45%,rgba(8,10,30,.85))}
+.cap{position:absolute;left:50px;right:50px;bottom:230px;text-align:center;direction:rtl;font-weight:700;line-height:1.3;
+  text-shadow:0 4px 18px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.6)}
+.cap .l1{display:block;font-size:92px;color:#fff}
+.cap .l2{display:block;font-size:92px;color:#ffc24d}
+.cap span{display:inline-block}
+.chip{position:absolute;right:70px;direction:rtl;display:flex;align-items:center;gap:22px;padding:20px 34px;border-radius:30px;
+  background:rgba(20,22,48,.62);border:2px solid rgba(255,255,255,.25);backdrop-filter:blur(8px);color:#fff;font-size:46px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.chip b{font-family:M;font-size:58px;color:#ffc24d;direction:ltr}
+.chip i{font-style:normal;font-size:52px}
+.lock{position:absolute;overflow:hidden;background:linear-gradient(160deg,#1d3d7a,#4b2f78 55%,#d0794a)}
+.notif{position:absolute;left:12px;right:12px;background:#fdfcff;border-radius:22px;padding:14px 14px;direction:rtl;display:flex;gap:12px;align-items:center;box-shadow:0 10px 26px rgba(0,0,0,.4)}
+.notif .ic{width:46px;height:46px;border-radius:13px;background:#fb8c00;flex:none;display:flex;align-items:center;justify-content:center}
+.notif small{display:block;font-family:M;font-size:13px;color:#8a8fa3;direction:ltr;text-align:right}
+.notif h4{font-size:20px;color:#1b1440;line-height:1.35}
+.notif p{font-size:16px;color:#5b6075;line-height:1.35}
+.end{background:radial-gradient(circle at 50% 38%,#2c4aa8,#152466 60%,#0b1240)}
+.logo{position:absolute;left:0;right:0;text-align:center;font-family:M;font-weight:700;font-size:150px;line-height:1.05;color:#fff}
+.logo span{color:#ffc24d}
+.pill{position:absolute;left:50%;transform:translateX(-50%);background:#ffc24d;color:#14205a;font-family:M;font-weight:700;font-size:64px;padding:14px 60px;border-radius:80px;white-space:nowrap}
+</style>
+<body>
+<div class="sc" id="s1"><div class="kb" id="k1"><img class="bg" src="morning/m1.jpg"></div><div class="shade"></div>
+ <div class="cap" id="c1"><span class="l1">يومك يبدأ</span><span class="l2">من سيارتك</span></div></div>
+
+<div class="sc" id="s2"><div class="kb" id="k2"><img class="bg" src="morning/m2.jpg">
+  <div class="abs" id="dash" style="left:500px;top:746px;width:357px;height:182px;overflow:hidden;border-radius:6px;background:#000">
+   <img src="../../../docs/promo-shots/v2-dashboard-en.png" style="width:100%;height:100%;object-fit:cover"></div>
+  <div class="abs" id="glow" style="left:500px;top:746px;width:357px;height:182px;border-radius:6px;background:#fff"></div>
+ </div><div class="shade"></div>
+ <div class="cap" id="c2"><span class="l1">شاشة واحدة</span><span class="l2">لكل شيء</span></div></div>
+
+<div class="sc" id="s3"><div class="kb" id="k3"><img class="bg" src="morning/m3.jpg"></div><div class="shade"></div>
+ <div class="chip" id="ch1" style="top:150px"><i>🚗</i>السرعة <b>80</b> كم/س</div>
+ <div class="chip" id="ch2" style="top:290px"><i>⛽</i>الوقود <b>62%</b></div>
+ <div class="chip" id="ch3" style="top:430px"><i>🌡️</i>المحرك <b>89°</b></div>
+ <div class="cap" id="c3"><span class="l1">كل شيء</span><span class="l2">أمام عينك</span></div></div>
+
+<div class="sc" id="s4"><div class="kb" id="k4"><img class="bg" src="morning/m4.jpg">
+  <div class="lock" style="left:385px;top:412px;width:297px;height:665px;border-radius:30px">
+   <div class="abs" style="left:0;right:0;top:86px;text-align:center;font-family:M;font-size:78px;color:#fff">7:42</div>
+   <div class="abs" style="left:0;right:0;top:186px;text-align:center;font-size:20px;color:#e8e6ff">الثلاثاء 29 ديسمبر</div>
+   <div class="notif" id="nt" style="top:250px">
+    <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24"><path fill="#fff" d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-2h2zm0-4h-2V7h2z"/></svg></div>
+    <div style="flex:1"><small>Car Launcher · now</small><h4>اقترب موعد تغيير الزيت</h4><p>بعد 300 كم أو 10 أيام</p></div>
+   </div>
+  </div>
+ </div><div class="shade"></div>
+ <div class="cap" id="c4"><span class="l1">يذكّرك بالصيانة</span><span class="l2">قبل موعدها</span></div></div>
+
+<div class="sc" id="s5"><div class="kb" id="k5"><img class="bg" src="morning/m5.jpg"></div><div class="shade"></div>
+ <div class="cap" id="c5"><span class="l1">وصلت بأمان</span><span class="l2">وسيارتك بخير</span></div></div>
+
+<div class="sc end" id="s6">
+ <div class="logo" id="lg" style="top:560px">Car<br><span>Launcher</span></div>
+ <div class="cap" id="c6" style="bottom:auto;top:930px"><span class="l1" style="font-size:76px">شاشة ذكية لسيارتك</span><span class="l2" style="font-size:76px">حمّله الآن</span></div>
+ <div class="pill" id="pl" style="top:1330px">carlaunch.app</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+const back=x=>{x=clamp(x);const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+// [start, end, zoom from, zoom to, origin x%, origin y%]
+const S=[[0,4.5,1.0,1.12,30,40],[4.5,9.0,1.0,1.5,63,44],[9.0,13.5,1.12,1.0,50,55],[13.5,18.0,1.05,1.75,50,42],[18.0,21.5,1.0,1.1,70,45],[21.5,25.2,1,1,50,50]];
+const F=.45;
+function cap(id,u){const c=$(id);if(!c)return;const sp=c.querySelectorAll('span');
+ sp.forEach((s,i)=>{const k=ease((u-.12-i*.12)/.35);s.style.opacity=k;s.style.transform=`translateY(${(1-k)*40}px)`})}
+function render(t){
+ S.forEach(([a,b,z0,z1,ox,oy],i)=>{const sc=$('s'+(i+1));
+  const op=i==0?clamp((b+F-t)/F):clamp(Math.min((t-a)/F,(b+F-t)/F));sc.style.opacity=i==S.length-1?clamp((t-a)/F):op;
+  const u=clamp((t-a)/(b-a));const k=$('k'+(i+1));if(k){k.style.transformOrigin=`${ox}% ${oy}%`;k.style.transform=`scale(${z0+(z1-z0)*ease(u)})`}
+  cap('c'+(i+1),(t-a));});
+ // the car screen lights up, then shows the home screen
+ $('glow').style.opacity=clamp(1-(t-5.6)/.5);$('dash').style.filter=`brightness(${.6+.4*clamp((t-5.6)/.6)})`;
+ // the readings pop in one after another
+ [10.0,10.5,11.0].forEach((at,i)=>{const k=back((t-at)/.45);const c=$('ch'+(i+1));c.style.opacity=clamp((t-at)/.25);c.style.transform=`translateX(${(1-k)*-120}px)`});
+ // the reminder slides down
+ const n=back((t-14.6)/.5);$('nt').style.transform=`translateY(${(1-n)*-120}px)`;$('nt').style.opacity=clamp((t-14.6)/.2);
+ // end card
+ const e=back((t-21.8)/.6);$('lg').style.transform=`scale(${.6+.4*e})`;$('lg').style.opacity=clamp((t-21.8)/.3);
+ cap('c6',t-21.9);const p=back((t-22.9)/.5);$('pl').style.transform=`translateX(-50%) scale(${p})`;
+}
+render(0);
+</script>
