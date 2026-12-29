@@ -64,10 +64,10 @@ const SEND=`<div class="ui">
 </div>`;
 // each ad: five scenes [image, zoom from, zoom to, origin x%, origin y%, line 1, line 2, extras]
 const ADS={
- trip:[["trip1",1,1.12,40,50,"رحلة نهاية الأسبوع","إلى جبل شمس"],
-  ["trip2",1,1.35,50,45,"خطّط قبل أن تتحرك","الوقود والتكلفة والوقت",{img:P+'screens/com.sharkaawy.carlauncher.phone_PhoneHiShotsAr_tripPlanHi_phone-trip-plan-hi-ar.png',r:[370,430,341,724],rad:30,top:1,bg:'#2a2153'}],
-  ["trip3",1.12,1,50,55,"على الطريق الجبلي","كل شيء تحت عينك",{chips:[["المحرك","92°"],["زيت الجير","78°"],["الجير","D3"]]}],
-  ["trip4",1,1.5,57,43,"وقفة قصيرة","والمدى المتبقي أمامك",{img:DASH,r:[432,745,358,160],rad:6,light:1}],
+ trip:[["trip1",1,1.12,40,50,"رحلة نهاية الأسبوع","هل سيارتك جاهزة؟"],
+  ["trip2",1,1.75,50,58,"جاهزية السفر","الصيانة وآخر فحص والوثائق",{img:'illus/ready.jpg',r:[370,430,341,724],rad:30,top:1,bg:'#14203a',hl:[[374, 737, 333, 45, 1.0], [374, 862, 333, 44, 1.9], [374, 924, 333, 44, 2.8]]}],
+  ["trip6",1.2,2.6,46,44,"قائمة مهامك","قبل السفر",{img:'illus/checklist.jpg',r:[401,675,202,440],rad:20,top:1,bg:'#14203a',ticks:[[584, 749, 11, 1.0], [584, 764, 11, 1.45], [584, 780, 11, 1.9], [584, 796, 11, 2.35], [584, 811, 11, 2.8]]}],
+  ["trip3",1.12,1,50,55,"على الطريق","كل شيء تحت عينك",{chips:[["المحرك","92°"],["زيت الجير","78°"],["الجير","D3"]]}],
   ["trip5",1,1.1,50,45,"وصلتم بأمان","واستمتعوا بالرحلة"]],
  dad:[["dad1",1,1.15,50,55,"أول مرة","يقود سيارة العائلة"],
   ["dad2",1,1.45,68,43,"ابنك على الطريق","والشاشة ترافقه",{img:DASH,r:[540,746,396,169],rad:6,light:1}],
@@ -93,6 +93,8 @@ A.forEach(([img,z0,z1,ox,oy,l1,l2,x],i)=>{
  if(x.img) o+=`<div class="abs" style="left:${x.r[0]}px;top:${x.r[1]}px;width:${x.r[2]}px;height:${x.r[3]}px;border-radius:${x.rad}px;background:${x.bg||'#000'}">
    <img id="scr${i}" src="${x.img}" style="width:100%;${x.top?'':'height:100%;object-fit:cover'};display:block"></div>`;
  if(x.html) o+=`<div class="abs" style="left:${x.r[0]}px;top:${x.r[1]}px;width:${x.r[2]}px;height:${x.r[3]}px;border-radius:${x.rad}px">${x.html}</div>`;
+ (x.hl||[]).forEach(([l,t,w,hh],k)=>o+=`<div class="abs hl" id="hl${i}_${k}" style="left:${l}px;top:${t}px;width:${w}px;height:${hh}px;border:4px solid #ffc24d;border-radius:12px;box-shadow:0 0 18px #ffc24d;opacity:0"></div>`);
+ (x.ticks||[]).forEach(([cx,cy,z],k)=>o+=`<div class="abs" id="tk${i}_${k}" style="left:${cx-z/2}px;top:${cy-z/2}px;width:${z}px;height:${z}px;border-radius:2px;background:#43c46b;color:#fff;font-size:${z*.9}px;line-height:${z}px;text-align:center;font-family:M;opacity:0">✓</div>`);
  if(x.light) o+=`<div class="abs" id="glow${i}" style="left:${x.r[0]}px;top:${x.r[1]}px;width:${x.r[2]}px;height:${x.r[3]}px;border-radius:${x.rad}px;background:#fff"></div>`;
  let c='';(x.chips||[]).forEach(([n,v],k)=>c+=`<div class="chip" id="ch${i}_${k}" style="top:${150+k*140}px">${n} <b>${v}</b></div>`);
  h+=`<div class="sc" id="s${i}"><div class="kb" id="k${i}" style="transform-origin:${ox}% ${oy}%"><img class="bg" src="illus/${img}.jpg">${o}</div><div class="shade"></div>${c}
@@ -111,6 +113,8 @@ function render(t){
   $('k'+i).style.transform=`scale(${z0+(z1-z0)*ease(u)})`;
   if(x.light){$('glow'+i).style.opacity=clamp(1-(t-a-.9)/.5);if(x.dim)$('scr'+i).style.filter=`brightness(${1-.35*clamp((t-a-2.2)/1.2)})`}
   (x.chips||[]).forEach((_,k)=>{const at=a+.9+k*.5,e=back((t-at)/.45),c=$(`ch${i}_${k}`);c.style.opacity=clamp((t-at)/.25);c.style.transform=`translateX(${(1-e)*-120}px)`});
+  (x.hl||[]).forEach((q,k)=>{const at=a+q[4],e=$(`hl${i}_${k}`);e.style.opacity=clamp((t-at)/.2)*clamp((at+.9-t)/.25)});
+  (x.ticks||[]).forEach((q,k)=>{const e=$(`tk${i}_${k}`),u=back((t-a-q[3])/.3);e.style.opacity=clamp((t-a-q[3])/.15);e.style.transform=`scale(${u})`});
   if(x.send){const sent=t>a+2.2,bt=$('sendBtn');bt.textContent=sent?'✓ أُرسل إلى الشاشة':'إرسال إلى الشاشة';bt.style.background=sent?'#43c46b':'#ffc24d';bt.style.color=sent?'#fff':'#14205a'}
  }
  const e=back((t-21.8)/.6);$('lg').style.transform=`scale(${.6+.4*e})`;$('lg').style.opacity=clamp((t-21.8)/.3);
