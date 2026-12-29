@@ -134,6 +134,21 @@ data class GearboxLive(
     }
 }
 
+/**
+ * The engine computer's own block 21 01 (data after "61 01"): engine oil temperature, for cars that do not give it as a standard
+ * reading. Found from two drive recordings: byte 34 rises behind the coolant from a cold start and passes it on the highway,
+ * with the same scale as the coolant copy in byte 25 (x × 0.75 − 48). Another car may lay the block out differently, so the
+ * value is trusted only when that coolant copy agrees with the standard coolant reading [coolantC].
+ */
+object EngineBlock {
+    fun oilC(data: IntArray, coolantC: Float?): Float? {
+        if (data.size < 36 || coolantC == null) return null
+        fun c(i: Int) = data[i] * 0.75f - 48f
+        if (kotlin.math.abs(c(25) - coolantC) > 4f) return null
+        return c(34).takeIf { it in -30f..170f }
+    }
+}
+
 /** The standard ("mode 01") readings a computer says it has, from its answers to 0100, 0120, 0140… (data after "41 xx"). */
 object PidSupport {
     fun supported(bitmaps: Map<Int, IntArray>): List<Int> {

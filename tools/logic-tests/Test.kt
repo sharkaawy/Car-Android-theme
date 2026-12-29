@@ -3423,6 +3423,12 @@ fun gearboxFinderTests() {
 fun gearboxLiveTests() {
     fun hex(s: String) = s.split(' ').map { it.toInt(16) }.toIntArray()
     // from the recording: 6th at 96 km/h, locked up; 3rd at 15 km/h, slipping
+    // engine oil from the engine computer's block 21 01 (two drive recordings of the 2015 Santa Fe)
+    val cold2101 = hex("B9 FC F0 00 D4 00 C6 40 19 5D 00 00 00 00 5C 02 88 4A 60 39 2D 78 17 59 01 8E 00 00 00 FB 02 83 01 64 77 00 00 00")
+    eq("oil: cold start, behind the coolant", EngineBlock.oilC(cold2101, 58f), 41.25f)
+    eq("oil: the coolant copy must agree with the standard coolant", EngineBlock.oilC(cold2101, 80f), null)
+    eq("oil: no coolant yet, not trusted", EngineBlock.oilC(cold2101, null), null)
+    eq("oil: too short a block", EngineBlock.oilC(cold2101.copyOfRange(0, 30), 58f), null)
     val g6 = GearboxLive.parse(hex("FF FF 00 00 1C F6 60 25 00 1C F0 25 7C 55 03 03 08 06 C7 65 08 06 16 FC F0 00 00 00"))!!
     eq("6th gear", g6.gear, 6)
     eq("locked up", g6.lockedUp, true)

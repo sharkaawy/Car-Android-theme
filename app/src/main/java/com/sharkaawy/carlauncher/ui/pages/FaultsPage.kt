@@ -496,10 +496,19 @@ private fun LiveView(vm: CarCore, arabic: Boolean) {
                     obdStatus != ObdStatus.Connected -> stringResource(R.string.live_no_obd)
                     st.starting && st.readings.isEmpty() -> stringResource(R.string.live_starting)
                     st.failed -> stringResource(R.string.live_failed)
-                    else -> stringResource(R.string.live_hint, st.readings.size + (if (st.gearbox != null) 7 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
+                    else -> stringResource(R.string.live_hint, st.readings.size + (if (st.gearbox != null) 7 else 0) + (if (st.oilC != null) 1 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
                 },
                 fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        // engine oil from the engine computer's own block (this car has no standard reading for it)
+        st.oilC?.let { o ->
+            item(key = "oil") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ReadingCard(stringResource(R.string.tile_oil), String.format(java.util.Locale.US, "%.0f °C", o), Modifier.weight(1f))
+                    repeat(2) { Box(Modifier.weight(1f)) }
+                }
+            }
         }
         st.gearbox?.let { g ->
             item { SectionTitle(gbTitle) }

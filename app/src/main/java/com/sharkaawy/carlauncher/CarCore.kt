@@ -1372,6 +1372,8 @@ class CarCore(private val app: Application) {
         val starting: Boolean = false,
         val readings: List<com.sharkaawy.carlauncher.obd.PidReading> = emptyList(),
         val gearbox: com.sharkaawy.carlauncher.shared.GearboxLive? = null,
+        /** Engine oil temperature from the engine computer's own block (cars without the standard reading), °C. */
+        val oilC: Float? = null,
         val updatedMs: Long = 0L,
         /** How long one full round took, in ms (how fresh each value is). */
         val roundMs: Long = 0L,
@@ -1394,11 +1396,14 @@ class CarCore(private val app: Application) {
             val kept = LinkedHashMap<Int, com.sharkaawy.carlauncher.obd.PidReading>()
             var gearbox: com.sharkaawy.carlauncher.shared.GearboxLive? = null
             var gearboxMisses = 0
+            var oilC: Float? = null
+            // the block is only worth asking when the standard oil reading is missing
+            var oilMisses = if (0x5C in all) 3 else 0
             var round = 0
             while (true) {
                 val t0 = System.currentTimeMillis()
                 val ask = if (round % 10 == 0) all else all.filter { it !in slow }
-                val raw = runCatching { withTimeout(30_000) { obdRepo.withClient { it.readEverything(ask, emptyList(), if (gearboxMisses < 3) listOf("21A0") else emptyList()) } } }.getOrNull()
+                val raw = runCatching { withTimeout(30_000) { obdRepo.withClient { it.readEverything(ask, if (oilMisses < 3) listOf("2101") else emptyList(), if (gearboxMisses < 3) listOf("21A0") else emptyList()) } } }.getOrNull()
                 if (raw != null) {
                     for ((key, r) in raw) {
                         if (key.startsWith("P")) {
@@ -1411,8 +1416,13 @@ class CarCore(private val app: Application) {
                     val g = raw["G21A0"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
                         ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
                     if (g != null) { gearbox = g; gearboxMisses = 0 } else if (raw.isNotEmpty()) gearboxMisses++
+                    if (oilMisses < 3) {
+                        val o = raw["E2101"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0x01 }
+                            ?.let { com.sharkaawy.carlauncher.shared.EngineBlock.oilC(it.copyOfRange(2, it.size), kept[0x05]?.value?.toFloat()) }
+                        if (o != null) { oilC = o; oilMisses = 0 } else if (raw.isNotEmpty()) oilMisses++
+                    }
                     val order = com.sharkaawy.carlauncher.obd.PidTable.all.map { it.pid }
-                    _live.value = LiveState(on = true, readings = kept.values.sortedBy { order.indexOf(it.spec.pid) }, gearbox = gearbox,
+                    _live.value = LiveState(on = true, readings = kept.values.sortedBy { order.indexOf(it.spec.pid) }, gearbox = gearbox, oilC = oilC,
                         updatedMs = System.currentTimeMillis(), roundMs = System.currentTimeMillis() - t0, failed = kept.isEmpty())
                 } else _live.value = _live.value.copy(starting = false, failed = kept.isEmpty())
                 round++
