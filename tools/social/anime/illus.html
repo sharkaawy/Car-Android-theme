@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- The illustrated ads with captions and music only (1080x1920, 25 s): illus.html#trip, #dad, #mech or #night.
+     Scenes are AI illustrations drawn in Figma (illus/*.jpg); the app's real screens are set into the blank car screens and phones.
+     render(t) draws the frame at t seconds. -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:C;src:url(../../../app/src/main/res/font/cairo_bold.ttf);font-weight:700}
+@font-face{font-family:M;src:url(../../../app/src/main/res/font/montserrat_bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:C}
+.sc{position:absolute;inset:0;opacity:0;overflow:hidden}
+.kb{position:absolute;left:0;top:0;width:1080px;height:1920px}
+.kb>img.bg{position:absolute;inset:0;width:1080px;height:1920px}
+.abs{position:absolute;overflow:hidden}
+.shade{position:absolute;left:0;right:0;bottom:0;height:720px;background:linear-gradient(transparent,rgba(8,10,30,.55) 45%,rgba(8,10,30,.85))}
+.cap{position:absolute;left:50px;right:50px;bottom:230px;text-align:center;direction:rtl;font-weight:700;line-height:1.3;
+  text-shadow:0 4px 18px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.6)}
+.cap span{display:block;font-size:92px}
+.cap .l1{color:#fff}.cap .l2{color:#ffc24d}
+.chip{position:absolute;right:70px;direction:rtl;display:flex;align-items:center;gap:22px;padding:20px 34px;border-radius:30px;
+  background:rgba(20,22,48,.62);border:2px solid rgba(255,255,255,.25);color:#fff;font-size:46px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.chip b{font-family:M;font-size:58px;color:#ffc24d;direction:ltr}
+.end{background:radial-gradient(circle at 50% 38%,#2c4aa8,#152466 60%,#0b1240)}
+.logo{position:absolute;left:0;right:0;text-align:center;font-family:M;font-weight:700;font-size:150px;line-height:1.05;color:#fff}
+.logo span{color:#ffc24d}
+.pill{position:absolute;left:50%;background:#ffc24d;color:#14205a;font-family:M;font-weight:700;font-size:64px;padding:14px 60px;border-radius:80px;white-space:nowrap}
+/* drawn phone screens */
+.ui{position:absolute;inset:0;background:#141a3a;direction:rtl;color:#fff;font-family:C}
+.code{font-family:M;color:#ffb74d}
+.btn{position:absolute;left:8%;right:8%;border-radius:999px;text-align:center;font-weight:700}
+</style>
+<body>
+<div id="root"></div>
+<script>
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+const back=x=>{x=clamp(x);const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const P='../../../docs/';
+const DASH=P+'promo-shots/v2-dashboard-en.png';
+// the screens drawn here (the parts of the app shown as they look, at the phone's size)
+const CODE=`<div class="ui" style="padding:16px 10px">
+ <div style="font-size:11px;color:#9aa3d6">فحص الأعطال</div>
+ <div style="margin-top:10px;background:#1f2752;border-radius:10px;padding:10px 8px">
+  <div class="code" style="font-size:26px;direction:ltr;text-align:right">P0171</div>
+  <div style="font-size:12px;line-height:1.5;margin-top:4px">خليط الوقود فقير</div>
+  <div style="font-size:9px;color:#b8bfe6;line-height:1.6;margin-top:6px">الأسباب المحتملة: تسريب هواء، أو حساس تدفق الهواء</div>
+ </div>
+ <div style="margin-top:10px;background:#1f2752;border-radius:10px;padding:8px;font-size:9px;color:#b8bfe6;line-height:1.6">الخطورة: متوسطة · يمكنك القيادة إلى الورشة</div>
+</div>`;
+const SEND=`<div class="ui">
+ <div style="position:absolute;left:0;right:0;top:0;height:58%;background:#1b3458;overflow:hidden">
+  <div style="position:absolute;left:0;top:0;width:45%;height:100%;background:#173a63"></div>
+  <svg width="100%" height="100%" style="position:absolute;inset:0"><g stroke="#2f4c7a" stroke-width="3" fill="none">
+   <path d="M150 0 C140 120 175 220 150 400"/><path d="M0 120 L330 160"/><path d="M200 260 L330 240"/><path d="M0 300 L150 280"/></g>
+   <path d="M150 0 C140 120 175 220 150 400" stroke="#ffc24d" stroke-width="6" fill="none" opacity=".9"/></svg>
+  <div style="position:absolute;left:54%;top:40%;width:44px;height:44px;margin:-44px 0 0 -22px;background:#ff5a5f;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 6px 14px rgba(0,0,0,.4)"></div>
+ </div>
+ <div style="position:absolute;left:18px;right:18px;top:61%">
+  <div style="font-size:30px;line-height:1.3">مطعم على الكورنيش</div>
+  <div style="font-size:20px;color:#9aa3d6">القرم، مسقط · 4.2 كم</div>
+ </div>
+ <div class="btn" id="sendBtn" style="bottom:46px;padding:14px 0;font-size:24px;background:#ffc24d;color:#14205a">إرسال إلى الشاشة</div>
+</div>`;
+// each ad: five scenes [image, zoom from, zoom to, origin x%, origin y%, line 1, line 2, extras]
+const ADS={
+ trip:[["trip1",1,1.12,40,50,"رحلة نهاية الأسبوع","إلى جبل شمس"],
+  ["trip2",1,1.35,50,45,"خطّط قبل أن تتحرك","الوقود والتكلفة والوقت",{img:P+'screens/com.sharkaawy.carlauncher.phone_PhoneHiShotsAr_tripPlanHi_phone-trip-plan-hi-ar.png',r:[370,430,341,724],rad:30,top:1,bg:'#2a2153'}],
+  ["trip3",1.12,1,50,55,"على الطريق الجبلي","كل شيء تحت عينك",{chips:[["المحرك","92°"],["زيت الجير","78°"],["الجير","D3"]]}],
+  ["trip4",1,1.5,57,43,"وقفة قصيرة","والمدى المتبقي أمامك",{img:DASH,r:[432,745,358,160],rad:6,light:1}],
+  ["trip5",1,1.1,50,45,"وصلتم بأمان","واستمتعوا بالرحلة"]],
+ dad:[["dad1",1,1.15,50,55,"أول مرة","يقود سيارة العائلة"],
+  ["dad2",1,1.45,68,43,"ابنك على الطريق","والشاشة ترافقه",{img:DASH,r:[540,746,396,169],rad:6,light:1}],
+  ["dad3",1,1.9,41,36,"تابع سيارتك","من أي مكان",{img:P+'promo-shots/v2-phone-home.png',r:[365,512,164,356],rad:16,top:1,bg:'#0f1430'}],
+  ["dad4",1,1.4,69,45,"تنبيه السرعة","يذكّره بالهدوء",{img:'illus/alert-speed.jpg',r:[499,749,488,220],rad:8,light:1}],
+  ["dad5",1,1.1,50,45,"رجع بالسلامة","وقلبك مطمئن"]],
+ mech:[["mech1",1,1.25,40,50,"لمبة المحرك","اشتعلت فجأة؟"],
+  ["mech2",1,1.5,59,42,"افحص السيارة","من الشاشة نفسها",{img:'illus/carcheck.jpg',r:[462,722,352,178],rad:6,light:1}],
+  ["mech3",1,2.1,51,48,"اعرف المشكلة","قبل الورشة",{html:CODE,r:[481,769,139,291],rad:14}],
+  ["mech4",1,1.12,55,45,"إصلاح أسرع","بلا تخمين"],
+  ["mech5",1.1,1,50,50,"وفّر وقتك","ومالك"]],
+ night:[["night1",1,1.12,40,55,"ليلة في القرم","والطريق هادئ"],
+  ["night2",1,1.6,59,47,"الشاشة تخفّ وحدها","مع غروب الشمس",{img:P+'screens/com.sharkaawy.carlauncher_UnitShotsAr_night_unit-night-ar.png',r:[458,825,368,174],rad:6,light:1,dim:1}],
+  ["night3",1,1.3,50,47,"أرسل المكان","من هاتفك إلى الشاشة",{html:SEND,r:[376,572,326,666],rad:30,send:1}],
+  ["night4",1,1.1,40,50,"وصلت بسهولة","إلى سهرتك"],
+  ["night5",1.1,1,50,50,"شاشة مريحة","في كل وقت"]],
+};
+const T=[0,4.5,9.0,13.5,18.0,21.5,25.2],F=.45;
+const A=ADS[location.hash.slice(1)||'trip'];
+let h='';
+A.forEach(([img,z0,z1,ox,oy,l1,l2,x],i)=>{
+ x=x||{};let o='';
+ if(x.img) o+=`<div class="abs" style="left:${x.r[0]}px;top:${x.r[1]}px;width:${x.r[2]}px;height:${x.r[3]}px;border-radius:${x.rad}px;background:${x.bg||'#000'}">
+   <img id="scr${i}" src="${x.img}" style="width:100%;${x.top?'':'height:100%;object-fit:cover'};display:block"></div>`;
+ if(x.html) o+=`<div class="abs" style="left:${x.r[0]}px;top:${x.r[1]}px;width:${x.r[2]}px;height:${x.r[3]}px;border-radius:${x.rad}px">${x.html}</div>`;
+ if(x.light) o+=`<div class="abs" id="glow${i}" style="left:${x.r[0]}px;top:${x.r[1]}px;width:${x.r[2]}px;height:${x.r[3]}px;border-radius:${x.rad}px;background:#fff"></div>`;
+ let c='';(x.chips||[]).forEach(([n,v],k)=>c+=`<div class="chip" id="ch${i}_${k}" style="top:${150+k*140}px">${n} <b>${v}</b></div>`);
+ h+=`<div class="sc" id="s${i}"><div class="kb" id="k${i}" style="transform-origin:${ox}% ${oy}%"><img class="bg" src="illus/${img}.jpg">${o}</div><div class="shade"></div>${c}
+  <div class="cap" id="c${i}"><span class="l1"${l1.length>17?' style="font-size:78px"':''}>${l1}</span><span class="l2"${l2.length>17?' style="font-size:78px"':''}>${l2}</span></div></div>`;
+});
+h+=`<div class="sc end" id="s5"><div class="logo" id="lg" style="top:560px">Car<br><span>Launcher</span></div>
+ <div class="cap" id="c5" style="bottom:auto;top:930px"><span class="l1" style="font-size:76px">شاشة ذكية لسيارتك</span><span class="l2" style="font-size:76px">حمّله الآن</span></div>
+ <div class="pill" id="pl" style="top:1330px">carlaunch.app</div></div>`;
+$('root').innerHTML=h;
+function cap(id,u){const c=$(id);if(!c)return;c.querySelectorAll('span').forEach((s,i)=>{const k=ease((u-.12-i*.12)/.35);s.style.opacity=k;s.style.transform=`translateY(${(1-k)*40}px)`})}
+function render(t){
+ for(let i=0;i<6;i++){const a=T[i],b=T[i+1],sc=$('s'+i);
+  sc.style.opacity=i==0?clamp((b+F-t)/F):i==5?clamp((t-a)/F):clamp(Math.min((t-a)/F,(b+F-t)/F));
+  cap('c'+i,t-a);if(i==5)break;
+  const [img,z0,z1]=A[i],x=A[i][7]||{},u=clamp((t-a)/(b-a));
+  $('k'+i).style.transform=`scale(${z0+(z1-z0)*ease(u)})`;
+  if(x.light){$('glow'+i).style.opacity=clamp(1-(t-a-.9)/.5);if(x.dim)$('scr'+i).style.filter=`brightness(${1-.35*clamp((t-a-2.2)/1.2)})`}
+  (x.chips||[]).forEach((_,k)=>{const at=a+.9+k*.5,e=back((t-at)/.45),c=$(`ch${i}_${k}`);c.style.opacity=clamp((t-at)/.25);c.style.transform=`translateX(${(1-e)*-120}px)`});
+  if(x.send){const sent=t>a+2.2,bt=$('sendBtn');bt.textContent=sent?'✓ أُرسل إلى الشاشة':'إرسال إلى الشاشة';bt.style.background=sent?'#43c46b':'#ffc24d';bt.style.color=sent?'#fff':'#14205a'}
+ }
+ const e=back((t-21.8)/.6);$('lg').style.transform=`scale(${.6+.4*e})`;$('lg').style.opacity=clamp((t-21.8)/.3);
+ $('pl').style.transform=`translateX(-50%) scale(${back((t-22.9)/.5)})`;
+}
+render(0);
+</script>
