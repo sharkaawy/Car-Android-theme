@@ -1399,35 +1399,63 @@ class CarCore(private val app: Application) {
             var oilC: Float? = null
             // the block is only worth asking when the standard oil reading is missing
             var oilMisses = if (0x5C in all) 3 else 0
-            var round = 0
+            // the readings that move with the pedal are read every pass; temperatures, voltage and trims every few passes
+            val fast = all.filter { it in FAST_LIVE_PIDS }.toSet()
+            val order = com.sharkaawy.carlauncher.obd.PidTable.all.map { it.pid }
+            var countOk = true // "010C1": the adapter returns as soon as the one answer is in, instead of waiting for more
+            var pass = 0
+            fun keep(pid: Int, r: String?) {
+                val spec = com.sharkaawy.carlauncher.obd.PidTable.byPid(pid) ?: return
+                val p = r?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") } ?: return
+                if (p.size >= 2 + spec.bytes && p[0] == 0x41 && p[1] == pid) kept[pid] = com.sharkaawy.carlauncher.obd.PidReading(spec, p.copyOfRange(2, 2 + spec.bytes))
+            }
+            fun publish(ms: Long) {
+                _live.value = LiveState(on = true, readings = kept.values.sortedBy { order.indexOf(it.spec.pid) }, gearbox = gearbox, oilC = oilC,
+                    updatedMs = System.currentTimeMillis(), roundMs = ms, failed = kept.isEmpty())
+            }
             while (true) {
-                val t0 = System.currentTimeMillis()
-                val ask = if (round % 10 == 0) all else all.filter { it !in slow }
-                val raw = runCatching { withTimeout(30_000) { obdRepo.withClient { it.readEverything(ask, if (oilMisses < 3) listOf("2101") else emptyList(), if (gearboxMisses < 3) listOf("21A0") else emptyList()) } } }.getOrNull()
-                if (raw != null) {
-                    for ((key, r) in raw) {
-                        if (key.startsWith("P")) {
-                            val pid = key.substring(1).toIntOrNull(16) ?: continue
-                            val spec = com.sharkaawy.carlauncher.obd.PidTable.byPid(pid) ?: continue
-                            val p = com.sharkaawy.carlauncher.shared.IsoTp.payload(r, "7E8") ?: continue
-                            if (p.size >= 2 + spec.bytes && p[0] == 0x41 && p[1] == pid) kept[pid] = com.sharkaawy.carlauncher.obd.PidReading(spec, p.copyOfRange(2, 2 + spec.bytes))
+                // one turn with the adapter of about 2.5 s, publishing after every pass, then the dashboard's own readings get their turn
+                val ok = runCatching {
+                    withTimeout(30_000) {
+                        obdRepo.withClient { c ->
+                            val until = System.currentTimeMillis() + LIVE_TURN_MS
+                            c.engineSession { ask ->
+                                do {
+                                    val t0 = System.currentTimeMillis()
+                                    val list = when {
+                                        pass % 20 == 0 -> all
+                                        pass % 4 == 0 -> all.filter { it !in slow }
+                                        else -> fast.toList()
+                                    }
+                                    for (pid in list) {
+                                        val code = String.format(java.util.Locale.US, "01%02X", pid)
+                                        var r = ask(if (countOk) code + "1" else code)
+                                        if (countOk && r != null && r.trim() == "?") { countOk = false; r = ask(code) }
+                                        keep(pid, r)
+                                    }
+                                    if (oilMisses < 3 && pass % 10 == 0) {
+                                        val o = ask("2101")?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0x01 }
+                                            ?.let { com.sharkaawy.carlauncher.shared.EngineBlock.oilC(it.copyOfRange(2, it.size), kept[0x05]?.value?.toFloat()) }
+                                        if (o != null) { oilC = o; oilMisses = 0 } else oilMisses++
+                                    }
+                                    publish(System.currentTimeMillis() - t0)
+                                    pass++
+                                } while (System.currentTimeMillis() < until)
+                            }
+                            // the gearbox computer once per turn (it needs its own header and session)
+                            if (gearboxMisses < 3) {
+                                val g = c.readGearboxBlocks(listOf("21A0"))["21A0"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }
+                                    ?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
+                                    ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
+                                if (g != null) { gearbox = g; gearboxMisses = 0 } else gearboxMisses++
+                                publish(_live.value.roundMs)
+                            }
                         }
                     }
-                    val g = raw["G21A0"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
-                        ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
-                    if (g != null) { gearbox = g; gearboxMisses = 0 } else if (raw.isNotEmpty()) gearboxMisses++
-                    if (oilMisses < 3) {
-                        val o = raw["E2101"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0x01 }
-                            ?.let { com.sharkaawy.carlauncher.shared.EngineBlock.oilC(it.copyOfRange(2, it.size), kept[0x05]?.value?.toFloat()) }
-                        if (o != null) { oilC = o; oilMisses = 0 } else if (raw.isNotEmpty()) oilMisses++
-                    }
-                    val order = com.sharkaawy.carlauncher.obd.PidTable.all.map { it.pid }
-                    _live.value = LiveState(on = true, readings = kept.values.sortedBy { order.indexOf(it.spec.pid) }, gearbox = gearbox, oilC = oilC,
-                        updatedMs = System.currentTimeMillis(), roundMs = System.currentTimeMillis() - t0, failed = kept.isEmpty())
-                } else _live.value = _live.value.copy(starting = false, failed = kept.isEmpty())
-                round++
-                // a short breath so the dashboard's own readings keep flowing between rounds
-                kotlinx.coroutines.delay(300)
+                }.isSuccess
+                if (!ok) _live.value = _live.value.copy(starting = false, failed = kept.isEmpty())
+                // a short breath so the dashboard's own readings keep flowing between turns
+                kotlinx.coroutines.delay(if (ok) 50 else 1000)
             }
         }
     }
@@ -2570,6 +2598,10 @@ class CarCore(private val app: Application) {
     init { if (prefs.receiverAlways) phoneReceiver.start() }
 
     private companion object {
+        /** Live readings: how long one turn with the adapter lasts before the dashboard's own readings get theirs. */
+        const val LIVE_TURN_MS = 2_500L
+        /** Live readings that move with the pedal (rpm, speed, load, throttle, air, timing, pedal, fuel rate): read on every pass. */
+        val FAST_LIVE_PIDS = setOf(0x04, 0x0B, 0x0C, 0x0D, 0x0E, 0x10, 0x11, 0x43, 0x44, 0x45, 0x47, 0x49, 0x4A, 0x4C, 0x5E)
         const val LOOKS = 4
         const val ACCENTS = 5
         const val SNOOZE_MS = 120_000L

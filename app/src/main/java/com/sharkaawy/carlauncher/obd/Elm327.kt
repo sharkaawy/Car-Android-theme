@@ -220,6 +220,19 @@ class Elm327(private val transport: ObdTransport) : Closeable {
      * One reading of the gearbox computer's live blocks (read only), for a recording while driving: raw answer per block.
      * The adapter is put back to talking to every module, without headers, so the dashboard's reading goes on as before.
      */
+    /**
+     * A run of requests to the engine computer (the live readings): [block] gets ask(cmd), which answers raw with headers or null.
+     * The headers are set once for the whole run, and put back afterwards.
+     */
+    fun engineSession(block: (ask: (String) -> String?) -> Unit) {
+        try {
+            send("ATH1", 1500); send("ATSH7E0", 1500)
+            block { cmd -> runCatching { send(cmd, 1500).replace('\r', ' ').trim() }.getOrNull() }
+        } finally {
+            runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
+        }
+    }
+
     /** The engine computer's own blocks ("2101"…), raw with headers; the adapter is put back to its normal setup afterwards. */
     fun readEngineBlocks(blocks: List<String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()

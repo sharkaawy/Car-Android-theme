@@ -941,7 +941,7 @@
     <string name="alert_adv_gearbox_danger">توقّف في مكان آمن ودع الجير يبرد والمحرك يعمل</string>
     <string name="live_title">قراءات مباشرة</string>
     <string name="live_car">السيارة</string>
-    <string name="live_hint">%1$d قراءة من كمبيوتر المحرك وكمبيوتر الجير، تتجدد كلها كل %2$s ث.</string>
+    <string name="live_hint">%1$d قراءة من كمبيوتر المحرك وكمبيوتر الجير، تتجدد باستمرار (كل %2$s ث).</string>
     <string name="live_starting">جارٍ سؤال السيارة عن القراءات المتاحة…</string>
     <string name="live_failed">لم تستجب السيارة. تأكد من تشغيل المحرك واتصال القارئ.</string>
     <string name="live_no_obd">وصّل قارئ OBD لعرض القراءات المباشرة.</string>
