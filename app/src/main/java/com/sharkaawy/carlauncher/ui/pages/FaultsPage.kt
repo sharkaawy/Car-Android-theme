@@ -527,18 +527,18 @@ internal fun LiveBoard(
     val byPid = st.readings.associateBy { it.spec.pid }
     val oil = st.oilC ?: byPid[0x5C]?.value?.toFloat()
     // short names: the top row holds them all side by side
-    fun keyCell(pid: Int, name: Int) = byPid[pid]?.let { r -> splitUnit(r.text(arabic)).let { (v, u) -> LiveCell(stringResource(name), v, u) } }
+    fun keyCell(pid: Int, name: String) = byPid[pid]?.let { r -> splitUnit(r.text(arabic)).let { (v, u) -> LiveCell(name, v, u) } }
     val key = buildList {
-        keyCell(0x0C, R.string.live_k_rpm)?.let { add(it) }
-        keyCell(0x0D, R.string.live_k_speed)?.let { add(it) }
-        keyCell(0x05, R.string.tile_coolant)?.let { add(it) }
+        keyCell(0x0C, stringResource(R.string.live_k_rpm))?.let { add(it) }
+        keyCell(0x0D, stringResource(R.string.live_k_speed))?.let { add(it) }
+        keyCell(0x05, stringResource(R.string.tile_coolant))?.let { add(it) }
         oil?.let { add(LiveCell(stringResource(R.string.tile_oil), f(it), "°C")) }
         st.gearbox?.let { g ->
             add(LiveCell(gbNames[0], f(g.fluidC), "°C"))
             add(LiveCell(stringResource(R.string.live_k_gear), g.gear?.let { "D$it" } ?: "—"))
         }
-        keyCell(0x42, R.string.tile_battery)?.let { add(it) }
-        keyCell(0x04, R.string.tile_load)?.let { add(it) }
+        keyCell(0x42, stringResource(R.string.tile_battery))?.let { add(it) }
+        keyCell(0x04, stringResource(R.string.tile_load))?.let { add(it) }
     }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(hint, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
