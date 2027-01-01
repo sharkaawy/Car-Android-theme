@@ -501,7 +501,7 @@ private fun LiveView(vm: CarCore, arabic: Boolean) {
 /** One reading on the live page: the name, the figure and its unit apart (so the figure can be large). */
 internal data class LiveCell(val name: String, val value: String, val unit: String = "") {
     /** Long names or values take two cells, short ones one, so every card fits what it shows. */
-    val span get() = if (name.length > 22 || value.length + unit.length > 11) 2 else 1
+    val span get() = if (name.length > 18 || value.length + unit.length > 11) 2 else 1
 }
 
 /** "1076 rpm" -> ("1076", "rpm"); words (a status) stay whole. */
@@ -590,8 +590,8 @@ private fun LiveCard(c: LiveCell, big: Boolean, modifier: Modifier) {
             Text(c.name, fontSize = if (big) 14.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(c.value, fontSize = if (big) 30.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (big) 36.sp else 28.sp)
-                if (c.unit.isNotEmpty()) Text(c.unit, fontSize = if (big) 14.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                Text("\u200E" + c.value, fontSize = if (big) 30.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (big) 36.sp else 28.sp)
+                if (c.unit.isNotEmpty()) Text("\u200E" + c.unit, fontSize = if (big) 14.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     modifier = Modifier.padding(bottom = if (big) 5.dp else 3.dp))
             }
         }
