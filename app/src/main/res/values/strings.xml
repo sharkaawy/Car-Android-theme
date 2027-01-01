@@ -960,6 +960,8 @@
     <string name="car_make_hyundai">Hyundai</string>
     <string name="car_make_kia">Kia</string>
     <string name="car_make_toyota">Toyota</string>
+    <string name="car_make_nissan">Nissan</string>
+    <string name="car_make_gm">GMC / Chevrolet</string>
     <string name="car_make_other">Other</string>
     <string name="car_year">Model year</string>
     <string name="car_kind_detected">Found from the car: %1$s %2$s</string>

@@ -3,7 +3,7 @@
 // by raising "v" and deploying, without a new app. The app has the same set built in (shared/.../CarProfiles.kt BUILTIN_JSON);
 // raise "v" here whenever this changes. Only read requests (21xx, 22xxxx) and the normal or extended sessions are accepted by the app.
 export const PROFILES = {
- "v": 1,
+ "v": 2,
  "profiles": [
   {
    "id": "hkmc-6at",
@@ -151,6 +151,77 @@ export const PROFILES = {
       "2185",
       "2187",
       "2189"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nissan",
+   "name": "Nissan / Infiniti",
+   "makes": [
+    "nissan"
+   ],
+   "from": 2005,
+   "to": 2030,
+   "blocks": [],
+   "record": [
+    {
+     "header": "7E0",
+     "requests": [
+      "2101",
+      "2102",
+      "2103",
+      "221103",
+      "221104",
+      "221110",
+      "22110E"
+     ]
+    },
+    {
+     "header": "7E1",
+     "requests": [
+      "2101",
+      "2102",
+      "2103",
+      "221103",
+      "221104",
+      "221110",
+      "22110E",
+      "221201"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gm",
+   "name": "GMC / Chevrolet",
+   "makes": [
+    "gm"
+   ],
+   "from": 2005,
+   "to": 2030,
+   "blocks": [],
+   "record": [
+    {
+     "header": "7E0",
+     "requests": [
+      "221154",
+      "22119C",
+      "221131",
+      "221310",
+      "22132A",
+      "221940"
+     ]
+    },
+    {
+     "header": "7E2",
+     "requests": [
+      "221940",
+      "221941",
+      "221942",
+      "22197E",
+      "221124",
+      "22199A"
      ]
     }
    ]

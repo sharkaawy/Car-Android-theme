@@ -960,6 +960,8 @@
     <string name="car_make_hyundai">هيونداي</string>
     <string name="car_make_kia">كيا</string>
     <string name="car_make_toyota">تويوتا</string>
+    <string name="car_make_nissan">نيسان</string>
+    <string name="car_make_gm">جي إم سي / شيفروليه</string>
     <string name="car_make_other">أخرى</string>
     <string name="car_year">سنة الصنع</string>
     <string name="car_kind_detected">تم التعرف من السيارة: %1$s %2$s</string>

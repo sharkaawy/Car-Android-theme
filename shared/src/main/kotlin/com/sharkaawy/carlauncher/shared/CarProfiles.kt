@@ -11,6 +11,9 @@ object Vin {
     private val HYUNDAI = setOf("KMH", "KM8", "KMF", "KMJ", "5NM", "5NP", "5NT", "MAL", "TMA", "NLH", "X7M", "LBE", "9BH")
     private val KIA = setOf("KNA", "KNB", "KNC", "KND", "KNE", "KNH", "KNJ", "5XX", "U5Y", "U6Y", "LJD", "MZB")
     private val TOYOTA_PREFIX = listOf("JT", "4T", "5T", "2T", "MR0", "MR1", "MR2", "AHT", "SB1", "NMT", "6T1", "VNK", "MHF", "8AJ", "9BR", "LTV", "LFM", "LVG", "MBJ", "JTH", "JTJ")
+    private val NISSAN = setOf("JN1", "JN3", "JN6", "JN8", "JNA", "JNK", "JNR", "JNX", "1N4", "1N6", "3N1", "3N6", "3N8", "5N1", "5N3", "MDH", "MNT", "SJN", "VSK", "ADN", "LGB", "VNV")
+    // GMC, Chevrolet, Cadillac and the other GM makes: the same computers and requests
+    private val GM_PREFIX = listOf("1GT", "2GT", "3GT", "1GK", "1GD", "1GC", "2GC", "3GC", "1GN", "2GN", "3GN", "1G1", "2G1", "3G1", "1G6", "1GY", "1G4", "1G8", "KL1", "KL7", "KL8", "6G1", "8AG", "9BG")
     private const val YEARS = "ABCDEFGHJKLMNPRSTVWXY123456789"
 
     fun make(vin: String?): String? {
@@ -22,6 +25,8 @@ object Vin {
             // Kia's and Hyundai's shared US plant: both are the same family here
             w == "5XY" -> if (v[3] == 'K' || v[3] == 'P') "kia" else "hyundai"
             TOYOTA_PREFIX.any { v.startsWith(it) } -> "toyota"
+            w in NISSAN -> "nissan"
+            GM_PREFIX.any { v.startsWith(it) } -> "gm"
             else -> null
         }
     }
@@ -162,7 +167,7 @@ data class ProfileSet(val version: Int, val profiles: List<CarProfile>) {
         /** The set built into the app (the server's copy in server/src/profiles.js must start from the same). */
         val BUILTIN: ProfileSet by lazy { parse(BUILTIN_JSON)!! }
 
-        const val BUILTIN_JSON = """{"v":1,"profiles":[
+        const val BUILTIN_JSON = """{"v":2,"profiles":[
 {"id":"hkmc-6at","name":"Hyundai / Kia","makes":["hyundai","kia"],"from":2008,"to":2021,"fallback":true,
  "blocks":[
   {"header":"7E0","request":"2101","every":10,"fields":[
@@ -181,6 +186,15 @@ data class ProfileSet(val version: Int, val profiles: List<CarProfile>) {
  "blocks":[],
  "record":[{"header":"7E0","requests":["2101","2103","2104","2106","2107","2147","2149"]},
            {"header":"7E1","requests":["2101","2182","2183","2185","2187","2189"]}]}
+,
+{"id":"nissan","name":"Nissan / Infiniti","makes":["nissan"],"from":2005,"to":2030,
+ "blocks":[],
+ "record":[{"header":"7E0","requests":["2101","2102","2103","221103","221104","221110","22110E"]},
+           {"header":"7E1","requests":["2101","2102","2103","221103","221104","221110","22110E","221201"]}]},
+{"id":"gm","name":"GMC / Chevrolet","makes":["gm"],"from":2005,"to":2030,
+ "blocks":[],
+ "record":[{"header":"7E0","requests":["221154","22119C","221131","221310","22132A","221940"]},
+           {"header":"7E2","requests":["221940","221941","221942","22197E","221124","22199A"]}]}
 ]}"""
     }
 }

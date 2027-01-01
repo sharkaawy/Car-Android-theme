@@ -983,16 +983,18 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
 }
 
 /** The car's make and year: found from the VIN, or chosen here; they decide how the maker's own readings are read. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CarKindSettings(vm: com.sharkaawy.carlauncher.CarCore) {
     val k by vm.carKind.collectAsStateWithLifecycle()
     @Composable fun makeName(m: String) = when (m) {
         "hyundai" -> stringResource(R.string.car_make_hyundai); "kia" -> stringResource(R.string.car_make_kia)
-        "toyota" -> stringResource(R.string.car_make_toyota); else -> stringResource(R.string.car_make_other)
+        "toyota" -> stringResource(R.string.car_make_toyota); "nissan" -> stringResource(R.string.car_make_nissan)
+        "gm" -> stringResource(R.string.car_make_gm); else -> stringResource(R.string.car_make_other)
     }
     Text(stringResource(R.string.car_kind_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (m in listOf("", "hyundai", "kia", "toyota", "other")) Chip(if (m.isEmpty()) stringResource(R.string.car_kind_auto) else makeName(m), k.make == m) { vm.setCarKind(m, k.year) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (m in listOf("", "hyundai", "kia", "toyota", "nissan", "gm", "other")) Chip(if (m.isEmpty()) stringResource(R.string.car_kind_auto) else makeName(m), k.make == m) { vm.setCarKind(m, k.year) }
     }
     val nowYear = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
