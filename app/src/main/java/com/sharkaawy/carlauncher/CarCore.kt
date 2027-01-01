@@ -1069,7 +1069,7 @@ class CarCore(private val app: Application) {
         val lic = runCatching { licenseFile.takeIf { it.isFile }?.readText() }.getOrNull()
         val lid = lic?.let { com.sharkaawy.carlauncher.shared.License.verify(com.sharkaawy.carlauncher.data.OWNER_PUBLIC_KEY, it, deviceId)?.licenseId }.orEmpty()
         val nonce = com.sharkaawy.carlauncher.shared.OnlineCheck.newNonce()
-        val body = com.sharkaawy.carlauncher.shared.OnlineCheck.requestBody(deviceId, nonce, versionCodeNow(), lid)
+        val body = com.sharkaawy.carlauncher.shared.OnlineCheck.requestBody(deviceId, nonce, versionCodeNow(), lid, profileSet().version)
         val c = java.net.URL(onlineBase() + "/api/check").openConnection() as java.net.HttpURLConnection
         try {
             c.connectTimeout = 8_000; c.readTimeout = 10_000
@@ -1085,6 +1085,10 @@ class CarCore(private val app: Application) {
             if ("rec" !in _features.value && _gearboxRecOn.value) recordGearbox(false)
             // The licence the owner made for this unit and put on the server: installed here by itself (it is checked against the owner's key and this unit's id).
             if (reply.license.isNotBlank() && reply.license.trim() != lic?.trim()) installLicense(reply.license)
+            // newer car profiles (signed with the rest of the reply): kept and used from now on
+            com.sharkaawy.carlauncher.shared.ProfileSet.parse(reply.profiles)?.let { set ->
+                if (set.version > profileSet().version) { prefs.carProfiles = reply.profiles; refreshCarKind() }
+            }
             true
         } finally { c.disconnect() }
     }.getOrDefault(false)
@@ -1262,6 +1266,7 @@ class CarCore(private val app: Application) {
                 val data = withTimeout(120_000) { obdRepo.withClient { client -> first(client); client.fullScan { _scan.value = ScanState.Busy(it) } } }
                 val now = System.currentTimeMillis()
                 _scanHistory.value = (listOf(SavedScan(now, data)) + _scanHistory.value).take(ScanStore.MAX).also(scanStore::save)
+                learnVin(data.vin)
                 ScanState.Done(data, justCleared, now)
             } catch (e: Exception) {
                 ScanState.Failed(e.message ?: e.javaClass.simpleName)
@@ -1326,12 +1331,15 @@ class CarCore(private val app: Application) {
             val pids = livePids()
             while (_gearboxRecOn.value && System.currentTimeMillis() - started < 60 * 60_000L) {
                 runCatching {
-                    val raw = withTimeout(30_000) { obdRepo.withClient { it.readEverything(pids, ENGINE_BLOCKS, GEARBOX_BLOCKS) } }
+                    val raw = withTimeout(30_000) { obdRepo.withClient { it.readEverything(pids, recordGroups()) } }
                     val blocks = raw.mapNotNull { (key, r) ->
-                        val rx = if (key.startsWith("G")) "7E9" else "7E8"
+                        val header = when { key.startsWith("G") -> "7E1"; key.startsWith("E") || key.startsWith("P") -> "7E0"; else -> key.substringBefore(':') }
+                        val req = when { key.startsWith("P") -> "01" + key.drop(1); ':' in key -> key.substringAfter(':'); else -> key.drop(1) }
+                        val rx = String.format(java.util.Locale.US, "%03X", (header.toIntOrNull(16) ?: 0x7E0) + 8)
                         val p = com.sharkaawy.carlauncher.shared.IsoTp.payload(r, rx) ?: return@mapNotNull null
-                        val ok = when (key[0]) { 'P' -> p.size > 2 && p[0] == 0x41; else -> p.size > 2 && p[0] == 0x61 }
-                        if (ok) key to p.copyOfRange(2, p.size) else null
+                        val n = req.length / 2
+                        val ok = p.size > n && p[0] == (req.take(2).toIntOrNull(16) ?: 0) + 0x40
+                        if (ok) key to p.copyOfRange(n, p.size) else null
                     }.toMap()
                     if (blocks.isNotEmpty()) {
                         val d = obd.value
@@ -1395,10 +1403,17 @@ class CarCore(private val app: Application) {
             val slow = all.filter { com.sharkaawy.carlauncher.obd.PidTable.byPid(it)?.group == com.sharkaawy.carlauncher.obd.ReadingGroup.VEHICLE || it == 0x03 || it == 0x33 }.toSet()
             val kept = LinkedHashMap<Int, com.sharkaawy.carlauncher.obd.PidReading>()
             var gearbox: com.sharkaawy.carlauncher.shared.GearboxLive? = null
-            var gearboxMisses = 0
             var oilC: Float? = null
-            // the block is only worth asking when the standard oil reading is missing
-            var oilMisses = if (0x5C in all) 3 else 0
+            // the car's own readings from its profile; a block that does not answer as expected is left alone after three tries
+            val prof = obdRepo.profile
+            val engineBlocks = prof?.blocks.orEmpty().filter { it.header == "7E0" && it.session.isEmpty() }
+            val otherBlocks = prof?.blocks.orEmpty() - engineBlocks.toSet()
+            val blockMisses = HashMap<String, Int>()
+            fun std(pid: Int) = kept[pid]?.value?.toFloat()
+            fun use(m: Map<String, Float>) {
+                m["oil"]?.let { oilC = it }
+                com.sharkaawy.carlauncher.shared.GearboxLive.fromFields(m)?.let { gearbox = it }
+            }
             // the readings that move with the pedal are read every pass; temperatures, voltage and trims every few passes
             val fast = all.filter { it in FAST_LIVE_PIDS }.toSet()
             val order = com.sharkaawy.carlauncher.obd.PidTable.all.map { it.pid }
@@ -1450,23 +1465,25 @@ class CarCore(private val app: Application) {
                                         if (countOk && r != null && r.trim() == "?") { countOk = false; r = ask(code) }
                                         keep(pid, r)
                                     }
-                                    if (oilMisses < 3 && pass % 10 == 0) {
-                                        val o = ask("2101")?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") }?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0x01 }
-                                            ?.let { com.sharkaawy.carlauncher.shared.EngineBlock.oilC(it.copyOfRange(2, it.size), kept[0x05]?.value?.toFloat()) }
-                                        if (o != null) { oilC = o; oilMisses = 0 } else oilMisses++
+                                    for (b in engineBlocks) {
+                                        val key = b.header + b.request
+                                        if ((blockMisses[key] ?: 0) >= 3 || pass % b.every != 0) continue
+                                        val m = ask(b.request)?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, b.rx) }?.let { b.data(it) }?.let { b.decode(it, ::std) }
+                                        if (m != null) { use(m); blockMisses[key] = 0 } else blockMisses[key] = (blockMisses[key] ?: 0) + 1
                                     }
                                     publish(System.currentTimeMillis() - t0)
                                     pass++
                                 } while (System.currentTimeMillis() < until)
                             }
-                            // the gearbox computer once per turn (it needs its own header and session)
-                            if (gearboxMisses < 3) {
-                                val g = c.readGearboxBlocks(listOf("21A0"))["21A0"]?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }
-                                    ?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
-                                    ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
-                                if (g != null) { gearbox = g; gearboxMisses = 0 } else gearboxMisses++
-                                publish(_live.value.roundMs)
+                            // the other computers (the gearbox) once per turn: they need their own header and session
+                            for (b in otherBlocks) {
+                                val key = b.header + b.request
+                                if ((blockMisses[key] ?: 0) >= 3) continue
+                                val m = c.readBlocks(b.header, b.session, listOf(b.request))[b.request]
+                                    ?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, b.rx) }?.let { b.data(it) }?.let { b.decode(it, ::std) }
+                                if (m != null) { use(m); blockMisses[key] = 0 } else blockMisses[key] = (blockMisses[key] ?: 0) + 1
                             }
+                            if (otherBlocks.isNotEmpty()) publish(_live.value.roundMs)
                         }
                     }
                 }.isSuccess
@@ -1505,6 +1522,50 @@ class CarCore(private val app: Application) {
         sb.append("\n").append(_gearboxFindings.value).append("\n\n").append(gearboxMatches).append('\n')
         return sb.toString()
     }
+
+    // ---- Which car this is: the make and year (from the VIN, or chosen in Settings) pick how its own readings are read ----
+    data class CarKind(val autoMake: String, val autoYear: Int, val make: String, val year: Int, val profile: com.sharkaawy.carlauncher.shared.CarProfile?)
+    private fun profileSet(): com.sharkaawy.carlauncher.shared.ProfileSet {
+        val builtin = com.sharkaawy.carlauncher.shared.ProfileSet.BUILTIN
+        val server = com.sharkaawy.carlauncher.shared.ProfileSet.parse(prefs.carProfiles)
+        return if (server != null && server.version > builtin.version) server else builtin
+    }
+    private fun computeCarKind(): CarKind {
+        val make = prefs.carMake.ifEmpty { prefs.autoMake }
+        val year = prefs.carYear.takeIf { it > 0 } ?: prefs.autoYear
+        return CarKind(prefs.autoMake, prefs.autoYear, prefs.carMake, prefs.carYear, profileSet().pick(make.ifEmpty { null }, year.takeIf { it > 0 }))
+    }
+    private val _carKind = MutableStateFlow(computeCarKind())
+    val carKind: StateFlow<CarKind> = _carKind.asStateFlow()
+    private fun refreshCarKind() { _carKind.value = computeCarKind(); obdRepo.profile = _carKind.value.profile }
+    init { obdRepo.profile = _carKind.value.profile }
+    /** [make] "" for automatic; [year] 0 for automatic. */
+    fun setCarKind(make: String, year: Int) { prefs.carMake = make; prefs.carYear = year; refreshCarKind() }
+    /** The make and year from a VIN; the VIN itself is not kept. */
+    private fun learnVin(vin: String?) {
+        val make = com.sharkaawy.carlauncher.shared.Vin.make(vin)
+        val year = com.sharkaawy.carlauncher.shared.Vin.year(vin, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))
+        if (vin.isNullOrBlank()) return
+        prefs.autoMake = make ?: "other"; prefs.autoYear = year ?: 0
+        refreshCarKind()
+    }
+    @Volatile private var vinAsked = false
+    init {
+        // the first time the adapter is connected, the VIN is asked once (when no full scan has found it yet)
+        scope.launch {
+            obdStatus.collect { s ->
+                if (s == ObdStatus.Connected && prefs.autoMake.isEmpty() && !vinAsked) {
+                    vinAsked = true
+                    kotlinx.coroutines.delay(5_000)
+                    runCatching { withTimeout(20_000) { obdRepo.withClient { it.readVin() } } }.getOrNull()?.let { learnVin(it) }
+                }
+            }
+        }
+    }
+    /** What the recording tool asks while driving: this car's profile, or every profile's list when the make is not known. */
+    private fun recordGroups(): List<com.sharkaawy.carlauncher.shared.RecordGroup> =
+        _carKind.value.profile?.record ?: profileSet().profiles.flatMap { it.record }
+            .groupBy { it.header to it.session }.map { (k, v) -> com.sharkaawy.carlauncher.shared.RecordGroup(k.first, k.second, v.flatMap { it.requests }.distinct()) }
 
     // ---- Saved gearbox readings and drive recordings (kept on the unit, sent to the phone any time) ----
     data class SavedLog(val name: String, val recording: Boolean, val ms: Long, val bytes: Long, val rows: Int)
@@ -2653,7 +2714,7 @@ class CarCore(private val app: Application) {
 }
 
 /** The gearbox computer's live blocks (found by "read the gearbox": it answers these after the normal session). */
-private val GEARBOX_BLOCKS = listOf("21A0", "21A1")
+
 
 /** The engine computer's own blocks that answered "read the gearbox" with live-looking data. */
-private val ENGINE_BLOCKS = listOf("2101", "2102", "2106", "2107", "2127", "21F1", "21F2")
+

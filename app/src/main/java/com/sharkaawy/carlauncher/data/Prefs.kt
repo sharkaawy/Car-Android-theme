@@ -223,6 +223,26 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("car_image_pct", v).apply()
 
     /** Forward gears of the gearbox (6 by default). */
+    /** The make chosen in Settings ("hyundai", "kia", "toyota", "other"); empty: from the car's VIN. */
+    var carMake: String
+        get() = sp.getString("car_make", "").orEmpty()
+        set(v) = sp.edit().putString("car_make", v).apply()
+    /** The model year chosen in Settings; 0: from the car's VIN. */
+    var carYear: Int
+        get() = sp.getInt("car_year", 0)
+        set(v) = sp.edit().putInt("car_year", v).apply()
+    /** The make and year found from the VIN (the VIN itself is not kept). */
+    var autoMake: String
+        get() = sp.getString("auto_make", "").orEmpty()
+        set(v) = sp.edit().putString("auto_make", v).apply()
+    var autoYear: Int
+        get() = sp.getInt("auto_year", 0)
+        set(v) = sp.edit().putInt("auto_year", v).apply()
+    /** Car profiles newer than the built-in ones, from the server's signed reply. */
+    var carProfiles: String
+        get() = sp.getString("car_profiles", "").orEmpty()
+        set(v) = sp.edit().putString("car_profiles", v).apply()
+
     var gearCount: Int
         get() = sp.getInt("gear_count", 6)
         set(v) = sp.edit().putInt("gear_count", v).apply()

@@ -42,6 +42,10 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
      * polled, and the adapter can no longer be used for scans or code reading ([withClient] refuses).
      */
     @Volatile var basicOnly = false
+    /** How to read this car's own readings (engine oil, gearbox …); null: standard readings only. */
+    @Volatile var profile: com.sharkaawy.carlauncher.shared.CarProfile? = null
+        set(v) { field = v; profileChanged = true }
+    @Volatile private var profileChanged = false
 
     private class Request(val block: (Elm327) -> Any?, val result: CompletableDeferred<Any?>)
     private val requests = Channel<Request>(Channel.UNLIMITED)
@@ -137,8 +141,8 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
             var ecuAnswered = false
             var silentSince = 0L // when the car stopped answering (0 = it answers)
             var resets = 0
-            var gearboxMisses = 0
-            var engineBlockMisses = 0
+            // a block that does not answer as the profile expects is not asked again until reconnecting
+            val blockMisses = HashMap<String, Int>()
             try {
             while (currentCoroutineContext().isActive) {
                 runPendingRequests(client)
@@ -182,7 +186,7 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                     if (quietMs >= SILENT_RESET_MS * (resets + 1)) {
                         // Forget what was learnt on the old bus and reset the adapter, as unplugging it would.
                         _data.value = ObdData(); _mil.value = null
-                        snapshot = ObdData(); misses.clear(); unsupported.clear(); ecuAnswered = false; gearboxMisses = 0; engineBlockMisses = 0
+                        snapshot = ObdData(); misses.clear(); unsupported.clear(); ecuAnswered = false; blockMisses.clear()
                         resets++
                         if (resets > RESETS_BEFORE_RECONNECT) throw IOException("The car stopped answering; reconnecting the adapter")
                         runCatching { client.init() }
@@ -195,24 +199,24 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
                     _data.value = if (basicOnly) ObdData(speed = snapshot.speed, rpm = snapshot.rpm) else snapshot
                     lastPublish = now
                 }
-                // The gearbox computer (where it is known to answer): fluid temperature, gear and lock-up, every few passes.
-                if (!basicOnly && ecuAnswered && gearboxMisses < GEARBOX_MAX_MISSES && tick % GEARBOX_EVERY == 0) {
-                    val g = runCatching { client.readGearboxBlocks(listOf("21A0"))["21A0"] }.getOrNull()
-                        ?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E9") }
-                        ?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0xA0 }
-                        ?.let { com.sharkaawy.carlauncher.shared.GearboxLive.parse(it.copyOfRange(2, it.size)) }
-                    if (g == null) gearboxMisses++ else {
-                        gearboxMisses = 0
-                        snapshot = snapshot.copy(gearboxC = g.fluidC, gearboxGear = g.gear, lockedUp = g.lockedUp)
-                    }
-                }
-                // Engine oil temperature from the engine computer's own block, for cars without the standard reading (it changes slowly).
-                if (!basicOnly && ecuAnswered && Pid.OIL in unsupported && engineBlockMisses < ENGINE_BLOCK_MAX_MISSES && tick % OIL_BLOCK_EVERY == 0) {
-                    val oil = runCatching { client.readEngineBlocks(listOf("2101"))["2101"] }.getOrNull()
-                        ?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") }
-                        ?.takeIf { it.size > 2 && it[0] == 0x61 && it[1] == 0x01 }
-                        ?.let { com.sharkaawy.carlauncher.shared.EngineBlock.oilC(it.copyOfRange(2, it.size), snapshot.coolant) }
-                    if (oil == null) engineBlockMisses++ else { engineBlockMisses = 0; snapshot = snapshot.copy(oil = oil) }
+                // The car's own readings from its profile: gearbox fluid, gear and lock-up every few passes, engine oil (where the
+                // standard reading is missing) now and then. Every figure is checked against the standard readings first.
+                if (profileChanged) { profileChanged = false; blockMisses.clear() }
+                val prof = profile
+                if (!basicOnly && ecuAnswered && prof != null) for (b in prof.blocks) {
+                    val key = b.header + b.request
+                    val every = if (b.every <= 1) GEARBOX_EVERY else b.every
+                    if ((blockMisses[key] ?: 0) >= BLOCK_MAX_MISSES || tick % every != 0) continue
+                    val onlyOil = b.fields.all { it.id == "oil" || it.id.startsWith("_") }
+                    if (onlyOil && Pid.OIL !in unsupported) continue
+                    val m = runCatching { client.readBlocks(b.header, b.session, listOf(b.request))[b.request] }.getOrNull()
+                        ?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, b.rx) }
+                        ?.let { b.data(it) }
+                        ?.let { d -> b.decode(d) { pid -> when (pid) { 0x05 -> snapshot.coolant; 0x0C -> snapshot.rpm; 0x0D -> snapshot.speed; else -> null } } }
+                    if (m == null) { blockMisses[key] = (blockMisses[key] ?: 0) + 1; continue }
+                    blockMisses[key] = 0
+                    m["oil"]?.let { if (Pid.OIL in unsupported) snapshot = snapshot.copy(oil = it) }
+                    m["atf"]?.let { snapshot = snapshot.copy(gearboxC = it, gearboxGear = m["gear"]?.toInt(), lockedUp = m["lock"]?.let { l -> l > 0f }) }
                 }
                 // The lamp and the number of stored codes, for the "no faults" sign on the top bar (one short request every ~30 s).
                 if (!basicOnly && ecuAnswered && tick % MIL_EVERY == 0) runCatching { client.readMil() }.getOrNull()?.let { _mil.value = it }
@@ -245,11 +249,8 @@ class ObdRepository(private val context: Context, private val scope: CoroutineSc
     private companion object {
         /** Read the gearbox computer every this many passes (a few seconds). */
         const val GEARBOX_EVERY = 2
-        /** After this many readings without an answer, the car's gearbox computer is not asked again until reconnecting. */
-        const val GEARBOX_MAX_MISSES = 3
-        /** Read the engine computer's block for the oil temperature every this many passes. */
-        const val OIL_BLOCK_EVERY = 10
-        const val ENGINE_BLOCK_MAX_MISSES = 3
+        /** After this many answers that do not fit the profile, that block is not asked again until reconnecting. */
+        const val BLOCK_MAX_MISSES = 3
         const val RETRY_MIN_MS = 3_000L
         const val RETRY_MAX_MS = 15_000L
         const val FUEL_ALPHA = 0.25f

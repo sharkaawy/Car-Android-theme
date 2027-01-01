@@ -134,8 +134,9 @@ object OnlineCheck {
 
     fun newNonce(): String = License.hex(ByteArray(12).also { SecureRandom().nextBytes(it) })
 
-    fun requestBody(deviceId: String, nonce: String, versionCode: Int, licenseId: String): String =
-        JSONObject().put("dev", License.normalizeId(deviceId)).put("nonce", nonce).put("ver", versionCode).put("lid", licenseId).toString()
+    /** [profiles]: the version of the car profiles the unit has (the server sends newer ones in its reply). */
+    fun requestBody(deviceId: String, nonce: String, versionCode: Int, licenseId: String, profiles: Int = 0): String =
+        JSONObject().put("dev", License.normalizeId(deviceId)).put("nonce", nonce).put("ver", versionCode).put("lid", licenseId).put("pv", profiles).toString()
 
     /** A reply as the server makes it: "CLO1.<hex json>.<hex signature>". The server is JavaScript; this is for the tests and for checking the format. */
     fun signReply(serverPrivateHex: String, json: String): String {
@@ -149,6 +150,8 @@ object OnlineCheck {
         /** The signed licence file the server keeps for this unit (empty when none): the unit installs it by itself. */
         val license: String = "",
         val features: Set<String> = emptySet(),
+        /** Newer car profiles (JSON), or empty. */
+        val profiles: String = "",
     )
 
     /** The reply if it is signed by the server key, is for this unit and answers this very request (the nonce stops an old reply being played back); otherwise null. */
@@ -166,6 +169,7 @@ object OnlineCheck {
             l?.optInt("code") ?: 0, l?.optString("name").orEmpty(), l?.optString("url").orEmpty(), l?.optString("sha256").orEmpty(), l?.optString("notes").orEmpty(),
             o.optString("base"), o.optString("lic"),
             o.optJSONArray("features")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet() } ?: emptySet(),
+            o.optJSONObject("profiles")?.toString().orEmpty(),
         )
     }.getOrNull()
 

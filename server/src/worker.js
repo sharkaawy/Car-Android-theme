@@ -9,6 +9,8 @@
 // Secrets: SERVER_PRIVATE_KEY (wrangler secret); FCM_SERVICE_ACCOUNT (optional: the Firebase service account JSON, for chat push). Variable: OWNER_PUBLIC_KEY (hex, see wrangler.toml).
 
 const enc = new TextEncoder();
+import { PROFILES } from './profiles.js';
+
 const ECDSA = { name: 'ECDSA', hash: 'SHA-256' };
 const CURVE = { name: 'ECDSA', namedCurve: 'P-256' };
 
@@ -172,6 +174,8 @@ async function check(env, req, ctx) {
   if (latest && latest.code) payload.latest = typedNotes ? { ...latest, notes: String(typedNotes).slice(0, 2000) } : latest;
   const base = await meta(env, 'base');
   if (base) payload.base = base;
+  // newer car profiles than the screen has (it says which version it has)
+  if (Number.isInteger(b.pv) && b.pv >= 0 && b.pv < PROFILES.v) payload.profiles = PROFILES;
   return new Response(await signReply(env, payload), { headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
 }
 

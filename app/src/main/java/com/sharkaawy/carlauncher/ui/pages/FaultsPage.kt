@@ -494,7 +494,7 @@ private fun LiveView(vm: CarCore, arabic: Boolean) {
         obdStatus != ObdStatus.Connected -> stringResource(R.string.live_no_obd)
         st.starting && st.readings.isEmpty() -> stringResource(R.string.live_starting)
         st.failed -> stringResource(R.string.live_failed)
-        else -> stringResource(R.string.live_hint, st.readings.size + (if (st.gearbox != null) 7 else 0) + (if (st.oilC != null) 1 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
+        else -> stringResource(R.string.live_hint, st.readings.size + (st.gearbox?.let { g -> 3 + listOfNotNull(g.engineRpm, g.turbineRpm, g.outputRpm).size + (if (g.engineRpm != null && g.turbineRpm != null) 1 else 0) } ?: 0) + (if (st.oilC != null) 1 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
     }
     LiveBoard(st, hint, arabic, titles, gbTitle, gbNames, yes, no, groups.map { it.second })
 }
@@ -550,10 +550,11 @@ internal fun LiveBoard(
         st.gearbox?.let { g ->
             item(key = "gbt") { SectionTitle(gbTitle) }
             item(key = "gb") {
-                CellGrid(listOf(
+                CellGrid(listOfNotNull(
                     LiveCell(gbNames[2], if (g.lockedUp) yes else no),
-                    LiveCell(gbNames[3], f(g.engineRpm), "rpm"), LiveCell(gbNames[4], f(g.turbineRpm), "rpm"),
-                    LiveCell(gbNames[5], f(g.outputRpm), "rpm"), LiveCell(gbNames[6], f(g.engineRpm - g.turbineRpm), "rpm"),
+                    g.engineRpm?.let { LiveCell(gbNames[3], f(it), "rpm") }, g.turbineRpm?.let { LiveCell(gbNames[4], f(it), "rpm") },
+                    g.outputRpm?.let { LiveCell(gbNames[5], f(it), "rpm") },
+                    if (g.engineRpm != null && g.turbineRpm != null) LiveCell(gbNames[6], f(g.engineRpm - g.turbineRpm), "rpm") else null,
                 ))
             }
         }

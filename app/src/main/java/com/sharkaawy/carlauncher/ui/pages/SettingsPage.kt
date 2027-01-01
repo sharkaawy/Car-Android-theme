@@ -688,6 +688,8 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
         }
 
         Section(stringResource(R.string.settings_car), Group.Car) {
+            CarKindSettings(vm)
+            androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
             val carImage by vm.carImage.collectAsStateWithLifecycle()
             val carName by vm.carName.collectAsStateWithLifecycle()
             val carPlate by vm.carPlate.collectAsStateWithLifecycle()
@@ -978,6 +980,48 @@ private fun SettingsContent(vm: CarCore, onEditTexts: () -> Unit) {
     }
     }
     }
+}
+
+/** The car's make and year: found from the VIN, or chosen here; they decide how the maker's own readings are read. */
+@Composable
+private fun CarKindSettings(vm: com.sharkaawy.carlauncher.CarCore) {
+    val k by vm.carKind.collectAsStateWithLifecycle()
+    @Composable fun makeName(m: String) = when (m) {
+        "hyundai" -> stringResource(R.string.car_make_hyundai); "kia" -> stringResource(R.string.car_make_kia)
+        "toyota" -> stringResource(R.string.car_make_toyota); else -> stringResource(R.string.car_make_other)
+    }
+    Text(stringResource(R.string.car_kind_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (m in listOf("", "hyundai", "kia", "toyota", "other")) Chip(if (m.isEmpty()) stringResource(R.string.car_kind_auto) else makeName(m), k.make == m) { vm.setCarKind(m, k.year) }
+    }
+    val nowYear = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.car_year), fontSize = 16.sp)
+        Chip(stringResource(R.string.car_kind_auto), k.year == 0) { vm.setCarKind(k.make, 0) }
+        val shown = if (k.year > 0) k.year else (k.autoYear.takeIf { it > 0 } ?: 2015)
+        Chip("−", false) { vm.setCarKind(k.make, (shown - 1).coerceAtLeast(1996)) }
+        Text(if (k.year > 0 || k.autoYear > 0) shown.toString() else "—", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Chip("+", false) { vm.setCarKind(k.make, (shown + 1).coerceAtMost(nowYear + 1)) }
+    }
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        if (k.autoMake.isNotEmpty()) stringResource(R.string.car_kind_detected, makeName(k.autoMake), if (k.autoYear > 0) k.autoYear.toString() else "")
+        else stringResource(R.string.car_kind_not_detected), fontSize = 14.sp, color = dim,
+    )
+    val gives = k.profile?.gives.orEmpty()
+    val extras = buildList {
+        if ("oil" in gives) add(stringResource(R.string.car_x_oil))
+        if ("atf" in gives) add(stringResource(R.string.car_x_atf))
+        if ("gear" in gives) add(stringResource(R.string.car_x_gear))
+    }
+    Text(
+        when {
+            extras.isNotEmpty() -> stringResource(R.string.car_kind_extras, extras.joinToString(stringResource(R.string.car_list_sep)))
+            k.profile != null -> stringResource(R.string.car_kind_pending)
+            else -> stringResource(R.string.car_kind_standard)
+        }, fontSize = 14.sp, color = if (extras.isNotEmpty()) MaterialTheme.colorScheme.primary else dim,
+    )
+    Text(stringResource(R.string.car_kind_hint), fontSize = 13.sp, color = dim)
 }
 
 /** Night dimming: off, with sunset and sunrise where the car is, or fixed times; how dark; and whether it is on now. */

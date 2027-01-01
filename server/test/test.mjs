@@ -39,8 +39,8 @@ async function adm(b, key = owner.privateKey, ts = Date.now()) {
   const r = await post('/api/admin', text, { 'x-sig': sig });
   return { status: r.status, body: await r.json() };
 }
-async function reply(dev, nonce = 'aabbccdd11223344') {
-  const r = await post('/api/check', { dev, nonce, ver: 49 });
+async function reply(dev, nonce = 'aabbccdd11223344', extra = {}) {
+  const r = await post('/api/check', { dev, nonce, ver: 49, ...extra });
   const text = await r.text();
   const p = text.split('.');
   const payload = unhex(p[1]);
@@ -90,6 +90,20 @@ ok('reply is signed by the server key', r.valid);
 eq('unknown unit', r.json.status, 'unknown');
 eq('nonce echoed', r.json.nonce, 'aabbccdd11223344');
 ok('time given', Math.abs(r.json.now - now) < 5000);
+// car profiles: sent only to a screen with an older set, signed with the rest of the reply
+{
+  const { PROFILES } = await import('../src/profiles.js');
+  const kt = readFileSync(new URL('../../shared/src/main/kotlin/com/sharkaawy/carlauncher/shared/CarProfiles.kt', import.meta.url), 'utf8');
+  const builtin = JSON.parse(kt.match(/BUILTIN_JSON = """([\s\S]*?)"""/)[1]);
+  eq('profiles: the server set is not older than the app\'s', PROFILES.v >= builtin.v, true);
+  const old = await reply(DEV, 'aabbccdd11220001', { pv: 0 });
+  eq('profiles: an older screen gets them, signed', [old.valid, old.json.profiles?.v], [true, PROFILES.v]);
+  const same = await reply(DEV, 'aabbccdd11220002', { pv: PROFILES.v });
+  eq('profiles: an up-to-date screen gets none', same.json.profiles, undefined);
+  const none = await reply(DEV, 'aabbccdd11220003');
+  eq('profiles: an old app that does not say gets none', none.json.profiles, undefined);
+  eq('profiles: only read requests', PROFILES.profiles.every(p => (p.blocks || []).every(b => /^(21[0-9A-F]{2}|22[0-9A-F]{4})$/.test(b.request))), true);
+}
 eq('garbage dev refused', (await post('/api/check', { dev: 'x', nonce: 'aabbccdd' })).status, 400);
 eq('short nonce refused', (await post('/api/check', { dev: DEV, nonce: 'aa' })).status, 400);
 eq('not json refused', (await post('/api/check', 'hello')).status, 400);

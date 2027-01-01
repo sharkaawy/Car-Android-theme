@@ -3440,13 +3440,52 @@ fun gearboxLiveTests() {
     eq("6th gear", g6.gear, 6)
     eq("locked up", g6.lockedUp, true)
     eq("fluid 45 C", g6.fluidC, 45f)
-    eq("6th ratio 0.77", kotlin.math.abs(g6.turbineRpm / g6.outputRpm - 0.772f) < 0.01f, true)
+    eq("6th ratio 0.77", kotlin.math.abs(g6.turbineRpm!! / g6.outputRpm!! - 0.772f) < 0.01f, true)
     val g3 = GearboxLive.parse(hex("FF FF 00 00 0B 82 0B 09 00 07 EC 04 4C 5C 07 33 0B 94 C8 22 08 03 03 FC F0 00 00 00"))!!
     eq("3rd gear", g3.gear, 3)
     eq("not locked", g3.lockedUp, false)
-    eq("engine faster than turbine when slipping", g3.engineRpm > g3.turbineRpm, true)
+    eq("engine faster than turbine when slipping", g3.engineRpm!! > g3.turbineRpm!!, true)
     eq("first reading: fluid as cold as the engine", GearboxLive.parse(hex("FF FF 00 00 18 C2 54 15 00 19 08 20 68 4F 03 03 07 B8 C7 14 08 06 16 FC F1 00 00 00"))!!.fluidC, 39f)
     eq("short block refused", GearboxLive.parse(IntArray(10) { 0xFF }), null)
+
+    // car profiles
+    eq("vin: Hyundai", Vin.make("KMHSU81CDFU000000"), "hyundai")
+    eq("vin: Kia", Vin.make("KNAPB81ABF7000000"), "kia")
+    eq("vin: Toyota", Vin.make("JTMHV05J604000000"), "toyota")
+    eq("vin: Toyota US", Vin.make("4T1BF1FK5CU000000"), "toyota")
+    eq("vin: another make", Vin.make("WVWZZZ1KZAW000000"), null)
+    eq("vin: too short", Vin.make("KMHSU81"), null)
+    eq("vin: 2015", Vin.year("KMHSU81CDFU000000", 2027), 2015)
+    eq("vin: 2009", Vin.year("KMHSU81CD9U000000", 2027), 2009)
+    eq("vin: 2027 model in 2026", Vin.year("KMHSU81CDVU000000", 2026), 2027)
+    eq("vin: X is 1999 until 2029 can be", Vin.year("KMHSU81CDXU000000", 2027), 1999)
+    val ps = ProfileSet.BUILTIN
+    check("profiles: built-in parses", ps.version >= 1 && ps.profiles.size >= 2)
+    eq("profiles: Hyundai 2015", ps.pick("hyundai", 2015)?.id, "hkmc-6at")
+    eq("profiles: Kia without year", ps.pick("kia", null)?.id, "hkmc-6at")
+    eq("profiles: Toyota", ps.pick("toyota", 2018)?.id, "toyota")
+    eq("profiles: Toyota gives nothing until checked", ps.pick("toyota", 2018)?.gives, emptySet<String>())
+    eq("profiles: another make, standard only", ps.pick("other", 2018), null)
+    eq("profiles: unknown make tries the checked one", ps.pick(null, null)?.id, "hkmc-6at")
+    val hk = ps.pick("hyundai", 2015)!!
+    val oilB = hk.blocks.first { it.request == "2101" }
+    eq("profile oil: from the real block", oilB.decode(cold2101) { if (it == 5) 58f else null }?.get("oil"), 41.25f)
+    eq("profile oil: coolant disagrees, refused", oilB.decode(cold2101) { if (it == 5) 80f else null }, null)
+    eq("profile oil: the answer header", oilB.data(intArrayOf(0x61, 0x01) + cold2101)?.size, cold2101.size)
+    eq("profile oil: another request's answer", oilB.data(intArrayOf(0x61, 0x02) + cold2101), null)
+    val gbB = hk.blocks.first { it.request == "21A0" }
+    val g6raw = hex("FF FF 00 00 1C F6 60 25 00 1C F0 25 7C 55 03 03 08 06 C7 65 08 06 16 FC F0 00 00 00")
+    val g6p = gbB.decode(g6raw) { if (it == 12) 1880f else null }!!
+    check("profile gearbox: as the old decoder", g6p["atf"] == 45f && g6p["gear"] == 6f && g6p["lock"] == 1f && g6p["eng_rpm"] == g6.engineRpm)
+    eq("profile gearbox: as the old parse", GearboxLive.fromFields(g6p), g6)
+    eq("profile gearbox: engine speed far from the car's, refused", gbB.decode(g6raw) { if (it == 12) 4500f else null }, null)
+    eq("profile gearbox: no engine speed yet, refused", gbB.decode(g6raw) { null }, null)
+    eq("profile gearbox: park gives no gear", gbB.decode(g6raw.copyOf().also { it[21] = 0 }) { 1880f }?.containsKey("gear"), false)
+    eq("profile gearbox: answer must start FF", gbB.data(intArrayOf(0x61, 0xA0, 0x12) + g6raw), null)
+    eq("profile gearbox: answers from 7E9", gbB.rx, "7E9")
+    eq("profiles: a write request is refused", ProfileSet.parse(ProfileSet.BUILTIN_JSON.replace("\"request\":\"2101\"", "\"request\":\"2E0101\"")), null)
+    eq("profiles: the programming session is refused", ProfileSet.parse(ProfileSet.BUILTIN_JSON.replace("\"session\":\"1081\"", "\"session\":\"1002\"")), null)
+    eq("profiles: broken text", ProfileSet.parse("{"), null)
 }
 
 

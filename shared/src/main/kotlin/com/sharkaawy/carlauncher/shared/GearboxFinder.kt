@@ -116,11 +116,14 @@ data class GearboxLive(
     val gear: Int?,
     /** The torque converter is locked (engine and gearbox turn together). */
     val lockedUp: Boolean,
-    val engineRpm: Float,
-    val turbineRpm: Float,
-    val outputRpm: Float,
+    val engineRpm: Float? = null,
+    val turbineRpm: Float? = null,
+    val outputRpm: Float? = null,
 ) {
     companion object {
+        /** From a car profile's figures ("atf", "gear", "lock", "eng_rpm" …); null without the fluid temperature. */
+        fun fromFields(m: Map<String, Float>): GearboxLive? = m["atf"]?.let { GearboxLive(it, m["gear"]?.toInt(), (m["lock"] ?: 0f) > 0f, m["eng_rpm"], m["turb_rpm"], m["out_rpm"]) }
+
         fun parse(data: IntArray): GearboxLive? {
             if (data.size < 23 || data[0] != 0xFF) return null
             fun w(i: Int) = (data[i] * 256 + data[i + 1]) / 4f

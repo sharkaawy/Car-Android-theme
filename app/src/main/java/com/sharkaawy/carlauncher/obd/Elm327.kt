@@ -233,45 +233,41 @@ class Elm327(private val transport: ObdTransport) : Closeable {
         }
     }
 
-    /** The engine computer's own blocks ("2101"…), raw with headers; the adapter is put back to its normal setup afterwards. */
-    fun readEngineBlocks(blocks: List<String>): Map<String, String> {
+    /**
+     * Read-only requests ([requests], "2101", "21A0", "22xxxx") to one computer of the car ([header], "7E0" engine, "7E1" gearbox),
+     * after opening [session] when one is given; raw answers with headers. The adapter is put back to its normal setup afterwards.
+     */
+    fun readBlocks(header: String, session: String, requests: List<String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         try {
-            send("ATH1", 1500); send("ATSH7E0", 1500)
-            for (b in blocks) runCatching { send(b, 1500).replace('\r', ' ').trim() }.getOrNull()?.let { out[b] = it }
+            send("ATH1", 1500); send("ATSH$header", 1500)
+            if (session.isNotEmpty()) send(session, 1500)
+            for (b in requests) runCatching { send(b, 1500).replace('\r', ' ').trim() }.getOrNull()?.let { out[b] = it }
         } finally {
             runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
         }
         return out
     }
 
-    fun readGearboxBlocks(blocks: List<String>): Map<String, String> {
-        val out = LinkedHashMap<String, String>()
-        try {
-            send("ATH1", 1500); send("ATSH7E1", 1500)
-            send("1081", 1500)   // the normal session: the blocks answer after it
-            for (b in blocks) runCatching { send(b, 1500).replace('\r', ' ').trim() }.getOrNull()?.let { out[b] = it }
-        } finally {
-            runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
-        }
-        return out
-    }
+    /** The VIN (only to know the make and year; it is not kept), or null. */
+    fun readVin(): String? = runCatching { Diagnostics.parseInfoText(send("0902", 8000), 0x02) }.getOrNull()
 
     /**
      * One reading of everything, for a recording while driving (read only): the engine computer's standard readings [pids]
-     * ("P0C"…) and its own blocks [engineBlocks] ("E2101"…), then the gearbox computer's blocks [gearboxBlocks] ("G21A0"…).
-     * Raw answers with headers. The adapter is put back to its normal setup afterwards.
+     * ("P0C"…), then what the car's profile asks each computer ([groups]): keys "E2101" for the engine computer, "G21A0" for the
+     * gearbox computer, "7E2:2101" for any other. Raw answers with headers. The adapter is put back to its normal setup afterwards.
      */
-    fun readEverything(pids: List<Int>, engineBlocks: List<String>, gearboxBlocks: List<String>): Map<String, String> {
+    fun readEverything(pids: List<Int>, groups: List<com.sharkaawy.carlauncher.shared.RecordGroup>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         fun ask(key: String, cmd: String) { runCatching { send(cmd, 1500).replace('\r', ' ').trim() }.getOrNull()?.let { out[key] = it } }
         try {
             send("ATH1", 1500); send("ATSH7E0", 1500)
             for (p in pids) String.format(java.util.Locale.US, "%02X", p).let { ask("P$it", "01$it") }
-            for (b in engineBlocks) ask("E$b", b)
-            if (gearboxBlocks.isNotEmpty()) {
-                send("ATSH7E1", 1500); send("1081", 1500)
-                for (b in gearboxBlocks) ask("G$b", b)
+            for (g in groups) {
+                send("ATSH" + g.header, 1500)
+                if (g.session.isNotEmpty()) send(g.session, 1500)
+                val tag = when (g.header) { "7E0" -> "E"; "7E1" -> "G"; else -> g.header + ":" }
+                for (r in g.requests) ask(tag + r, r)
             }
         } finally {
             runCatching { send("ATSH7DF", 1500); send("ATH0", 1500) }
