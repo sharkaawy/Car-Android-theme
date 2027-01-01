@@ -501,7 +501,7 @@ private fun LiveView(vm: CarCore, arabic: Boolean) {
 /** One reading on the live page: the name, the figure and its unit apart (so the figure can be large). */
 internal data class LiveCell(val name: String, val value: String, val unit: String = "") {
     /** Long names or values take two cells, short ones one, so every card fits what it shows. */
-    val span get() = if (name.length > 20 || value.length + unit.length > 11) 2 else 1
+    val span get() = if (name.length > 22 || value.length + unit.length > 11) 2 else 1
 }
 
 /** "1076 rpm" -> ("1076", "rpm"); words (a status) stay whole. */
@@ -526,21 +526,26 @@ internal fun LiveBoard(
     fun cell(r: PidReading) = splitUnit(r.text(arabic)).let { (v, u) -> LiveCell(r.spec.name(arabic), v, u) }
     val byPid = st.readings.associateBy { it.spec.pid }
     val oil = st.oilC ?: byPid[0x5C]?.value?.toFloat()
+    // short names: the top row holds them all side by side
+    fun keyCell(pid: Int, name: Int) = byPid[pid]?.let { r -> splitUnit(r.text(arabic)).let { (v, u) -> LiveCell(stringResource(name), v, u) } }
     val key = buildList {
-        byPid[0x0C]?.let { add(cell(it)) }
-        byPid[0x0D]?.let { add(cell(it)) }
-        byPid[0x05]?.let { add(cell(it)) }
+        keyCell(0x0C, R.string.live_k_rpm)?.let { add(it) }
+        keyCell(0x0D, R.string.live_k_speed)?.let { add(it) }
+        keyCell(0x05, R.string.tile_coolant)?.let { add(it) }
         oil?.let { add(LiveCell(stringResource(R.string.tile_oil), f(it), "°C")) }
         st.gearbox?.let { g ->
             add(LiveCell(gbNames[0], f(g.fluidC), "°C"))
-            add(LiveCell(gbNames[1], g.gear?.let { "D$it" } ?: "—"))
+            add(LiveCell(stringResource(R.string.live_k_gear), g.gear?.let { "D$it" } ?: "—"))
         }
-        byPid[0x42]?.let { add(cell(it)) }
-        byPid[0x04]?.let { add(cell(it)) }
+        keyCell(0x42, R.string.tile_battery)?.let { add(it) }
+        keyCell(0x04, R.string.tile_load)?.let { add(it) }
     }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(hint, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (key.isNotEmpty()) item(key = "key") { CellGrid(key, minCell = 240, big = true) }
+        if (key.isNotEmpty()) item(key = "key") {
+            // the main figures share one row
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (c in key) LiveCard(c, true, Modifier.weight(1f)) }
+        }
         st.gearbox?.let { g ->
             item(key = "gbt") { SectionTitle(gbTitle) }
             item(key = "gb") {
@@ -564,7 +569,7 @@ internal fun LiveBoard(
 /** Cards on an even grid: as many columns as fit [minCell] dp, each card one or two cells wide. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CellGrid(cells: List<LiveCell>, minCell: Int = 170, big: Boolean = false) {
+private fun CellGrid(cells: List<LiveCell>, minCell: Int = 150, big: Boolean = false) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 10.dp
         val cols = (maxWidth / minCell.dp).toInt().coerceIn(2, 8)
@@ -581,13 +586,13 @@ private fun CellGrid(cells: List<LiveCell>, minCell: Int = 170, big: Boolean = f
 @Composable
 private fun LiveCard(c: LiveCell, big: Boolean, modifier: Modifier) {
     Glass(modifier, RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (big) 12.dp else 9.dp)) {
-            Text(c.name, fontSize = if (big) 15.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (big) 12.dp else 14.dp, vertical = if (big) 10.dp else 8.dp)) {
+            Text(c.name, fontSize = if (big) 14.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(c.value, fontSize = if (big) 38.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (big) 44.sp else 30.sp)
-                if (c.unit.isNotEmpty()) Text(c.unit, fontSize = if (big) 17.sp else 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                    modifier = Modifier.padding(bottom = if (big) 6.dp else 3.dp))
+                Text(c.value, fontSize = if (big) 30.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (big) 36.sp else 28.sp)
+                if (c.unit.isNotEmpty()) Text(c.unit, fontSize = if (big) 14.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    modifier = Modifier.padding(bottom = if (big) 5.dp else 3.dp))
             }
         }
     }
