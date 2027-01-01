@@ -562,6 +562,7 @@ internal fun LiveBoard(
 }
 
 /** Cards on an even grid: as many columns as fit [minCell] dp, each card one or two cells wide. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CellGrid(cells: List<LiveCell>, minCell: Int = 170, big: Boolean = false) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
