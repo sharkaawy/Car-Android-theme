@@ -3423,6 +3423,13 @@ fun gearboxFinderTests() {
 fun gearboxLiveTests() {
     fun hex(s: String) = s.split(' ').map { it.toInt(16) }.toIntArray()
     // from the recording: 6th at 96 km/h, locked up; 3rd at 15 km/h, slipping
+    // several readings in one request
+    eq("multi: request", MultiPid.request(listOf(0x0C, 0x0D, 0x04, 0x11)), "010C0D0411")
+    val mp = MultiPid.split(hex("41 0C 10 D0 0D 3E 04 30 11 26")) { mapOf(0x0C to 2, 0x0D to 1, 0x04 to 1, 0x11 to 1)[it] }!!
+    check("multi: four readings", mp.keys.toList() == listOf(0x0C, 0x0D, 0x04, 0x11) && mp[0x0C]!!.toList() == listOf(0x10, 0xD0) && mp[0x11]!!.toList() == listOf(0x26))
+    eq("multi: not a reading answer", MultiPid.split(hex("7F 01 12")) { 1 }, null)
+    eq("multi: unknown reading in the answer", MultiPid.split(hex("41 0C 10 D0 99 01")) { mapOf(0x0C to 2)[it] }, null)
+    eq("multi: cut short", MultiPid.split(hex("41 0C 10")) { 2 }, null)
     // engine oil from the engine computer's block 21 01 (two drive recordings of the 2015 Santa Fe)
     val cold2101 = hex("B9 FC F0 00 D4 00 C6 40 19 5D 00 00 00 00 5C 02 88 4A 60 39 2D 78 17 59 01 8E 00 00 00 FB 02 83 01 64 77 00 00 00")
     eq("oil: cold start, behind the coolant", EngineBlock.oilC(cold2101, 58f), 41.25f)

@@ -1402,6 +1402,8 @@ class CarCore(private val app: Application) {
             // the readings that move with the pedal are read every pass; temperatures, voltage and trims every few passes
             val fast = all.filter { it in FAST_LIVE_PIDS }.toSet()
             val order = com.sharkaawy.carlauncher.obd.PidTable.all.map { it.pid }
+            var multiOk = true // several readings per request ("010C0D…"), until the car shows it does not answer that way
+            var multiMiss = 0
             var countOk = true // "010C1": the adapter returns as soon as the one answer is in, instead of waiting for more
             var pass = 0
             fun keep(pid: Int, r: String?) {
@@ -1424,10 +1426,25 @@ class CarCore(private val app: Application) {
                                     val t0 = System.currentTimeMillis()
                                     val list = when {
                                         pass % 20 == 0 -> all
-                                        pass % 4 == 0 -> all.filter { it !in slow }
+                                        pass % 5 == 0 -> all.filter { it !in slow }
                                         else -> fast.toList()
                                     }
-                                    for (pid in list) {
+                                    // up to six readings per request; a car that does not answer that way is asked one by one from then on
+                                    val left = list.toMutableList()
+                                    if (multiOk) for (group in list.chunked(com.sharkaawy.carlauncher.shared.MultiPid.MAX)) {
+                                        if (group.size < 2) break
+                                        val got = ask(com.sharkaawy.carlauncher.shared.MultiPid.request(group))
+                                            ?.let { com.sharkaawy.carlauncher.shared.IsoTp.payload(it, "7E8") }
+                                            ?.let { p -> com.sharkaawy.carlauncher.shared.MultiPid.split(p) { com.sharkaawy.carlauncher.obd.PidTable.byPid(it)?.bytes } }
+                                        if (got == null) { multiMiss++; if (multiMiss >= 2) multiOk = false; break }
+                                        multiMiss = 0
+                                        for ((pid, data) in got) {
+                                            val spec = com.sharkaawy.carlauncher.obd.PidTable.byPid(pid) ?: continue
+                                            if (pid in group) { kept[pid] = com.sharkaawy.carlauncher.obd.PidReading(spec, data); left.remove(pid) }
+                                        }
+                                        // a reading the car left out of a group answer is simply asked alone below
+                                    }
+                                    for (pid in left) {
                                         val code = String.format(java.util.Locale.US, "01%02X", pid)
                                         var r = ask(if (countOk) code + "1" else code)
                                         if (countOk && r != null && r.trim() == "?") { countOk = false; r = ask(code) }
@@ -2600,8 +2617,8 @@ class CarCore(private val app: Application) {
     private companion object {
         /** Live readings: how long one turn with the adapter lasts before the dashboard's own readings get theirs. */
         const val LIVE_TURN_MS = 2_500L
-        /** Live readings that move with the pedal (rpm, speed, load, throttle, air, timing, pedal, fuel rate): read on every pass. */
-        val FAST_LIVE_PIDS = setOf(0x04, 0x0B, 0x0C, 0x0D, 0x0E, 0x10, 0x11, 0x43, 0x44, 0x45, 0x47, 0x49, 0x4A, 0x4C, 0x5E)
+        /** The main live readings (rpm, speed, load, throttle): read on every pass; the rest every few passes. */
+        val FAST_LIVE_PIDS = setOf(0x04, 0x0C, 0x0D, 0x11)
         const val LOOKS = 4
         const val ACCENTS = 5
         const val SNOOZE_MS = 120_000L
