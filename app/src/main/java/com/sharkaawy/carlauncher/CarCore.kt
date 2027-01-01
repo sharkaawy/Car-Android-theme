@@ -1318,7 +1318,7 @@ class CarCore(private val app: Application) {
     fun recordGearbox(on: Boolean) {
         gearboxRecJob?.cancel(); gearboxRecJob = null
         _gearboxRecOn.value = on
-        if (!on) { updateGearboxFindings(); return }
+        if (!on) { updateGearboxFindings(save = true); return }
         gearboxSamples.clear(); _gearboxRec.value = 0; _gearboxFindings.value = ""
         gearboxRecJob = scope.launch {
             val started = System.currentTimeMillis()
@@ -1343,7 +1343,7 @@ class CarCore(private val app: Application) {
                 kotlinx.coroutines.delay(1000)
             }
             _gearboxRecOn.value = false
-            updateGearboxFindings()
+            updateGearboxFindings(save = true)
         }
     }
     /** The standard readings the engine computer says it has (asked once per connection, then kept). */
@@ -1477,20 +1477,22 @@ class CarCore(private val app: Application) {
         }
     }
 
-    private fun updateGearboxFindings() = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+    private fun updateGearboxFindings(save: Boolean = false) = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
         val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
         val (found, unknown) = com.sharkaawy.carlauncher.shared.BlockMatcher.match(list)
         gearboxMatches = found.joinToString("\n") { "${it.where} ~ ${it.pid}  r=${String.format(java.util.Locale.US, "%.2f", it.r)}  ${it.range}" } +
             "\n\nchanging, not matched:\n" + unknown.joinToString("\n")
         val samplesNote = "${found.size} matched · ${unknown.size} still unknown"
         _gearboxFindings.value = samplesNote
+        if (save) recordingCsv()?.let { saveLog("recording", "csv", it) }
     }
     /** What the matching found, for the recording file. */
     private var gearboxMatches = ""
     /** The recording as a table (one line per reading) for the phone. */
-    fun sendGearboxRecordingToPhone(): Boolean {
+    fun sendGearboxRecordingToPhone(): Boolean = recordingCsv()?.let { queueText("car-recording.csv", it) } ?: false
+    private fun recordingCsv(): String? {
         val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
-        if (list.isEmpty()) return false
+        if (list.isEmpty()) return null
         val ids = list.flatMap { it.blocks.keys }.distinct().sorted()
         val sb = StringBuilder("seconds,rpm,kmh,coolant,gear," + ids.joinToString(",") + "\n")
         val t0 = list[0].ms
@@ -1501,8 +1503,32 @@ class CarCore(private val app: Application) {
             sb.append('\n')
         }
         sb.append("\n").append(_gearboxFindings.value).append("\n\n").append(gearboxMatches).append('\n')
-        return queueText("car-recording.csv", sb.toString())
+        return sb.toString()
     }
+
+    // ---- Saved gearbox readings and drive recordings (kept on the unit, sent to the phone any time) ----
+    data class SavedLog(val name: String, val recording: Boolean, val ms: Long, val bytes: Long, val rows: Int)
+    private val logsDir = java.io.File(app.filesDir, "obd-logs")
+    private fun listLogs(): List<SavedLog> = (logsDir.listFiles() ?: emptyArray()).filter { it.isFile }.map { f ->
+        val rec = f.name.startsWith("recording")
+        val rows = if (rec) runCatching { f.bufferedReader().useLines { l -> l.drop(1).takeWhile { it.isNotBlank() }.count() } }.getOrDefault(0) else 0
+        SavedLog(f.name, rec, f.lastModified(), f.length(), rows)
+    }.sortedByDescending { it.ms }
+    private val _logs = MutableStateFlow<List<SavedLog>>(emptyList())
+    /** Every saved gearbox reading and recording, newest first. */
+    val obdLogs: StateFlow<List<SavedLog>> = _logs.asStateFlow()
+    init { scope.launch(Dispatchers.IO) { _logs.value = listLogs() } }
+    private fun saveLog(prefix: String, ext: String, text: String) = scope.launch(Dispatchers.IO) {
+        logsDir.mkdirs()
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+        runCatching { java.io.File(logsDir, "$prefix-$stamp.$ext").writeText(text) }
+        // the newest 40 are kept
+        listLogs().drop(40).forEach { java.io.File(logsDir, it.name).delete() }
+        _logs.value = listLogs()
+    }
+    fun readLog(name: String): String? = runCatching { java.io.File(logsDir, java.io.File(name).name).readText() }.getOrNull()
+    fun sendLogToPhone(name: String): Boolean = readLog(name)?.let { queueText(name, it) } ?: false
+    fun deleteLog(name: String) { java.io.File(logsDir, java.io.File(name).name).delete(); _logs.value = listLogs() }
 
     /** Puts the last gearbox reading in the outbox for the phone. */
     fun sendGearboxToPhone(): Boolean = _gearbox.value?.let { queueText("gearbox-reading.txt", it) } ?: false
@@ -1514,7 +1540,7 @@ class CarCore(private val app: Application) {
             _gearbox.value = try {
                 val raw = withTimeout(900_000) { obdRepo.withClient { it.probeGearbox { d, t -> _gearboxProgress.value = d * 100 / t } } }
                 val learnt = gearFinder.table().withIndex().joinToString(" · ") { (i, g) -> "D${i + 1} " + String.format(java.util.Locale.US, "%.1f", g.first) + if (g.second) "" else "*" }
-                raw + "learnt rpm/kmh → " + learnt.ifEmpty { "-" } + "\n"
+                (raw + "learnt rpm/kmh → " + learnt.ifEmpty { "-" } + "\n").also { saveLog("gearbox", "txt", it) }
             } catch (e: Exception) { "Failed: " + (e.message ?: e.javaClass.simpleName) }
             _gearboxBusy.value = false
         }

@@ -119,6 +119,25 @@ abstract class UnitShots(private val lang: String) {
     }
 
     @Test
+    fun gearbox() = paparazzi.snapshot("unit-gearbox-$lang") {
+        Frame {
+            val ar = lang == "ar"
+            val d0 = 1798300000000L
+            val logs = listOf(
+                com.sharkaawy.carlauncher.CarCore.SavedLog("recording-1.csv", true, d0, 184_000, 842),
+                com.sharkaawy.carlauncher.CarCore.SavedLog("gearbox-1.txt", false, d0 - 86_400_000L * 2 - 3_600_000L * 5, 6_300, 0),
+                com.sharkaawy.carlauncher.CarCore.SavedLog("recording-0.csv", true, d0 - 86_400_000L * 3, 97_000, 431),
+            )
+            Column(Modifier.fillMaxSize().padding(start = if (ar) 24.dp else 130.dp, end = if (ar) 130.dp else 24.dp, top = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                com.sharkaawy.carlauncher.ui.pages.GearboxStatus(4, 74f, true, 6) {}
+                com.sharkaawy.carlauncher.ui.pages.GearboxTools(false, 0, true, false, 0, "", {}, {})
+                com.sharkaawy.carlauncher.ui.pages.SavedLogsTable(logs, {}, {}, {})
+            }
+        }
+    }
+
+    @Test
     fun renew30() = paparazzi.snapshot("unit-renew-30-$lang") {
         Frame { RenewBanner(28, {}, {}, Modifier.align(Alignment.TopCenter).padding(top = 12.dp)) }
     }

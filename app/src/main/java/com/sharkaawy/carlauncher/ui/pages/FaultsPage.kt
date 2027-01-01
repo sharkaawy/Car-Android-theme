@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -601,82 +602,153 @@ private fun LiveCard(c: LiveCell, big: Boolean, modifier: Modifier) {
 @Composable
 private fun GearboxView(vm: CarCore) {
     val gear by vm.gear.collectAsStateWithLifecycle()
-    val raw by vm.gearbox.collectAsStateWithLifecycle()
     val busy by vm.gearboxBusy.collectAsStateWithLifecycle()
     val progress by vm.gearboxProgress.collectAsStateWithLifecycle()
-    var sent by remember { mutableStateOf<Boolean?>(null) }
     val obdStatus by vm.obdStatus.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.gearbox_gear_now), fontSize = 18.sp)
-            Text(gear?.let { "D$it" } ?: "—", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        }
-        val live by vm.obd.collectAsStateWithLifecycle()
-        if (live.gearboxC != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.tile_gearbox), fontSize = 18.sp)
-            Text("${live.gearboxC!!.toInt()}°C", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = when {
-                live.gearboxC!! >= com.sharkaawy.carlauncher.data.GEARBOX_DANGER_C -> MaterialTheme.colorScheme.error
-                live.gearboxC!! >= com.sharkaawy.carlauncher.data.GEARBOX_WARN_C -> Warn
-                else -> MaterialTheme.colorScheme.primary
-            })
-            if (live.lockedUp == true) Text(stringResource(R.string.gearbox_locked), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(stringResource(R.string.gearbox_gear_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val count by vm.gearCount.collectAsStateWithLifecycle()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.gearbox_count), fontSize = 16.sp)
-            for (n in listOf(4, 5, 6, 7, 8)) TopChip(n.toString(), count == n) { vm.setGearCount(n) }
-        }
+    val live by vm.obd.collectAsStateWithLifecycle()
+    val count by vm.gearCount.collectAsStateWithLifecycle()
+    val allowed by vm.recAllowed.collectAsStateWithLifecycle()
+    val recOn by vm.gearboxRecOn.collectAsStateWithLifecycle()
+    val recCount by vm.gearboxRecCount.collectAsStateWithLifecycle()
+    val findings by vm.gearboxFindings.collectAsStateWithLifecycle()
+    val logs by vm.obdLogs.collectAsStateWithLifecycle()
+    var note by remember { mutableStateOf<Boolean?>(null) }
+    var viewing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        GearboxStatus(gear, live.gearboxC, live.lockedUp, count) { vm.setGearCount(it) }
         // the probe and the drive recording are a tool the owner switches on (for everyone or per licence)
-        val allowed by vm.recAllowed.collectAsStateWithLifecycle()
         if (allowed) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassChip(true, { vm.probeGearbox() }) {
-                    Text(
-                        if (busy) stringResource(R.string.gearbox_reading) + " $progress%" else stringResource(R.string.gearbox_read), fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
-                    )
-                }
-                if (obdStatus != ObdStatus.Connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 15.sp)
-            }
-            Text(stringResource(R.string.gearbox_read_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val recOn by vm.gearboxRecOn.collectAsStateWithLifecycle()
-            val recCount by vm.gearboxRecCount.collectAsStateWithLifecycle()
-            val findings by vm.gearboxFindings.collectAsStateWithLifecycle()
-            var recSent by remember { mutableStateOf<Boolean?>(null) }
-            Text(stringResource(R.string.gearbox_rec_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            Text(stringResource(R.string.gearbox_rec_hint), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassChip(!recOn, { vm.recordGearbox(!recOn); recSent = null }) {
-                    Text(
-                        stringResource(if (recOn) R.string.gearbox_rec_stop else R.string.gearbox_rec_start), fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                        color = if (!recOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp),
-                    )
-                }
-                if (recCount > 0) Text(stringResource(R.string.gearbox_rec_count, recCount), fontSize = 15.sp)
-                if (recCount > 0 && !recOn) GlassChip(false, { recSent = vm.sendGearboxRecordingToPhone() }) {
-                    Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-                }
-            }
-            recSent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (findings.isNotEmpty()) Text(
-                findings, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
-                fontSize = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
-            )
-            if (raw != null && !busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassChip(false, { sent = vm.sendGearboxToPhone() }) {
-                    Text(stringResource(R.string.gearbox_send), fontSize = 16.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-                }
-                sent?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            raw?.let {
+            GearboxTools(busy, progress, obdStatus == ObdStatus.Connected, recOn, recCount, findings,
+                onRead = { vm.probeGearbox() }, onRecord = { vm.recordGearbox(!recOn); note = null })
+            SavedLogsTable(logs,
+                onView = { n -> vm.readLog(n)?.let { viewing = n to it } },
+                onSend = { n -> note = vm.sendLogToPhone(n) },
+                onDelete = { n -> vm.deleteLog(n) })
+            note?.let { Text(stringResource(if (it) R.string.share_queued else R.string.share_none), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    viewing?.let { (name, text) ->
+        AlertDialog(
+            onDismissRequest = { viewing = null },
+            title = { Text(logTitle(name, logs.firstOrNull { it.name == name }?.recording ?: name.startsWith("recording")), fontSize = 18.sp) },
+            text = {
                 Text(
-                    it, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
-                    fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 17.sp,
+                    text, Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()),
+                    fontSize = 12.sp, lineHeight = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, softWrap = false,
                     style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                 )
+            },
+            confirmButton = { TextButton({ note = vm.sendLogToPhone(name); viewing = null }) { Text(stringResource(R.string.gearbox_send)) } },
+            dismissButton = { TextButton({ viewing = null }) { Text(stringResource(R.string.gb_close)) } },
+        )
+    }
+}
+
+@Composable
+private fun logTitle(name: String, recording: Boolean) = stringResource(if (recording) R.string.gb_log_rec else R.string.gb_log_read)
+
+/** The gear in use, the fluid temperature, the converter and the number of forward gears, as one row of cards. */
+@Composable
+internal fun GearboxStatus(gear: Int?, fluidC: Float?, lockedUp: Boolean?, count: Int, onCount: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatCard(stringResource(R.string.gearbox_gear_now), gear?.let { "D$it" } ?: "—", MaterialTheme.colorScheme.primary, Modifier.weight(1f).fillMaxHeight())
+        if (fluidC != null) StatCard(stringResource(R.string.tile_gearbox), "${fluidC.toInt()}°C", when {
+            fluidC >= com.sharkaawy.carlauncher.data.GEARBOX_DANGER_C -> MaterialTheme.colorScheme.error
+            fluidC >= com.sharkaawy.carlauncher.data.GEARBOX_WARN_C -> Warn
+            else -> MaterialTheme.colorScheme.primary
+        }, Modifier.weight(1f).fillMaxHeight())
+        if (lockedUp != null) StatCard(stringResource(R.string.live_gb_lock), stringResource(if (lockedUp) R.string.gearbox_locked else R.string.live_gb_open),
+            MaterialTheme.colorScheme.onSurface, Modifier.weight(1f).fillMaxHeight())
+        Glass(Modifier.weight(1.6f).fillMaxHeight(), RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.gearbox_count), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (n in listOf(4, 5, 6, 7, 8)) TopChip(n.toString(), count == n) { onCount(n) } }
+            }
+        }
+    }
+    Text(stringResource(R.string.gearbox_gear_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun StatCard(label: String, value: String, color: Color, modifier: Modifier) {
+    Glass(modifier, RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text("\u200E" + value, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        }
+    }
+}
+
+/** The two tools side by side: one reading of the gearbox computer, and a recording while driving. */
+@Composable
+internal fun GearboxTools(
+    busy: Boolean, progress: Int, connected: Boolean, recOn: Boolean, recCount: Int, findings: String,
+    onRead: () -> Unit, onRecord: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ToolCard(stringResource(R.string.gearbox_read), stringResource(R.string.gb_read_short), Modifier.weight(1f).fillMaxHeight()) {
+            GlassChip(true, onRead) {
+                Text(if (busy) stringResource(R.string.gearbox_reading) + " $progress%" else stringResource(R.string.gearbox_read), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp))
+            }
+            if (!connected) Text(stringResource(R.string.faults_not_connected), color = Warn, fontSize = 14.sp)
+        }
+        ToolCard(stringResource(R.string.gearbox_rec_title), stringResource(R.string.gb_rec_short), Modifier.weight(1f).fillMaxHeight()) {
+            GlassChip(!recOn, onRecord) {
+                Text(stringResource(if (recOn) R.string.gearbox_rec_stop else R.string.gearbox_rec_start), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = if (!recOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp))
+            }
+            if (recCount > 0) Column {
+                Text(stringResource(R.string.gearbox_rec_count, recCount), fontSize = 14.sp)
+                if (findings.isNotEmpty()) Text("\u200E" + findings, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolCard(title: String, hint: String, modifier: Modifier, actions: @Composable () -> Unit) {
+    Glass(modifier, RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(hint, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = true))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
+        }
+    }
+}
+
+/** Every saved reading and recording as a table, each with view, send to the phone and delete. */
+@Composable
+internal fun SavedLogsTable(logs: List<CarCore.SavedLog>, onView: (String) -> Unit, onSend: (String) -> Unit, onDelete: (String) -> Unit) {
+    SectionTitle(stringResource(R.string.gb_logs_title))
+    Glass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            if (logs.isEmpty()) {
+                Text(stringResource(R.string.gb_logs_empty), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 10.dp))
+                return@Column
+            }
+            val dim = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(stringResource(R.string.gb_col_date), Modifier.weight(1.2f), fontSize = 13.sp, color = dim)
+                Text(stringResource(R.string.gb_col_type), Modifier.weight(1.4f), fontSize = 13.sp, color = dim)
+                Text(stringResource(R.string.gb_col_size), Modifier.weight(1f), fontSize = 13.sp, color = dim)
+                Spacer(Modifier.weight(2.2f))
+            }
+            val fmt = remember { java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.US) }
+            for (l in logs) {
+                androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("\u200E" + fmt.format(java.util.Date(l.ms)), Modifier.weight(1.2f), fontSize = 15.sp)
+                    Text(logTitle(l.name, l.recording), Modifier.weight(1.4f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (l.recording) stringResource(R.string.gearbox_rec_count, l.rows) else "\u200E" + String.format(java.util.Locale.US, "%.1f KB", l.bytes / 1024.0),
+                        Modifier.weight(1f), fontSize = 14.sp, color = dim)
+                    Row(Modifier.weight(2.2f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                        TopChip(stringResource(R.string.gb_view), false) { onView(l.name) }
+                        TopChip(stringResource(R.string.gearbox_send), false) { onSend(l.name) }
+                        TopChip(stringResource(R.string.gb_delete), false) { onDelete(l.name) }
+                    }
+                }
             }
         }
     }
