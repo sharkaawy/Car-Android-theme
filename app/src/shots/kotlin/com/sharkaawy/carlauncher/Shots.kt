@@ -95,6 +95,30 @@ abstract class UnitShots(private val lang: String) {
     }
 
     @Test
+    fun live() = paparazzi.snapshot("unit-live-$lang") {
+        Frame {
+            val ar = lang == "ar"
+            val raw = listOf(0x0C to intArrayOf(0x10, 0xD0), 0x0D to intArrayOf(62), 0x05 to intArrayOf(128), 0x42 to intArrayOf(0x37, 0xDC), 0x04 to intArrayOf(48),
+                0x43 to intArrayOf(0, 46), 0x0E to intArrayOf(154), 0x11 to intArrayOf(38), 0x0F to intArrayOf(73), 0x1F to intArrayOf(0x03, 0x84),
+                0x10 to intArrayOf(0x01, 0xC2), 0x0B to intArrayOf(35), 0x06 to intArrayOf(130), 0x07 to intArrayOf(125), 0x44 to intArrayOf(0x80, 0),
+                0x45 to intArrayOf(12), 0x49 to intArrayOf(40), 0x4A to intArrayOf(20), 0x4C to intArrayOf(18), 0x3C to intArrayOf(0x1E, 0x2A),
+                0x46 to intArrayOf(63), 0x33 to intArrayOf(96), 0x31 to intArrayOf(0x0D, 0x8B), 0x21 to intArrayOf(0, 0))
+            val readings = raw.mapNotNull { (pid, b) -> com.sharkaawy.carlauncher.obd.PidTable.byPid(pid)?.let { com.sharkaawy.carlauncher.obd.PidReading(it, b) } }
+            val st = com.sharkaawy.carlauncher.CarCore.LiveState(on = true, readings = readings, oilC = 86f, roundMs = 600,
+                gearbox = com.sharkaawy.carlauncher.shared.GearboxLive(74f, 4, true, 1990f, 1985f, 1420f))
+            val r = androidx.compose.ui.platform.LocalContext.current.resources
+            Box(Modifier.fillMaxSize().padding(start = if (ar) 24.dp else 130.dp, end = if (ar) 130.dp else 24.dp, top = 24.dp)) {
+                com.sharkaawy.carlauncher.ui.pages.LiveBoard(st, r.getString(R.string.live_hint, 32, "0.6"), ar,
+                    listOf(R.string.scan_tab_engine, R.string.scan_tab_fuel, R.string.scan_tab_emissions, R.string.live_car).map { r.getString(it) },
+                    r.getString(R.string.gearbox_title),
+                    listOf(R.string.tile_gearbox, R.string.gearbox_gear_now, R.string.live_gb_lock, R.string.live_gb_engine, R.string.live_gb_turbine, R.string.live_gb_output, R.string.live_gb_slip).map { r.getString(it) },
+                    r.getString(R.string.gearbox_locked), r.getString(R.string.live_gb_open),
+                    listOf(com.sharkaawy.carlauncher.obd.ReadingGroup.ENGINE, com.sharkaawy.carlauncher.obd.ReadingGroup.FUEL_AIR, com.sharkaawy.carlauncher.obd.ReadingGroup.EMISSIONS, com.sharkaawy.carlauncher.obd.ReadingGroup.VEHICLE))
+            }
+        }
+    }
+
+    @Test
     fun renew30() = paparazzi.snapshot("unit-renew-30-$lang") {
         Frame { RenewBanner(28, {}, {}, Modifier.align(Alignment.TopCenter).padding(top = 12.dp)) }
     }

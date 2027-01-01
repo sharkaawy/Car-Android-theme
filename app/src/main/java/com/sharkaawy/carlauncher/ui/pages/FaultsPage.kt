@@ -489,47 +489,104 @@ private fun LiveView(vm: CarCore, arabic: Boolean) {
     val gbTitle = stringResource(R.string.gearbox_title)
     val gbNames = listOf(R.string.tile_gearbox, R.string.gearbox_gear_now, R.string.live_gb_lock, R.string.live_gb_engine, R.string.live_gb_turbine, R.string.live_gb_output, R.string.live_gb_slip).map { stringResource(it) }
     val yes = stringResource(R.string.gearbox_locked); val no = stringResource(R.string.live_gb_open)
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Text(
-                when {
-                    obdStatus != ObdStatus.Connected -> stringResource(R.string.live_no_obd)
-                    st.starting && st.readings.isEmpty() -> stringResource(R.string.live_starting)
-                    st.failed -> stringResource(R.string.live_failed)
-                    else -> stringResource(R.string.live_hint, st.readings.size + (if (st.gearbox != null) 7 else 0) + (if (st.oilC != null) 1 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
-                },
-                fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // engine oil from the engine computer's own block (this car has no standard reading for it)
-        st.oilC?.let { o ->
-            item(key = "oil") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ReadingCard(stringResource(R.string.tile_oil), String.format(java.util.Locale.US, "%.0f °C", o), Modifier.weight(1f))
-                    repeat(2) { Box(Modifier.weight(1f)) }
-                }
-            }
-        }
+    val hint = when {
+        obdStatus != ObdStatus.Connected -> stringResource(R.string.live_no_obd)
+        st.starting && st.readings.isEmpty() -> stringResource(R.string.live_starting)
+        st.failed -> stringResource(R.string.live_failed)
+        else -> stringResource(R.string.live_hint, st.readings.size + (if (st.gearbox != null) 7 else 0) + (if (st.oilC != null) 1 else 0), String.format(java.util.Locale.US, "%.1f", st.roundMs / 1000.0))
+    }
+    LiveBoard(st, hint, arabic, titles, gbTitle, gbNames, yes, no, groups.map { it.second })
+}
+
+/** One reading on the live page: the name, the figure and its unit apart (so the figure can be large). */
+internal data class LiveCell(val name: String, val value: String, val unit: String = "") {
+    /** Long names or values take two cells, short ones one, so every card fits what it shows. */
+    val span get() = if (name.length > 20 || value.length + unit.length > 11) 2 else 1
+}
+
+/** "1076 rpm" -> ("1076", "rpm"); words (a status) stay whole. */
+internal fun splitUnit(text: String): Pair<String, String> {
+    val m = Regex("""^([-+]?[0-9][0-9.,]*)\s*(.*)$""").find(text.trim()) ?: return text.trim() to ""
+    return m.groupValues[1] to m.groupValues[2]
+}
+
+/** The readings most looked at while driving, shown large at the top; they are left out of their groups below. */
+private val KEY_PIDS = listOf(0x0C, 0x0D, 0x05, 0x42, 0x04)
+
+/**
+ * The live readings: the main figures large at the top, then each group as a grid of compact cards
+ * (a card takes one or two cells after what it shows), so the page holds far more without crowding.
+ */
+@Composable
+internal fun LiveBoard(
+    st: CarCore.LiveState, hint: String, arabic: Boolean, titles: List<String>, gbTitle: String, gbNames: List<String>,
+    yes: String, no: String, groups: List<ReadingGroup>,
+) {
+    val f = { v: Float -> String.format(java.util.Locale.US, "%.0f", v) }
+    fun cell(r: PidReading) = splitUnit(r.text(arabic)).let { (v, u) -> LiveCell(r.spec.name(arabic), v, u) }
+    val byPid = st.readings.associateBy { it.spec.pid }
+    val oil = st.oilC ?: byPid[0x5C]?.value?.toFloat()
+    val key = buildList {
+        byPid[0x0C]?.let { add(cell(it)) }
+        byPid[0x0D]?.let { add(cell(it)) }
+        byPid[0x05]?.let { add(cell(it)) }
+        oil?.let { add(LiveCell(stringResource(R.string.tile_oil), f(it), "°C")) }
         st.gearbox?.let { g ->
-            item { SectionTitle(gbTitle) }
-            val f = { v: Float -> String.format(java.util.Locale.US, "%.0f", v) }
-            val cards = listOf(
-                gbNames[0] to "${f(g.fluidC)} °C", gbNames[1] to (g.gear?.let { "D$it" } ?: "—"), gbNames[2] to (if (g.lockedUp) yes else no),
-                gbNames[3] to "${f(g.engineRpm)} rpm", gbNames[4] to "${f(g.turbineRpm)} rpm", gbNames[5] to "${f(g.outputRpm)} rpm",
-                gbNames[6] to "${f(g.engineRpm - g.turbineRpm)} rpm",
-            )
-            items(cards.chunked(3), key = { "gb" + it.first().first }) { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for ((n, v) in row) ReadingCard(n, v, Modifier.weight(1f))
-                    repeat(3 - row.size) { Box(Modifier.weight(1f)) }
-                }
+            add(LiveCell(gbNames[0], f(g.fluidC), "°C"))
+            add(LiveCell(gbNames[1], g.gear?.let { "D$it" } ?: "—"))
+        }
+        byPid[0x42]?.let { add(cell(it)) }
+        byPid[0x04]?.let { add(cell(it)) }
+    }
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text(hint, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (key.isNotEmpty()) item(key = "key") { CellGrid(key, minCell = 240, big = true) }
+        st.gearbox?.let { g ->
+            item(key = "gbt") { SectionTitle(gbTitle) }
+            item(key = "gb") {
+                CellGrid(listOf(
+                    LiveCell(gbNames[2], if (g.lockedUp) yes else no),
+                    LiveCell(gbNames[3], f(g.engineRpm), "rpm"), LiveCell(gbNames[4], f(g.turbineRpm), "rpm"),
+                    LiveCell(gbNames[5], f(g.outputRpm), "rpm"), LiveCell(gbNames[6], f(g.engineRpm - g.turbineRpm), "rpm"),
+                ))
             }
         }
-        groups.forEachIndexed { i, (_, g) ->
-            val list = st.readings.filter { it.spec.group == g }
+        groups.forEachIndexed { i, g ->
+            val list = st.readings.filter { it.spec.group == g && it.spec.pid !in KEY_PIDS && !(it.spec.pid == 0x5C && oil != null) }
             if (list.isNotEmpty()) {
-                item { SectionTitle(titles[i]) }
-                readingRows(list, arabic, "l$i")
+                item(key = "t$i") { SectionTitle(titles[i]) }
+                item(key = "g$i") { CellGrid(list.map { cell(it) }) }
+            }
+        }
+    }
+}
+
+/** Cards on an even grid: as many columns as fit [minCell] dp, each card one or two cells wide. */
+@Composable
+private fun CellGrid(cells: List<LiveCell>, minCell: Int = 170, big: Boolean = false) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 10.dp
+        val cols = (maxWidth / minCell.dp).toInt().coerceIn(2, 8)
+        val w = (maxWidth - gap * (cols - 1)) / cols
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (c in cells) {
+                val n = if (big) 1 else c.span.coerceAtMost(cols)
+                LiveCard(c, big, Modifier.width(w * n + gap * (n - 1)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveCard(c: LiveCell, big: Boolean, modifier: Modifier) {
+    Glass(modifier, RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (big) 12.dp else 9.dp)) {
+            Text(c.name, fontSize = if (big) 15.sp else 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(c.value, fontSize = if (big) 38.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = if (big) 44.sp else 30.sp)
+                if (c.unit.isNotEmpty()) Text(c.unit, fontSize = if (big) 17.sp else 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    modifier = Modifier.padding(bottom = if (big) 6.dp else 3.dp))
             }
         }
     }
