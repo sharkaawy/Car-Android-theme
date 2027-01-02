@@ -207,13 +207,15 @@ fun StatTile(
         BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             // The number shrinks when it and its unit would not fit the tile (long unit like L/100, big font setting).
             // as large as the tile allows (up to 56 sp), so the figure reads at a glance while driving
-            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale, maxSp = 56f, unitSp = 17f),
+            // a long unit (L/100) is set smaller, so it takes less room from the figure
+            val unitSp = if (unit.length > 3) 14f else 17f
+            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale, maxSp = 56f, unitSp = unitSp),
                 fitTileValueSp(maxHeight.value, fontScale, sub != null, segments != null))
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 Text(label, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(value, fontSize = valueSp.sp, lineHeight = (valueSp * 1.15f).sp, fontWeight = FontWeight.ExtraBold, color = tint, maxLines = 1, softWrap = false)
-                    Text(unit, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
+                    Text(unit, fontSize = unitSp.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 if (segments != null) {
                     val off = Color.White.copy(alpha = 0.18f)
