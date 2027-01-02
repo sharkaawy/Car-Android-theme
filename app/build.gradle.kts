@@ -52,6 +52,8 @@ android {
     }
     // The protocol and the transfer log are shared with the phone app (../shared).
     sourceSets.getByName("main").java.srcDir("../shared/src/main/kotlin")
+    // The OBD adapter code (ELM327 over Bluetooth), also used by the owner's phone to test other cars (../obdcore).
+    sourceSets.getByName("main").java.srcDir("../obdcore/src/main/kotlin")
 }
 
 dependencies {

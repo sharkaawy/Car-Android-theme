@@ -6,4 +6,7 @@
     <cache-path name="cam" path="cam/" />
     <!-- Chat pictures and files, opened in another app or shared. -->
     <files-path name="chat" path="chat/" />
+    <!-- The owner's car tests and drive recordings, shared to send them on. -->
+    <files-path name="cartests" path="cartests/" />
+    <files-path name="recordings" path="recordings/" />
 </paths>

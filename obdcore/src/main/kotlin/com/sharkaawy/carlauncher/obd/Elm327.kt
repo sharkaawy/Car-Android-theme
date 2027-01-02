@@ -166,7 +166,7 @@ class Elm327(private val transport: ObdTransport) : Closeable {
      * "read data" services 21 and 22 only), and returns every question with the raw answer, for working out where the
      * fluid temperature, the gear and the shaft speeds sit. The adapter is reset to its normal setup afterwards.
      */
-    fun probeGearbox(progress: (done: Int, total: Int) -> Unit = { _, _ -> }): String {
+    fun probeGearbox(progress: (done: Int, total: Int) -> Unit = { _, _ -> }, gearbox: String = "7E1"): String {
         val out = StringBuilder()
         val refused = sortedMapOf<String, Int>()
         val lids = (0x00..0xFF).map { String.format(java.util.Locale.US, "21%02X", it) }
@@ -202,12 +202,13 @@ class Elm327(private val transport: ObdTransport) : Closeable {
             // the engine computer first: it answers the 21 blocks (the car calls it "ECM/TCM")
             ask("ATSH7E0"); out.append("— 7E0 engine, 21 —\n")
             sweep(lids, "7E0")
-            ask("ATSH7E1"); out.append("— 7E1 gearbox, 22 —\n")
-            sweep(dids, "7E1")
+            // the gearbox computer: 7E1 on most cars, 7E2 on GM
+            ask("ATSH$gearbox"); out.append("— $gearbox gearbox, 22 —\n")
+            sweep(dids, gearbox)
             // diagnostic sessions only (never programming), then the main block again
-            out.append("— 7E1 gearbox, sessions —\n")
+            out.append("— $gearbox gearbox, sessions —\n")
             for (sess in listOf("1081", "1090", "1092", "10C0")) { ask(sess); ask("2101") }
-            sweep(lids, "7E1")
+            sweep(lids, gearbox)
             ask("1081")
         } finally {
             runCatching { init() }

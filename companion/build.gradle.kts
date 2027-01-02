@@ -69,6 +69,8 @@ android {
     }
     // The protocol, the client and the transfer log are shared with the launcher app (../shared).
     sourceSets.getByName("main").java.srcDir("../shared/src/main/kotlin")
+    // The OBD adapter code shared with the screen: the owner's car test talks to an adapter directly (../obdcore).
+    sourceSets.getByName("main").java.srcDir("../obdcore/src/main/kotlin")
 }
 
 dependencies {
