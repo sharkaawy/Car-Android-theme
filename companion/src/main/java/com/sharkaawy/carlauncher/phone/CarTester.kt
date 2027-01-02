@@ -166,7 +166,7 @@ internal object CarTester {
     /** Both computers' data, read only (about five minutes, the car parked with the engine running). */
     fun computers() = run(Step.COMPUTERS) { cl ->
         val gearbox = if (_state.value.make == "gm") "7E2" else "7E1"
-        val raw = cl.probeGearbox({ d, t -> _state.update { it.copy(progress = d * 100 / t) } }, gearbox)
+        val raw = cl.probeGearbox(gearbox) { d, t -> _state.update { it.copy(progress = d * 100 / t) } }
         File(dir, "computers-${carTag()}-${stamp()}.txt").writeText(header() + raw)
     }
 

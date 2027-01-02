@@ -166,7 +166,7 @@ class Elm327(private val transport: ObdTransport) : Closeable {
      * "read data" services 21 and 22 only), and returns every question with the raw answer, for working out where the
      * fluid temperature, the gear and the shaft speeds sit. The adapter is reset to its normal setup afterwards.
      */
-    fun probeGearbox(progress: (done: Int, total: Int) -> Unit = { _, _ -> }, gearbox: String = "7E1"): String {
+    fun probeGearbox(gearbox: String = "7E1", progress: (done: Int, total: Int) -> Unit = { _, _ -> }): String {
         val out = StringBuilder()
         val refused = sortedMapOf<String, Int>()
         val lids = (0x00..0xFF).map { String.format(java.util.Locale.US, "21%02X", it) }
