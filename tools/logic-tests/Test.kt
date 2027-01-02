@@ -3493,6 +3493,29 @@ fun gearboxLiveTests() {
     eq("profiles: a write request is refused", ProfileSet.parse(ProfileSet.BUILTIN_JSON.replace("\"request\":\"2101\"", "\"request\":\"2E0101\"")), null)
     eq("profiles: the programming session is refused", ProfileSet.parse(ProfileSet.BUILTIN_JSON.replace("\"session\":\"1081\"", "\"session\":\"1002\"")), null)
     eq("profiles: broken text", ProfileSet.parse("{"), null)
+    // a recording file, written on the screen and read back on the owner's phone
+    val recS = (0 until 60).map { i ->
+        val cool = 40f + i * 0.8f
+        val rpmV = 800f + (i % 7) * 300f
+        GearboxSample(i * 2000L, rpmV, (i % 9) * 10f, cool, null, mapOf(
+            "P05" to intArrayOf((cool + 40).toInt()), "P0C" to intArrayOf((rpmV * 4).toInt() / 256, (rpmV * 4).toInt() % 256),
+            "E2101" to intArrayOf(0x11, (cool + 40).toInt(), (30 + i * 0.5).toInt() + 40, 7),
+            "7E2:221940" to intArrayOf((30 + i * 0.4).toInt() + 40)))
+    }
+    val recText = RecordingFile.write(recS, "toyota", 2018, "toyota", "1.89.0", "notes here")
+    check("recording: no VIN in the file", !recText.contains("VIN", ignoreCase = true))
+    val recP = RecordingFile.parse(recText)!!
+    check("recording: car read back", recP.make == "toyota" && recP.year == 2018 && recP.profile == "toyota" && recP.app == "1.89.0")
+    check("recording: rows and blocks read back", recP.samples.size == 60 && recP.samples[10].blocks["E2101"]!!.toList() == recS[10].blocks["E2101"]!!.toList())
+    eq("recording: seconds", recP.seconds, 118L)
+    check("recording: another computer's block kept", recP.samples[5].blocks["7E2:221940"] != null)
+    val recOld = RecordingFile.parse(recText.substringAfter('\n'))!!
+    check("recording: the older files without the car line", recOld.make == "unknown" && recOld.samples.size == 60)
+    eq("recording: not a recording", RecordingFile.parse("hello,world\n1,2"), null)
+    val recA = RecordingFile.analyse(recP)
+    check("recording: the coolant copy found", recA.matches.any { it.where == "E2101[1]" && it.pid.startsWith("P05") })
+    check("recording: a slow-warming figure offered as a temperature", recA.findings.any { it.what.startsWith("fluid") })
+
 }
 
 

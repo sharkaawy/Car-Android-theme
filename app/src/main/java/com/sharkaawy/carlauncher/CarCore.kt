@@ -1510,17 +1510,10 @@ class CarCore(private val app: Application) {
     private fun recordingCsv(): String? {
         val list = synchronized(gearboxSamples) { gearboxSamples.toList() }
         if (list.isEmpty()) return null
-        val ids = list.flatMap { it.blocks.keys }.distinct().sorted()
-        val sb = StringBuilder("seconds,rpm,kmh,coolant,gear," + ids.joinToString(",") + "\n")
-        val t0 = list[0].ms
-        for (x in list) {
-            sb.append((x.ms - t0) / 1000).append(',').append(x.rpm?.toInt() ?: "").append(',').append(x.kmh?.toInt() ?: "").append(',')
-                .append(x.coolant?.toInt() ?: "").append(',').append(x.gear ?: "")
-            for (id in ids) sb.append(',').append(x.blocks[id]?.joinToString(" ") { String.format(java.util.Locale.US, "%02X", it) } ?: "")
-            sb.append('\n')
-        }
-        sb.append("\n").append(_gearboxFindings.value).append("\n\n").append(gearboxMatches).append('\n')
-        return sb.toString()
+        val k = _carKind.value
+        // the make and year (never the VIN) so the owner's phone knows which kind of car it came from
+        return com.sharkaawy.carlauncher.shared.RecordingFile.write(list, k.make.ifEmpty { k.autoMake }, if (k.year > 0) k.year else k.autoYear,
+            k.profile?.id.orEmpty(), runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(), _gearboxFindings.value + "\n\n" + gearboxMatches)
     }
 
     // ---- Which car this is: the make and year (from the VIN, or chosen in Settings) pick how its own readings are read ----
