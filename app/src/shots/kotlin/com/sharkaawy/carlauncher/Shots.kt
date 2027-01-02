@@ -154,6 +154,16 @@ abstract class UnitShots(private val lang: String) {
                     }
                 }
             }
+            androidx.compose.foundation.layout.Row(Modifier.align(Alignment.BottomStart).padding(start = 110.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth().height(136.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val t = Modifier.weight(1f).fillMaxSize()
+                com.sharkaawy.carlauncher.ui.components.StatTile("Fuel · range", "310", "km", t, sub = "from fill-ups")
+                com.sharkaawy.carlauncher.ui.components.StatTile("Coolant", "86", "°C", t)
+                com.sharkaawy.carlauncher.ui.components.StatTile("Fuel use now", "12.0", "L/100", t)
+                com.sharkaawy.carlauncher.ui.components.StatTile("Trip average", "13.9", "L/100", t, sub = "≈310 km left")
+                com.sharkaawy.carlauncher.ui.components.StatTile("Gearbox oil", "66", "°C", t, sub = "D5 · locked")
+                com.sharkaawy.carlauncher.ui.components.StatTile("Intake air", "30", "°C", t)
+            }
         }
     }
 

@@ -20,3 +20,12 @@ fun fitValueHeightSp(heightDp: Float, fontScale: Float, hasSub: Boolean, maxSp: 
     val sp = heightDp / (1.75f * fontScale) - 18f - (if (hasSub) 16f else 0f)
     return sp.coerceIn(minSp, maxSp)
 }
+
+/**
+ * The biggest value size that fits a dashboard tile's height, from the real line heights: the label (about 24 dp), a segment
+ * bar (14 dp) and a second line (20 dp) when there are any, and the value's own line (1.22 × its size).
+ */
+fun fitTileValueSp(heightDp: Float, fontScale: Float, hasSub: Boolean, hasBar: Boolean, maxSp: Float = 56f, minSp: Float = 20f): Float {
+    val free = heightDp - 24f * fontScale - (if (hasSub) 20f * fontScale else 0f) - (if (hasBar) 14f else 0f)
+    return (free / (1.22f * fontScale)).coerceIn(minSp, maxSp)
+}

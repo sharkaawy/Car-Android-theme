@@ -154,8 +154,9 @@ fun ArcGauge(
             ) {
                 Text(
                     valueText,
-                    fontSize = (side.value * (if (style == GaugeStyle.Needle) 0.19f else 0.28f)).sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = (side.value * (if (style == GaugeStyle.Needle) 0.21f else 0.31f)).sp,
+                    lineHeight = (side.value * (if (style == GaugeStyle.Needle) 0.24f else 0.34f)).sp,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(unit, fontSize = (side.value * 0.095f).sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -205,12 +206,14 @@ fun StatTile(
     Glass(modifier, RoundedCornerShape(22.dp), onClick = onClick ?: onLongClick?.let { {} }, onLongClick = onLongClick) {
         BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             // The number shrinks when it and its unit would not fit the tile (long unit like L/100, big font setting).
-            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale), fitValueHeightSp(maxHeight.value, fontScale, sub != null || segments != null))
+            // as large as the tile allows (up to 56 sp), so the figure reads at a glance while driving
+            val valueSp = minOf(fitValueSp(maxWidth.value, value.length, unit.length, fontScale, maxSp = 56f, unitSp = 17f),
+                fitTileValueSp(maxHeight.value, fontScale, sub != null, segments != null))
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(label, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(value, fontSize = valueSp.sp, fontWeight = FontWeight.Bold, color = tint, maxLines = 1, softWrap = false)
-                    Text(unit, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
+                    Text(value, fontSize = valueSp.sp, lineHeight = (valueSp * 1.15f).sp, fontWeight = FontWeight.ExtraBold, color = tint, maxLines = 1, softWrap = false)
+                    Text(unit, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 if (segments != null) {
                     val off = Color.White.copy(alpha = 0.18f)

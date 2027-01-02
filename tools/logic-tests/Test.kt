@@ -3448,6 +3448,11 @@ fun gearboxLiveTests() {
     eq("first reading: fluid as cold as the engine", GearboxLive.parse(hex("FF FF 00 00 18 C2 54 15 00 19 08 20 68 4F 03 03 07 B8 C7 14 08 06 16 FC F1 00 00 00"))!!.fluidC, 39f)
     eq("short block refused", GearboxLive.parse(IntArray(10) { 0xFF }), null)
 
+    // dashboard tile figure size
+    eq("tile: plain tile gets the largest figure", fitTileValueSp(116f, 1f, false, false), 56f)
+    check("tile: with a second line and a bar still large", fitTileValueSp(116f, 1f, true, true) in 44f..50f)
+    check("tile: a big font setting shrinks it", fitTileValueSp(116f, 1.3f, true, false) < fitTileValueSp(116f, 1f, true, false))
+    eq("tile: never below the floor", fitTileValueSp(40f, 1f, true, true), 20f)
     // car profiles
     eq("vin: Hyundai", Vin.make("KMHSU81CDFU000000"), "hyundai")
     eq("vin: Kia", Vin.make("KNAPB81ABF7000000"), "kia")
