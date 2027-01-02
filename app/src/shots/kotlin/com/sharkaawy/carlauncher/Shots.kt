@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -133,6 +135,24 @@ abstract class UnitShots(private val lang: String) {
                 com.sharkaawy.carlauncher.ui.pages.GearboxStatus(4, 74f, true, 6) {}
                 com.sharkaawy.carlauncher.ui.pages.GearboxTools(false, 0, true, false, 0, "", {}, {})
                 com.sharkaawy.carlauncher.ui.pages.SavedLogsTable(logs, {}, {}, {})
+            }
+        }
+    }
+
+    @Test
+    fun gauges() = paparazzi.snapshot("unit-gauges-$lang") {
+        Frame {
+            Glass(Modifier.padding(start = 110.dp, top = 40.dp).width(620.dp).height(440.dp), RoundedCornerShape(24.dp)) {
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(0.9f), contentAlignment = Alignment.Center) {
+                        com.sharkaawy.carlauncher.ui.components.ArcGauge(1400f, 8000f, "1.4", androidx.compose.ui.platform.LocalContext.current.getString(R.string.unit_rpm),
+                            MaterialTheme.colorScheme.primary, Modifier.fillMaxWidth().aspectRatio(1f), style = com.sharkaawy.carlauncher.ui.components.GaugeStyle.Segments, badge = "D5")
+                    }
+                    Box(Modifier.weight(1.15f), contentAlignment = Alignment.Center) {
+                        com.sharkaawy.carlauncher.ui.components.ArcGauge(56f, 240f, "56", "km/h", MaterialTheme.colorScheme.primary, Modifier.fillMaxWidth().aspectRatio(1f),
+                            style = com.sharkaawy.carlauncher.ui.components.GaugeStyle.Segments)
+                    }
+                }
             }
         }
     }

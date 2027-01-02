@@ -125,7 +125,9 @@ fun DashboardPage(vm: CarCore, onOpenMaps: () -> Unit, onActivate: () -> Unit = 
                                 value = rpm,
                                 max = 8000f,
                                 valueText = if (rpm == null) "--" else "%.1f".format(rpm / 1000f),
-                                unit = stringResource(R.string.unit_rpm) + (gear?.let { "  ·  D$it" } ?: ""),
+                                unit = stringResource(R.string.unit_rpm),
+                                // the gear in its own line under the RPM, large enough to read at a glance
+                                badge = gear?.let { "D$it" },
                                 color = if ((rpm ?: 0f) > 6500f) Danger else primary,
                                 modifier = Modifier.fillMaxHeight().aspectRatio(1f),
                                 style = gStyle,
@@ -418,13 +420,13 @@ private fun TripStrip(trip: com.sharkaawy.carlauncher.data.Trip?, headingDeg: Do
         stringResource(R.string.strip_heading) to (headingDeg?.let { "${points[Compass.point(it)]} ${Compass.degrees(it)}°" } ?: "--"),
     )
     Row(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)),
+        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { (label, value) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

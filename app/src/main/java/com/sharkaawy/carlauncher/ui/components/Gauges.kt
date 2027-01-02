@@ -57,6 +57,8 @@ fun ArcGauge(
     modifier: Modifier = Modifier,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
     style: GaugeStyle = GaugeStyle.Arc,
+    /** A short second figure under the unit, large and in the gauge's colour (the gear under the RPM: "D5"). */
+    badge: String? = null,
 ) {
     val target = ((value ?: 0f) / max).coerceIn(0f, 1f)
     val animated by animateFloatAsState(target, tween(350), label = "gauge")
@@ -127,7 +129,8 @@ fun ArcGauge(
             ) {
                 if (style == GaugeStyle.Digital) SevenSegment(valueText, side * 0.26f, MaterialTheme.colorScheme.onSurface, color)
                 else Text(valueText, fontSize = (side.value * 0.30f).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Text(unit, fontSize = (side.value * 0.08f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(unit, fontSize = (side.value * 0.095f).sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (badge != null) GaugeBadge(badge, side, color)
                 Canvas(Modifier.padding(top = (side.value * 0.05f).dp).width(side * 0.82f).height(side * 0.075f)) {
                     val n = 20
                     val gap = size.width * 0.012f
@@ -155,11 +158,24 @@ fun ArcGauge(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(unit, fontSize = (side.value * 0.08f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(unit, fontSize = (side.value * 0.095f).sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (badge != null) GaugeBadge(badge, side, color)
             }
         }
         overlay?.invoke(this)
     }
+}
+
+/** The gear (or another short figure) in a soft pill under the gauge's unit, sized with the gauge. */
+@Composable
+private fun GaugeBadge(text: String, side: androidx.compose.ui.unit.Dp, color: Color) {
+    Text(
+        "\u200E" + text,
+        Modifier.padding(top = side * 0.025f)
+            .background(color.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(side * 0.06f))
+            .padding(horizontal = side * 0.05f, vertical = side * 0.008f),
+        fontSize = (side.value * 0.13f).sp, fontWeight = FontWeight.Bold, color = color,
+    )
 }
 
 @Composable
